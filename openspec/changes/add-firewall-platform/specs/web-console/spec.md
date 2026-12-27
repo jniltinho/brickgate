@@ -104,7 +104,7 @@ The system SHALL show a validation error next to its field and keep what was typ
 
 ### Requirement: Languages and themes
 
-The system SHALL offer English and Brazilian Portuguese, and several themes, light and dark, among them `classic` (the
+The system SHALL offer English (the default) and Brazilian Portuguese, and several themes, light and dark, among them `classic` (the
 default) and `admanager`. Both choices are remembered per browser. Text SHALL keep a contrast of at least 7:1 in every
 theme.
 

@@ -157,3 +157,65 @@ a.menu-item:hover,
 .router-link-exact-active.menu-item {
   border-left-color: var(--color-header-bar);
 }
+
+/* the icons of the header and the menus they open */
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+.icon-btn:is(:hover, [aria-expanded='true']) {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.icon-menu {
+  position: fixed;
+  inset: auto;
+  min-width: 13rem;
+  padding: 0.3rem;
+  color: var(--color-fg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  box-shadow: 0 0.6rem 1.6rem rgba(0, 0, 0, 0.28);
+}
+.icon-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
+.icon-menu button:is(:hover, :focus-visible) {
+  background: var(--color-row-hover);
+}
+.on-bar .icon-menu :focus-visible {
+  outline-color: var(--color-focus);
+  outline-offset: -2px;
+}
+.icon-menu [aria-checked='true'] {
+  font-weight: 600;
+}
+.swatch {
+  display: flex;
+  overflow: hidden;
+  width: 2.4rem;
+  height: 1.1rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 0.25rem;
+}
+.swatch i {
+  flex: 1;
+  background: var(--color-header);
+}
+.swatch i:nth-child(2) {
+  background: var(--color-page);
+}
+.swatch i:nth-child(3) {
+  background: var(--color-header-bar);
+}

@@ -17,9 +17,8 @@ function stored() {
     return null
   }
 }
-const browserLang = () => ((globalThis.navigator?.language || '').toLowerCase().startsWith('pt') ? 'pt-BR' : 'en')
 const known = (l) => languages.some(([id]) => id === l)
-export const lang = ref(known(stored()) ? stored() : browserLang())
+export const lang = ref(known(stored()) ? stored() : 'en')
 if (globalThis.document) document.documentElement.lang = lang.value
 
 export function setLang(l) {

@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { LayoutDashboard, LogOut, RefreshCw, Settings, Tags } from 'lucide-vue-next'
+import { Languages, LayoutDashboard, LogOut, Palette, RefreshCw, Settings, Tags } from 'lucide-vue-next'
 import { api, checkSession, config, loadConfig, session } from './api'
 import { lang, languages, setLang, t } from './i18n'
+import IconMenu from './components/IconMenu.vue'
 import SignInPage from './pages/SignInPage.vue'
 import { setTheme, theme, themes } from './themes'
 
@@ -61,17 +62,29 @@ async function signOut() {
         <img src="/favicon.svg" alt="" class="size-8" />
         <b>go-astaro</b>
       </div>
-      <div class="flex items-center gap-4">
-        <select class="field" :value="lang" :aria-label="t('Language')" @change="setLang($event.target.value)">
-          <option v-for="[id, name] in languages" :key="id" :value="id">{{ name }}</option>
-        </select>
-        <select class="field" :value="theme" :aria-label="t('Theme')" @change="setTheme($event.target.value)">
-          <option v-for="x in themes" :key="x.id" :value="x.id">{{ x.name }}</option>
-        </select>
+      <div class="flex items-center gap-1">
+        <IconMenu
+          :label="t('Language')"
+          :icon="Languages"
+          :options="languages.map(([id, name]) => ({ id, name }))"
+          :value="lang"
+          @choose="setLang"
+        />
+        <IconMenu
+          :label="t('Theme')"
+          :icon="Palette"
+          :options="themes.map((x) => ({ ...x, swatch: true }))"
+          :value="theme"
+          @choose="setTheme"
+        />
         <template v-if="session.account">
-          <span>{{ session.account.username }}</span>
-          <button type="button" :title="t('Reload')" :aria-label="t('Reload')" @click="load"><RefreshCw class="size-5" /></button>
-          <button type="button" :title="t('Sign out')" :aria-label="t('Sign out')" @click="signOut"><LogOut class="size-5" /></button>
+          <span class="mx-2 border-l border-current/30 pl-4">{{ session.account.username }}</span>
+          <button type="button" class="icon-btn" :title="t('Reload')" :aria-label="t('Reload')" @click="load">
+            <RefreshCw class="size-5" />
+          </button>
+          <button type="button" class="icon-btn" :title="t('Sign out')" :aria-label="t('Sign out')" @click="signOut">
+            <LogOut class="size-5" />
+          </button>
         </template>
       </div>
     </header>
