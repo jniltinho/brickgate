@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -21,10 +22,13 @@ import (
 
 // machine is a System in memory that fails where it is told to.
 type machine struct {
-	loaded string
-	inUse  []uint8
-	forgot []uint8
-	fail   string
+	loaded    string
+	files     map[string]string
+	open      bool // the network changed under a ruleset that was not the closed one
+	addresses map[string][]netip.Prefix
+	inUse     []uint8
+	forgot    []uint8
+	fail      string
 }
 
 var errBroken = errors.New("broken")
@@ -36,8 +40,10 @@ func (m *machine) step(name string) error {
 	}
 	return nil
 }
-func (m *machine) Addresses() (render.Facts, error) { return render.Facts{}, m.step("addresses") }
-func (m *machine) Check(string) error               { return m.step("check") }
+func (m *machine) Addresses() (render.Facts, error) {
+	return render.Facts{Addresses: m.addresses}, m.step("addresses")
+}
+func (m *machine) Check(string) error { return m.step("check") }
 func (m *machine) Load(r string) error {
 	if err := m.step("load"); err != nil {
 		return err
@@ -58,6 +64,13 @@ func (m *machine) Loaded() (uint8, error) {
 }
 func (m *machine) InUse(n uint8) (bool, error) {
 	return slices.Contains(m.inUse, n), m.step("counter")
+}
+func (m *machine) Files() (map[string]string, error) { return maps.Clone(m.files), m.step("files") }
+func (m *machine) Links() ([]Link, error)            { return nil, nil }
+func (m *machine) Network(files map[string]string, _ []render.Link) error {
+	m.open = m.open || strings.Contains(m.loaded, "dport 80 ")
+	m.files = files // as the real one, it can fail when a part is already done
+	return m.step("network")
 }
 func (m *machine) Forget(n uint8) error { m.forgot = append(m.forgot, n); return nil }
 
@@ -84,6 +97,48 @@ func withRule(d *model.Document) *model.Document {
 	return d
 }
 
+func card(id model.ID, device string) model.Object {
+	return model.Object{ID: id, Kind: "interface", Name: string(id), Data: &model.Interface{Device: device, Enabled: true,
+		IPv4: model.Addressing{Mode: model.ModeDHCP}}}
+}
+
+// The first configuration of a machine fails: it is again as it was.
+func TestFirstFailure(t *testing.T) {
+	for _, step := range []string{"network", "load", "verify"} {
+		m := &machine{fail: step}
+		a := start(t, m, t.TempDir())
+		d := document(t, "192.0.2.0/24")
+		d.Objects = append(d.Objects, card("lan", "eth0"))
+		if st, err := a.Apply(1, d); err == nil || st.Revision != 0 || m.loaded != render.None || len(m.files) != 0 {
+			t.Errorf("%s: %+v, %v, %d files", step, st, err, len(m.files))
+		}
+	}
+}
+
+// An address that DHCP gives later reaches the rules, without a new revision.
+func TestRefresh(t *testing.T) {
+	m := &machine{}
+	a := start(t, m, t.TempDir())
+	d := withRule(document(t, "192.0.2.0/24"))
+	d.Objects = append(d.Objects, card("wan", "eth0"))
+	d.Index()["r1"].Data.(*model.Rule).Destinations = []model.ID{"wan:network"}
+	if _, err := a.Apply(1, d); err != nil {
+		t.Fatal(err)
+	}
+	m.addresses = map[string][]netip.Prefix{"eth0": {netip.MustParsePrefix("198.51.100.7/24")}}
+	m.fail = "load"
+	if err := a.Refresh(); err == nil {
+		t.Error("a failure is told")
+	}
+	if err := a.Refresh(); err != nil || !strings.Contains(m.loaded, "198.51.100.0-198.51.100.255") || a.Status().Revision != 1 {
+		t.Errorf("tried again: %v\n%s", err, m.loaded)
+	}
+	m.fail = "load"
+	if err := a.Refresh(); err != nil {
+		t.Error("nothing changed, and it loaded again")
+	}
+}
+
 func start(t *testing.T, m *machine, dir string) *Agent {
 	t.Helper()
 	a, err := New(m, dir, time.Minute)
@@ -94,24 +149,33 @@ func start(t *testing.T, m *machine, dir string) *Agent {
 }
 
 func TestFailures(t *testing.T) {
-	for _, step := range []string{"addresses", "counter", "check", "load", "verify", "save"} {
+	for _, step := range []string{"addresses", "counter", "check", "files", "network", "load", "verify", "save"} {
 		m := &machine{}
 		a := start(t, m, t.TempDir())
-		base := document(t, "192.0.2.0/24")
+		base := withRule(document(t, "192.0.2.0/24"))
+		base.Objects = append(base.Objects, card("wan", "eth1"))
 		if _, err := a.Apply(1, base); err != nil {
 			t.Fatal(err)
 		}
-		before, stored := m.loaded, a.file()
+		if !strings.Contains(m.loaded, "dport 80 ") || len(m.files) != 1 {
+			t.Fatal("this test looks for a rule and a file that are not there")
+		}
+		before, files, stored := m.loaded, m.files, a.file()
 		disk, _ := os.ReadFile(stored)
 		m.fail = step
 		if step == "save" {
 			a.dir = filepath.Join(a.dir, "gone")
 		}
-		st, err := a.Apply(2, withRule(base))
+		next := base.Clone()
+		next.Index()["r1"].Data.(*model.Rule).Action = "drop"
+		if step != "save" { // that a risky change does only when it is confirmed
+			next.Objects = append(next.Objects, card("lan", "eth0"))
+		}
+		st, err := a.Apply(2, next)
 		if err == nil || st.Revision != 1 || st.Waiting {
 			t.Errorf("%s: %+v, %v", step, st, err)
 		}
-		if after, _ := os.ReadFile(stored); m.loaded != before || string(after) != string(disk) {
+		if after, _ := os.ReadFile(stored); m.loaded != before || !maps.Equal(m.files, files) || string(after) != string(disk) || m.open {
 			t.Errorf("%s: the state is not the one from before", step)
 		}
 	}

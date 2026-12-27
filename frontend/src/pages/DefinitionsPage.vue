@@ -1,22 +1,25 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { canChange, config } from '../api'
 import { t } from '../i18n'
 import { classes, kinds } from '../kinds'
 import DeleteDialog from '../dialogs/DeleteDialog.vue'
 import ObjectDialog from '../dialogs/ObjectDialog.vue'
+import ObjectIcon from '../components/ObjectIcon.vue'
 import UsesDialog from '../dialogs/UsesDialog.vue'
 
 const props = defineProps({ of: String })
-const kind = ref('')
+const route = useRoute()
+const kind = ref(route.query.type || '')
 const search = ref('')
 const editing = ref(null)
 const deleting = ref(null)
 const using = ref(null)
 const limit = ref(100)
 watch(
-  () => props.of,
-  () => ((kind.value = search.value = ''), (limit.value = 100)),
+  () => [props.of, route.query.type],
+  () => ((kind.value = route.query.type || ''), (search.value = ''), (limit.value = 100)),
 )
 
 const all = computed(() =>
@@ -78,7 +81,9 @@ const clone = (o) => (editing.value = { kind: o.kind, name: t('Copy of {name}', 
             </button>
             <button type="button" class="linkbtn" @click="using = o">{{ t('Uses') }}</button>
           </td>
-          <td class="font-semibold">{{ o.name }}</td>
+          <td class="font-semibold">
+            <span class="flex items-center gap-1.5"><ObjectIcon :id="o.id" />{{ o.name }}</span>
+          </td>
           <td>{{ o.kind ? t(kinds[o.kind].label) : t('Automatic') }}</td>
           <td>{{ o.summary }}</td>
           <td class="text-fg-muted">{{ o.comment }}</td>

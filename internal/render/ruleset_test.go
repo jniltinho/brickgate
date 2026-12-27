@@ -2,6 +2,7 @@ package render
 
 import (
 	"flag"
+	"maps"
 	"net/netip"
 	"os"
 	"slices"
@@ -44,6 +45,20 @@ func office(t *testing.T) (*model.Document, Facts) {
 	rule("r4", "allow", false, ids("never", "off:network"), ids(model.AnyService), ids(model.Any)) // matches nothing now
 	add("n1", "nat", "", &model.NAT{Type: "none", Source: "web", Service: model.AnyService, Destination: "known", Enabled: true})
 	add("n2", "nat", "", &model.NAT{Type: "dnat", Source: model.Internet, Service: "p8443", Destination: "wan:address", NewDestination: "web", NewService: "svc:https", AutoRule: true, Log: true, Enabled: true})
+	add("router", "host", "Router", &model.Host{IPv4: addr("10.0.0.254"), IPv6: addr("fd00:1::fe")})
+	add("isp", "host", "ISP router", &model.Host{IPv4: addr("198.51.100.254")})
+	add("branch", "network", "Branch", &model.Network{IPv4: prefix("10.20.0.0/16"), IPv6: prefix("fd00:20::/48")})
+	add("bogon", "network", "Bogon", &model.Network{IPv4: prefix("203.0.113.0/24")})
+	add("t1", "route", "", &model.Route{Type: "gateway", Network: "branch", Gateway: "router", Metric: 50, Enabled: true})
+	add("t2", "route", "", &model.Route{Type: "blackhole", Network: "bogon", Enabled: true})
+	add("t3", "route", "", &model.Route{Type: "gateway", Network: "bogon", Gateway: "isp", Enabled: true})
+	add("t4", "route", "", &model.Route{Type: "interface", Network: "branch", Interface: "guests", Metric: 60, Enabled: true})
+	add("guests", "interface", "Guests", &model.Interface{Device: "eth0", VLAN: 20, MTU: 1400, Enabled: true,
+		IPv4:       model.Addressing{Mode: model.ModeStatic, Address: prefix("10.0.20.1/24"), Gateway: netip.Addr{}},
+		IPv6:       model.Addressing{Mode: model.ModeStatic, Address: prefix("fd00:20:1::1/64")},
+		Additional: []model.ExtraAddress{{ID: "x", Name: "x", Address: prefix("10.0.20.9/24")}},
+		Advertise:  true, AdvertiseDNS: []netip.Addr{addr("fd00:20:1::53")}})
+	add("backup", "interface", "Backup", &model.Interface{Device: "eth3", Enabled: true, IPv6: model.Addressing{Mode: model.ModeDHCP}})
 	add("m1", "masquerading", "", &model.Masquerading{Network: "lan:network", Interface: "wan", IPv4: true, Enabled: true})
 	d.Index()["console"].Data.(*model.Console).Networks = ids("lan:network")
 	d.Index()["advanced"].Data.(*model.Advanced).FTPHelper = true
@@ -58,9 +73,20 @@ func office(t *testing.T) (*model.Document, Facts) {
 // After a wanted change: go test ./internal/render -update, and read the difference. The lab loads these files.
 func TestGolden(t *testing.T) {
 	d, facts := office(t)
-	for file, closed := range map[string]bool{"testdata/open.nft": false, "testdata/closed.nft": true} {
-		got := Ruleset(d, facts, closed)
-		if again := Ruleset(d, facts, closed); again != got {
+	networks := func() string {
+		files, out := Network(d, facts), ""
+		for _, name := range slices.Sorted(maps.Keys(files)) {
+			out += "# " + name + "\n" + files[name]
+		}
+		return out
+	}
+	for file, render := range map[string]func() string{
+		"testdata/open.nft":    func() string { return Ruleset(d, facts, false) },
+		"testdata/closed.nft":  func() string { return Ruleset(d, facts, true) },
+		"testdata/network.txt": networks,
+	} {
+		got := render()
+		if again := render(); again != got {
 			t.Fatal("the same configuration gives two different files")
 		}
 		if *update {

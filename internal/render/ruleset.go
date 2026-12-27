@@ -14,6 +14,9 @@ import (
 // Table is the only nftables table that belongs to go-astaro; no other one is touched.
 const Table = "go_astaro"
 
+// None removes the table: the packet filter of a machine that has no configuration.
+const None = "add table inet " + Table + "\ndelete table inet " + Table + "\n"
+
 // LogGroup is the NFLOG group of the firewall log.
 const LogGroup = 44
 
@@ -227,7 +230,11 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 	hook("mark", "filter", "prerouting", "mangle", "accept", fmt.Sprintf("\t\tct state new ct mark 0 ct mark set 0x%08x\n", uint32(f.Counter)<<markCounter))
 	hook("dstnat", "nat", "prerouting", "dstnat", "accept", dstnat.String())
 	hook("input", "filter", "input", "filter", "drop", "\t\tiifname \"lo\" accept\n", first.String(), input.String(), "\t\t"+last+"\n")
-	hook("forward", "filter", "forward", "filter", "drop", first.String(), forward.String(), "\t\t"+last+"\n")
+	if closed {
+		hook("forward", "filter", "forward", "filter", "drop") // not even what is established: its way may be another one
+	} else {
+		hook("forward", "filter", "forward", "filter", "drop", first.String(), forward.String(), "\t\t"+last+"\n")
+	}
 	// the firewall's own connections are not translated
 	hook("srcnat", "nat", "postrouting", "srcnat", "accept", "\t\tfib saddr type local accept\n", srcnat.String())
 	out.WriteString("}\n")
@@ -331,23 +338,25 @@ func (r *renderer) nat(id model.ID, x *model.NAT, number int, dstnat, srcnat, in
 	}
 }
 
-// prefix maps a network to another of the same size, address by address.
-func (r *renderer) prefix(which string, from, to model.ID, v6 bool) string {
-	network := func(id model.ID) (string, bool) {
-		for _, p := range r.places(id) {
-			if p.v6 == v6 && len(p.spans) == 1 {
-				s := p.spans[0]
-				for bits := range s.from.BitLen() + 1 {
-					if n := netip.PrefixFrom(s.from, bits); n.Masked() == n && prefixSpan(n) == s {
-						return n.String(), true
-					}
+// network is the one network of a definition in a family.
+func (r *renderer) network(id model.ID, v6 bool) (netip.Prefix, bool) {
+	for _, p := range r.places(id) {
+		if p.v6 == v6 && len(p.spans) == 1 {
+			s := p.spans[0]
+			for bits := range s.from.BitLen() + 1 {
+				if n := netip.PrefixFrom(s.from, bits); n.Masked() == n && prefixSpan(n) == s {
+					return n, true
 				}
 			}
 		}
-		return "", false
 	}
-	a, ok1 := network(from)
-	b, ok2 := network(to)
+	return netip.Prefix{}, false
+}
+
+// prefix maps a network to another of the same size, address by address.
+func (r *renderer) prefix(which string, from, to model.ID, v6 bool) string {
+	a, ok1 := r.network(from, v6)
+	b, ok2 := r.network(to, v6)
 	if !ok1 || !ok2 {
 		return ""
 	}

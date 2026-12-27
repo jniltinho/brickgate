@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -16,6 +15,7 @@ import (
 // Linux is the real System, over nft, ip and conntrack of Debian.
 type Linux struct {
 	Prefix []string // put before each command: the tests enter a network namespace with it
+	Dir    string   // of the files of networkd; empty: the one of the system
 }
 
 func (l Linux) run(stdin, name string, args ...string) (string, error) {
@@ -34,31 +34,13 @@ func (l Linux) run(stdin, name string, args ...string) (string, error) {
 // Addresses implements System.
 func (l Linux) Addresses() (render.Facts, error) {
 	f := render.Facts{Addresses: map[string][]netip.Prefix{}}
-	out, err := l.run("", "ip", "-j", "address", "show")
-	if err != nil {
-		return f, err
-	}
-	var links []struct {
-		Name  string `json:"ifname"`
-		Addrs []struct {
-			Local      netip.Addr `json:"local"`
-			Length     int        `json:"prefixlen"`
-			Tentative  bool       `json:"tentative"`
-			Temporary  bool       `json:"temporary"`
-			Deprecated bool       `json:"deprecated"`
-		} `json:"addr_info"`
-	}
-	if err := json.Unmarshal([]byte(out), &links); err != nil {
-		return f, fmt.Errorf("ip address: %w", err)
-	}
-	for _, n := range links {
-		for _, a := range n.Addrs {
-			if a.Local.IsValid() && !a.Tentative && !a.Temporary && !a.Deprecated {
-				f.Addresses[n.Name] = append(f.Addresses[n.Name], netip.PrefixFrom(a.Local, a.Length))
-			}
+	links, err := l.Links()
+	for _, x := range links {
+		if len(x.usable) > 0 {
+			f.Addresses[x.Name] = x.usable
 		}
 	}
-	return f, nil
+	return f, err
 }
 
 // Check implements System.

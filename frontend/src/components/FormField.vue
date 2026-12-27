@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import AddressesField from './AddressesField.vue'
 import RefField from './RefField.vue'
 
-defineProps({ field: Object, form: Object, self: String, inputId: String, groupsId: String, issue: String, current: Boolean })
+defineProps({ field: Object, form: Object, self: String, inputId: String, issue: String, current: Boolean })
 defineEmits(['browse', 'current'])
 const model = defineModel()
 </script>
@@ -45,10 +45,11 @@ const model = defineModel()
       v-model="model"
       class="field w-full"
       :type="field.type"
-      :list="field.suggest && groupsId"
+      :list="field.suggest && inputId + 'list'"
       :placeholder="field.example"
       :aria-invalid="!!issue"
     />
+    <datalist v-if="field.suggest" :id="inputId + 'list'"><option v-for="x in field.suggest()" :key="x" :value="x" /></datalist>
     <p v-if="issue" class="text-err">{{ issue }}</p>
     <p v-else-if="field.hint && field.type !== 'checkbox'" class="text-fg-muted">{{ t(field.hint) }}</p>
   </div>

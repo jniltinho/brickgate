@@ -1,5 +1,18 @@
 // Brazilian Portuguese. i18n.test.js fails when a text of the console or a message of the server is missing here.
 export default {
+  Hardware: 'Hardware',
+  'MAC address': 'Endereço MAC',
+  'No link': 'Sem link',
+  'Not in this machine': 'Não existe nesta máquina',
+  Received: 'Recebido',
+  Sent: 'Enviado',
+  'The cards are shown when the agent of the firewall is running.': 'As placas aparecem quando o agente do firewall está em execução.',
+  Unused: 'Sem uso',
+  Up: 'Ativa',
+  'Group: {name}': 'Grupo: {name}',
+  Overview: 'Visão geral',
+  Total: 'Total',
+  Traffic: 'Tráfego',
   '{author} changed what reaches this console. Without a confirmation the change is undone in {n} seconds.':
     '{author} mudou algo que dá acesso a este console. Sem confirmação, a alteração é desfeita em {n} segundos.',
   'Keep the change': 'Manter a alteração',
@@ -223,6 +236,8 @@ export default {
 
 // Messages of the server, with a {placeholder} where it puts a value.
 export const server = {
+  'the network devices could not be read': 'as placas de rede não puderam ser lidas',
+  'the network did not get {what}': 'a rede não recebeu {what}',
   'a change of {author} is waiting for confirmation: {n} seconds left':
     'uma alteração de {author} aguarda confirmação: faltam {n} segundos',
   'a revision with its document is needed': 'é preciso uma revisão com o seu documento',

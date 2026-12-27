@@ -208,7 +208,7 @@ network becomes administrator.
 ### 9. Dynamic names and addresses
 
 The agent resolves DNS hosts and DNS groups through the name servers configured for the firewall, honouring TTL
-between 60 seconds and one hour, and watches interface addresses over netlink. A change renders and loads the ruleset
+between 60 seconds and one hour, and looks at the interface addresses every 2 seconds. A change renders and loads the ruleset
 again, without a new revision. A failed lookup keeps the last known addresses, stored on disk so that boot has them. A
 name never resolved matches nothing, and the console marks it.
 

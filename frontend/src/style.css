@@ -189,7 +189,8 @@ select.field:disabled {
 /* dialogs */
 .dialog {
   max-width: 100%;
-  margin: auto;
+  max-height: 90vh;
+  margin: 5vh auto auto;
   color: var(--color-fg);
   box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.35);
 }
@@ -267,7 +268,7 @@ dialog::backdrop {
   background: var(--color-row-hover);
 }
 
-.list tbody tr.row-off td:not(:last-child) {
+.list tbody tr.row-off td:not(:first-child) {
   color: var(--color-fg-muted);
 }
 .list tbody tr.row-over {
@@ -455,4 +456,21 @@ a.menu-item:hover,
 }
 .swatch i:nth-child(3) {
   background: var(--color-header-bar);
+}
+
+/* a rule: sources on the left of the arrow, destinations on its right, services under it */
+.flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9rem minmax(0, 1fr);
+  gap: 0 0.75rem;
+}
+.flow li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.flow-from li {
+  justify-content: flex-end;
+  text-align: right;
 }

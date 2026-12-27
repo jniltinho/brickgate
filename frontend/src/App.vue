@@ -17,6 +17,7 @@ const menu = [
     label: 'Definitions',
     icon: Tags,
     items: [
+      ['Overview', '/definitions'],
       ['Network definitions', '/definitions/networks'],
       ['Service definitions', '/definitions/services'],
     ],
@@ -25,7 +26,14 @@ const menu = [
     label: 'Interfaces and routing',
     icon: Network,
     items: [
-      ['Interfaces', '/interfaces/interfaces'],
+      [
+        'Interfaces',
+        '/interfaces/interfaces',
+        [
+          ['Interfaces', '/interfaces/interfaces'],
+          ['Hardware', '/interfaces/hardware'],
+        ],
+      ],
       ['Static routing', '/interfaces/routes'],
     ],
   },
@@ -144,7 +152,7 @@ async function signOut() {
           <nav v-if="page?.[2]" class="tabs" :aria-label="t(page[0])">
             <RouterLink v-for="[label, to] in page[2]" :key="to" :to="to" class="tab">{{ t(label) }}</RouterLink>
           </nav>
-          <RouterView />
+          <RouterView :key="route.path" />
         </template>
       </main>
     </div>

@@ -1,8 +1,14 @@
 #!/bin/sh
 # Runs every TestLab of bin/lab at the same time, each in a container, and so in a network, of its own.
 # run.sh [pattern of test names]
+#
+# Never --privileged, and never an init of systemd inside: it would write settings of the kernel that belong to the
+# whole machine. These are the capabilities for namespaces, networkd and nftables, and /proc/sys/net of the container.
 cd "$(dirname "$0")/../.." || exit 1
-run() { docker run --rm --privileged --network=none -v "$PWD/bin/lab:/lab:ro" go-astaro-netlab "$@"; }
+run() {
+	docker run --rm --network=none --cap-add=NET_ADMIN --cap-add=NET_BROADCAST --cap-add=SYS_ADMIN --cap-add=BPF \
+		--security-opt=apparmor=unconfined --security-opt=systempaths=unconfined --tmpfs=/run -v "$PWD/bin/lab:/lab:ro" go-astaro-netlab "$@"
+}
 out=$(mktemp -d) && trap 'rm -rf "$out"' EXIT
 for file in bin/lab/*.test; do
 	name=$(basename "$file")

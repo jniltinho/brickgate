@@ -53,6 +53,7 @@ func (a *api) routes() []route {
 		{"DELETE", "/api/session", reader, a.signOut},
 		{"GET", "/api/openapi.yaml", reader, func(c *echo.Context) error { return c.Blob(200, "application/yaml", openapi) }},
 		{"GET", "/api/config", reader, a.config},
+		{"GET", "/api/links", reader, a.links},
 		{"POST", "/api/objects", changer, a.putObject},
 		{"PUT", "/api/objects/:id", changer, a.putObject},
 		{"DELETE", "/api/objects/:id", changer, a.deleteObject},
@@ -226,6 +227,14 @@ func (a *api) config(c *echo.Context) error {
 	}
 	return c.JSON(200, map[string]any{"revision": r, "waiting": waiting, "objects": d.Objects, "automatic": d.Automatics(), "predefined": model.Predefined(),
 		"warnings": d.Warnings(), "applied": a.s.Agent != nil})
+}
+
+func (a *api) links(c *echo.Context) error {
+	links, err := a.s.Links()
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, links)
 }
 
 func (a *api) putObject(c *echo.Context) error {

@@ -20,7 +20,7 @@ func init() {
 	var socket, dir, account string
 	c := &cobra.Command{
 		Use: "agent", Short: "Apply the configuration to this machine (root)", Args: cobra.NoArgs,
-		Long: "Applies the configuration to this machine. It needs root and REPLACES the go-astaro packet filter of the machine:\nwhat no rule allows is dropped from the first configuration on.",
+		Long: "Applies the configuration to this machine. It needs root and REPLACES the packet filter and the network settings that\ngo-astaro made on the machine:\nwhat no rule allows is dropped from the first configuration on.",
 		RunE: func(*cobra.Command, []string) error {
 			u, err := user.Lookup(account)
 			if err != nil {
@@ -37,6 +37,7 @@ func init() {
 			}
 			ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
+			go a.Watch(ctx)
 			slog.Info("agent started", "socket", socket, "revision", a.Status().Revision, "version", server.Version)
 			return a.Serve(ctx, socket, gid, 0, uint32(uid))
 		},

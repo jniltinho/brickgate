@@ -18,6 +18,7 @@ type Agent interface {
 	Apply(revision uint64, d *model.Document) (agent.Status, error)
 	Confirm(revision uint64) (agent.Status, error)
 	Undo(revision uint64) (agent.Status, error)
+	Links() ([]agent.Link, error)
 }
 
 // ErrOldConnection refuses a confirmation that proves nothing: its connection was open before the change.
@@ -176,4 +177,12 @@ func (s *Service) Undo(number uint64) error {
 		return err
 	}
 	return s.Store.Finish(number, store.Undone)
+}
+
+// Links lists the network devices of the firewall; none without an agent.
+func (s *Service) Links() ([]agent.Link, error) {
+	if s.Agent == nil {
+		return []agent.Link{}, nil
+	}
+	return s.Agent.Links()
 }

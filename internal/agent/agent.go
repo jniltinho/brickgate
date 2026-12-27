@@ -3,10 +3,12 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -32,6 +34,10 @@ type System interface {
 	Loaded() (counter uint8, _ error)  // of the ruleset in the kernel; 0 when there is none
 	InUse(counter uint8) (bool, error) // by a connection
 	Forget(counter uint8) error        // ends the connections that an apply let in
+
+	Files() (map[string]string, error)                          // of networkd, only those of go-astaro
+	Network(files map[string]string, links []render.Link) error // replaces them, and waits for the fixed addresses
+	Links() ([]Link, error)                                     // every device, for the console
 }
 
 // saved is a configuration with what was rendered from it.
@@ -85,7 +91,7 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 		return nil, err
 	}
 	a.good = s
-	if err := a.restore(was); err != nil {
+	if err := a.restore(was, true); err != nil {
 		return nil, err
 	}
 	return a, nil
@@ -111,9 +117,6 @@ func (a *Agent) status() Status {
 }
 
 // Apply puts a configuration in use, or leaves everything as it was.
-//
-// shortcut: only the ruleset is applied; interfaces and routes are stored and waited for, and get to the system with the
-// networkd files (tasks 5.1 and 5.2).
 func (a *Agent) Apply(revision uint64, d *model.Document) (Status, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -134,14 +137,23 @@ func (a *Agent) Apply(revision uint64, d *model.Document) (Status, error) {
 	if err := a.sys.Check(next.Ruleset); err != nil {
 		return a.status(), err
 	}
-	err = a.load(next)
+	before, err := a.sys.Files()
+	if err != nil {
+		return a.status(), err
+	}
 	risky := a.good != nil && a.risky(d, facts)
+	err = a.enter(next, facts, false)
 	if err == nil && !risky {
 		err = a.save(next)
 	}
 	if err != nil {
 		if a.good != nil {
-			err = errors.Join(err, a.restore(next.Counter))
+			err = errors.Join(err, a.restore(next.Counter, false))
+		} else { // a new firewall is again without a configuration
+			if after, e := a.sys.Files(); e != nil || !maps.Equal(before, after) {
+				err = errors.Join(err, e, a.sys.Network(before, nil))
+			}
+			err = errors.Join(err, a.sys.Load(render.None))
 		}
 		return a.status(), err
 	}
@@ -164,16 +176,55 @@ func (a *Agent) Apply(revision uint64, d *model.Document) (Status, error) {
 // risky tells whether a change could cut the administrator off. The closed ruleset is what reaches the console and
 // nothing else, so it differs exactly when access, anti-spoofing or an address that they use does.
 func (a *Agent) risky(d *model.Document, f render.Facts) bool {
-	network := func(d *model.Document) (out []any) {
+	vpn := func(d *model.Document) (out []any) {
 		for _, o := range d.Objects {
 			switch o.Data.(type) {
-			case *model.Interface, *model.Route, *model.VPN, *model.VPNProfile:
+			case *model.VPN, *model.VPNProfile:
 				out = append(out, o.ID, o.Data)
 			}
 		}
 		return
 	}
-	return render.Ruleset(d, f, true) != render.Ruleset(a.good.Document, f, true) || !reflect.DeepEqual(network(d), network(a.good.Document))
+	return render.Ruleset(d, f, true) != render.Ruleset(a.good.Document, f, true) ||
+		!maps.Equal(render.Network(d, f), render.Network(a.good.Document, f)) ||
+		!reflect.DeepEqual(vpn(d), vpn(a.good.Document))
+}
+
+// enter puts a configuration in use. While the network changes the ruleset is closed, so that no packet crosses a
+// mixture of two configurations; again tells networkd to read files that did not change.
+func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
+	files := render.Network(s.Document, f)
+	have, err := a.sys.Files()
+	if err != nil {
+		return err
+	}
+	changed := !maps.Equal(files, have)
+	if changed {
+		if err := a.sys.Load(render.Ruleset(s.Document, f, true)); err != nil {
+			return err
+		}
+	}
+	var problem error
+	if changed || again {
+		problem = a.sys.Network(files, render.Links(s.Document))
+		if problem != nil && s != a.good {
+			return problem
+		}
+		if now, err := a.sys.Addresses(); err == nil {
+			now.Counter = f.Counter
+			f = now
+		}
+	}
+	old := s.Ruleset
+	s.Ruleset = render.Ruleset(s.Document, f, false)
+	if err := a.load(s); err != nil {
+		s.Ruleset = old // it is not in use, and will be tried again
+		return err
+	}
+	if problem != nil { // a card that does not answer must not close the firewall that was good
+		slog.Error("the network of the last good configuration is not complete", "err", problem)
+	}
+	return nil
 }
 
 // load puts a ruleset in the kernel and reads it back.
@@ -190,21 +241,66 @@ func (a *Agent) load(s *saved) error {
 }
 
 // restore returns to the last confirmed configuration and ends the connections that the other one let in.
-func (a *Agent) restore(undone uint8) error {
-	// with the addresses of now; as it was saved, if that fails
-	if facts, err := a.sys.Addresses(); err == nil {
+func (a *Agent) restore(undone uint8, again bool) error {
+	facts, err := a.sys.Addresses() // of now
+	if err == nil {
 		facts.Counter = a.good.Counter
-		fresh := *a.good
-		fresh.Ruleset = render.Ruleset(a.good.Document, facts, false)
-		if a.load(&fresh) == nil {
-			return a.forget(undone)
+		err = a.enter(a.good, facts, again)
+	}
+	if err != nil {
+		if err := a.load(a.good); err != nil {
+			slog.Error("the last good configuration could not be restored", "revision", a.good.Revision, "err", err)
+			return err
 		}
 	}
-	if err := a.load(a.good); err != nil {
-		slog.Error("the last good configuration could not be restored", "revision", a.good.Revision, "err", err)
+	return a.forget(undone)
+}
+
+// Refresh renders again when an address that another machine gives has changed. It is not a new revision.
+func (a *Agent) Refresh() error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	now := a.good
+	if a.waiting != nil {
+		now = a.waiting
+	}
+	if now == nil {
+		return nil
+	}
+	facts, err := a.sys.Addresses()
+	if err != nil {
 		return err
 	}
-	return a.forget(undone)
+	facts.Counter = now.Counter
+	files, err := a.sys.Files()
+	if err != nil || render.Ruleset(now.Document, facts, false) == now.Ruleset && maps.Equal(files, render.Network(now.Document, facts)) {
+		return err
+	}
+	slog.Info("the addresses changed: rendering again", "revision", now.Revision)
+	return a.enter(now, facts, false)
+}
+
+// Watch refreshes until the context ends.
+//
+// shortcut: asks every 2 seconds instead of listening to netlink, change it when the delay matters
+func (a *Agent) Watch(ctx context.Context) {
+	last := ""
+	for tick := time.NewTicker(2 * time.Second); ; {
+		select {
+		case <-ctx.Done():
+			tick.Stop()
+			return
+		case <-tick.C:
+		}
+		text := ""
+		if err := a.Refresh(); err != nil {
+			text = err.Error()
+		}
+		if text != "" && text != last {
+			slog.Error("a change of address could not be applied", "err", text)
+		}
+		last = text
+	}
 }
 
 func (a *Agent) forget(counter uint8) error {
@@ -266,7 +362,7 @@ func (a *Agent) Undo(revision uint64) (Status, error) {
 func (a *Agent) undo() error {
 	counter := a.waiting.Counter
 	a.waiting = nil
-	return a.restore(counter)
+	return a.restore(counter, false)
 }
 
 // save writes the last good configuration: complete, or not at all.
@@ -275,23 +371,5 @@ func (a *Agent) save(s *saved) error {
 	if err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(a.dir, "last-good-*.tmp") // 0600
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name()) // gone after the rename
-	_, err = f.Write(b)
-	err = errors.Join(err, f.Sync(), f.Close())
-	if err == nil {
-		err = os.Rename(f.Name(), a.file())
-	}
-	if err != nil {
-		return err
-	}
-	dir, err := os.Open(a.dir)
-	if err != nil {
-		return err
-	}
-	defer dir.Close()
-	return dir.Sync()
+	return replace(a.file(), b, 0o600)
 }

@@ -32,6 +32,7 @@ type answer struct {
 	Status Status       `json:"status"`
 	Error  string       `json:"error,omitempty"`
 	Issues model.Issues `json:"issues,omitempty"`
+	Links  []Link       `json:"links,omitempty"`
 }
 
 // Handler is the fixed set of operations. None of them carries a command, a path or the content of a file.
@@ -44,7 +45,7 @@ func (a *Agent) Handler() http.Handler {
 				d := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 				d.DisallowUnknownFields()
 				if err := d.Decode(&in); err != nil {
-					write(w, answer{a.Status(), "not a valid request: " + err.Error(), nil}, http.StatusBadRequest)
+					write(w, answer{a.Status(), "not a valid request: " + err.Error(), nil, nil}, http.StatusBadRequest)
 					return
 				}
 			}
@@ -72,6 +73,15 @@ func (a *Agent) Handler() http.Handler {
 	})
 	handle("POST /confirm", func(in request) (Status, error) { return a.Confirm(in.Revision) })
 	handle("POST /undo", func(in request) (Status, error) { return a.Undo(in.Revision) })
+	mux.HandleFunc("GET /links", func(w http.ResponseWriter, _ *http.Request) {
+		links, err := a.sys.Links()
+		if err != nil {
+			slog.Error("operation failed", "operation", "links", "err", err)
+			write(w, answer{Error: "the network devices could not be read"}, http.StatusInternalServerError)
+			return
+		}
+		write(w, answer{Links: links}, http.StatusOK)
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("unknown operation refused", "method", r.Method, "path", r.URL.Path)
 		write(w, answer{Error: "unknown operation"}, http.StatusNotFound)
@@ -165,39 +175,43 @@ func NewClient(socket string) *Client {
 }
 
 func (c *Client) call(method, operation string, in request) (Status, error) {
+	out, err := c.send(method, operation, in)
+	return out.Status, err
+}
+
+func (c *Client) send(method, operation string, in request) (out answer, _ error) {
 	b, err := json.Marshal(in)
 	if err != nil {
-		return Status{}, err
+		return out, err
 	}
 	r, err := http.NewRequest(method, "http://agent/"+operation, bytes.NewReader(b))
 	if err != nil {
-		return Status{}, err
+		return out, err
 	}
 	res, err := c.http.Do(r)
 	if errors.Is(err, ErrAbsent) {
 		slog.Error("agent", "err", err)
-		return Status{}, ErrAbsent
+		return out, ErrAbsent
 	}
-	var out answer
 	if err == nil {
 		defer res.Body.Close()
 		err = json.NewDecoder(io.LimitReader(res.Body, maxBody)).Decode(&out)
 	}
 	if err != nil {
 		slog.Error("agent", "err", err)
-		return Status{}, ErrLost
+		return out, ErrLost
 	}
 	switch {
 	case out.Issues != nil:
-		return out.Status, out.Issues
+		return out, out.Issues
 	case out.Error == ErrWaiting.Error():
-		return out.Status, ErrWaiting
+		return out, ErrWaiting
 	case out.Error == ErrNotWaiting.Error():
-		return out.Status, ErrNotWaiting
+		return out, ErrNotWaiting
 	case out.Error != "":
-		return out.Status, Failure(out.Error)
+		return out, Failure(out.Error)
 	}
-	return out.Status, nil
+	return out, nil
 }
 
 // Failure is why the agent could not apply a configuration.
@@ -223,4 +237,10 @@ func (c *Client) Confirm(revision uint64) (Status, error) {
 // Undo takes back a waiting change.
 func (c *Client) Undo(revision uint64) (Status, error) {
 	return c.call("POST", "undo", request{Revision: revision})
+}
+
+// Links asks for the network devices.
+func (c *Client) Links() ([]Link, error) {
+	out, err := c.send("GET", "links", request{})
+	return out.Links, err
 }

@@ -18,7 +18,7 @@
 ## 3. Agent
 
 - [x] 3.1 Add the unix-socket server with peer check and the fixed operations; tests cover another user refused, unknown operation and invalid document
-- [ ] 3.2 Add apply with check, load, verification and return to `last-good`, with atomic files; a test injects a failure at each step and compares the final state with the initial one, and another sends blocked traffic while an interface changes VLAN
+- [x] 3.2 Add apply with check, load, verification and return to `last-good`, with atomic files; a test injects a failure at each step and compares the final state with the initial one, and another sends blocked traffic while an interface changes VLAN
 - [ ] 3.3 Add the confirmation timer; integration tests cover confirm, expiry, web process killed, agent restarted while waiting, a confirmation over an old connection, a risky change through a group, a connection admitted by an undone change, an apply counter still in use, and a drop rule on the VPN port saved from the VPN
 - [ ] 3.4 Add the address watcher and the DNS resolver of definitions with the stored last answer; tests cover change, failure, never resolved and TTL limits
 - [ ] 3.5 Add reconciliation between database and agent; tests stop the server between each pair of steps of an apply and of an account or certificate change, and send an old account list after a newer one
@@ -33,10 +33,10 @@
 
 ## 5. Interfaces and routes
 
-- [ ] 5.1 Render networkd files for Ethernet, VLAN, additional addresses, DHCP, gateway and routes; golden files cover each type, IPv6 modes and prefix advertisement
-- [ ] 5.2 Apply them, removing VLAN devices that no longer exist; checked in the lab for create, change of tag and card, delete and undo, reading the live tag each time
-- [ ] 5.3 Report link, addresses, traffic and unused cards; a namespace test covers link lost and a new card
-- [ ] 5.4 Test IPv6 end to end: a client configures itself from the advertisement, a rogue advertisement is ignored, and IPv6 off drops everything
+- [x] 5.1 Render networkd files for Ethernet, VLAN, additional addresses, DHCP, gateway and routes; golden files cover each type, IPv6 modes and prefix advertisement
+- [x] 5.2 Apply them, removing VLAN devices that no longer exist; checked in the lab for create, change of tag and card, delete and undo, reading the live tag each time
+- [x] 5.3 Report link, addresses, traffic and unused cards; a namespace test covers link lost and a new card
+- [x] 5.4 Test IPv6 end to end: a client configures itself from the advertisement, a rogue advertisement is ignored, and IPv6 off drops everything
 
 ## 6. OpenVPN
 

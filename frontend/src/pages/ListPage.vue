@@ -2,18 +2,22 @@
 // The list of one kind: interfaces, routes, firewall rules, translations. Kinds with an order are moved by dragging
 // their handle or by typing the position.
 import { computed, ref, watch } from 'vue'
-import { ArrowRight, GripVertical, TriangleAlert } from 'lucide-vue-next'
+import { GripVertical, TriangleAlert } from 'lucide-vue-next'
 import { api, byId, canChange, config, loadConfig, nameOf } from '../api'
 import { serverText, t } from '../i18n'
 import { kinds, labelOf } from '../kinds'
+import { linkOf, links, useLinks } from '../links'
 import { toast, toastError } from '../toast'
 import DeleteDialog from '../dialogs/DeleteDialog.vue'
 import ObjectDialog from '../dialogs/ObjectDialog.vue'
+import FlowCell from '../components/FlowCell.vue'
+import LinkState from '../components/LinkState.vue'
 import ToggleSwitch from '../components/ToggleSwitch.vue'
 import UsesDialog from '../dialogs/UsesDialog.vue'
 
 const props = defineProps({ kind: String })
 const it = computed(() => kinds[props.kind])
+if (props.kind === 'interface') useLinks()
 const search = ref('')
 const group = ref('')
 const editing = ref(null)
@@ -42,7 +46,7 @@ const all = computed(() =>
   config.objects
     .filter((o) => o.kind === props.kind)
     .map((o, i) => {
-      const cells = it.value.columns.map((c) => c.show(o.data).filter(Boolean))
+      const cells = it.value.columns.map((c) => (c.show ? c.show(o.data).filter(Boolean) : []))
       const used = [...names(Object.values(o.data).flat())].map(nameOf)
       return {
         o,
@@ -115,12 +119,12 @@ const clone = (o) =>
     <table class="list">
       <thead>
         <tr>
+          <th class="w-56">{{ t('Actions') }}</th>
           <th v-if="it.ordered" class="w-24">{{ t('Position') }}</th>
           <th class="w-16">{{ t('On') }}</th>
           <th v-if="!it.nameless">{{ t('Name') }}</th>
-          <th v-for="c in it.columns" :key="c.label" :class="c.wide && 'w-1/5'">{{ t(c.label) }}</th>
+          <th v-for="c in it.columns" :key="c.label" :class="c.flow ? 'w-2/5 !text-center' : c.wide && 'w-1/5'">{{ t(c.label) }}</th>
           <th>{{ t('Comment') }}</th>
-          <th class="w-56">{{ t('Actions') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -131,6 +135,14 @@ const clone = (o) =>
           @dragover="dragged && ($event.preventDefault(), (over = r.o.id))"
           @drop.prevent="drop(r)"
         >
+          <td class="space-x-3 whitespace-nowrap">
+            <template v-if="canChange()">
+              <button type="button" class="linkbtn" @click="editing = r.o">{{ t('Edit') }}</button>
+              <button type="button" class="linkbtn" @click="deleting = r.o">{{ t('Delete') }}</button>
+              <button type="button" class="linkbtn" @click="clone(r.o)">{{ t('Clone') }}</button>
+            </template>
+            <button v-if="!it.nameless" type="button" class="linkbtn" @click="using = r.o">{{ t('Uses') }}</button>
+          </td>
           <td v-if="it.ordered" class="whitespace-nowrap">
             <span v-if="canChange()" class="flex items-center gap-1">
               <span
@@ -164,33 +176,18 @@ const clone = (o) =>
           </td>
           <td v-if="!it.nameless" class="font-semibold">{{ r.o.name }}</td>
           <td v-for="(c, i) in it.columns" :key="c.label">
-            <div class="flex gap-2">
-              <ArrowRight v-if="c.arrow" class="mt-0.5 size-4 flex-none text-fg-muted" aria-hidden="true" />
-              <div>
-                <div
-                  v-for="(line, j) in r.cells[i]"
-                  :key="j"
-                  :class="c.tone && ['font-semibold', c.tone(r.o.data) === 'ok' ? 'text-ok' : 'text-err']"
-                >
-                  {{ line }}
-                </div>
-              </div>
-            </div>
+            <FlowCell v-if="c.flow" v-bind="c.flow(r.o.data)" />
+            <template v-else-if="c.state"><LinkState v-if="links.known" :link="linkOf(r.o.data)" :enabled="r.o.data.enabled" /></template>
+            <template v-else>
+              <div v-for="(line, j) in r.cells[i]" :key="j">{{ line }}</div>
+            </template>
           </td>
           <td class="text-fg-muted">
-            <div v-if="r.o.data.group && !group" class="font-semibold">{{ r.o.data.group }}</div>
+            <div v-if="r.o.data.group" class="font-semibold">{{ t('Group: {name}', { name: r.o.data.group }) }}</div>
             {{ r.o.comment }}
             <div v-for="w in r.warnings" :key="w" class="flex gap-1 text-warn">
               <TriangleAlert class="mt-0.5 size-4 flex-none" />{{ w }}
             </div>
-          </td>
-          <td class="space-x-3 whitespace-nowrap">
-            <template v-if="canChange()">
-              <button type="button" class="linkbtn" @click="editing = r.o">{{ t('Edit') }}</button>
-              <button type="button" class="linkbtn" @click="deleting = r.o">{{ t('Delete') }}</button>
-              <button type="button" class="linkbtn" @click="clone(r.o)">{{ t('Clone') }}</button>
-            </template>
-            <button v-if="!it.nameless" type="button" class="linkbtn" @click="using = r.o">{{ t('Uses') }}</button>
           </td>
         </tr>
       </tbody>

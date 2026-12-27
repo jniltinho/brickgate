@@ -213,3 +213,37 @@ func run(t *testing.T, stdin string, name string, args ...string) {
 		t.Fatalf("%s: %v\n%s", name, err, out)
 	}
 }
+
+// Networkd starts the real systemd-networkd in the firewall and returns what commands need before them to talk to it.
+func Networkd(t *testing.T) []string {
+	t.Helper()
+	enter := []string{"nsenter", "--net=/run/netns/" + FW}
+	run(t, "", "sh", "-ec", `install -d /run/dbus /run/systemd; install -d -o systemd-network -g systemd-network /run/systemd/netif
+		rm -f /run/dbus/pid; dbus-daemon --system --fork`)
+	Start(t, FW, "/usr/lib/systemd/systemd-networkd")
+	for start := time.Now(); exec.Command(enter[0], enter[1], "networkctl", "reload").Run() != nil; time.Sleep(50 * time.Millisecond) {
+		if time.Since(start) > 10*time.Second {
+			t.Fatal("systemd-networkd does not answer")
+		}
+	}
+	return enter
+}
+
+// Start runs a program in a host until the test ends. It does not use "ip netns exec", whose own /sys would make
+// networkd wait for udev.
+func Start(t *testing.T, ns string, command ...string) {
+	t.Helper()
+	c := exec.Command("nsenter", append([]string{"--net=/run/netns/" + ns}, command...)...)
+	var out strings.Builder
+	c.Stdout, c.Stderr = &out, &out
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = c.Process.Kill()
+		_ = c.Wait()
+		if t.Failed() {
+			t.Logf("%s:\n%s", command[0], out.String())
+		}
+	})
+}

@@ -39,6 +39,7 @@ func (d *double) Apply(revision uint64, _ *model.Document) (agent.Status, error)
 	return d.st, nil
 }
 func (d *double) Confirm(uint64) (agent.Status, error) { d.st.Waiting = false; return d.st, d.err }
+func (d *double) Links() ([]agent.Link, error)         { return []agent.Link{{Name: "eth0", Up: true}}, d.err }
 func (d *double) Undo(uint64) (agent.Status, error) {
 	d.st = agent.Status{Revision: 1}
 	return d.st, d.err
@@ -78,6 +79,10 @@ func TestApply(t *testing.T) {
 
 	c.want(200, "POST", "/api/objects", host("a"))
 	want("a change", "active 2")
+
+	if body := c.want(200, "GET", "/api/links", "").Body.String(); !strings.Contains(body, `"name":"eth0"`) {
+		t.Error(body)
+	}
 
 	d.risky = true
 	c.want(200, "POST", "/api/objects", host("b"))

@@ -27,6 +27,10 @@ paths:
     get:
       summary: "Current configuration, with automatic and predefined definitions, warnings and the change that waits for confirmation"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/links:
+    get:
+      summary: "Network devices of the firewall now: state, addresses, gateways and traffic; empty without an agent"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/objects:
     post:
       summary: "Create an object"

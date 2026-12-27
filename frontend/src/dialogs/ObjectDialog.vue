@@ -39,14 +39,6 @@ function fieldIssue(f) {
   const together = fields.value.filter((x) => x.key.split('.')[0] === top)
   return f === (together[1] || f) ? issue(top) : undefined
 }
-const groups = computed(() => [
-  ...new Set(
-    config.objects
-      .filter((o) => o.kind === form.kind)
-      .map((o) => o.data.group)
-      .filter(Boolean),
-  ),
-])
 const title = computed(() => {
   if (editing) return t('Edit {name}', { name: labelOf(props.object) })
   return t(kinds[form.kind].create || 'New definition')
@@ -123,7 +115,6 @@ async function save() {
             :form="data"
             :self="object.id"
             :input-id="uid + f.key"
-            :groups-id="uid + 'groups'"
             :issue="fieldIssue(f)"
             :current="browsing && current === f.key"
             @browse="browse(f)"
@@ -135,7 +126,6 @@ async function save() {
           <input :id="uid + 'comment'" v-model="form.comment" class="field w-full" :aria-invalid="!!issue('comment')" />
           <p v-if="issue('comment')" class="text-err">{{ issue('comment') }}</p>
         </div>
-        <datalist :id="uid + 'groups'"><option v-for="g in groups" :key="g" :value="g" /></datalist>
         <div class="col-span-2" role="alert">
           <p v-if="error" class="text-err">{{ error }}</p>
           <p v-for="i in elsewhere" :key="i.object + i.field + i.message" class="text-err">

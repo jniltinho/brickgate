@@ -1,11 +1,18 @@
 // What the forms and lists know of each kind of object. The server validates; this only describes.
 import { config, nameOf } from './api'
 import { t } from './i18n'
+import { cards, linkOf } from './links'
 
 const binding = { key: 'interface', label: 'Interface', type: 'ref', of: 'interface', hint: 'Matches only packets of this interface' }
 const ports = ['tcp', 'udp', 'tcp_udp']
 const icmp = ['icmp', 'icmpv6']
-const group = { key: 'group', label: 'Group', type: 'text', suggest: true, hint: 'Optional: a name to filter the list by' }
+const group = (kind) => ({
+  key: 'group',
+  label: 'Group',
+  type: 'text',
+  suggest: () => [...new Set(config.objects.filter((o) => o.kind === kind).map((o) => o.data.group))].filter(Boolean),
+  hint: 'Optional: a name to filter the list by',
+})
 const log = { key: 'log', label: 'Log the connections', type: 'checkbox' }
 const toDestination = (d) => ['dnat', 'full'].includes(d.type)
 
@@ -32,9 +39,12 @@ const addressing = (key, family, address, gateway, modes) => [
 
 const names = (ids) => [ids || []].flat().map(nameOf)
 const option = (kind, key, value) => t(kinds[kind].fields.find((f) => f.key === key).options.find((o) => o[0] === value)?.[1] || value)
-const address = (a, additional, of) => [
+const gateways = (d) => (d.ipv4.default_route || d.ipv6.default_route ? linkOf(d)?.gateways || [] : [])
+const received = (d, of) => (linkOf(d)?.addresses || []).filter((x) => of(x) && !x.startsWith('fe80'))
+const address = (d, a, of) => [
   { static: a.address, dhcp: 'DHCP', auto: t('Router advertisement') }[a.mode],
-  ...(additional || []).filter((x) => of(x.address)).map((x) => `${x.address} (${x.name})`),
+  ...(['dhcp', 'auto'].includes(a.mode) ? received(d, of) : []),
+  ...(d.additional || []).filter((x) => of(x.address)).map((x) => `${x.address} (${x.name})`),
 ]
 
 export const kinds = {
@@ -125,7 +135,7 @@ export const kinds = {
     create: 'New interface',
     defaults: { 'ipv4.mode': 'static', 'ipv6.mode': '' },
     fields: [
-      { key: 'device', label: 'Network card', type: 'text', example: 'eth0' },
+      { key: 'device', label: 'Network card', type: 'text', example: 'eth0', suggest: () => cards().map((c) => c.name) },
       { key: 'vlan', label: 'VLAN tag', type: 'number', hint: 'Empty: the card itself, without a tag' },
       ...addressing('ipv4', 'IPv4', '192.0.2.1/24', '192.0.2.254', [
         ['static', 'Static'],
@@ -148,10 +158,14 @@ export const kinds = {
       { key: 'mtu', label: 'MTU', type: 'number', example: '1500' },
     ],
     columns: [
-      { label: 'Network card', show: (d) => [d.device + (d.vlan ? ` · VLAN ${d.vlan}` : '')] },
-      { label: 'IPv4', show: (d) => address(d.ipv4, d.additional, (a) => !a.includes(':')) },
-      { label: 'IPv6', show: (d) => address(d.ipv6, d.additional, (a) => a.includes(':')) },
-      { label: 'Default gateway', show: (d) => [d.ipv4, d.ipv6].map((a) => a.gateway || (a.default_route && t('From the network'))) },
+      { label: 'State', state: true },
+      { label: 'Network card', show: (d) => [d.device + (d.vlan ? ` (VLAN ${d.vlan})` : ''), d.mtu && `MTU ${d.mtu}`] },
+      { label: 'IPv4', show: (d) => address(d, d.ipv4, (a) => !a.includes(':')) },
+      { label: 'IPv6', show: (d) => address(d, d.ipv6, (a) => a.includes(':')) },
+      {
+        label: 'Default gateway',
+        show: (d) => [d.ipv4, d.ipv6].map((a) => a.gateway || (a.default_route && t('From the network'))).concat(gateways(d)),
+      },
     ],
   },
   route: {
@@ -189,7 +203,7 @@ export const kinds = {
     ordered: true,
     defaults: { action: 'allow' },
     fields: [
-      group,
+      group('rule'),
       { key: 'sources', label: 'Sources', type: 'refs', of: 'network' },
       { key: 'services', label: 'Services', type: 'refs', of: 'service' },
       { key: 'destinations', label: 'Destinations', type: 'refs', of: 'network' },
@@ -206,10 +220,10 @@ export const kinds = {
       log,
     ],
     columns: [
-      { label: 'Action', show: (d) => [option('rule', 'action', d.action)], tone: (d) => (d.action === 'allow' ? 'ok' : 'err') },
-      { label: 'Sources', show: (d) => names(d.sources), wide: true },
-      { label: 'Services', show: (d) => names(d.services), wide: true, arrow: true },
-      { label: 'Destinations', show: (d) => names(d.destinations), wide: true, arrow: true },
+      {
+        label: 'Traffic',
+        flow: (d) => ({ from: d.sources, via: d.services, to: d.destinations, action: d.action }),
+      },
     ],
   },
   masquerading: {
@@ -234,8 +248,7 @@ export const kinds = {
       { key: 'ipv6', label: 'IPv6', type: 'checkbox', hint: 'IPv6 networks rarely need it' },
     ],
     columns: [
-      { label: 'Network', show: (d) => names(d.network), wide: true },
-      { label: 'Interface', show: (d) => names(d.address || d.interface), wide: true, arrow: true },
+      { label: 'Traffic', flow: (d) => ({ from: [d.network], to: [d.address || d.interface] }) },
       { label: 'Families', show: (d) => [[d.ipv4 && 'IPv4', d.ipv6 && 'IPv6'].filter(Boolean).join(', ')] },
     ],
   },
@@ -246,7 +259,7 @@ export const kinds = {
     ordered: true,
     defaults: { type: 'dnat' },
     fields: [
-      group,
+      group('nat'),
       {
         key: 'type',
         label: 'Type',
@@ -292,9 +305,7 @@ export const kinds = {
     ],
     columns: [
       { label: 'Type', show: (d) => [option('nat', 'type', d.type)] },
-      { label: 'For traffic from', show: (d) => names(d.source) },
-      { label: 'Using service', show: (d) => names(d.service), arrow: true },
-      { label: 'Going to', show: (d) => names(d.destination), arrow: true },
+      { label: 'Traffic', flow: (d) => ({ from: [d.source], via: [d.service], to: [d.destination] }) },
       {
         label: 'Translation',
         show: (d) => [
