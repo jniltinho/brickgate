@@ -1,0 +1,5 @@
+/* The entry: Tailwind, the contract of the themes (its @theme stays at the top level), then the console's own classes
+ * as the components layer, under the utilities. */
+@import 'tailwindcss';
+@import './themes/contract.css';
+@import './style.css' layer(components);

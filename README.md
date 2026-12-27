@@ -4,7 +4,16 @@ Network firewall for Debian 13 with the working style of Astaro / Sophos UTM 9: 
 NAT for IPv4 and IPv6, OpenVPN, one web console. One Go binary (Cobra, Echo v5) with an embedded Vue 3 console, on top
 of nftables. Data in SQLite or MariaDB.
 
-**Status: specification.** There is no code yet. The changes, in order:
+**Status: skeleton.** The console opens, with its themes, and the network tests run; no firewall feature exists yet.
+Until it has HTTPS and sign-in, the console accepts only a loopback address.
+
+```bash
+make deps build                    # Go 1.27, Node 24
+./bin/go-astaro server             # http://127.0.0.1:4444
+make check test test-integration   # the last one needs Docker
+```
+
+The changes, in order:
 
 1. [add-firewall-platform](openspec/changes/add-firewall-platform/proposal.md) — definitions, interfaces, IPv4 and
    IPv6 rules, NAT, OpenVPN, console ([design](openspec/changes/add-firewall-platform/design.md),

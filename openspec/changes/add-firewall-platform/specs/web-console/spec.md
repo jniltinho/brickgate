@@ -104,13 +104,24 @@ The system SHALL show a validation error next to its field and keep what was typ
 
 ### Requirement: Languages and themes
 
-The system SHALL offer English and Brazilian Portuguese, and a classic (default) and a dark theme, remembered per
-browser.
+The system SHALL offer English and Brazilian Portuguese, and several themes, light and dark, among them `classic` (the
+default) and `admanager`. Both choices are remembered per browser. Text SHALL keep a contrast of at least 7:1 in every
+theme.
 
 #### Scenario: Language changed
 
 - **WHEN** a user chooses Portuguese
 - **THEN** every text of the console is in Portuguese, including server messages
+
+#### Scenario: Theme changed
+
+- **WHEN** a user chooses another theme and reloads the page
+- **THEN** the console opens in that theme
+
+#### Scenario: Incomplete or unreadable theme
+
+- **WHEN** a theme leaves a colour role without a value, or a text pair falls below the contrast
+- **THEN** the project's tests fail
 
 ### Requirement: Self-contained and original
 

@@ -2,10 +2,10 @@
 
 ## 1. Project skeleton
 
-- [ ] 1.1 Create the Go module, `main.go`, `cmd/root.go`, `cmd/version.go` and `web/embed.go` with a tracked `web/dist/.gitkeep`; `go build` works on a clean checkout and `go-astaro version` prints the version
-- [ ] 1.2 Create `frontend/` (Vue 3, Vite+, Tailwind 4) and the `Makefile` (`frontend`, `build`, `check`, `test`, `test-integration`, `deb`); `make check build` passes and the binary serves the empty console
-- [ ] 1.3 Add `internal/config` (TOML + `GO_ASTARO_*`, strict keys) and `config.toml.example`; tests cover precedence and an unknown key
-- [ ] 1.4 Add the namespace harness (LAN, firewall and WAN in a privileged Debian 13 container); `make test-integration` passes a packet through a hand-written ruleset and blocks another
+- [x] 1.1 Create the Go module, `main.go`, `cmd/root.go`, `cmd/version.go` and `web/embed.go` with a tracked `web/dist/.gitkeep`; `go build` works on a clean checkout and `go-astaro version` prints the version
+- [x] 1.2 Create `frontend/` (Vue 3, Vite+, Tailwind 4) and the `Makefile` (`frontend`, `build`, `check`, `test`, `test-integration`); `make check build` passes and the binary serves the empty console
+- [x] 1.3 Add `internal/config` (TOML + `GO_ASTARO_*`, strict keys) and `config.toml.example`; tests cover precedence and an unknown key
+- [x] 1.4 Add the namespace harness (LAN, firewall and WAN in a privileged Debian 13 container); `make test-integration` passes a packet through a hand-written ruleset and blocks another
 - [ ] 1.5 Add a CI workflow that runs `make check test test-integration`; it is green on the first push with code
 
 ## 2. Configuration document
@@ -79,7 +79,7 @@
 
 - [ ] 11.1 Add `setup`, interactive and from a file, with undo; tests cover refused answers and that the password reaches no log or argument
 - [ ] 11.2 Add `status`, `confirm`, `rollback`, `backup`, `access reset` and `user`; tests cover each and an ordinary user refused
-- [ ] 11.3 Add the `.deb` (nfpm), the units with sandboxing, the boot ruleset and the maintainer scripts; checked in a clean virtual machine: install changes nothing, upgrade keeps filtering, removal gives the network back
+- [ ] 11.3 Add the `.deb` (nfpm, `make deb`), the units with sandboxing, the boot ruleset and the maintainer scripts; checked in a clean virtual machine: install changes nothing, upgrade keeps filtering, removal gives the network back
 - [ ] 11.4 Add the Vagrant lab (firewall, LAN client, WAN host); `make lab` ends with the reachability check passing in both directions, over IPv4 and IPv6, and a VPN client on the WAN host reaching the LAN
 - [ ] 11.5 Write `docs/` (installation, recovery, architecture, lab with an optional UTM reference machine from the user's own ISO); each documented command is run as written
 

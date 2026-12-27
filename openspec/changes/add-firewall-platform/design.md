@@ -268,10 +268,13 @@ and offers the same data as a table. The live dashboard values do not go through
 Same menu order as UTM for what exists: Dashboard, Management, Definitions, Interfaces & Routing, Network Protection,
 Remote Access, Logging. Object fields accept picking, dragging from a side list, and creating the object on the spot.
 The default theme, `classic`, follows UTM 9 closely: grey gradient header, white panels, orange section lines, blue
-links, square corners, dense lists. Logo, icons, images and texts are our own. One file per theme, as in ad-manager.
+links, square corners, dense lists. Logo, icons, images and texts are our own. One file per theme, as in ad-manager
+and go-webbackup: `themes/contract.css` names the colour roles, components use only those roles, and each theme file
+gives them values. The set is `classic`, `admanager` and the nine of go-webbackup; a new theme is a file, its import
+and a line in `themes.js`.
 
 Three screens are designed and tested: 1920×1080, 2560×1440 and 3840×2160. UTM has a fixed page of about 980 pixels;
-here the page fills the width, with a base size in `rem` that grows from 14 px at 1920 to 20 px at 3840, and icons in
+here the page fills the width, with a base size in `rem` that grows from 14 px at 1920 to 24 px at 3840, and icons in
 SVG. The minimum is 1280 CSS pixels, which covers 4K at 200% and Full HD at 150%. No phone or tablet layout: fewer
 states to build and test. The API document `openapi.yaml` is hand-written, with a test that compares it with the
 routes.

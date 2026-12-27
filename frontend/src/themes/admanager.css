@@ -1,0 +1,53 @@
+/* ADManager (light): the slate bars and green accent of the ad-manager theme of the same name.
+ * Only roles of the contract in contract.css; text pairs keep 7:1 (themes.test.js), also under the
+ * shade of the volume style. */
+:root[data-theme='admanager'],
+.swatch[data-theme='admanager'] {
+  --color-page: #f0f1f3;
+  --color-surface: #ffffff;
+  --color-surface-2: #f9f9f9;
+  --color-row-alt: #f9f9f9;
+  --color-row-hover: #eef5e8;
+  --color-line: #dddddd;
+  --color-line-strong: #7b858b;
+  --color-fg: #222222;
+  --color-fg-strong: #000000;
+  --color-fg-muted: #444444;
+  --color-link: #22510f;
+  --color-field: #ffffff;
+  --color-field-line: #78828f;
+  --color-focus: #4f8423;
+  --color-action: #2f6114;
+  --color-action-hover: #244c0f;
+  --color-on-action: #ffffff;
+  --color-action-2: #e6e9ee;
+  --color-action-2-hover: #d5dae2;
+  --color-on-action-2: #1f262e;
+  --color-danger: #a5221a;
+  --color-danger-hover: #861a13;
+  --color-on-danger: #ffffff;
+  --color-header: #424f56;
+  --color-on-header: #ffffff;
+  --color-on-header-muted: #f0f2f3;
+  --color-header-bar: #80ba50;
+  --color-nav: #333d42;
+  --color-on-nav: #e6eaec;
+  --color-nav-active: #4a585f;
+  --color-on-nav-active: #ffffff;
+  --color-ok: #0d5527;
+  --color-err: #931912;
+  --color-warn: #6b4500;
+  --color-info: #0f4487;
+  --color-ok-soft: #dcf1e3;
+  --color-err-soft: #fae0de;
+  --color-warn-soft: #fbeccb;
+  --color-info-soft: #dce8f7;
+  --color-backdrop: rgba(13, 17, 23, 0.55);
+  --color-edge-light: rgba(255, 255, 255, 0.6);
+  --color-edge-dark: rgba(13, 17, 23, 0.3);
+  --color-shade: rgba(0, 0, 0, 0.1);
+  --radius: 0;
+  --paint-page: var(--color-page);
+  --font-sans: Verdana, 'DejaVu Sans', 'Open Sans', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+}

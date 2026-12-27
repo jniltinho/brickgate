@@ -1,0 +1,71 @@
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import './themes/classic.css';
+@import './themes/admanager.css';
+@import './themes/steel.css';
+@import './themes/graphite.css';
+@import './themes/tape.css';
+@import './themes/high-contrast.css';
+@import './themes/windows-xp.css';
+@import './themes/windows-98.css';
+@import './themes/macos.css';
+@import './themes/macos-dark.css';
+@import './themes/matrix.css';
+
+/* Every size is in rem: the three steps make one layout fit Full HD, QHD and an unscaled 4K screen. A 4K screen with
+ * 150–200 % scaling reports 1920–2560 px and lands in the first two. */
+html {
+  font-size: 14px;
+}
+@media (min-width: 2400px) {
+  html {
+    font-size: 16px;
+  }
+}
+@media (min-width: 3600px) {
+  html {
+    font-size: 24px;
+  }
+}
+body {
+  min-width: 1280px;
+  background: var(--color-page);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  line-height: 1.4;
+}
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.on-bar :focus-visible {
+  outline-color: var(--color-on-header);
+}
+
+/* a boxed section: its title over the accent line, then its content */
+.section {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+.section-title {
+  padding: 0.45rem 0.85rem;
+  color: var(--color-fg-strong);
+  background: var(--color-surface-2);
+  border-bottom: 2px solid var(--color-header-bar);
+  font-weight: 600;
+}
+.field {
+  height: 1.9rem;
+  padding: 0 0.4rem;
+  color: var(--color-fg);
+  background: var(--color-field);
+  border: 1px solid var(--color-field-line);
+  border-radius: var(--radius);
+}
+
+/* the volume surface: bars and titles darken towards their foot */
+[data-surface='volume'] :is(.bar, .section-title) {
+  background-image: linear-gradient(to bottom, transparent, var(--color-shade));
+}

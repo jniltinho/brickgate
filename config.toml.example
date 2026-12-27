@@ -1,0 +1,15 @@
+# go-astaro process settings. Every key is optional; the values below are the defaults.
+# Each key can also come from the environment as GO_ASTARO_<KEY>, which wins over this file.
+# The firewall itself (rules, interfaces, VPN…) is configured in the console, not here.
+
+# address the console listens on
+addr = "127.0.0.1:4444"
+
+# where the SQLite database and the console's certificate live
+data_dir = "/var/lib/go-astaro"
+
+# "sqlite" (a file in data_dir) or "mariadb"
+db_driver = "sqlite"
+
+# MariaDB only: "user:password@tcp(host:3306)/go_astaro". It has a password: keep this file 0640 root:go-astaro
+db_dsn = ""
