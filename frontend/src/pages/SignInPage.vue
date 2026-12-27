@@ -32,14 +32,13 @@ async function signIn() {
 </script>
 
 <template>
-  <main class="flex h-screen flex-col overflow-auto bg-surface">
-    <div class="flex justify-end gap-1 p-3"><PreferenceMenus /></div>
-    <form class="m-auto w-[22rem] pb-24" @submit.prevent="signIn">
-      <h1 class="flex items-center gap-3 text-2xl font-semibold text-fg-strong">
-        <img src="/favicon.svg" alt="" class="size-9" />go-astaro
-      </h1>
-      <!-- one course of a wall with an opening, which a refused sign-in closes -->
-      <div class="wall" :class="{ refused: error }" aria-hidden="true"><i v-for="n in 7" :key="n" /></div>
+  <main class="relative grid h-screen place-items-center overflow-auto p-6" style="background: var(--paint-page)">
+    <!-- the wall behind the form; it turns to the error colour when a sign-in is refused -->
+    <div class="wall" :class="{ refused: error }" aria-hidden="true" />
+    <form class="card" @submit.prevent="signIn">
+      <div class="absolute top-2.5 right-2.5 flex gap-0.5"><PreferenceMenus /></div>
+      <img src="/favicon.svg" alt="" class="mx-auto size-16" />
+      <h1 class="mt-3 mb-8 text-center text-[1.75rem] leading-tight font-semibold text-fg-strong">go-astaro</h1>
 
       <label for="username" class="mb-1.5 block font-semibold">{{ t('User name') }}</label>
       <div class="entry">
@@ -87,26 +86,32 @@ async function signIn() {
 
 <style scoped>
 .wall {
-  display: flex;
-  gap: 0.25rem;
-  margin: 1.5rem 0 2rem;
+  position: absolute;
+  inset: 0;
+  background: var(--color-action);
+  opacity: 0.16;
+  mask:
+    url('/wall.svg') center / 8.25rem 5.5rem,
+    radial-gradient(closest-side, #000 25%, transparent);
+  mask-composite: intersect;
+  transition: background-color 0.3s;
 }
-.wall i {
-  flex: 1;
-  height: 0.3rem;
-  border-radius: 1px;
-  background: var(--color-line);
-}
-.wall i:nth-child(4) {
+.wall.refused {
   background: var(--color-err);
-  transform: scaleX(0);
-  transition: transform 0.2s ease-out;
 }
-.wall.refused i:nth-child(4) {
-  transform: none;
+.card {
+  position: relative;
+  width: 25.5rem;
+  padding: 2.5rem 2.25rem 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 0.9rem;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 1.25rem 3rem rgba(0, 0, 0, 0.2);
 }
 @media (prefers-reduced-motion: reduce) {
-  .wall i {
+  .wall {
     transition: none;
   }
 }
@@ -119,7 +124,7 @@ async function signIn() {
   color: var(--color-fg-muted);
   background: var(--color-field);
   border: 1px solid var(--color-field-line);
-  border-radius: 0.4rem;
+  border-radius: 0.5rem;
 }
 .entry:focus-within {
   border-color: var(--color-focus);
@@ -144,7 +149,7 @@ async function signIn() {
   font-weight: 600;
   color: var(--color-on-action);
   background: var(--color-action);
-  border-radius: 0.4rem;
+  border-radius: 0.5rem;
   cursor: pointer;
 }
 .submit:hover {
