@@ -29,7 +29,7 @@ type leaf struct {
 
 type validator struct {
 	d        *Document
-	byID     map[ID]*Object
+	byID     Index
 	networks map[ID]leaf           // everything but groups
 	own      map[netip.Addr]string // addresses of the firewall, with the name of their definition
 	issues   Issues
@@ -37,7 +37,7 @@ type validator struct {
 
 // Validate checks the whole document. Every problem is reported, each on its object and field.
 func (d *Document) Validate() error {
-	v := &validator{d: d, byID: map[ID]*Object{}, networks: map[ID]leaf{}}
+	v := &validator{d: d, byID: Index{}, networks: map[ID]leaf{}}
 	v.identities()
 	v.references()
 	if v.issues != nil {
@@ -183,7 +183,7 @@ func (v *validator) references() {
 		}
 		state[id] = 1
 		defer func() { state[id] = 2 }()
-		return slices.ContainsFunc(v.members(id), walk)
+		return slices.ContainsFunc(v.byID.members(id), walk)
 	}
 	for _, o := range v.d.Objects {
 		if (o.Kind == "network_group" || o.Kind == "service_group") && state[o.ID] == 0 && walk(o.ID) {
@@ -192,43 +192,9 @@ func (v *validator) references() {
 	}
 }
 
-func (v *validator) members(id ID) []ID {
-	if o := v.byID[id]; o != nil {
-		switch g := o.Data.(type) {
-		case *NetworkGroup:
-			return g.Members
-		case *ServiceGroup:
-			return g.Members
-		}
-	}
-	return nil
-}
-
-// flatten opens the groups; an empty group gives nothing.
-func (v *validator) flatten(ids ...ID) []ID {
-	var out []ID
-	seen := map[ID]bool{}
-	var add func(ids []ID)
-	add = func(ids []ID) {
-		for _, id := range ids {
-			if seen[id] {
-				continue
-			}
-			seen[id] = true
-			if o := v.byID[id]; o != nil && (o.Kind == "network_group" || o.Kind == "service_group") {
-				add(v.members(id))
-			} else {
-				out = append(out, id)
-			}
-		}
-	}
-	add(ids)
-	return out
-}
-
 func (v *validator) leaves(ids ...ID) []leaf {
 	var out []leaf
-	for _, id := range v.flatten(ids...) {
+	for _, id := range v.byID.Flatten(ids...) {
 		out = append(out, v.networks[id])
 	}
 	return out
@@ -236,7 +202,7 @@ func (v *validator) leaves(ids ...ID) []leaf {
 
 func (v *validator) services(ids ...ID) []*Service {
 	var out []*Service
-	for _, id := range v.flatten(ids...) {
+	for _, id := range v.byID.Flatten(ids...) {
 		out = append(out, v.byID[id].Data.(*Service))
 	}
 	return out
@@ -386,13 +352,12 @@ func (v *validator) interfaces() {
 		if !ok {
 			continue
 		}
-		v.check(devicePattern.MatchString(x.Device), o, "device", "not a valid network card")
+		v.check(devicePattern.MatchString(x.Device) && x.Device != "lo", o, "device", "not a valid network card")
 		v.check(x.VLAN <= 4094, o, "vlan", "a VLAN tag goes from 1 to 4094")
-		card := fmt.Sprintf("%s/%d", x.Device, x.VLAN)
-		if other, was := tags[card]; was {
+		if other, was := tags[x.Link()]; was {
 			v.fail(o, "vlan", "the card is already used with this tag by %s", other)
 		}
-		tags[card] = o.Name
+		tags[x.Link()] = o.Name
 		least := uint16(576)
 		if x.IPv6.Mode != ModeOff {
 			least = 1280
@@ -531,7 +496,7 @@ func (v *validator) notEmpty(o Object, field string, ids []ID) {
 		return
 	}
 	for _, id := range ids {
-		if id != "" && len(v.flatten(id)) == 0 {
+		if id != "" && len(v.byID.Flatten(id)) == 0 {
 			v.fail(o, field, "the group %q is empty", v.byID[id].Name)
 		}
 	}
@@ -648,7 +613,7 @@ func (o *Object) notGroup() bool {
 
 // flattened tells whether source and destination match something; an empty group is reported only on an enabled rule.
 func (v *validator) flattened(x *NAT) bool {
-	return len(v.flatten(x.Source)) > 0 && len(v.flatten(x.Destination)) > 0
+	return len(v.byID.Flatten(x.Source)) > 0 && len(v.byID.Flatten(x.Destination)) > 0
 }
 
 func (v *validator) masquerading(o Object, x *Masquerading) {
@@ -743,7 +708,7 @@ func (v *validator) vpn(o Object, x *VPN) {
 
 // Warnings are problems that do not stop a valid configuration: rules that can never match.
 func (d *Document) Warnings() Issues {
-	v := &validator{d: d, byID: map[ID]*Object{}, networks: map[ID]leaf{}}
+	v := &validator{d: d, byID: Index{}, networks: map[ID]leaf{}}
 	v.identities()
 	v.definitions()
 	v.issues = nil

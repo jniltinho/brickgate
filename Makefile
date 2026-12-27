@@ -26,11 +26,13 @@ check: ## format, vet and lint
 	go vet -tags=integration ./...
 	cd frontend && npx vp check
 
-# Real packets through nftables in network namespaces, inside a Debian 13 container: nothing touches this machine.
+LAB = ./internal/netlab ./internal/render
+
+# Real packets through nftables in network namespaces, inside Debian 13 containers: nothing touches this machine.
 test-integration: test-mariadb
-	CGO_ENABLED=0 go test -c -tags=integration -o bin/netlab.test ./internal/netlab
+	rm -rf bin/lab && mkdir -p bin/lab && CGO_ENABLED=0 go test -c -tags=integration -o bin/lab/ $(LAB)
 	docker build -q -t $(NETLAB) docker/netlab
-	docker run --rm --privileged --network=none -v $(CURDIR)/bin/netlab.test:/netlab.test:ro $(NETLAB) /netlab.test -test.v
+	docker/netlab/run.sh
 
 # The database tests on MariaDB, in a container that is gone at the end.
 test-mariadb:

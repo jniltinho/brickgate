@@ -1,0 +1,119 @@
+add table inet go_astaro
+delete table inet go_astaro
+table inet go_astaro {
+	limit log_rate {
+		rate 200/second burst 500 packets
+	}
+	chain reject_it {
+		meta l4proto tcp reject with tcp reset
+		reject with icmpx admin-prohibited
+	}
+	chain drop_spoofed {
+		limit name "log_rate" log prefix "drop spoofed" group 44 snaplen 128
+		drop
+	}
+	ct helper ftp {
+		type "ftp" protocol tcp
+	}
+	chain reject_rule_r2 {
+		limit name "log_rate" log prefix "reject rule r2" group 44 snaplen 128
+		goto reject_it
+	}
+	chain drop_rule_r3 {
+		limit name "log_rate" log prefix "drop rule r3" group 44 snaplen 128
+		drop
+	}
+	chain drop_default {
+		limit name "log_rate" log prefix "drop default" group 44 snaplen 128
+		drop
+	}
+	chain drop_invalid {
+		limit name "log_rate" log prefix "drop invalid" group 44 snaplen 128
+		drop
+	}
+	chain translated {
+		ip saddr 10.0.0.10 ip daddr { 192.0.2.1, 192.0.2.3 } return
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 return
+	}
+	chain c_raw {
+		type filter hook prerouting priority raw; policy accept;
+		iifname "lo" accept
+		ip saddr 0.0.0.0 accept
+		ip6 saddr { ::, fe80::/10 } accept
+		fib saddr . iif oif 0 goto drop_spoofed
+	}
+	chain c_mark {
+		type filter hook prerouting priority mangle; policy accept;
+		ct state new ct mark 0 ct mark set 0x01000000
+	}
+	chain c_dstnat {
+		type nat hook prerouting priority dstnat; policy accept;
+		ip saddr 10.0.0.0-10.0.0.255 tcp dport 4444 fib daddr type local accept
+		ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff tcp dport 4444 fib daddr type local accept
+		ip saddr 10.0.0.10 ip daddr { 192.0.2.1, 192.0.2.3 } ct mark set 0x0135dc00 accept
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 ct mark set 0x0135dc00 accept
+		iifname "eth1" ip daddr 198.51.100.7 tcp dport 8443 limit name "log_rate" log prefix "nat n2" group 44 snaplen 128
+		iifname "eth1" ip daddr 198.51.100.7 tcp dport 8443 ct mark set 0x0135e0b9 dnat ip to 10.0.0.10:443
+		iifname "eth1" ip6 daddr 2001:db8:5::7 tcp dport 8443 limit name "log_rate" log prefix "nat n2" group 44 snaplen 128
+		iifname "eth1" ip6 daddr 2001:db8:5::7 tcp dport 8443 ct mark set 0x0135e0b9 dnat ip6 to [fd00:1::10]:443
+	}
+	chain c_input {
+		type filter hook input priority filter; policy drop;
+		iifname "lo" accept
+		ct state established,related accept
+		ct state invalid goto drop_invalid
+		ip saddr 10.0.0.0-10.0.0.255 tcp dport 4444 accept
+		ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff tcp dport 4444 accept
+		icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit } ip6 hoplimit 255 accept
+		icmpv6 type { mld-listener-query, mld-listener-report, mld-listener-done, mld2-listener-report } accept
+		iifname { "eth1" } icmpv6 type nd-router-advert ip6 hoplimit 255 accept
+		icmpv6 type nd-router-advert drop
+		iifname { "eth1" } udp sport 67 udp dport 68 accept
+		iifname { "eth1" } ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
+		icmp type echo-request accept
+		icmpv6 type echo-request accept
+		ct mark and 0x00ffffff == 0x0035e0b9 accept
+		ip saddr { 10.0.0.10, 10.0.0.100-10.0.0.160 } ip daddr { 192.0.2.1, 192.0.2.3 } meta l4proto 50 goto reject_rule_r2
+		ip saddr { 10.0.0.10, 10.0.0.100-10.0.0.160 } ip daddr { 192.0.2.1, 192.0.2.3 } tcp sport 5060-5061 tcp dport 5060 goto reject_rule_r2
+		ip saddr { 10.0.0.10, 10.0.0.100-10.0.0.160 } ip daddr { 192.0.2.1, 192.0.2.3 } udp sport 5060-5061 udp dport 5060 goto reject_rule_r2
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 meta l4proto 50 goto reject_rule_r2
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 tcp sport 5060-5061 tcp dport 5060 goto reject_rule_r2
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 udp sport 5060-5061 udp dport 5060 goto reject_rule_r2
+		ip daddr 192.0.2.1 goto drop_rule_r3
+		ip daddr 198.51.100.255 goto drop_rule_r3
+		ip6 daddr 2001:db8:7::1 goto drop_rule_r3
+		fib daddr type { broadcast, multicast } drop
+		goto drop_default
+	}
+	chain c_forward {
+		type filter hook forward priority filter; policy drop;
+		ct state established,related accept
+		ct state invalid goto drop_invalid
+		tcp dport 21 ct helper set "ftp"
+		ct mark and 0x00ffffff == 0x0035e0b9 accept
+		jump translated
+		oifname "eth1" ip saddr 10.0.0.0-10.0.0.255 icmp type 8 icmp code 0 accept
+		oifname "eth1" ip saddr 10.0.0.0-10.0.0.255 tcp dport { 53, 80, 443 } accept
+		oifname "eth1" ip saddr 10.0.0.0-10.0.0.255 udp dport { 53, 443 } accept
+		oifname "eth1" ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff icmpv6 type 128 icmpv6 code 0 accept
+		oifname "eth1" ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff tcp dport { 53, 80, 443 } accept
+		oifname "eth1" ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff udp dport { 53, 443 } accept
+		ip saddr { 10.0.0.10, 10.0.0.100-10.0.0.160 } ip daddr { 192.0.2.1, 192.0.2.3 } meta l4proto 50 goto reject_rule_r2
+		ip saddr { 10.0.0.10, 10.0.0.100-10.0.0.160 } ip daddr { 192.0.2.1, 192.0.2.3 } tcp sport 5060-5061 tcp dport 5060 goto reject_rule_r2
+		ip saddr { 10.0.0.10, 10.0.0.100-10.0.0.160 } ip daddr { 192.0.2.1, 192.0.2.3 } udp sport 5060-5061 udp dport 5060 goto reject_rule_r2
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 meta l4proto 50 goto reject_rule_r2
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 tcp sport 5060-5061 tcp dport 5060 goto reject_rule_r2
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 udp sport 5060-5061 udp dport 5060 goto reject_rule_r2
+		ip daddr 192.0.2.1 goto drop_rule_r3
+		ip6 daddr 2001:db8:7::1 goto drop_rule_r3
+		goto drop_default
+	}
+	chain c_srcnat {
+		type nat hook postrouting priority srcnat; policy accept;
+		fib saddr type local accept
+		ct mark and 0x00ffffff == 0x0035dc00 accept
+		ip saddr 10.0.0.10 ip daddr { 192.0.2.1, 192.0.2.3 } accept
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 accept
+		oifname "eth1" ip saddr 10.0.0.0-10.0.0.255 masquerade
+	}
+}

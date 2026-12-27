@@ -128,7 +128,7 @@ source). Accepting the console's own traffic first in the translation chain keep
 the console away.
 
 The connection mark carries what a later hook must know: 24 bits for the number of the translation rule chosen in
-prerouting, 8 bits for the apply counter. Full NAT is a destination translation plus a source translation that matches
+prerouting (from its id, so that reordering does not hand an open connection to another rule), 8 bits for the apply counter. Full NAT is a destination translation plus a source translation that matches
 that rule number, and so does the automatic rule of a translation; matching the original destination would also catch
 overlapping rules. 1:1 NAT uses prefix translation (`snat|dnat ip prefix to`, `ip6 prefix to`), with conntrack.
 Masquerading covers IPv4 unless IPv6 is chosen too, since most IPv6 networks should keep their addresses.

@@ -258,3 +258,52 @@ func refs(o Object) []ref {
 	}
 	return out
 }
+
+// Index finds the objects of a document, and the predefined services, by ID.
+type Index map[ID]*Object
+
+// Index is made once for many lookups; it is of no use after a change of the document.
+func (d *Document) Index() Index {
+	x := Index{}
+	for i := range predefined {
+		x[predefined[i].ID] = &predefined[i]
+	}
+	for i := range d.Objects {
+		x[d.Objects[i].ID] = &d.Objects[i]
+	}
+	return x
+}
+
+func (x Index) members(id ID) []ID {
+	if o := x[id]; o != nil {
+		switch g := o.Data.(type) {
+		case *NetworkGroup:
+			return g.Members
+		case *ServiceGroup:
+			return g.Members
+		}
+	}
+	return nil
+}
+
+// Flatten opens the groups; an empty group gives nothing.
+func (x Index) Flatten(ids ...ID) []ID {
+	var out []ID
+	seen := map[ID]bool{}
+	var add func(ids []ID)
+	add = func(ids []ID) {
+		for _, id := range ids {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			if o := x[id]; o != nil && (o.Kind == "network_group" || o.Kind == "service_group") {
+				add(x.members(id))
+			} else {
+				out = append(out, id)
+			}
+		}
+	}
+	add(ids)
+	return out
+}

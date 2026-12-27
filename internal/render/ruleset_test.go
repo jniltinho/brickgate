@@ -1,0 +1,91 @@
+package render
+
+import (
+	"flag"
+	"net/netip"
+	"os"
+	"slices"
+	"testing"
+
+	"go-astaro/internal/model"
+)
+
+var update = flag.Bool("update", false, "write the golden files")
+
+// office is a firewall with a dynamic Internet interface, a VLAN and one of everything.
+func office(t *testing.T) (*model.Document, Facts) {
+	t.Helper()
+	d := model.NewDocument()
+	add := func(id model.ID, kind model.Kind, name string, data any) {
+		d.Objects = append(d.Objects, model.Object{ID: id, Kind: kind, Name: name, Data: data})
+	}
+	prefix, addr := netip.MustParsePrefix, netip.MustParseAddr
+	add("wan", "interface", "WAN", &model.Interface{Device: "eth1", Enabled: true,
+		IPv4: model.Addressing{Mode: model.ModeDHCP, DefaultRoute: true}, IPv6: model.Addressing{Mode: model.ModeAuto, DefaultRoute: true}})
+	add("lan", "interface", "LAN", &model.Interface{Device: "eth0", VLAN: 10, Enabled: true,
+		IPv4: model.Addressing{Mode: model.ModeStatic, Address: prefix("10.0.0.1/24")}, IPv6: model.Addressing{Mode: model.ModeStatic, Address: prefix("fd00:1::1/64")}})
+	add("off", "interface", "Off", &model.Interface{Device: "eth2", IPv4: model.Addressing{Mode: model.ModeStatic, Address: prefix("10.9.0.1/24")}})
+	add("web", "host", "Web", &model.Host{IPv4: addr("10.0.0.10"), IPv6: addr("fd00:1::10")})
+	add("phones", "range", "Phones", &model.Range{IPv4From: addr("10.0.0.100"), IPv4To: addr("10.0.0.150")})
+	add("near", "range", "Near", &model.Range{IPv4From: addr("10.0.0.151"), IPv4To: addr("10.0.0.160")})
+	add("some", "network_group", "Some", &model.NetworkGroup{Members: []model.ID{"near", "phones", "web"}})
+	add("known", "dns_group", "Known", &model.DNSGroup{Hostname: "known.example"})
+	add("one", "dns_host", "One", &model.DNSHost{Hostname: "known.example"})
+	add("never", "dns_host", "Never", &model.DNSHost{Hostname: "never.example"})
+	add("sip", "service", "SIP source", &model.Service{Protocol: "tcp_udp", Source: model.Ports{From: 5060, To: 5061}, Destination: model.Ports{From: 5060, To: 5060}})
+	add("p8443", "service", "8443", &model.Service{Protocol: "tcp", Destination: model.Ports{From: 8443, To: 8443}})
+	rule := func(id model.ID, action string, log bool, from, services, to []model.ID) {
+		add(id, "rule", "", &model.Rule{Sources: from, Services: services, Destinations: to, Action: action, Log: log, Enabled: true})
+	}
+	ids := func(i ...model.ID) []model.ID { return i }
+	rule("r1", "allow", false, ids("lan:network"), ids("svc:web", "svc:dns", "svc:ping"), ids(model.Internet))
+	rule("r2", "reject", true, ids("some"), ids("sip", "svc:esp"), ids("known"))
+	rule("r3", "drop", true, ids(model.Any), ids(model.AnyService), ids("wan:broadcast", "one"))
+	rule("r4", "allow", false, ids("never", "off:network"), ids(model.AnyService), ids(model.Any)) // matches nothing now
+	add("n1", "nat", "", &model.NAT{Type: "none", Source: "web", Service: model.AnyService, Destination: "known", Enabled: true})
+	add("n2", "nat", "", &model.NAT{Type: "dnat", Source: model.Internet, Service: "p8443", Destination: "wan:address", NewDestination: "web", NewService: "svc:https", AutoRule: true, Log: true, Enabled: true})
+	add("m1", "masquerading", "", &model.Masquerading{Network: "lan:network", Interface: "wan", IPv4: true, Enabled: true})
+	d.Index()["console"].Data.(*model.Console).Networks = ids("lan:network")
+	d.Index()["advanced"].Data.(*model.Advanced).FTPHelper = true
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	return d, Facts{Counter: 1,
+		Addresses: map[string][]netip.Prefix{"eth1": {prefix("198.51.100.7/24"), prefix("2001:db8:5::7/64"), prefix("fe80::1/64")}},
+		Names:     map[string][]netip.Addr{"known.example": {addr("192.0.2.1"), addr("192.0.2.3"), addr("2001:db8:7::1")}}}
+}
+
+// After a wanted change: go test ./internal/render -update, and read the difference. The lab loads these files.
+func TestGolden(t *testing.T) {
+	d, facts := office(t)
+	for file, closed := range map[string]bool{"testdata/open.nft": false, "testdata/closed.nft": true} {
+		got := Ruleset(d, facts, closed)
+		if again := Ruleset(d, facts, closed); again != got {
+			t.Fatal("the same configuration gives two different files")
+		}
+		if *update {
+			if err := os.WriteFile(file, []byte(got), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != string(want) {
+			t.Errorf("%s differs; got:\n%s", file, got)
+		}
+	}
+}
+
+func TestMerge(t *testing.T) {
+	s := func(a, b string) span { return span{netip.MustParseAddr(a), netip.MustParseAddr(b)} }
+	got := merge([]span{s("10.0.0.9", "10.0.0.9"), s("10.0.0.0", "10.0.0.7"), s("10.0.0.8", "10.0.0.8"), s("10.0.0.2", "10.0.0.3"), s("10.0.0.11", "10.0.0.11"),
+		s("255.255.255.255", "255.255.255.255"), s("255.255.255.0", "255.255.255.255")})
+	if want := []span{s("10.0.0.0", "10.0.0.9"), s("10.0.0.11", "10.0.0.11"), s("255.255.255.0", "255.255.255.255")}; !slices.Equal(got, want) {
+		t.Errorf("got %v", got)
+	}
+	if got := portList([]model.Ports{{From: 65535, To: 65535}, {From: 80, To: 81}, {From: 82, To: 90}, {From: 85, To: 86}}); got != "{ 80-90, 65535 }" {
+		t.Error(got)
+	}
+}

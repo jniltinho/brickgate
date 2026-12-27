@@ -19,6 +19,16 @@ const (
 	prefixAccount   = "account:"
 )
 
+// Own splits the ID of an automatic definition of an interface: "wan:address:web" is the interface "wan", the part
+// "address" and the additional address "web".
+func (id ID) Own() (iface ID, part string, extra ID, ok bool) {
+	if iface = id.owner(); iface == "" {
+		return
+	}
+	part, rest, _ := strings.Cut(string(id)[len(iface)+1:], ":")
+	return iface, part, ID(rest), true
+}
+
 // owner is the interface of an automatic definition ("wan:address", "wan:address:web"), or nothing.
 func (id ID) owner() ID {
 	before, _, ok := strings.Cut(string(id), ":")

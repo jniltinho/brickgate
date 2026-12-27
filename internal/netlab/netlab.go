@@ -6,6 +6,8 @@ package netlab
 
 import (
 	"errors"
+	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -56,6 +58,14 @@ func New(t *testing.T) {
 		net lan 10.0.0.2 fd00:1::2 lan0 10.0.0.1 fd00:1::1
 		net wan 203.0.113.2 2001:db8:1::2 wan0 203.0.113.1 2001:db8:1::1
 		ip netns exec fw sh -c 'echo 1 > /proc/sys/net/ipv4/ip_forward; echo 1 > /proc/sys/net/ipv6/conf/all/forwarding'`)
+	// a new link takes a moment, IPv6 the longest
+	for _, a := range []struct{ ns, addr string }{{LAN, WAN4}, {LAN, WAN6}, {WAN, LAN6}} {
+		for start := time.Now(); !Pings(a.ns, a.addr); {
+			if time.Since(start) > 10*time.Second {
+				t.Fatalf("the lab is broken: %s does not reach %s", a.ns, a.addr)
+			}
+		}
+	}
 }
 
 // Load replaces the ruleset of the firewall.
@@ -64,41 +74,115 @@ func Load(t *testing.T, ruleset string) {
 	run(t, "flush ruleset\n"+ruleset, "ip", "netns", "exec", FW, "nft", "-f", "-")
 }
 
-// Listen accepts TCP connections on a port of a host, both families, until the test ends.
+// Listen accepts TCP connections on a port of a host, both families, until the test ends, and tells each client who
+// answered it and which address it was seen with.
 func Listen(t *testing.T, ns, port string) {
 	t.Helper()
-	var l net.Listener
-	in(t, ns, func() (err error) { l, err = net.Listen("tcp", ":"+port); return })
-	t.Cleanup(func() { l.Close() })
+	l := Listener(t, ns, ":"+port)
 	go func() {
 		for {
 			c, err := l.Accept()
 			if err != nil {
 				return
 			}
+			host, _, _ := net.SplitHostPort(c.RemoteAddr().String())
+			fmt.Fprint(c, ns, " ", strings.TrimPrefix(host, "::ffff:"))
 			c.Close()
 		}
 	}()
 }
 
-// Connects tells whether a host opens a TCP connection to addr:port. Silence and an ICMP or TCP refusal are both false;
-// anything else (no route, no address) is a broken lab and fails the test.
+// Listener opens a TCP port of a host for the test to serve; it is closed when the test ends.
+func Listener(t *testing.T, ns, addr string) (l net.Listener) {
+	t.Helper()
+	in(t, ns, func() (err error) { l, err = net.Listen("tcp", addr); return })
+	t.Cleanup(func() { l.Close() })
+	return
+}
+
+// Conn opens a connection inside a host; it is closed when the test ends.
+func Conn(t *testing.T, ns string, open func() (net.Conn, error)) (c net.Conn) {
+	t.Helper()
+	in(t, ns, func() (err error) { c, err = open(); return })
+	t.Cleanup(func() { c.Close() })
+	return
+}
+
+// Reaches tells whether a TCP connection is accepted, without waiting for an answer over it.
+func Reaches(t *testing.T, ns, addr, port string) (ok bool) {
+	t.Helper()
+	in(t, ns, func() error {
+		c, err := net.DialTimeout("tcp", net.JoinHostPort(addr, port), 300*time.Millisecond)
+		if ok = err == nil; ok {
+			c.Close()
+		}
+		return nil
+	})
+	return
+}
+
+// Connects tells whether a host opens a TCP connection to addr:port.
 func Connects(t *testing.T, ns, addr, port string) bool {
 	t.Helper()
-	var ok bool
+	return Dial(t, ns, "", addr, port) != ""
+}
+
+// Dial opens a TCP connection, from a given address or any, and returns "<host that answered> <address it saw>".
+// Silence and an ICMP or TCP refusal are both "": Refused tells them apart. Anything else (no route,
+// no address) is a broken lab and fails the test.
+func Dial(t *testing.T, ns, from, addr, port string) string {
+	t.Helper()
+	seen, _ := dial(t, ns, from, addr, port)
+	return seen
+}
+
+// Refused tells whether a connection gets an immediate answer that denies it.
+func Refused(t *testing.T, ns, addr, port string) bool {
+	t.Helper()
+	_, refused := dial(t, ns, "", addr, port)
+	return refused
+}
+
+func dial(t *testing.T, ns, from, addr, port string) (seen string, refused bool) {
+	t.Helper()
 	in(t, ns, func() error {
-		c, err := net.DialTimeout("tcp", net.JoinHostPort(addr, port), 700*time.Millisecond)
+		d := net.Dialer{Timeout: 300 * time.Millisecond}
+		if from != "" {
+			d.LocalAddr = &net.TCPAddr{IP: net.ParseIP(from)}
+		}
+		c, err := d.Dial("tcp", net.JoinHostPort(addr, port))
 		if err == nil {
-			ok = true
-			return c.Close()
+			defer c.Close()
+			_ = c.SetDeadline(time.Now().Add(time.Second))
+			b, err := io.ReadAll(c)
+			seen = string(b)
+			return err
 		}
 		var ne net.Error
-		if errors.As(err, &ne) && ne.Timeout() || errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.EACCES) {
+		if errors.As(err, &ne) && ne.Timeout() {
+			return nil
+		}
+		if errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EHOSTUNREACH) {
+			refused = true
 			return nil
 		}
 		return err
 	})
-	return ok
+	return
+}
+
+// Run executes a command in a namespace and returns what it wrote; failed tells whether it ended with an error.
+func Run(ns, stdin string, command ...string) (out string, failed bool) {
+	c := exec.Command("ip", append([]string{"netns", "exec", ns}, command...)...)
+	c.Stdin = strings.NewReader(stdin)
+	b, err := c.CombinedOutput()
+	return string(b), err != nil
+}
+
+// Pings tells whether a host gets an answer to an echo request.
+func Pings(ns, addr string) bool {
+	_, failed := Run(ns, "", "ping", "-n", "-c1", "-W1", addr)
+	return !failed
 }
 
 // in runs f on a thread moved to the namespace. A socket stays in the namespace it was made in.

@@ -26,10 +26,10 @@
 ## 4. Packet filter and translation
 
 - [ ] 4.1 Render the base ruleset (default policy, established, console and shell, neighbour discovery, ICMP settings); golden files pass `nft -c`, and namespace tests cover each ICMP and console scenario
-- [ ] 4.2 Render user rules with interface binding, IPv4 and IPv6, groups and the rule for the firewall's own addresses; namespace tests cover each scenario of `firewall-rules`
-- [ ] 4.3 Render masquerading, SNAT, DNAT, full, 1:1 and exceptions with automatic rules; namespace tests cover each scenario of `nat-rules`, for IPv4 and IPv6, including hairpin, overlapping rules and a DNAT of every service
+- [x] 4.2 Render user rules with interface binding, IPv4 and IPv6, groups and the rule for the firewall's own addresses; namespace tests cover each scenario of `firewall-rules`
+- [x] 4.3 Render masquerading, SNAT, DNAT, full, 1:1 and exceptions with automatic rules; namespace tests cover each scenario of `nat-rules`, for IPv4 and IPv6, including hairpin, overlapping rules and a DNAT of every service
 - [ ] 4.4 Render the advanced settings; tests cover spoofed source, invalid packets, broadcasts, and active FTP and TFTP
-- [ ] 4.5 Test replacement under load (no blocked packet passes, open connection survives) and the size target (1000 rules, 5000 definitions, 5 seconds)
+- [x] 4.5 Test replacement under load (no blocked packet passes, open connection survives) and the size target (1000 rules, 5000 definitions, 5 seconds)
 
 ## 5. Interfaces and routes
 

@@ -1,0 +1,67 @@
+add table inet go_astaro
+delete table inet go_astaro
+table inet go_astaro {
+	limit log_rate {
+		rate 200/second burst 500 packets
+	}
+	chain reject_it {
+		meta l4proto tcp reject with tcp reset
+		reject with icmpx admin-prohibited
+	}
+	chain drop_spoofed {
+		limit name "log_rate" log prefix "drop spoofed" group 44 snaplen 128
+		drop
+	}
+	chain drop_default {
+		limit name "log_rate" log prefix "drop default" group 44 snaplen 128
+		drop
+	}
+	chain drop_invalid {
+		limit name "log_rate" log prefix "drop invalid" group 44 snaplen 128
+		drop
+	}
+	chain translated {
+	}
+	chain c_raw {
+		type filter hook prerouting priority raw; policy accept;
+		iifname "lo" accept
+		ip saddr 0.0.0.0 accept
+		ip6 saddr { ::, fe80::/10 } accept
+		fib saddr . iif oif 0 goto drop_spoofed
+	}
+	chain c_mark {
+		type filter hook prerouting priority mangle; policy accept;
+		ct state new ct mark 0 ct mark set 0x01000000
+	}
+	chain c_dstnat {
+		type nat hook prerouting priority dstnat; policy accept;
+		ip saddr 10.0.0.0-10.0.0.255 tcp dport 4444 fib daddr type local accept
+		ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff tcp dport 4444 fib daddr type local accept
+	}
+	chain c_input {
+		type filter hook input priority filter; policy drop;
+		iifname "lo" accept
+		ct state established,related accept
+		ct state invalid goto drop_invalid
+		ip saddr 10.0.0.0-10.0.0.255 tcp dport 4444 accept
+		ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff tcp dport 4444 accept
+		icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit } ip6 hoplimit 255 accept
+		icmpv6 type { mld-listener-query, mld-listener-report, mld-listener-done, mld2-listener-report } accept
+		iifname { "eth1" } icmpv6 type nd-router-advert ip6 hoplimit 255 accept
+		icmpv6 type nd-router-advert drop
+		iifname { "eth1" } udp sport 67 udp dport 68 accept
+		iifname { "eth1" } ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
+		fib daddr type { broadcast, multicast } drop
+		goto drop_default
+	}
+	chain c_forward {
+		type filter hook forward priority filter; policy drop;
+		ct state established,related accept
+		ct state invalid goto drop_invalid
+		goto drop_default
+	}
+	chain c_srcnat {
+		type nat hook postrouting priority srcnat; policy accept;
+		fib saddr type local accept
+	}
+}

@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"hash/fnv"
 	"net/netip"
 	"strconv"
 	"strings"
@@ -220,6 +221,29 @@ type (
 		Enabled  bool `json:"enabled"`
 	}
 )
+
+// Link is the name of the device in the system: the card itself, or the one that is made for its VLAN.
+func (n *Interface) Link() string {
+	if n.VLAN == 0 {
+		return n.Device
+	}
+	name := fmt.Sprintf("%s.%d", n.Device, n.VLAN)
+	if len(name) > 15 { // the limit of the kernel
+		h := fnv.New32a()
+		h.Write([]byte(n.Device))
+		name = fmt.Sprintf("v%08x.%d", h.Sum32(), n.VLAN)
+	}
+	return name
+}
+
+// Leads tells whether the default gateway of the family is on this interface.
+func (n *Interface) Leads(v6 bool) bool {
+	a := n.IPv4
+	if v6 {
+		a = n.IPv6
+	}
+	return n.Enabled && (a.Gateway.IsValid() || a.DefaultRoute)
+}
 
 // Settings: one object of each, always present.
 type (
