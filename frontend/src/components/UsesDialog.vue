@@ -1,8 +1,9 @@
 <script setup>
 // Where an object is used and, when nothing uses it, its deletion.
 import { onMounted, ref, useTemplateRef } from 'vue'
-import { api, loadConfig } from '../api'
+import { api, byId, loadConfig } from '../api'
 import { t } from '../i18n'
+import { labelOf } from '../kinds'
 
 const props = defineProps({ object: Object, remove: Boolean })
 const emit = defineEmits(['close'])
@@ -36,14 +37,14 @@ async function erase() {
 <template>
   <dialog ref="dialog" class="section m-auto w-[34rem] max-w-full text-fg" aria-labelledby="uses-title" @close="emit('close')">
     <h2 id="uses-title" class="section-title">
-      {{ remove ? t('Delete {name}', { name: object.name }) : t('Uses of {name}', { name: object.name }) }}
+      {{ remove ? t('Delete {name}', { name: labelOf(object) }) : t('Uses of {name}', { name: labelOf(object) }) }}
     </h2>
     <div class="space-y-3 p-4">
       <p v-if="error" class="text-err" role="alert">{{ error }}</p>
       <template v-if="uses?.length">
         <p>{{ remove ? t('It cannot be deleted while it is used by:') : t('It is used by:') }}</p>
         <ul class="list-disc pl-5">
-          <li v-for="u in uses" :key="u.object">{{ u.name }}</li>
+          <li v-for="u in uses" :key="u.object">{{ labelOf({ ...byId(u.object), id: u.object, kind: u.kind }) }}</li>
         </ul>
       </template>
       <p v-else-if="uses">{{ remove ? t('Nothing uses it. It can be brought back from the changelog.') : t('Nothing uses it.') }}</p>

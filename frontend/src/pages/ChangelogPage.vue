@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { api, canChange, config, loadConfig } from '../api'
 import { t, when } from '../i18n'
+import { kinds } from '../kinds'
 
 const list = ref([])
 const more = ref(false)
@@ -57,7 +58,9 @@ const state = (r) => (r.state === 'active' && r.number !== config.revision.numbe
           <td>{{ r.author }}</td>
           <td>{{ t(r.source) }}</td>
           <td>
-            <div v-for="(c, i) in r.changes.slice(0, 5)" :key="i">{{ t(ops[c.op]) }}: {{ c.name || c.kind }}</div>
+            <div v-for="(c, i) in r.changes.slice(0, 5)" :key="i">
+              {{ t(ops[c.op]) }}: {{ c.name || t(kinds[c.kind]?.label || c.kind) }}
+            </div>
             <div v-if="r.changes.length > 5" class="text-fg-muted">{{ t('and {n} more', { n: r.changes.length - 5 }) }}</div>
           </td>
           <td>{{ state(r) }}</td>

@@ -1,11 +1,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { LayoutDashboard, LogOut, RefreshCw, Settings, Tags } from 'lucide-vue-next'
+import { useRoute } from 'vue-router'
+import { LayoutDashboard, LogOut, Network, RefreshCw, Settings, ShieldCheck, Tags } from 'lucide-vue-next'
 import { api, checkSession, config, loadConfig, session } from './api'
 import { t } from './i18n'
 import PreferenceMenus from './components/PreferenceMenus.vue'
 import SignInPage from './pages/SignInPage.vue'
 
+// an entry is its label, its address and, when it has more than one page, their tabs
 const menu = [
   { label: 'Dashboard', icon: LayoutDashboard, to: '/' },
   { label: 'Management', icon: Settings, items: [['Changelog', '/management/changelog']] },
@@ -17,13 +19,44 @@ const menu = [
       ['Service definitions', '/definitions/services'],
     ],
   },
+  {
+    label: 'Interfaces and routing',
+    icon: Network,
+    items: [
+      ['Interfaces', '/interfaces/interfaces'],
+      ['Static routing', '/interfaces/routes'],
+    ],
+  },
+  {
+    label: 'Network protection',
+    icon: ShieldCheck,
+    items: [
+      ['Firewall', '/protection/firewall/rules', [['Rules', '/protection/firewall/rules']]],
+      [
+        'NAT',
+        '/protection/nat/masquerading',
+        [
+          ['Masquerading', '/protection/nat/masquerading'],
+          ['NAT rules', '/protection/nat/rules'],
+        ],
+      ],
+    ],
+  },
 ]
+const route = useRoute()
+const page = computed(() =>
+  menu.flatMap((m) => m.items || []).find(([, to, tabs]) => to === route.path || tabs?.some((x) => x[1] === route.path)),
+)
 const search = ref('')
 const shown = computed(() => {
   const w = search.value.trim().toLowerCase()
   const has = (label) => t(label).toLowerCase().includes(w)
   return menu
-    .map((m) => (!m.items || has(m.label) ? m : { ...m, items: m.items.filter(([label]) => has(label)) }))
+    .map((m) => {
+      if (!w || !m.items || has(m.label)) return m
+      // a tab that is found is offered itself
+      return { ...m, items: m.items.flatMap((x) => (has(x[0]) ? [x] : (x[2] || []).filter(([label]) => has(label)))) }
+    })
     .filter((m) => (m.items ? m.items.length : has(m.label)))
 })
 const error = ref('')
@@ -90,7 +123,9 @@ async function signOut() {
           >
           <template v-else>
             <div class="menu-item font-semibold"><component :is="m.icon" class="size-4" />{{ t(m.label) }}</div>
-            <RouterLink v-for="[label, to] in m.items" :key="to" :to="to" class="menu-item pl-9">{{ t(label) }}</RouterLink>
+            <RouterLink v-for="[label, to] in m.items" :key="to" :to="to" class="menu-item pl-9" :class="{ current: page?.[1] === to }">{{
+              t(label)
+            }}</RouterLink>
           </template>
         </template>
       </nav>
@@ -99,7 +134,15 @@ async function signOut() {
           {{ t('Under development: changes are saved, but nothing is applied to the network of this machine yet.') }}
         </p>
         <p v-if="error" class="mb-3 border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
-        <RouterView v-if="config.loaded" />
+        <template v-if="config.loaded">
+          <h1 v-if="page && route.path.match(/^.(interfaces|protection)/)" class="mb-2 text-lg font-semibold text-fg-strong">
+            {{ t(page[0]) }}
+          </h1>
+          <nav v-if="page?.[2]" class="tabs" :aria-label="t(page[0])">
+            <RouterLink v-for="[label, to] in page[2]" :key="to" :to="to" class="tab">{{ t(label) }}</RouterLink>
+          </nav>
+          <RouterView />
+        </template>
       </main>
     </div>
   </div>

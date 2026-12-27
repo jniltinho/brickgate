@@ -138,6 +138,112 @@ dialog::backdrop {
   background: var(--color-row-hover);
 }
 
+.list tbody tr.row-off td:not(:last-child) {
+  color: var(--color-fg-muted);
+}
+.list tbody tr.row-over {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* the on/off switch of UTM: the state is the side of the knob, not only the colour */
+.switch {
+  display: block;
+  width: 2.4rem;
+  height: 1.25rem;
+  padding: 2px;
+  background: var(--color-line-strong);
+  border-radius: 1rem;
+  cursor: pointer;
+}
+.switch i {
+  display: block;
+  width: 1rem;
+  height: 100%;
+  background: var(--color-surface);
+  border-radius: 1rem;
+  transition: transform 0.12s;
+}
+.switch[aria-checked='true'] {
+  background: var(--color-ok);
+}
+.switch[aria-checked='true'] i {
+  transform: translateX(calc(2.4rem - 4px - 1rem));
+}
+.switch:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* a box of references, which lights up when the dragged object fits in it */
+.refbox {
+  background: var(--color-field);
+  border: 1px solid var(--color-field-line);
+  border-radius: var(--radius);
+}
+.refbox input {
+  outline: none; /* the ring is drawn around the whole box */
+}
+.refbox:is(.current, :focus-within) {
+  border-color: var(--color-focus);
+}
+.refbox:has(input:focus-visible) {
+  box-shadow: 0 0 0 1px var(--color-focus);
+}
+.refbox:has([aria-invalid='true']) {
+  border-color: var(--color-err);
+}
+.refbox.fits {
+  border: 1px dashed var(--color-focus);
+}
+.refbox.over {
+  background: var(--color-info-soft);
+  box-shadow: 0 0 0 2px var(--color-focus);
+}
+.refbtn {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 1.75rem;
+  color: var(--color-link);
+  border-left: 1px solid var(--color-line);
+  cursor: pointer;
+}
+.refbtn:hover {
+  background: var(--color-row-hover);
+}
+.asset {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+  cursor: grab;
+}
+.asset:is(:hover, :focus-visible) {
+  background: var(--color-row-hover);
+}
+
+/* the tabs over a page */
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding-left: 0.5rem;
+}
+.tab {
+  padding: 0.35rem 1rem;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line);
+  border-bottom: 0;
+}
+.tab.router-link-exact-active {
+  font-weight: 600;
+  color: var(--color-fg-strong);
+  background: var(--color-surface);
+  box-shadow: inset 0 2px var(--color-header-bar);
+}
+
 .menu-item {
   display: flex;
   align-items: center;
@@ -150,10 +256,12 @@ dialog::backdrop {
   padding-left: 0.6rem;
 }
 a.menu-item:hover,
+.current.menu-item,
 .router-link-exact-active.menu-item {
   color: var(--color-on-nav-active);
   background: var(--color-nav-active);
 }
+.current.menu-item,
 .router-link-exact-active.menu-item {
   border-left-color: var(--color-header-bar);
 }

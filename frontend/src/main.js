@@ -6,6 +6,7 @@ import App from './App.vue'
 import ChangelogPage from './pages/ChangelogPage.vue'
 import DashboardPage from './pages/DashboardPage.vue'
 import DefinitionsPage from './pages/DefinitionsPage.vue'
+import ListPage from './pages/ListPage.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -14,6 +15,11 @@ const router = createRouter({
     { path: '/management/changelog', component: ChangelogPage },
     { path: '/definitions/networks', component: DefinitionsPage, props: { of: 'network' } },
     { path: '/definitions/services', component: DefinitionsPage, props: { of: 'service' } },
+    { path: '/interfaces/interfaces', component: ListPage, props: { kind: 'interface' } },
+    { path: '/interfaces/routes', component: ListPage, props: { kind: 'route' } },
+    { path: '/protection/firewall/rules', component: ListPage, props: { kind: 'rule' } },
+    { path: '/protection/nat/masquerading', component: ListPage, props: { kind: 'masquerading' } },
+    { path: '/protection/nat/rules', component: ListPage, props: { kind: 'nat' } },
     { path: '/:rest(.*)', redirect: '/' },
   ],
 })

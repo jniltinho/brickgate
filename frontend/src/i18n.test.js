@@ -8,9 +8,11 @@ const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8')
 test('every text of the console is translated', () => {
   const texts = Object.values(kinds).flatMap((k) => [
     k.label,
+    k.create,
+    ...(k.columns || []).map((c) => c.label),
     ...k.fields.flatMap((f) => [f.label, f.hint, ...(f.options || []).map((o) => o[1])]),
   ])
-  for (const f of readdirSync(new URL('.', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.vue'))) {
+  for (const f of readdirSync(new URL('.', import.meta.url), { recursive: true }).filter((f) => /\.vue$|^kinds\.js$/.test(f))) {
     const source = read(f)
     texts.push(...[...source.matchAll(/\bt\('([^']+)'/g)].map((m) => m[1]))
     // tables of labels in the scripts: 'Label' after "label:", in menu pairs and in the maps of states

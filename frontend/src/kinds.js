@@ -1,9 +1,41 @@
 // What the forms and lists know of each kind of object. The server validates; this only describes.
-import { nameOf } from './api'
+import { config, nameOf } from './api'
+import { t } from './i18n'
 
 const binding = { key: 'interface', label: 'Interface', type: 'ref', of: 'interface', hint: 'Matches only packets of this interface' }
 const ports = ['tcp', 'udp', 'tcp_udp']
 const icmp = ['icmp', 'icmpv6']
+const group = { key: 'group', label: 'Group', type: 'text', suggest: true, hint: 'Optional: a name to filter the list by' }
+const log = { key: 'log', label: 'Log the connections', type: 'checkbox' }
+const toDestination = (d) => ['dnat', 'full'].includes(d.type)
+
+// addressing is how an interface gets its address of one family; its keys are inside an object ("ipv4.mode").
+const addressing = (key, family, address, gateway, modes) => [
+  { key: `${key}.mode`, label: family, type: 'select', options: [...modes, ['', 'Off']] },
+  { key: `${key}.address`, label: `${family} address`, type: 'text', example: address, when: (d) => d[`${key}.mode`] === 'static' },
+  {
+    key: `${key}.gateway`,
+    label: `${family} default gateway`,
+    type: 'text',
+    example: gateway,
+    hint: 'Only on the interface that leads to the Internet',
+    when: (d) => d[`${key}.mode`] === 'static',
+  },
+  {
+    key: `${key}.default_route`,
+    label: `${family} default gateway`,
+    type: 'checkbox',
+    hint: 'Use the gateway that the network offers',
+    when: (d) => !['static', '', undefined].includes(d[`${key}.mode`]),
+  },
+]
+
+const names = (ids) => [ids || []].flat().map(nameOf)
+const option = (kind, key, value) => t(kinds[kind].fields.find((f) => f.key === key).options.find((o) => o[0] === value)?.[1] || value)
+const address = (a, additional, of) => [
+  { static: a.address, dhcp: 'DHCP', auto: t('Router advertisement') }[a.mode],
+  ...(additional || []).filter((x) => of(x.address)).map((x) => `${x.address} (${x.name})`),
+]
 
 export const kinds = {
   host: {
@@ -52,6 +84,7 @@ export const kinds = {
   },
   service: {
     label: 'Service',
+    defaults: { protocol: 'tcp' },
     fields: [
       {
         key: 'protocol',
@@ -85,6 +118,196 @@ export const kinds = {
     fields: [{ key: 'members', label: 'Members', type: 'refs', of: 'service' }],
     summary: (d) => (d.members || []).map(nameOf),
   },
+
+  // What follows has a list of its own (ListPage): columns are its cells, one line for each value.
+  interface: {
+    label: 'Interface',
+    create: 'New interface',
+    defaults: { 'ipv4.mode': 'static', 'ipv6.mode': '' },
+    fields: [
+      { key: 'device', label: 'Network card', type: 'text', example: 'eth0' },
+      { key: 'vlan', label: 'VLAN tag', type: 'number', hint: 'Empty: the card itself, without a tag' },
+      ...addressing('ipv4', 'IPv4', '192.0.2.1/24', '192.0.2.254', [
+        ['static', 'Static'],
+        ['dhcp', 'DHCP'],
+      ]),
+      ...addressing('ipv6', 'IPv6', '2001:db8::1/64', 'fe80::1', [
+        ['static', 'Static'],
+        ['auto', 'Router advertisement'],
+        ['dhcp', 'DHCPv6'],
+      ]),
+      { key: 'additional', label: 'Additional addresses', type: 'addresses' },
+      {
+        key: 'advertise',
+        label: 'Advertise the IPv6 network',
+        type: 'checkbox',
+        hint: 'Its hosts configure themselves; the network must be a /64',
+        when: (d) => d['ipv6.mode'] === 'static',
+      },
+      { key: 'advertise_dns', label: 'Advertised name servers', type: 'list', when: (d) => d['ipv6.mode'] === 'static' && d.advertise },
+      { key: 'mtu', label: 'MTU', type: 'number', example: '1500' },
+    ],
+    columns: [
+      { label: 'Network card', show: (d) => [d.device + (d.vlan ? ` · VLAN ${d.vlan}` : '')] },
+      { label: 'IPv4', show: (d) => address(d.ipv4, d.additional, (a) => !a.includes(':')) },
+      { label: 'IPv6', show: (d) => address(d.ipv6, d.additional, (a) => a.includes(':')) },
+      { label: 'Default gateway', show: (d) => [d.ipv4, d.ipv6].map((a) => a.gateway || (a.default_route && t('From the network'))) },
+    ],
+  },
+  route: {
+    label: 'Route',
+    create: 'New static route',
+    nameless: true,
+    defaults: { type: 'gateway' },
+    fields: [
+      {
+        key: 'type',
+        label: 'Type',
+        type: 'select',
+        options: [
+          ['gateway', 'Through a gateway'],
+          ['interface', 'Through an interface'],
+          ['blackhole', 'To nowhere (blackhole)'],
+        ],
+      },
+      { key: 'network', label: 'Network', type: 'ref', of: 'network' },
+      { key: 'gateway', label: 'Gateway', type: 'ref', of: 'network', when: (d) => d.type === 'gateway' },
+      { key: 'interface', label: 'Interface', type: 'ref', of: 'interface', when: (d) => d.type === 'interface' },
+      { key: 'metric', label: 'Metric', type: 'number', hint: 'Of two routes to one network, the lowest metric is used' },
+    ],
+    columns: [
+      { label: 'Network', show: (d) => names(d.network) },
+      { label: 'Type', show: (d) => [option('route', 'type', d.type)] },
+      { label: 'Through', show: (d) => names(d.gateway || d.interface) },
+      { label: 'Metric', show: (d) => [d.metric] },
+    ],
+  },
+  rule: {
+    label: 'Rule',
+    create: 'New rule',
+    nameless: true,
+    ordered: true,
+    defaults: { action: 'allow' },
+    fields: [
+      group,
+      { key: 'sources', label: 'Sources', type: 'refs', of: 'network' },
+      { key: 'services', label: 'Services', type: 'refs', of: 'service' },
+      { key: 'destinations', label: 'Destinations', type: 'refs', of: 'network' },
+      {
+        key: 'action',
+        label: 'Action',
+        type: 'select',
+        options: [
+          ['allow', 'Allow'],
+          ['drop', 'Drop'],
+          ['reject', 'Reject'],
+        ],
+      },
+      log,
+    ],
+    columns: [
+      { label: 'Action', show: (d) => [option('rule', 'action', d.action)], tone: (d) => (d.action === 'allow' ? 'ok' : 'err') },
+      { label: 'Sources', show: (d) => names(d.sources), wide: true },
+      { label: 'Services', show: (d) => names(d.services), wide: true, arrow: true },
+      { label: 'Destinations', show: (d) => names(d.destinations), wide: true, arrow: true },
+    ],
+  },
+  masquerading: {
+    label: 'Masquerading rule',
+    create: 'New masquerading rule',
+    nameless: true,
+    ordered: true,
+    defaults: { ipv4: true },
+    fields: [
+      { key: 'network', label: 'Network', type: 'ref', of: 'network' },
+      { key: 'interface', label: 'Interface', type: 'ref', of: 'interface', hint: 'The one that the connections leave through' },
+      {
+        key: 'address',
+        label: 'Use address',
+        type: 'ref',
+        of: 'network',
+        only: (o, d) => o.id.startsWith(`${d.interface}:address`),
+        hint: 'Empty: the primary address of the interface',
+        when: (d) => d.interface,
+      },
+      { key: 'ipv4', label: 'IPv4', type: 'checkbox' },
+      { key: 'ipv6', label: 'IPv6', type: 'checkbox', hint: 'IPv6 networks rarely need it' },
+    ],
+    columns: [
+      { label: 'Network', show: (d) => names(d.network), wide: true },
+      { label: 'Interface', show: (d) => names(d.address || d.interface), wide: true, arrow: true },
+      { label: 'Families', show: (d) => [[d.ipv4 && 'IPv4', d.ipv6 && 'IPv6'].filter(Boolean).join(', ')] },
+    ],
+  },
+  nat: {
+    label: 'NAT rule',
+    create: 'New NAT rule',
+    nameless: true,
+    ordered: true,
+    defaults: { type: 'dnat' },
+    fields: [
+      group,
+      {
+        key: 'type',
+        label: 'Type',
+        type: 'select',
+        options: [
+          ['dnat', 'DNAT (destination)'],
+          ['snat', 'SNAT (source)'],
+          ['full', 'Full NAT (source and destination)'],
+          ['map_destination', '1:1 NAT (destination network)'],
+          ['map_source', '1:1 NAT (source network)'],
+          ['none', 'No NAT (exception)'],
+        ],
+      },
+      { key: 'source', label: 'For traffic from', type: 'ref', of: 'network' },
+      { key: 'service', label: 'Using service', type: 'ref', of: 'service' },
+      { key: 'destination', label: 'Going to', type: 'ref', of: 'network' },
+      {
+        key: 'new_destination',
+        label: 'Change the destination to',
+        type: 'ref',
+        of: 'network',
+        hint: 'Firewall rules see this address, not the original one',
+        when: (d) => toDestination(d),
+      },
+      {
+        key: 'new_service',
+        label: 'And the service to',
+        type: 'ref',
+        of: 'service',
+        hint: 'Empty: the service stays',
+        when: (d) => toDestination(d),
+      },
+      { key: 'new_source', label: 'Change the source to', type: 'ref', of: 'network', when: (d) => ['snat', 'full'].includes(d.type) },
+      { key: 'map_to', label: 'Map to', type: 'ref', of: 'network', when: (d) => d.type?.startsWith('map_') },
+      {
+        key: 'auto_rule',
+        label: 'Automatic firewall rule',
+        type: 'checkbox',
+        hint: 'Allows the traffic of this translation, and nothing else',
+        when: (d) => d.type !== 'none',
+      },
+      log,
+    ],
+    columns: [
+      { label: 'Type', show: (d) => [option('nat', 'type', d.type)] },
+      { label: 'For traffic from', show: (d) => names(d.source) },
+      { label: 'Using service', show: (d) => names(d.service), arrow: true },
+      { label: 'Going to', show: (d) => names(d.destination), arrow: true },
+      {
+        label: 'Translation',
+        show: (d) => [
+          d.new_source && t('Source: {name}', { name: nameOf(d.new_source) }),
+          d.new_destination && t('Destination: {name}', { name: nameOf(d.new_destination) }),
+          d.new_service && t('Service: {name}', { name: nameOf(d.new_service) }),
+          d.map_to && t('Map to: {name}', { name: nameOf(d.map_to) }),
+          d.auto_rule && t('Automatic firewall rule'),
+        ],
+        wide: true,
+      },
+    ],
+  },
 }
 
 export const classes = {
@@ -93,12 +316,28 @@ export const classes = {
   interface: ['interface'],
 }
 
-// clean gives the data the server accepts: nothing empty, and nothing of a field that the form does not show.
+// labelOf names an object in a title or a message; what has no name of its own is known by its position.
+export function labelOf(o) {
+  if (o.name) return o.name
+  const n = config.objects.filter((x) => x.kind === o.kind).findIndex((x) => x.id === o.id) + 1
+  return `${t(kinds[o.kind]?.label || o.kind)}${n ? ' ' + n : ''}`
+}
+
+// toForm gives the values of the fields of a form, and clean the data of a form as the server accepts it: nothing
+// empty, and nothing of a field that the form does not show. A key with a dot is inside an object.
+export function toForm(kind, data) {
+  if (!data) return { ...kinds[kind].defaults }
+  const value = (f) => f.key.split('.').reduce((v, k) => v?.[k], data) ?? (f.type === 'select' ? '' : undefined) // absent: off
+  return Object.fromEntries(kinds[kind].fields.map((f) => [f.key, value(f)]))
+}
 export function clean(kind, data) {
   const out = {}
   for (const f of kinds[kind].fields) {
     const v = typeof data[f.key] === 'string' ? data[f.key].trim() : data[f.key]
-    if ((!f.when || f.when(data)) && v !== '' && v != null) out[f.key] = v
+    if ((f.when && !f.when(data)) || v === '' || v == null) continue
+    const [key, inner] = f.key.split('.')
+    if (inner) out[key] = { ...out[key], [inner]: v }
+    else out[key] = v
   }
   return out
 }
