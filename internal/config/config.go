@@ -18,6 +18,11 @@ type Config struct {
 	// DBDriver is "sqlite" (a file in DataDir) or "mariadb" (DBDSN). DBDSN carries a password: never log it.
 	DBDriver string `toml:"db_driver"`
 	DBDSN    string `toml:"db_dsn"`
+	// TLSCertFile and TLSKeyFile are the console's certificate; without them it is self-signed, for this machine and
+	// TLSHosts (names and addresses, comma separated).
+	TLSCertFile string `toml:"tls_cert_file"`
+	TLSKeyFile  string `toml:"tls_key_file"`
+	TLSHosts    string `toml:"tls_hosts"`
 }
 
 // Load reads path (defaults only when empty) and applies the environment.
@@ -36,7 +41,8 @@ func Load(path string) (Config, error) {
 			return c, fmt.Errorf("%s: %w", path, err)
 		}
 	}
-	for name, p := range map[string]*string{"ADDR": &c.Addr, "DATA_DIR": &c.DataDir, "DB_DRIVER": &c.DBDriver, "DB_DSN": &c.DBDSN} {
+	for name, p := range map[string]*string{"ADDR": &c.Addr, "DATA_DIR": &c.DataDir, "DB_DRIVER": &c.DBDriver, "DB_DSN": &c.DBDSN,
+		"TLS_CERT_FILE": &c.TLSCertFile, "TLS_KEY_FILE": &c.TLSKeyFile, "TLS_HOSTS": &c.TLSHosts} {
 		if v, ok := os.LookupEnv("GO_ASTARO_" + name); ok {
 			*p = v
 		}
@@ -46,6 +52,8 @@ func Load(path string) (Config, error) {
 		return c, fmt.Errorf("db_driver: %q is not sqlite or mariadb", c.DBDriver)
 	case c.DBDriver == "mariadb" && c.DBDSN == "":
 		return c, errors.New("db_driver \"mariadb\" needs db_dsn")
+	case (c.TLSCertFile == "") != (c.TLSKeyFile == ""):
+		return c, errors.New("tls_cert_file and tls_key_file go together: set both, or neither for a self-signed certificate")
 	}
 	return c, nil
 }

@@ -20,6 +20,7 @@ func TestLoad(t *testing.T) {
 		"adr = \"x\"\n":             "adr",
 		"db_driver = \"oracle\"\n":  "oracle",
 		"db_driver = \"mariadb\"\n": "db_dsn",
+		"tls_cert_file = \"c\"\n":   "tls_key_file",
 	} {
 		write(text)
 		if _, err := Load(f); err == nil || !strings.Contains(err.Error(), want) {

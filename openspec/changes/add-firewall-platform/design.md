@@ -190,7 +190,8 @@ ships them disabled. The ruleset stays in the kernel if the agent or the server 
 
 ### 8. Console access
 
-HTTPS only, port 4444, self-signed certificate generated at setup or an uploaded one. Allowed networks are filtered by
+HTTPS only, port 4444, self-signed certificate made on the first start, one named in the process settings (for example
+from Let's Encrypt), or an uploaded one. Allowed networks are filtered by
 nftables **and** checked by the server against the peer address. "Any" needs an explicit acknowledgement. Sessions:
 random token in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie, stored hashed; state-changing requests need the
 `X-Requested-With` header and a matching `Origin`, as in go-webbackup. Passwords: bcrypt, length limited to its 72

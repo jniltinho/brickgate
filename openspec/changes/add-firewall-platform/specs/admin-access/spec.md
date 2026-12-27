@@ -126,8 +126,18 @@ The system SHALL allow SSH to the firewall only from configured networks, and SH
 
 ### Requirement: Encrypted console
 
-The system SHALL serve the console only over HTTPS, with a certificate generated at setup or one uploaded by an
-administrator.
+The system SHALL serve the console only over HTTPS, with a self-signed certificate made on the first start, one named
+in the process settings, or one uploaded by an administrator.
+
+#### Scenario: First start
+
+- **WHEN** the console starts without a certificate
+- **THEN** it makes a self-signed one, with a key only its account reads, and later starts keep it
+
+#### Scenario: Certificate of the settings does not load
+
+- **WHEN** the settings name a certificate that is missing or whose key does not match
+- **THEN** the console does not start and says why, instead of using a self-signed one
 
 #### Scenario: Certificate uploaded
 

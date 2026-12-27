@@ -5,7 +5,7 @@
 # address the console listens on
 addr = "127.0.0.1:4444"
 
-# where the SQLite database and the console's certificate live
+# where the SQLite database and the self-signed certificate live
 data_dir = "/var/lib/go-astaro"
 
 # "sqlite" (a file in data_dir) or "mariadb"
@@ -13,3 +13,13 @@ db_driver = "sqlite"
 
 # MariaDB only: "user:password@tcp(host:3306)/go_astaro". It has a password: keep this file 0640 root:go-astaro
 db_dsn = ""
+
+# The console is always HTTPS. Certificate issued for its name (PEM, the certificate followed by its intermediates) and
+# its key, readable by the account of the console; restart after a renewal. Both empty: a self-signed certificate is
+# made on the first start and kept in data_dir
+tls_cert_file = ""
+tls_key_file = ""
+
+# extra names and addresses in the self-signed certificate: "fw.example.lan,192.0.2.1". To change them later, delete
+# console-cert.pem in data_dir and restart
+tls_hosts = ""

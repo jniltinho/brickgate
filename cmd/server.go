@@ -23,14 +23,18 @@ func init() {
 			if err != nil {
 				return err
 			}
-			// shortcut: plain HTTP, so loopback only, until HTTPS and sign-in exist (tasks 7.1 and 7.2)
+			// shortcut: loopback only, until sign-in and allowed networks exist (tasks 7.1 and 7.2)
 			if a, err := netip.ParseAddrPort(cfg.Addr); err != nil || !a.Addr().IsLoopback() {
-				return fmt.Errorf("addr %q: only a loopback address is accepted while the console has no HTTPS", cfg.Addr)
+				return fmt.Errorf("addr %q: only a loopback address is accepted while the console has no sign-in", cfg.Addr)
+			}
+			tlsConfig, err := server.TLSConfig(cfg)
+			if err != nil {
+				return err
 			}
 			ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
-			slog.Info("console started", "addr", cfg.Addr, "version", server.Version)
-			return echo.StartConfig{Address: cfg.Addr, HideBanner: true, HidePort: true, GracefulTimeout: 15 * time.Second}.Start(ctx, server.New())
+			slog.Info("console started", "url", "https://"+cfg.Addr, "version", server.Version)
+			return echo.StartConfig{Address: cfg.Addr, HideBanner: true, HidePort: true, TLSConfig: tlsConfig, GracefulTimeout: 15 * time.Second}.Start(ctx, server.New())
 		},
 	})
 }

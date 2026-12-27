@@ -5,13 +5,16 @@ NAT for IPv4 and IPv6, OpenVPN, one web console. One Go binary (Cobra, Echo v5) 
 of nftables. Data in SQLite or MariaDB.
 
 **Status: skeleton.** The console opens, with its themes, and the network tests run; no firewall feature exists yet.
-Until it has HTTPS and sign-in, the console accepts only a loopback address.
+Until it has sign-in, the console accepts only a loopback address.
 
 ```bash
 make deps build                    # Go 1.27, Node 24
-./bin/go-astaro server             # http://127.0.0.1:4444
+GO_ASTARO_DATA_DIR=data ./bin/go-astaro server   # https://127.0.0.1:4444
 make check test test-integration   # the last one needs Docker
 ```
+
+The console is always HTTPS: with your certificate (`tls_cert_file`, `tls_key_file`) or a self-signed one made on the
+first start. See [config.toml.example](config.toml.example).
 
 The changes, in order:
 

@@ -6,7 +6,7 @@
 - [x] 1.2 Create `frontend/` (Vue 3, Vite+, Tailwind 4) and the `Makefile` (`frontend`, `build`, `check`, `test`, `test-integration`); `make check build` passes and the binary serves the empty console
 - [x] 1.3 Add `internal/config` (TOML + `GO_ASTARO_*`, strict keys) and `config.toml.example`; tests cover precedence and an unknown key
 - [x] 1.4 Add the namespace harness (LAN, firewall and WAN in a privileged Debian 13 container); `make test-integration` passes a packet through a hand-written ruleset and blocks another
-- [ ] 1.5 Add a CI workflow that runs `make check test test-integration`; it is green on the first push with code
+- [x] 1.5 Add a CI workflow that runs `make check test test-integration`; it is green on the first push with code
 
 ## 2. Configuration document
 
@@ -49,7 +49,7 @@
 ## 7. Access and API
 
 - [ ] 7.1 Add users, bcrypt, sessions, roles, throttling and the origin check; handler tests cover each scenario of `admin-access`, and a table test calls every route as each role
-- [ ] 7.2 Add HTTPS with generated or uploaded certificate and the check of allowed networks in the server; tests cover a mismatched key and an outside address
+- [ ] 7.2 Add the upload of a certificate (HTTPS with a self-signed one or files of the settings exists) and the check of allowed networks in the server; tests cover a mismatched key and an outside address
 - [ ] 7.3 Add the CRUD, order, where-used, revision, confirm and undo routes with `openapi.yaml`; a test compares routes and document
 - [ ] 7.4 Add the refusal of changes while one is pending and of stale edits; tests cover two administrators
 

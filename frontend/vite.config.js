@@ -15,7 +15,7 @@ export default defineConfig({
     { name: 'gitkeep', closeBundle: () => writeFileSync(fileURLToPath(new URL('../web/dist/.gitkeep', import.meta.url)), '') },
   ],
   build: { outDir: '../web/dist', emptyOutDir: true },
-  server: { port: 5173, proxy: { '/api': { target: 'http://127.0.0.1:4444' } } },
+  server: { port: 5173, proxy: { '/api': { target: 'https://127.0.0.1:4444', secure: false } } },
   test: { environment: 'node', include: ['src/**/*.test.js'] },
   fmt: { singleQuote: true, semi: false, printWidth: 140 },
 })
