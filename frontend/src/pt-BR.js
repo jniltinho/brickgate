@@ -1,5 +1,11 @@
 // Brazilian Portuguese. i18n.test.js fails when a text of the console or a message of the server is missing here.
 export default {
+  'Caps Lock is on': 'Caps Lock está ligado',
+  'Every attempt is recorded with your address.': 'Toda tentativa fica registrada com o seu endereço.',
+  'Firewall at {host}': 'Firewall em {host}',
+  'Hide password': 'Ocultar senha',
+  'Show password': 'Mostrar senha',
+  'Signing in…': 'Entrando…',
   '{n} of {total}': '{n} de {total}',
   Actions: 'Ações',
   'All types': 'Todos os tipos',
