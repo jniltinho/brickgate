@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"go-astaro/internal/agent"
 	"go-astaro/internal/config"
 	"go-astaro/internal/service"
 	"go-astaro/internal/store"
@@ -43,5 +44,9 @@ func openService() (*service.Service, config.Config, error) {
 	if err != nil {
 		return nil, cfg, err
 	}
-	return service.New(st, time.Duration(cfg.IdleMinutes)*time.Minute), cfg, nil
+	s := service.New(st, time.Duration(cfg.IdleMinutes)*time.Minute)
+	if cfg.AgentSocket != "" {
+		s.Agent = agent.NewClient(cfg.AgentSocket)
+	}
+	return s, cfg, nil
 }

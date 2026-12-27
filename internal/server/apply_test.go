@@ -1,0 +1,161 @@
+package server
+
+import (
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"go-astaro/internal/agent"
+	"go-astaro/internal/model"
+	"go-astaro/internal/store"
+)
+
+// double is an agent that does what the test says.
+type double struct {
+	st     agent.Status
+	risky  bool
+	err    error
+	lost   bool // the answer of the next apply is lost, after it was done
+	called int
+}
+
+func (d *double) Status() (agent.Status, error) { return d.st, d.err }
+func (d *double) Apply(revision uint64, _ *model.Document) (agent.Status, error) {
+	d.called++
+	if d.err != nil {
+		return d.st, d.err
+	}
+	d.st = agent.Status{Revision: revision, Waiting: d.risky, Since: time.Now(), Remaining: 60}
+	if d.lost {
+		d.lost = false
+		return agent.Status{}, agent.ErrLost
+	}
+	return d.st, nil
+}
+func (d *double) Confirm(uint64) (agent.Status, error) { d.st.Waiting = false; return d.st, d.err }
+func (d *double) Undo(uint64) (agent.Status, error) {
+	d.st = agent.Status{Revision: 1}
+	return d.st, d.err
+}
+
+func TestApply(t *testing.T) {
+	c := console(t) // revision 1, before there is an agent
+	d := &double{}
+	c.s.Agent = d
+	if err := c.s.Start(); err != nil || d.st.Revision != 1 {
+		t.Fatalf("a new agent receives the configuration: %+v, %v", d.st, err)
+	}
+	c.signIn("ana", password, 200)
+	state := func() string {
+		t.Helper()
+		var out struct {
+			Revision store.Revision
+			Waiting  *struct{ Remaining float64 }
+		}
+		if err := json.Unmarshal(c.want(200, "GET", "/api/config", "").Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if (out.Waiting != nil) != (out.Revision.State == store.Pending) {
+			t.Errorf("revision %+v, waiting %+v", out.Revision, out.Waiting)
+		}
+		return out.Revision.State + " " + string(rune('0'+out.Revision.Number))
+	}
+	want := func(what, s string) {
+		t.Helper()
+		if got := state(); got != s {
+			t.Errorf("%s: %s, want %s", what, got, s)
+		}
+	}
+	host := func(name string) string {
+		return `{"kind":"host","name":"` + name + `","data":{"ipv4":"198.51.100.1"}}`
+	}
+
+	c.want(200, "POST", "/api/objects", host("a"))
+	want("a change", "active 2")
+
+	d.risky = true
+	c.want(200, "POST", "/api/objects", host("b"))
+	want("a risky change", "pending 3")
+	if body := c.want(409, "POST", "/api/objects", host("c")).Body.String(); !strings.Contains(body, "a change of ana") || !strings.Contains(body, "60 seconds") {
+		t.Errorf("who and how long: %s", body)
+	}
+	c.want(409, "POST", "/api/revisions/2/confirm", "")
+	c.want(204, "POST", "/api/revisions/3/undo", "")
+	want("undone", "active 2")
+
+	c.want(200, "POST", "/api/objects", host("b"))
+	d.st = agent.Status{Revision: 2} // the time ended while nobody looked
+	want("not confirmed", "active 2")
+
+	// a server that stops between the steps finds the answer at the agent
+	d.risky, d.lost = false, true
+	c.want(503, "POST", "/api/objects", host("b"))
+	want("the answer was lost", "active 5")
+
+	d.err = agent.Failure("nft: line 1\nnot good")
+	if body := c.want(502, "POST", "/api/objects", host("e")).Body.String(); !strings.Contains(body, "could not be applied: nft: line 1 not good") {
+		t.Error(body)
+	}
+	d.err = nil
+	want("refused by the agent", "active 5")
+	d.err = agent.ErrAbsent
+	c.want(503, "POST", "/api/objects", host("e"))
+	want("no agent: the configuration can still be read", "active 5")
+	if err := c.s.Start(); !errors.Is(err, agent.ErrAbsent) {
+		t.Error(err)
+	}
+}
+
+// A confirmation counts only over a connection made after the change.
+func TestOldConnection(t *testing.T) {
+	c := console(t)
+	d := &double{st: agent.Status{Revision: 1}, risky: true}
+	c.s.Agent = d
+	c.signIn("ana", password, 200)
+	srv := httptest.NewUnstartedServer(c.h)
+	if err := NoteAccepted(srv.Config); err != nil {
+		t.Fatal(err)
+	}
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	defer srv.Close()
+	for _, h2 := range []bool{false, true} {
+		browser := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, ForceAttemptHTTP2: h2}}
+		post := func(path, body string) int {
+			t.Helper()
+			r, _ := http.NewRequest("POST", srv.URL+path, strings.NewReader(body))
+			r.Header.Set("X-Requested-With", "go-astaro")
+			r.AddCookie(&http.Cookie{Name: cookieName, Value: c.cookie})
+			res, err := browser.Do(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer res.Body.Close()
+			_, _ = io.Copy(io.Discard, res.Body)
+			if (res.ProtoMajor == 2) != h2 {
+				t.Fatalf("protocol %s", res.Proto)
+			}
+			return res.StatusCode
+		}
+		name, number := "a", "2"
+		if h2 {
+			name, number = "b", "3"
+		}
+		if code := post("/api/objects", `{"kind":"host","name":"`+name+`","data":{"ipv4":"198.51.100.1"}}`); code != 200 {
+			t.Fatal(code)
+		}
+		if code := post("/api/revisions/"+number+"/confirm", ""); code != 421 {
+			t.Errorf("HTTP/2 %v, over the connection of the change: %d", h2, code)
+		}
+		time.Sleep(50 * time.Millisecond) // the browser learns that it was closed
+		if code := post("/api/revisions/"+number+"/confirm", ""); code != 204 {
+			t.Errorf("HTTP/2 %v, over a new connection: %d", h2, code)
+		}
+	}
+}

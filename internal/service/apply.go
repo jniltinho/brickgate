@@ -1,0 +1,179 @@
+package service
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+	"time"
+
+	"go-astaro/internal/agent"
+	"go-astaro/internal/model"
+	"go-astaro/internal/store"
+)
+
+// Agent is the privileged process, or its double in a test.
+type Agent interface {
+	Status() (agent.Status, error)
+	Apply(revision uint64, d *model.Document) (agent.Status, error)
+	Confirm(revision uint64) (agent.Status, error)
+	Undo(revision uint64) (agent.Status, error)
+}
+
+// ErrOldConnection refuses a confirmation that proves nothing: its connection was open before the change.
+var ErrOldConnection = errors.New("this connection is older than the change: confirm over a new one")
+
+// Waiting is a change that is undone unless it is confirmed.
+type Waiting struct {
+	Revision  uint64  `json:"revision"`
+	Author    string  `json:"author"`
+	Remaining float64 `json:"remaining"` // seconds, so that the clocks may differ
+	since     time.Time
+}
+
+// busy is store.ErrPending with who and how long.
+type busy struct{ w Waiting }
+
+func (b busy) Error() string {
+	return fmt.Sprintf("a change of %s is waiting for confirmation: %d seconds left", b.w.Author, int(math.Ceil(b.w.Remaining)))
+}
+func (busy) Is(target error) bool { return target == store.ErrPending }
+
+// Start brings database and agent together after a start of either.
+func (s *Service) Start() error {
+	if s.Agent == nil {
+		return nil
+	}
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	if _, err := s.reconcile(); err != nil {
+		return err
+	}
+	d, r, err := s.Store.Current()
+	if err != nil || r.Number == 0 || r.State != store.Active {
+		return err
+	}
+	st, err := s.Agent.Status()
+	if err != nil || st.Revision == r.Number {
+		return err
+	}
+	if st.Revision == 0 { // a new agent, or one that lost its files
+		_, err = s.Agent.Apply(r.Number, d)
+		return err
+	}
+	slog.Warn("the agent has another revision in use than the database: save any change to bring them together", "agent", st.Revision, "database", r.Number)
+	return nil
+}
+
+// reconcile records what became of a pending revision. The agent knows it, and its answer wins.
+func (s *Service) reconcile() (*Waiting, error) {
+	_, r, err := s.Store.Current()
+	if err != nil || r.State != store.Pending {
+		return nil, err
+	}
+	if s.Agent == nil { // the settings no longer name one
+		return nil, s.Store.Finish(r.Number, store.Undone)
+	}
+	st, err := s.Agent.Status()
+	switch {
+	case err != nil:
+		return nil, err
+	case st.Revision != r.Number:
+		return nil, s.Store.Finish(r.Number, store.Undone)
+	case !st.Waiting:
+		return nil, s.Store.Finish(r.Number, store.Active)
+	}
+	return &Waiting{r.Number, r.Author, st.Remaining, st.Since}, nil
+}
+
+// Current is the configuration with the change that waits, if one does.
+func (s *Service) Current() (*model.Document, store.Revision, *Waiting, error) {
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	w, err := s.reconcile()
+	if errors.Is(err, agent.ErrAbsent) || errors.Is(err, agent.ErrLost) {
+		err = nil // without the agent the configuration can still be read
+	}
+	if err != nil {
+		return nil, store.Revision{}, nil, err
+	}
+	d, r, err := s.Store.Current()
+	return d, r, w, err
+}
+
+// Change edits the configuration and puts it in use. A risky change comes back pending: Confirm makes it final.
+func (s *Service) Change(author, source string, edit func(*model.Document) error) (store.Revision, error) {
+	return s.apply(func() (store.Revision, error) { return s.Store.Change(author, source, edit) })
+}
+
+// Restore returns to an earlier revision.
+func (s *Service) Restore(author, source string, number uint64) (store.Revision, error) {
+	return s.apply(func() (store.Revision, error) { return s.Store.Restore(author, source, number) })
+}
+
+func (s *Service) apply(write func() (store.Revision, error)) (store.Revision, error) {
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	if w, err := s.reconcile(); err != nil {
+		return store.Revision{}, err
+	} else if w != nil {
+		return store.Revision{}, busy{*w}
+	}
+	r, err := write()
+	if err != nil || r.State != store.Pending {
+		return r, err
+	}
+	if s.Agent != nil {
+		d, err := s.Store.Document(r.Number)
+		if err != nil {
+			return r, err
+		}
+		st, err := s.Agent.Apply(r.Number, d)
+		if errors.Is(err, agent.ErrLost) {
+			return r, err // stays pending until the agent tells
+		}
+		if err != nil {
+			return r, errors.Join(err, s.Store.Finish(r.Number, store.Undone))
+		}
+		if st.Waiting {
+			return r, nil
+		}
+	}
+	r.State = store.Active
+	return r, s.Store.Finish(r.Number, store.Active)
+}
+
+// Confirm makes a waiting change final. The time is when the connection of the request was accepted.
+func (s *Service) Confirm(number uint64, accepted time.Time) error {
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	w, err := s.reconcile()
+	if err != nil {
+		return err
+	}
+	if w == nil || w.Revision != number {
+		return agent.ErrNotWaiting
+	}
+	if !accepted.After(w.since) {
+		return ErrOldConnection
+	}
+	if _, err := s.Agent.Confirm(number); err != nil {
+		return err
+	}
+	return s.Store.Finish(number, store.Active)
+}
+
+// Undo takes back a waiting change at once.
+func (s *Service) Undo(number uint64) error {
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	if w, err := s.reconcile(); err != nil {
+		return err
+	} else if w == nil || w.Revision != number {
+		return agent.ErrNotWaiting
+	}
+	if _, err := s.Agent.Undo(number); err != nil {
+		return err
+	}
+	return s.Store.Finish(number, store.Undone)
+}

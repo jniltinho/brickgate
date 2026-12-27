@@ -12,9 +12,11 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/labstack/echo/v5"
 
+	"go-astaro/internal/agent"
 	"go-astaro/internal/model"
 	"go-astaro/internal/service"
 	"go-astaro/internal/store"
@@ -59,6 +61,8 @@ func (a *api) routes() []route {
 		{"GET", "/api/revisions", reader, a.revisions},
 		{"GET", "/api/revisions/:number", reader, a.revision},
 		{"POST", "/api/revisions/:number/restore", changer, a.restore},
+		{"POST", "/api/revisions/:number/confirm", changer, a.confirm},
+		{"POST", "/api/revisions/:number/undo", changer, a.undo},
 		{"GET", "/api/accounts", reader, a.accounts},
 		{"POST", "/api/accounts", changer, a.saveAccount},
 		{"PUT", "/api/accounts/:id", changer, a.saveAccount},
@@ -139,6 +143,7 @@ func errorHandler(c *echo.Context, err error) {
 	p := problem{Status: 500, Detail: "internal error: see the log of the server"}
 	var rf refusal
 	var coder echo.HTTPStatusCoder
+	var failure agent.Failure
 	switch {
 	case errors.As(err, &p.Issues):
 		p.Status, p.Detail = 422, "the configuration is not valid"
@@ -151,8 +156,15 @@ func errorHandler(c *echo.Context, err error) {
 	case errors.Is(err, model.ErrNotFound), errors.Is(err, store.ErrNotFound):
 		p.Status, p.Detail = 404, err.Error()
 	case errors.Is(err, model.ErrStale), errors.Is(err, model.ErrFixed), errors.Is(err, store.ErrConflict),
-		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin):
+		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin), errors.Is(err, agent.ErrWaiting), errors.Is(err, agent.ErrNotWaiting):
 		p.Status, p.Detail = 409, err.Error()
+	case errors.Is(err, service.ErrOldConnection):
+		p.Status, p.Detail = http.StatusMisdirectedRequest, err.Error()
+		c.Response().Header().Set("Connection", "close") // the next request makes a new one
+	case errors.Is(err, agent.ErrAbsent), errors.Is(err, agent.ErrLost):
+		p.Status, p.Detail = 503, err.Error()
+	case errors.As(err, &failure):
+		p.Status, p.Detail = 502, failure.Error()
 	case errors.As(err, &coder) && coder.StatusCode() >= 400:
 		p.Status, p.Detail = coder.StatusCode(), ""
 	default:
@@ -208,12 +220,12 @@ func (a *api) signOut(c *echo.Context) error {
 
 // config is everything the lists and forms of the console need, in one answer.
 func (a *api) config(c *echo.Context) error {
-	d, r, err := a.s.Store.Current()
+	d, r, waiting, err := a.s.Current()
 	if err != nil {
 		return err
 	}
-	return c.JSON(200, map[string]any{"revision": r, "objects": d.Objects, "automatic": d.Automatics(), "predefined": model.Predefined(),
-		"warnings": d.Warnings(), "applied": false}) // nothing applies the configuration before the agent exists (task 3.2)
+	return c.JSON(200, map[string]any{"revision": r, "waiting": waiting, "objects": d.Objects, "automatic": d.Automatics(), "predefined": model.Predefined(),
+		"warnings": d.Warnings(), "applied": a.s.Agent != nil})
 }
 
 func (a *api) putObject(c *echo.Context) error {
@@ -313,6 +325,31 @@ func (a *api) restore(c *echo.Context) error {
 		return err
 	}
 	return c.JSON(200, map[string]any{"revision": r})
+}
+
+func (a *api) confirm(c *echo.Context) error {
+	n, err := number(c, "number")
+	if err != nil {
+		return err
+	}
+	accepted, _ := c.Request().Context().Value(acceptedKey{}).(time.Time)
+	if err := a.s.Confirm(n, accepted); err != nil {
+		return err
+	}
+	a.s.Record(who(c), source(c), "confirm revision "+c.Param("number"), "accepted")
+	return c.NoContent(204)
+}
+
+func (a *api) undo(c *echo.Context) error {
+	n, err := number(c, "number")
+	if err != nil {
+		return err
+	}
+	if err := a.s.Undo(n); err != nil {
+		return err
+	}
+	a.s.Record(who(c), source(c), "undo revision "+c.Param("number"), "accepted")
+	return c.NoContent(204)
 }
 
 func (a *api) accounts(c *echo.Context) error {

@@ -1,0 +1,285 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"go-astaro/internal/model"
+	"go-astaro/internal/render"
+)
+
+// machine is a System in memory that fails where it is told to.
+type machine struct {
+	loaded string
+	inUse  []uint8
+	forgot []uint8
+	fail   string
+}
+
+var errBroken = errors.New("broken")
+
+func (m *machine) step(name string) error {
+	if m.fail == name {
+		m.fail = "" // once: the way back works
+		return errBroken
+	}
+	return nil
+}
+func (m *machine) Addresses() (render.Facts, error) { return render.Facts{}, m.step("addresses") }
+func (m *machine) Check(string) error               { return m.step("check") }
+func (m *machine) Load(r string) error {
+	if err := m.step("load"); err != nil {
+		return err
+	}
+	m.loaded = r
+	return nil
+}
+func (m *machine) Loaded() (uint8, error) {
+	if err := m.step("verify"); err != nil {
+		return 0, err
+	}
+	for n := range 256 {
+		if strings.Contains(m.loaded, "ct mark set 0x"+string("0123456789abcdef"[n>>4])+string("0123456789abcdef"[n&15])+"000000\n") {
+			return uint8(n), nil
+		}
+	}
+	return 0, nil
+}
+func (m *machine) InUse(n uint8) (bool, error) {
+	return slices.Contains(m.inUse, n), m.step("counter")
+}
+func (m *machine) Forget(n uint8) error { m.forgot = append(m.forgot, n); return nil }
+
+// document is a firewall whose console is open to one network.
+func document(t *testing.T, console string) *model.Document {
+	t.Helper()
+	d := model.NewDocument()
+	d.Objects = append(d.Objects,
+		model.Object{ID: "admins", Kind: "network", Name: "Admins", Data: &model.Network{IPv4: netip.MustParsePrefix(console)}},
+		model.Object{ID: "group", Kind: "network_group", Name: "Group", Data: &model.NetworkGroup{Members: []model.ID{"admins"}}})
+	d.Index()["console"].Data.(*model.Console).Networks = []model.ID{"group"}
+	vpn := d.Index()["vpn"].Data.(*model.VPN)
+	vpn.PoolIPv6 = netip.MustParsePrefix("fd00:9::/64") // random in a new document
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func withRule(d *model.Document) *model.Document {
+	d = d.Clone()
+	d.Objects = append(d.Objects, model.Object{ID: "r1", Kind: "rule", Data: &model.Rule{
+		Sources: []model.ID{model.Any}, Services: []model.ID{"svc:http"}, Destinations: []model.ID{model.Any}, Action: "allow", Enabled: true}})
+	return d
+}
+
+func start(t *testing.T, m *machine, dir string) *Agent {
+	t.Helper()
+	a, err := New(m, dir, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+func TestFailures(t *testing.T) {
+	for _, step := range []string{"addresses", "counter", "check", "load", "verify", "save"} {
+		m := &machine{}
+		a := start(t, m, t.TempDir())
+		base := document(t, "192.0.2.0/24")
+		if _, err := a.Apply(1, base); err != nil {
+			t.Fatal(err)
+		}
+		before, stored := m.loaded, a.file()
+		disk, _ := os.ReadFile(stored)
+		m.fail = step
+		if step == "save" {
+			a.dir = filepath.Join(a.dir, "gone")
+		}
+		st, err := a.Apply(2, withRule(base))
+		if err == nil || st.Revision != 1 || st.Waiting {
+			t.Errorf("%s: %+v, %v", step, st, err)
+		}
+		if after, _ := os.ReadFile(stored); m.loaded != before || string(after) != string(disk) {
+			t.Errorf("%s: the state is not the one from before", step)
+		}
+	}
+}
+
+func TestConfirmation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, dir := &machine{}, t.TempDir()
+		a := start(t, m, dir)
+		apply := func(revision uint64, d *model.Document, waiting bool) {
+			t.Helper()
+			if st, err := a.Apply(revision, d); err != nil || st.Revision != revision || st.Waiting != waiting {
+				t.Fatalf("revision %d: %+v, %v", revision, st, err)
+			}
+		}
+		revision := func(want uint64) {
+			t.Helper()
+			if st := a.Status(); st.Revision != want || st.Waiting {
+				t.Fatalf("in use: %+v, want %d", st, want)
+			}
+		}
+		base := document(t, "192.0.2.0/24")
+		apply(1, base, false) // there is nothing to return to
+		apply(2, withRule(base), false)
+		good := m.loaded
+
+		// a network inside a group that the console uses
+		other := document(t, "198.51.100.0/24")
+		apply(3, other, true)
+		if _, err := a.Apply(4, base); !errors.Is(err, ErrWaiting) {
+			t.Errorf("a second change: %v", err)
+		}
+		if _, err := a.Confirm(2); !errors.Is(err, ErrNotWaiting) {
+			t.Errorf("confirmation of another revision: %v", err)
+		}
+		time.Sleep(59 * time.Second)
+		if st := a.Status(); !st.Waiting || st.Remaining != 1 {
+			t.Errorf("%+v", st)
+		}
+		time.Sleep(2 * time.Second)
+		synctest.Wait()
+		revision(2)
+		if m.loaded != good || len(m.forgot) != 1 {
+			t.Errorf("after the time: forgot %v", m.forgot)
+		}
+		if _, err := a.Confirm(3); !errors.Is(err, ErrNotWaiting) {
+			t.Errorf("a late confirmation: %v", err)
+		}
+
+		apply(5, other, true)
+		if _, err := a.Undo(5); err != nil {
+			t.Fatal(err)
+		}
+		revision(2)
+
+		// the agent stops while a change waits
+		apply(6, other, true)
+		undone, _ := m.Loaded()
+		a.timer.Stop()
+		m.forgot = nil
+		a = start(t, m, dir)
+		revision(2)
+		if m.loaded != good || !slices.Equal(m.forgot, []uint8{undone}) {
+			t.Errorf("after a restart: forgot %v, want %d", m.forgot, undone)
+		}
+
+		apply(7, other, true)
+		if _, err := a.Confirm(7); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Minute)
+		revision(7)
+		a = start(t, m, dir)
+		revision(7)
+	})
+}
+
+func TestCounter(t *testing.T) {
+	m := &machine{inUse: []uint8{2, 3}}
+	a := start(t, m, t.TempDir())
+	base := document(t, "192.0.2.0/24")
+	for i, want := range []uint8{1, 4} {
+		if _, err := a.Apply(uint64(i+1), base); err != nil {
+			t.Fatal(err)
+		}
+		if n, _ := m.Loaded(); n != want {
+			t.Errorf("counter %d, want %d", n, want)
+		}
+	}
+	for n := range 255 {
+		m.inUse = append(m.inUse, uint8(n+1))
+	}
+	if st, err := a.Apply(3, base); err == nil || st.Revision != 2 {
+		t.Errorf("without a free counter: %+v, %v", st, err)
+	}
+}
+
+func TestSocket(t *testing.T) {
+	serve := func(users ...uint32) string {
+		a := start(t, &machine{}, t.TempDir())
+		socket := filepath.Join(t.TempDir(), "s")
+		ctx, stop := context.WithCancel(t.Context())
+		done := make(chan error)
+		go func() { done <- a.Serve(ctx, socket, os.Getgid(), users...) }()
+		t.Cleanup(func() {
+			stop()
+			if err := <-done; err != nil {
+				t.Error(err)
+			}
+		})
+		for range 100 {
+			if st, err := os.Stat(socket); err == nil && st.Mode().Perm() == 0o660 {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		return socket
+	}
+	me := uint32(os.Getuid())
+	socket := serve(me)
+	c := NewClient(socket)
+	base := document(t, "192.0.2.0/24")
+	if st, err := c.Apply(1, base); err != nil || st.Revision != 1 {
+		t.Fatalf("%+v, %v", st, err)
+	}
+	if st, err := c.Apply(2, document(t, "198.51.100.0/24")); err != nil || !st.Waiting || st.Remaining < 50 {
+		t.Fatalf("%+v, %v", st, err)
+	}
+	if _, err := c.Apply(3, base); !errors.Is(err, ErrWaiting) {
+		t.Error(err)
+	}
+	if st, err := c.Undo(2); err != nil || st.Revision != 1 {
+		t.Errorf("%+v, %v", st, err)
+	}
+	if _, err := c.Confirm(2); !errors.Is(err, ErrNotWaiting) {
+		t.Error(err)
+	}
+
+	// the agent judges by itself what reaches it
+	bad := document(t, "192.0.2.0/24")
+	bad.Index()["console"].Data.(*model.Console).Networks = nil
+	var issues model.Issues
+	if _, err := c.Apply(4, bad); !errors.As(err, &issues) || issues[0].Field != "networks" {
+		t.Errorf("an invalid configuration: %v", err)
+	}
+	raw := http.Client{Transport: &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) { return net.Dial("unix", socket) }}}
+	for path, want := range map[string]int{"/run": 404, "/apply": 400} {
+		r, err := raw.Post("http://agent"+path, "application/json", strings.NewReader(`{"command":"id"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.StatusCode != want || !json.Valid([]byte(read(t, r))) {
+			t.Errorf("%s: %d", path, r.StatusCode)
+		}
+	}
+
+	if _, err := NewClient(serve(me + 1)).Status(); !errors.Is(err, ErrLost) {
+		t.Errorf("another user: %v", err)
+	}
+	if _, err := NewClient(filepath.Join(t.TempDir(), "none")).Status(); !errors.Is(err, ErrAbsent) {
+		t.Errorf("no agent: %v", err)
+	}
+}
+
+func read(t *testing.T, r *http.Response) string {
+	t.Helper()
+	defer r.Body.Close()
+	b := make([]byte, 4096)
+	n, _ := r.Body.Read(b)
+	return string(b[:n])
+}

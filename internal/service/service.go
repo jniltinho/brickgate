@@ -47,6 +47,9 @@ type Service struct {
 	Store *store.Store
 	Idle  time.Duration // a session without activity for this long ends
 	Now   func() time.Time
+	Agent Agent // nil: the configuration is stored and nothing applies it
+
+	changing sync.Mutex // one change at a time, from its writing to the answer of the agent
 
 	mu    sync.Mutex
 	fails map[string][]time.Time
@@ -208,26 +211,4 @@ func (s *Service) SaveAccount(id uint, in AccountInput) (*store.Account, error) 
 		return nil, model.Issues{{Field: "username", Message: "the name is already in use"}}
 	}
 	return a, err
-}
-
-// Change edits the configuration.
-//
-// shortcut: the revision is final at once because nothing applies it yet; the agent decides it from task 3.2 on.
-func (s *Service) Change(author, source string, edit func(*model.Document) error) (store.Revision, error) {
-	r, err := s.Store.Change(author, source, edit)
-	return s.finish(r, err)
-}
-
-// Restore returns to an earlier revision.
-func (s *Service) Restore(author, source string, number uint64) (store.Revision, error) {
-	r, err := s.Store.Restore(author, source, number)
-	return s.finish(r, err)
-}
-
-func (s *Service) finish(r store.Revision, err error) (store.Revision, error) {
-	if err != nil || r.State != store.Pending {
-		return r, err
-	}
-	r.State = store.Active
-	return r, s.Store.Finish(r.Number, store.Active)
 }

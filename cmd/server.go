@@ -34,8 +34,11 @@ func init() {
 			}
 			ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
+			if err := s.Start(); err != nil {
+				slog.Error("the agent and the database could not be brought together", "err", err) // the console shows it at the first change
+			}
 			slog.Info("console started", "url", "https://"+cfg.Addr, "version", server.Version)
-			return echo.StartConfig{Address: cfg.Addr, HideBanner: true, HidePort: true, TLSConfig: tlsConfig, GracefulTimeout: 15 * time.Second}.Start(ctx, server.New(s))
+			return echo.StartConfig{Address: cfg.Addr, HideBanner: true, HidePort: true, TLSConfig: tlsConfig, GracefulTimeout: 15 * time.Second, BeforeServeFunc: server.NoteAccepted}.Start(ctx, server.New(s))
 		},
 	})
 }

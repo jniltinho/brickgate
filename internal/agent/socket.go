@@ -1,0 +1,226 @@
+package agent
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	"golang.org/x/sys/unix"
+
+	"go-astaro/internal/model"
+)
+
+// The largest configuration that is accepted: the size target of the design is under 2 MiB.
+const maxBody = 32 << 20
+
+type request struct {
+	Revision uint64          `json:"revision"`
+	Document *model.Document `json:"document,omitempty"`
+}
+
+type answer struct {
+	Status Status       `json:"status"`
+	Error  string       `json:"error,omitempty"`
+	Issues model.Issues `json:"issues,omitempty"`
+}
+
+// Handler is the fixed set of operations. None of them carries a command, a path or the content of a file.
+func (a *Agent) Handler() http.Handler {
+	mux := http.NewServeMux()
+	handle := func(pattern string, do func(request) (Status, error)) {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			var in request
+			if r.Method != http.MethodGet {
+				d := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+				d.DisallowUnknownFields()
+				if err := d.Decode(&in); err != nil {
+					write(w, answer{a.Status(), "not a valid request: " + err.Error(), nil}, http.StatusBadRequest)
+					return
+				}
+			}
+			st, err := do(in)
+			out, code := answer{Status: st}, http.StatusOK
+			switch {
+			case err == nil:
+			case errors.As(err, &out.Issues):
+				code = http.StatusUnprocessableEntity
+			case errors.Is(err, ErrWaiting), errors.Is(err, ErrNotWaiting):
+				out.Error, code = err.Error(), http.StatusConflict
+			default:
+				slog.Error("operation failed", "operation", pattern, "revision", in.Revision, "err", err)
+				out.Error, code = err.Error(), http.StatusInternalServerError
+			}
+			write(w, out, code)
+		})
+	}
+	handle("GET /status", func(request) (Status, error) { return a.Status(), nil })
+	handle("POST /apply", func(in request) (Status, error) {
+		if in.Document == nil || in.Revision == 0 {
+			return a.Status(), model.Issues{{Message: "a revision with its document is needed"}}
+		}
+		return a.Apply(in.Revision, in.Document)
+	})
+	handle("POST /confirm", func(in request) (Status, error) { return a.Confirm(in.Revision) })
+	handle("POST /undo", func(in request) (Status, error) { return a.Undo(in.Revision) })
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		slog.Warn("unknown operation refused", "method", r.Method, "path", r.URL.Path)
+		write(w, answer{Error: "unknown operation"}, http.StatusNotFound)
+	})
+	return mux
+}
+
+func write(w http.ResponseWriter, out answer, code int) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+// peers accepts only connections of processes of the given users.
+type peers struct {
+	*net.UnixListener
+	users []uint32
+}
+
+func (p peers) Accept() (net.Conn, error) {
+	for {
+		c, err := p.AcceptUnix()
+		if err != nil {
+			return nil, err
+		}
+		var cred *unix.Ucred
+		raw, err := c.SyscallConn()
+		if err == nil {
+			if e := raw.Control(func(fd uintptr) { cred, err = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED) }); e != nil {
+				err = e
+			}
+		}
+		if err == nil && slices.Contains(p.users, cred.Uid) {
+			return c, nil
+		}
+		slog.Warn("connection of another user refused", "peer", cred, "err", err)
+		c.Close()
+	}
+}
+
+// Serve answers on a socket that belongs to a group, for processes of the given users, until the context ends.
+func (a *Agent) Serve(ctx context.Context, socket string, group int, users ...uint32) error {
+	if err := os.Remove(socket); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err // left by an agent that was killed
+	}
+	old := unix.Umask(0o177) // never open to others, not even for an instant
+	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: socket})
+	unix.Umask(old)
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(os.Chown(socket, -1, group), os.Chmod(socket, 0o660)); err != nil {
+		l.Close()
+		return err
+	}
+	s := &http.Server{Handler: a.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	stop := context.AfterFunc(ctx, func() {
+		end, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		_ = s.Shutdown(end)
+	})
+	defer stop()
+	if err := s.Serve(peers{l, users}); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+var (
+	// ErrAbsent means that the agent was not reached: nothing was done.
+	ErrAbsent = errors.New("the agent does not answer: nothing was changed")
+	// ErrLost means that the connection ended before the answer: what was done is not known.
+	ErrLost = errors.New("the agent stopped answering: its result is not known yet")
+)
+
+// Client calls the agent from the web process.
+type Client struct{ http http.Client }
+
+// NewClient makes a client of the socket.
+func NewClient(socket string) *Client {
+	return &Client{http.Client{Timeout: time.Minute, Transport: &http.Transport{
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			c, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", socket)
+			if err != nil {
+				return nil, fmt.Errorf("%w (%w)", ErrAbsent, err)
+			}
+			return c, nil
+		},
+	}}}
+}
+
+func (c *Client) call(method, operation string, in request) (Status, error) {
+	b, err := json.Marshal(in)
+	if err != nil {
+		return Status{}, err
+	}
+	r, err := http.NewRequest(method, "http://agent/"+operation, bytes.NewReader(b))
+	if err != nil {
+		return Status{}, err
+	}
+	res, err := c.http.Do(r)
+	if errors.Is(err, ErrAbsent) {
+		slog.Error("agent", "err", err)
+		return Status{}, ErrAbsent
+	}
+	var out answer
+	if err == nil {
+		defer res.Body.Close()
+		err = json.NewDecoder(io.LimitReader(res.Body, maxBody)).Decode(&out)
+	}
+	if err != nil {
+		slog.Error("agent", "err", err)
+		return Status{}, ErrLost
+	}
+	switch {
+	case out.Issues != nil:
+		return out.Status, out.Issues
+	case out.Error == ErrWaiting.Error():
+		return out.Status, ErrWaiting
+	case out.Error == ErrNotWaiting.Error():
+		return out.Status, ErrNotWaiting
+	case out.Error != "":
+		return out.Status, Failure(out.Error)
+	}
+	return out.Status, nil
+}
+
+// Failure is why the agent could not apply a configuration.
+type Failure string
+
+func (f Failure) Error() string {
+	return "the configuration could not be applied: " + strings.Join(strings.Fields(string(f)), " ")
+}
+
+// Status asks what is in use.
+func (c *Client) Status() (Status, error) { return c.call("GET", "status", request{}) }
+
+// Apply sends a configuration.
+func (c *Client) Apply(revision uint64, d *model.Document) (Status, error) {
+	return c.call("POST", "apply", request{revision, d})
+}
+
+// Confirm makes a waiting change final.
+func (c *Client) Confirm(revision uint64) (Status, error) {
+	return c.call("POST", "confirm", request{Revision: revision})
+}
+
+// Undo takes back a waiting change.
+func (c *Client) Undo(revision uint64) (Status, error) {
+	return c.call("POST", "undo", request{Revision: revision})
+}

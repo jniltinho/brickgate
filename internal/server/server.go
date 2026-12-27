@@ -2,9 +2,12 @@
 package server
 
 import (
+	"context"
 	"io/fs"
+	"net"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/labstack/echo/v5"
 
@@ -14,6 +17,16 @@ import (
 
 // Version is set at build time.
 var Version = "dev"
+
+type acceptedKey struct{}
+
+// NoteAccepted keeps, in every request, when its connection was accepted.
+func NoteAccepted(s *http.Server) error {
+	s.ConnContext = func(ctx context.Context, _ net.Conn) context.Context {
+		return context.WithValue(ctx, acceptedKey{}, time.Now())
+	}
+	return nil
+}
 
 // New builds the HTTP server.
 func New(s *service.Service) *echo.Echo {

@@ -17,7 +17,7 @@
 
 ## 3. Agent
 
-- [ ] 3.1 Add the unix-socket server with peer check and the fixed operations; tests cover another user refused, unknown operation and invalid document
+- [x] 3.1 Add the unix-socket server with peer check and the fixed operations; tests cover another user refused, unknown operation and invalid document
 - [ ] 3.2 Add apply with check, load, verification and return to `last-good`, with atomic files; a test injects a failure at each step and compares the final state with the initial one, and another sends blocked traffic while an interface changes VLAN
 - [ ] 3.3 Add the confirmation timer; integration tests cover confirm, expiry, web process killed, agent restarted while waiting, a confirmation over an old connection, a risky change through a group, a connection admitted by an undone change, an apply counter still in use, and a drop rule on the VPN port saved from the VPN
 - [ ] 3.4 Add the address watcher and the DNS resolver of definitions with the stored last answer; tests cover change, failure, never resolved and TTL limits
@@ -50,8 +50,8 @@
 
 - [x] 7.1 Add users, bcrypt, sessions, roles, throttling and the origin check; handler tests cover each scenario of `admin-access`, and a table test calls every route as each role
 - [ ] 7.2 Add the upload of a certificate (HTTPS with a self-signed one or files of the settings exists) and the check of allowed networks in the server; tests cover a mismatched key and an outside address
-- [ ] 7.3 Add the CRUD, order, where-used, revision, confirm and undo routes with `openapi.yaml`; a test compares routes and document
-- [ ] 7.4 Add the refusal of changes while one is pending and of stale edits; tests cover two administrators
+- [x] 7.3 Add the CRUD, order, where-used, revision, confirm and undo routes with `openapi.yaml`; a test compares routes and document
+- [x] 7.4 Add the refusal of changes while one is pending and of stale edits; tests cover two administrators
 
 ## 8. Logs and monitoring
 

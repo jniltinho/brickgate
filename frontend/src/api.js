@@ -38,7 +38,16 @@ export async function api(method, path, body, background = false) {
 }
 
 // config is the whole configuration: lists, forms and names of references work on it without other requests.
-export const config = reactive({ loaded: false, revision: {}, objects: [], automatic: [], predefined: [], warnings: [], applied: true })
+export const config = reactive({
+  loaded: false,
+  revision: {},
+  objects: [],
+  automatic: [],
+  predefined: [],
+  warnings: [],
+  waiting: null,
+  applied: true,
+})
 
 export async function loadConfig() {
   Object.assign(config, await api('GET', '/config'), { loaded: true })

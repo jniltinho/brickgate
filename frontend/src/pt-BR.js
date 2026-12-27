@@ -1,5 +1,11 @@
 // Brazilian Portuguese. i18n.test.js fails when a text of the console or a message of the server is missing here.
 export default {
+  '{author} changed what reaches this console. Without a confirmation the change is undone in {n} seconds.':
+    '{author} mudou algo que dá acesso a este console. Sem confirmação, a alteração é desfeita em {n} segundos.',
+  'Keep the change': 'Manter a alteração',
+  'The change is final': 'A alteração é definitiva',
+  'The change was undone': 'A alteração foi desfeita',
+  'Undo now': 'Desfazer agora',
   '{name} was deleted': '{name}: excluído',
   '{name} was moved to position {n}': '{name}: movido para a posição {n}',
   '{name} was saved': '{name}: salvo',
@@ -217,6 +223,18 @@ export default {
 
 // Messages of the server, with a {placeholder} where it puts a value.
 export const server = {
+  'a change of {author} is waiting for confirmation: {n} seconds left':
+    'uma alteração de {author} aguarda confirmação: faltam {n} segundos',
+  'a revision with its document is needed': 'é preciso uma revisão com o seu documento',
+  'open connections hold every apply counter: try again when some of them end':
+    'conexões abertas ocupam todos os contadores de aplicação: tente de novo quando algumas terminarem',
+  'the agent does not answer: nothing was changed': 'o agente não responde: nada foi alterado',
+  'the agent stopped answering: its result is not known yet': 'o agente parou de responder: o resultado ainda não é conhecido',
+  'the configuration could not be applied: {cause}': 'a configuração não pôde ser aplicada: {cause}',
+  'the ruleset in the kernel is not the one that was loaded': 'as regras no kernel não são as que foram carregadas',
+  'this change is not waiting for confirmation: it was undone or confirmed before':
+    'esta alteração não aguarda confirmação: já foi desfeita ou confirmada',
+  'this connection is older than the change: confirm over a new one': 'esta conexão é anterior à alteração: confirme por uma nova',
   '{a} already has the {b} default gateway': '{a} já tem o gateway padrão {b}',
   '{a} is a DNS name: a change of the name would change who has access': '{a} é um nome DNS: se o nome mudar, muda quem tem acesso',
   '{a} is an address inside a network; the network is {b}': '{a} é um endereço dentro de uma rede; a rede é {b}',

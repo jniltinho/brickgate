@@ -25,7 +25,7 @@ paths:
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/config:
     get:
-      summary: "Current configuration, with automatic and predefined definitions and warnings"
+      summary: "Current configuration, with automatic and predefined definitions, warnings and the change that waits for confirmation"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/objects:
     post:
@@ -73,6 +73,18 @@ paths:
     post:
       summary: "Return to a revision, as a new one"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/revisions/{number}/confirm:
+    parameters:
+      - { name: number, in: path, required: true, schema: { type: string } }
+    post:
+      summary: "Make a waiting change final; 421 over a connection older than the change: repeat over a new one"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/revisions/{number}/undo:
+    parameters:
+      - { name: number, in: path, required: true, schema: { type: string } }
+    post:
+      summary: "Take back a waiting change at once"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/accounts:
     get:
       summary: "Accounts of the console"

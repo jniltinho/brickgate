@@ -5,6 +5,7 @@ import { LayoutDashboard, LogOut, Network, RefreshCw, Settings, ShieldCheck, Tag
 import { api, checkSession, config, loadConfig, session } from './api'
 import { t } from './i18n'
 import PreferenceMenus from './components/PreferenceMenus.vue'
+import PendingBar from './components/PendingBar.vue'
 import ToastStack from './components/ToastStack.vue'
 import SignInPage from './pages/SignInPage.vue'
 
@@ -134,6 +135,7 @@ async function signOut() {
         <p v-if="config.loaded && !config.applied" class="mb-3 border border-warn bg-warn-soft px-3 py-2 text-fg">
           {{ t('Under development: changes are saved, but nothing is applied to the network of this machine yet.') }}
         </p>
+        <PendingBar v-if="config.waiting" :key="config.waiting.revision" />
         <p v-if="error" class="mb-3 border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
         <template v-if="config.loaded">
           <h1 v-if="page && route.path.match(/^.(interfaces|protection)/)" class="mb-2 text-lg font-semibold text-fg-strong">
