@@ -1,0 +1,260 @@
+// Package model is the configuration of the firewall as one typed document: data, references and validation. It does
+// no I/O; the web process and the agent both use it, so neither trusts the other.
+package model
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"reflect"
+	"slices"
+	"strings"
+)
+
+// ID names an object. References are by ID, so a rename changes nothing else. IDs with a colon are automatic.
+type ID string
+
+// Object is one thing the administrator configures. Data is a pointer to the struct of its Kind.
+type Object struct {
+	ID      ID     `json:"id"`
+	Kind    Kind   `json:"kind"`
+	Name    string `json:"name,omitempty"`
+	Comment string `json:"comment,omitempty"`
+	// Version is the revision that last changed the object: an edit based on another one is refused.
+	Version uint64 `json:"version"`
+	Data    any    `json:"data"`
+}
+
+// Document is the whole configuration. The order of the objects of a kind is their position.
+type Document struct {
+	Objects []Object `json:"objects"`
+}
+
+// Issue is a problem tied to an object and a field.
+type Issue struct {
+	Object  ID     `json:"object,omitempty"`
+	Name    string `json:"name,omitempty"`
+	Field   string `json:"field,omitempty"`
+	Message string `json:"message"`
+}
+
+// Issues is the error of a refused configuration.
+type Issues []Issue
+
+func (is Issues) Error() string {
+	s := make([]string, len(is))
+	for i, x := range is {
+		s[i] = strings.TrimSpace(x.Name+" "+x.Field) + ": " + x.Message
+	}
+	return strings.Join(s, "; ")
+}
+
+var (
+	// ErrStale refuses an edit of an object that changed since it was read.
+	ErrStale = errors.New("the object was changed by someone else since it was read")
+	// ErrNotFound is an ID that is not in the document.
+	ErrNotFound = errors.New("no such object")
+	// ErrFixed refuses the edit of an automatic object, or the removal of a settings object.
+	ErrFixed = errors.New("this object cannot be edited or deleted")
+)
+
+// UnmarshalJSON decodes field by field, so that a wrong value is reported on its field and an unknown key is refused.
+func (o *Object) UnmarshalJSON(b []byte) error {
+	var raw struct {
+		ID      ID                         `json:"id"`
+		Kind    Kind                       `json:"kind"`
+		Name    string                     `json:"name"`
+		Comment string                     `json:"comment"`
+		Version uint64                     `json:"version"`
+		Data    map[string]json.RawMessage `json:"data"`
+	}
+	if err := strict(b, &raw); err != nil {
+		return err
+	}
+	k, ok := kinds[raw.Kind]
+	if !ok {
+		return Issues{{Object: raw.ID, Name: raw.Name, Field: "kind", Message: "unknown kind"}}
+	}
+	*o = Object{ID: raw.ID, Kind: raw.Kind, Name: raw.Name, Comment: raw.Comment, Version: raw.Version, Data: k.make()}
+	var issues Issues
+	v := reflect.ValueOf(o.Data).Elem()
+	for i := range v.NumField() {
+		name := jsonName(v.Type().Field(i))
+		if r, ok := raw.Data[name]; ok {
+			if err := strict(r, v.Field(i).Addr().Interface()); err != nil {
+				issues = append(issues, Issue{o.ID, o.Name, name, "invalid value"})
+			}
+			delete(raw.Data, name)
+		}
+	}
+	for name := range raw.Data {
+		issues = append(issues, Issue{o.ID, o.Name, name, "unknown field"})
+	}
+	if issues != nil {
+		return issues
+	}
+	return nil
+}
+
+func strict(b []byte, to any) error {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	return d.Decode(to)
+}
+
+func jsonName(f reflect.StructField) string {
+	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+	return name
+}
+
+// Clone copies the document; no data is shared.
+func (d *Document) Clone() *Document {
+	b, err := json.Marshal(d)
+	c := &Document{}
+	if err == nil {
+		err = json.Unmarshal(b, c)
+	}
+	if err != nil {
+		panic(fmt.Sprintf("model: a document always survives its own encoding: %v", err))
+	}
+	return c
+}
+
+func (d *Document) index(id ID) int {
+	return slices.IndexFunc(d.Objects, func(o Object) bool { return o.ID == id })
+}
+
+// Put adds an object, or replaces the one with its ID when its version is still the current one.
+func (d *Document) Put(o Object) error {
+	i := d.index(o.ID)
+	switch {
+	case i < 0 && o.Version != 0:
+		return ErrStale // deleted meanwhile
+	case i < 0 && kinds[o.Kind].class == classSettings:
+		return ErrFixed
+	case i < 0:
+		d.Objects = append(d.Objects, o)
+	case d.Objects[i].Version != o.Version:
+		return ErrStale
+	case d.Objects[i].Kind != o.Kind:
+		return Issues{{o.ID, o.Name, "kind", "the kind of an object cannot change"}}
+	default:
+		d.Objects[i] = o
+	}
+	return nil
+}
+
+// Delete removes an object that nothing uses.
+func (d *Document) Delete(id ID, version uint64) error {
+	i := d.index(id)
+	switch {
+	case i < 0:
+		return ErrNotFound
+	case kinds[d.Objects[i].Kind].class == classSettings:
+		return ErrFixed
+	case d.Objects[i].Version != version:
+		return ErrStale
+	}
+	var issues Issues
+	for _, u := range d.UsedBy(id) {
+		issues = append(issues, Issue{u.Object, u.Name, u.Field, "uses " + d.Objects[i].Name})
+	}
+	if issues != nil {
+		return issues
+	}
+	d.Objects = slices.Delete(d.Objects, i, i+1)
+	return nil
+}
+
+// Move puts an object at a position (from 0) among those of its kind.
+func (d *Document) Move(id ID, position int) error {
+	i := d.index(id)
+	if i < 0 {
+		return ErrNotFound
+	}
+	o := d.Objects[i]
+	rest := slices.Delete(slices.Clone(d.Objects), i, i+1)
+	at := len(rest)
+	for j, x := range rest {
+		if x.Kind == o.Kind {
+			if position <= 0 {
+				at = j
+				break
+			}
+			position--
+			at = j + 1
+		}
+	}
+	d.Objects = slices.Insert(rest, at, o)
+	return nil
+}
+
+// Use is one reference to an object.
+type Use struct {
+	Object ID     `json:"object"`
+	Kind   Kind   `json:"kind"`
+	Name   string `json:"name"`
+	Field  string `json:"field"`
+}
+
+// UsedBy lists the direct references to an object, and to its automatic definitions.
+func (d *Document) UsedBy(id ID) []Use {
+	var uses []Use
+	for _, o := range d.Objects {
+		for _, r := range refs(o) {
+			if r.to == id || r.to.owner() == id {
+				uses = append(uses, Use{o.ID, o.Kind, d.Label(o), r.field})
+				break
+			}
+		}
+	}
+	return uses
+}
+
+// Label names an object in a message; rules have no name of their own, so they are counted.
+func (d *Document) Label(o Object) string {
+	if o.Name != "" {
+		return o.Name
+	}
+	n := 0
+	for _, x := range d.Objects {
+		if x.Kind == o.Kind {
+			n++
+		}
+		if x.ID == o.ID {
+			break
+		}
+	}
+	return fmt.Sprintf("%s %d", kinds[o.Kind].label, n)
+}
+
+type ref struct {
+	field string
+	class class
+	to    ID
+}
+
+// refs finds the references of an object through the `ref` tags of its fields.
+func refs(o Object) []ref {
+	var out []ref
+	v := reflect.ValueOf(o.Data).Elem()
+	for i := range v.NumField() {
+		f := v.Type().Field(i)
+		c := class(f.Tag.Get("ref"))
+		if c == "" {
+			continue
+		}
+		switch x := v.Field(i).Interface().(type) {
+		case ID:
+			if x != "" {
+				out = append(out, ref{jsonName(f), c, x})
+			}
+		case []ID:
+			for _, id := range x {
+				out = append(out, ref{jsonName(f), c, id})
+			}
+		}
+	}
+	return out
+}

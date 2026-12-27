@@ -1,0 +1,293 @@
+package model
+
+import (
+	"encoding/json"
+	"errors"
+	"net/netip"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+)
+
+var (
+	addr   = netip.MustParseAddr
+	prefix = netip.MustParsePrefix
+)
+
+func obj(id ID, kind Kind, name string, data any) Object {
+	return Object{ID: id, Kind: kind, Name: name, Data: data}
+}
+
+// office is a valid configuration with one of everything.
+func office(t *testing.T) *Document {
+	t.Helper()
+	d := NewDocument()
+	for _, o := range []Object{
+		obj("lan", "interface", "Internal", &Interface{Device: "eth0", Enabled: true,
+			IPv4: Addressing{Mode: ModeStatic, Address: prefix("10.0.0.1/24")}, IPv6: Addressing{Mode: ModeStatic, Address: prefix("fd00:1::1/64")}, Advertise: true}),
+		obj("wan", "interface", "External", &Interface{Device: "eth1", Enabled: true,
+			IPv4:       Addressing{Mode: ModeStatic, Address: prefix("203.0.113.2/24"), Gateway: addr("203.0.113.1")},
+			IPv6:       Addressing{Mode: ModeStatic, Address: prefix("2001:db8:1::2/64"), Gateway: addr("fe80::1")},
+			Additional: []ExtraAddress{{"web", "web", prefix("203.0.113.3/24")}}}),
+		obj("dmz", "interface", "DMZ", &Interface{Device: "eth0", VLAN: 20, Enabled: true, IPv4: Addressing{Mode: ModeStatic, Address: prefix("10.0.20.1/24")}}),
+		obj("srv", "host", "Server", &Host{IPv4: addr("10.0.20.5"), IPv6: addr("fd00:20::5")}),
+		obj("srv6", "host", "Server 6", &Host{IPv6: addr("fd00:20::6")}),
+		obj("router", "host", "Router", &Host{IPv4: addr("10.0.0.254")}),
+		obj("bound", "host", "Bound", &Host{IPv4: addr("198.51.100.7"), Interface: "wan"}),
+		obj("branch", "network", "Branch", &Network{IPv4: prefix("10.9.0.0/24")}),
+		obj("mapped", "network", "Mapped", &Network{IPv4: prefix("10.8.0.0/24")}),
+		obj("small", "network", "Small", &Network{IPv4: prefix("10.7.0.0/28")}),
+		obj("pcs", "range", "PCs", &Range{IPv4From: addr("10.0.0.10"), IPv4To: addr("10.0.0.99")}),
+		obj("site", "dns_host", "Site", &DNSHost{Hostname: "www.example.com"}),
+		obj("cdn", "dns_group", "CDN", &DNSGroup{Hostname: "cdn.example.com"}),
+		obj("inner", "network_group", "Inner", &NetworkGroup{Members: []ID{"pcs"}}),
+		obj("outer", "network_group", "Outer", &NetworkGroup{Members: []ID{"inner", "srv"}}),
+		obj("alt", "service", "Alt web", &Service{Protocol: "tcp", Destination: Ports{8000, 8010}}),
+		obj("alt1", "service", "Alt one", &Service{Protocol: "tcp", Destination: Ports{8443, 8443}}),
+		obj("apps", "service_group", "Apps", &ServiceGroup{Members: []ID{"alt", "svc:web"}}),
+		obj("rt", "route", "", &Route{Type: "gateway", Network: "branch", Gateway: "router", Enabled: true}),
+		obj("r1", "rule", "", &Rule{Sources: []ID{"outer", "lan:network"}, Services: []ID{"apps"}, Destinations: []ID{Internet}, Action: "allow", Enabled: true}),
+		obj("r2", "rule", "", &Rule{Sources: []ID{Any}, Services: []ID{AnyService}, Destinations: []ID{"wan:address"}, Action: "drop"}),
+		obj("n1", "nat", "", &NAT{Type: "dnat", Source: Any, Service: "svc:https", Destination: "wan:address:web", NewDestination: "srv", NewService: "alt1", AutoRule: true, Enabled: true}),
+		obj("n2", "nat", "", &NAT{Type: "map_source", Source: "branch", Service: AnyService, Destination: Any, MapTo: "mapped", Enabled: true}),
+		obj("m1", "masquerading", "", &Masquerading{Network: "lan:network", Interface: "wan", IPv4: true, Enabled: true}),
+		obj("p1", "vpn_profile", "", &VPNProfile{Accounts: []ID{"account:1"}, Networks: []ID{"srv"}, Enabled: true}),
+	} {
+		if err := d.Put(o); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get[Console](d, "console").Networks = []ID{"lan:network"}
+	vpn := get[VPN](d, "vpn")
+	vpn.Enabled, vpn.PublicHost = true, "vpn.example.com"
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func get[T any](d *Document, id ID) *T { return d.Objects[d.index(id)].Data.(*T) }
+
+func TestRefusals(t *testing.T) {
+	rule := func(d *Document) *Rule { return get[Rule](d, "r1") }
+	nat := func(d *Document) *NAT { return get[NAT](d, "n1") }
+	for _, c := range []struct {
+		name          string
+		change        func(*Document)
+		object, field string
+		message       string
+	}{
+		// definitions
+		{"host bits set", func(d *Document) { get[Network](d, "branch").IPv4 = prefix("192.0.2.10/24") }, "branch", "ipv4", "192.0.2.0/24"},
+		{"duplicate name", func(d *Document) { d.Objects[d.index("srv6")].Name = "SERVER" }, "srv6", "name", "in use"},
+		{"name of an automatic definition", func(d *Document) { d.Objects[d.index("srv")].Name = "internal (address)" }, "srv", "name", "automatic"},
+		{"name of a predefined service", func(d *Document) { d.Objects[d.index("alt")].Name = "https" }, "alt", "name", "in use"},
+		{"own address", func(d *Document) { get[Host](d, "srv").IPv4 = addr("203.0.113.3") }, "srv", "ipv4", "External [web] (Address)"},
+		{"own IPv6 address", func(d *Document) { get[Host](d, "srv").IPv6 = addr("fd00:1::1") }, "srv", "ipv6", "Internal (Address)"},
+		{"host without address", func(d *Document) { *get[Host](d, "srv") = Host{} }, "srv", "ipv4", "needed"},
+		{"family in the wrong field", func(d *Document) { get[Host](d, "srv").IPv4 = addr("fd00::1") }, "srv", "ipv4", "not an IPv4"},
+		{"range upside down", func(d *Document) { get[Range](d, "pcs").IPv4To = addr("10.0.0.1") }, "pcs", "ipv4_to", "before"},
+		{"half a range", func(d *Document) { get[Range](d, "pcs").IPv4To = netip.Addr{} }, "pcs", "ipv4_to", "both ends"},
+		{"host name", func(d *Document) { get[DNSHost](d, "site").Hostname = "a b" }, "site", "hostname", "host name"},
+		{"group name", func(d *Document) { get[DNSGroup](d, "cdn").Hostname = "" }, "cdn", "hostname", "host name"},
+		{"cycle", func(d *Document) { get[NetworkGroup](d, "inner").Members = []ID{"outer"} }, "inner", "members", "itself"},
+		{"service cycle", func(d *Document) { get[ServiceGroup](d, "apps").Members = []ID{"apps"} }, "apps", "members", "itself"},
+		{"group emptied under a rule", func(d *Document) {
+			get[Rule](d, "r1").Sources = []ID{"inner"}
+			get[NetworkGroup](d, "inner").Members = nil
+		}, "r1", "sources", "empty"},
+		{"invalid port range", func(d *Document) { get[Service](d, "alt").Destination = Ports{9, 8} }, "alt", "destination", "greater"},
+		{"ports on ICMP", func(d *Document) { get[Service](d, "alt").Protocol = "icmp" }, "alt", "destination", "ports"},
+		{"IP protocol without number", func(d *Document) { *get[Service](d, "alt") = Service{Protocol: "ip"} }, "alt", "number", "number"},
+		{"missing reference", func(d *Document) { rule(d).Sources = []ID{"gone"} }, "r1", "sources", "does not exist"},
+		{"reference of another class", func(d *Document) { rule(d).Sources = []ID{"alt"} }, "r1", "sources", "not a network"},
+		// interfaces and routes
+		{"tag in use", func(d *Document) { get[Interface](d, "dmz").VLAN = 0 }, "dmz", "vlan", "Internal"},
+		{"device name", func(d *Document) { get[Interface](d, "dmz").Device = "eth0;x" }, "dmz", "device", "card"},
+		{"overlapping networks", func(d *Document) { get[Interface](d, "dmz").IPv4.Address = prefix("10.0.0.129/25") }, "dmz", "ipv4", "Internal"},
+		{"network as address", func(d *Document) { get[Interface](d, "dmz").IPv4.Address = prefix("10.0.20.0/24") }, "dmz", "ipv4", "host"},
+		{"second gateway", func(d *Document) { get[Interface](d, "dmz").IPv4 = Addressing{Mode: ModeDHCP, DefaultRoute: true} }, "dmz", "ipv4", "External"},
+		{"gateway out of reach", func(d *Document) { get[Interface](d, "wan").IPv4.Gateway = addr("192.0.2.1") }, "wan", "ipv4", "gateway"},
+		{"advertised prefix", func(d *Document) { get[Interface](d, "lan").IPv6.Address = prefix("fd00:1::1/60") }, "lan", "advertise", "/64"},
+		{"small MTU with IPv6", func(d *Document) { get[Interface](d, "lan").MTU = 1000 }, "lan", "mtu", "1280"},
+		{"unreachable gateway", func(d *Document) { get[Host](d, "router").IPv4 = addr("192.0.2.1") }, "rt", "gateway", "no connected network"},
+		{"gateway of the other family", func(d *Document) { get[Route](d, "rt").Gateway = "srv6" }, "rt", "gateway", "same family"},
+		// packet filter
+		{"firewall as source", func(d *Document) { rule(d).Sources = []ID{"lan:address"} }, "r1", "sources", "not filtered"},
+		{"rule without service", func(d *Document) { rule(d).Services = nil }, "r1", "services", "at least one"},
+		{"unknown action", func(d *Document) { rule(d).Action = "accept" }, "r1", "action", "action"},
+		// translations
+		{"target is a group", func(d *Document) { nat(d).NewDestination = "outer" }, "n1", "new_destination", "exactly one"},
+		{"different protocol", func(d *Document) { get[Service](d, "alt1").Protocol = "udp" }, "n1", "new_service", "protocol"},
+		{"range of new ports", func(d *Document) { nat(d).NewService = "alt" }, "n1", "new_service", "one port"},
+		{"mixed families", func(d *Document) { nat(d).NewDestination = "srv6" }, "n1", "type", "family"},
+		{"bound destination", func(d *Document) { nat(d).Destination = "bound" }, "n1", "destination", "bound"},
+		{"Internet as translated destination", func(d *Document) { nat(d).Destination = Internet }, "n1", "destination", "bound"},
+		{"missing new source", func(d *Document) { nat(d).Type = "full" }, "n1", "new_source", "needs it"},
+		{"1:1 of different sizes", func(d *Document) { get[NAT](d, "n2").MapTo = "small" }, "n2", "map_to", "same size"},
+		{"masquerading behind another interface", func(d *Document) { get[Masquerading](d, "m1").Address = "lan:address" }, "m1", "address", "not an address"},
+		// access and VPN
+		{"console closed to all", func(d *Document) { get[Console](d, "console").Networks = nil }, "console", "networks", "nobody"},
+		{"name as allowed network", func(d *Document) {
+			get[NetworkGroup](d, "inner").Members = []ID{"site"}
+			get[Console](d, "console").Networks = []ID{"outer"}
+		}, "console", "networks", "DNS name"},
+		{"console open to any", func(d *Document) { get[Console](d, "console").Networks = []ID{Any} }, "console", "networks", "acknowledgement"},
+		{"shell open to any", func(d *Document) { get[Shell](d, "shell").Networks = []ID{Internet} }, "shell", "networks", "acknowledgement"},
+		{"pool over an interface", func(d *Document) { get[VPN](d, "vpn").PoolIPv4 = prefix("10.0.0.0/24") }, "vpn", "pool_ipv4", "Internal"},
+		{"pool over a route", func(d *Document) { get[VPN](d, "vpn").PoolIPv4 = prefix("10.9.0.0/24") }, "vpn", "pool_ipv4", "Branch"},
+		{"port of the console", func(d *Document) { v := get[VPN](d, "vpn"); v.Protocol, v.Port = "tcp", 4444 }, "vpn", "port", "Console"},
+		{"profile without accounts", func(d *Document) { get[VPNProfile](d, "p1").Accounts = nil }, "p1", "accounts", "at least one"},
+		{"settings missing", func(d *Document) { d.Objects = d.Objects[1:] }, "console", "", "missing"},
+	} {
+		d := office(t)
+		c.change(d)
+		var is Issues
+		if !errors.As(d.Validate(), &is) || !slices.ContainsFunc(is, func(i Issue) bool {
+			return i.Object == ID(c.object) && i.Field == c.field && strings.Contains(i.Message, c.message)
+		}) {
+			t.Errorf("%s: want %s.%s %q, got %v", c.name, c.object, c.field, c.message, is)
+		}
+	}
+}
+
+func TestAccepted(t *testing.T) {
+	for name, change := range map[string]func(*Document){
+		"any acknowledged": func(d *Document) { c := get[Console](d, "console"); c.Networks, c.AllowAny = []ID{Any}, true },
+		"shell closed":     func(d *Document) { get[Shell](d, "shell").Networks = nil },
+		"empty group, rule off": func(d *Document) {
+			rl := get[Rule](d, "r1")
+			rl.Sources, rl.Enabled = []ID{"inner"}, false
+			get[NetworkGroup](d, "inner").Members = nil
+			get[NetworkGroup](d, "outer").Members = []ID{"srv"}
+		},
+		"dual-stack to IPv4 only": func(d *Document) {
+			n := get[NAT](d, "n1")
+			n.Destination = "wan:address"
+			get[Host](d, "srv").IPv6 = netip.Addr{}
+		},
+		"interface renamed": func(d *Document) { d.Objects[d.index("lan")].Name = "Office" },
+		"gateway on a DHCP network": func(d *Document) {
+			get[Interface](d, "dmz").IPv4 = Addressing{Mode: ModeDHCP}
+			get[Host](d, "router").IPv4 = addr("192.0.2.1")
+		},
+		"point-to-point /31": func(d *Document) { get[Interface](d, "dmz").IPv4.Address = prefix("10.0.20.0/31") },
+	} {
+		d := office(t)
+		change(d)
+		if err := d.Validate(); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	d := office(t)
+	r := get[Rule](d, "r1")
+	r.Sources, r.Destinations = []ID{"pcs"}, []ID{"srv6"}
+	if w := d.Warnings(); len(w) != 1 || w[0].Object != "r1" || d.Validate() != nil {
+		t.Errorf("an IPv4 source with an IPv6 destination is a warning, not an error: %v", w)
+	}
+	if w := office(t).Warnings(); w != nil {
+		t.Errorf("no warning expected: %v", w)
+	}
+}
+
+// The predefined services obey the rules of the others, and a new document only lacks who reaches the console.
+func TestAutomatic(t *testing.T) {
+	v := &validator{d: &Document{}, byID: map[ID]*Object{}, networks: map[ID]leaf{}}
+	v.identities()
+	v.issues = nil
+	for _, o := range Predefined() {
+		if s, ok := o.Data.(*Service); ok && o.ID != AnyService {
+			v.service(o, s)
+		}
+		for _, r := range refs(o) {
+			if v.byID[r.to] == nil {
+				t.Errorf("%s: no service %s", o.Name, r.to)
+			}
+		}
+	}
+	if v.issues != nil {
+		t.Error(v.issues)
+	}
+	var is Issues
+	if errors.As(NewDocument().Validate(), &is); len(is) != 1 || is[0].Object != "console" {
+		t.Errorf("a new document only lacks the networks of the console: %v", is)
+	}
+	d := office(t)
+	for _, id := range []ID{Any, "svc:http", "lan:address"} {
+		if err := d.Delete(id, 0); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s cannot be deleted: %v", id, err)
+		}
+		if err := d.Put(obj(id, "host", "Mine", &Host{IPv4: addr("192.0.2.1")})); err == nil && d.Validate() == nil {
+			t.Errorf("%s cannot be replaced", id)
+		}
+		d = office(t)
+	}
+	d.Objects[d.index("wan")].Name = "Uplink"
+	if a := d.Automatics(); !slices.Contains(a, Automatic{"wan:address:web", "Uplink [web] (Address)"}) {
+		t.Errorf("automatic definitions follow the interface's name: %v", a)
+	}
+}
+
+func TestEdit(t *testing.T) {
+	d := office(t)
+	var is Issues
+	if err := d.Delete("srv", 0); !errors.As(err, &is) || len(is) != 3 {
+		t.Errorf("an object in use names its users (group, translation, profile): %v", err)
+	}
+	if err := d.Delete("wan", 0); !errors.As(err, &is) || !slices.ContainsFunc(is, func(i Issue) bool { return i.Object == "m1" && i.Name == "Masquerading rule 1" }) {
+		t.Errorf("an interface used by masquerading or through its address cannot go: %v", err)
+	}
+	if err := d.Delete("vpn", 0); !errors.Is(err, ErrFixed) {
+		t.Error(err)
+	}
+	if err := d.Delete("r2", 0); err != nil {
+		t.Error(err)
+	}
+	stale := d.Objects[d.index("srv")]
+	d.Objects[d.index("srv")].Version = 7
+	if err := d.Put(stale); !errors.Is(err, ErrStale) {
+		t.Errorf("an edit of an old version is refused: %v", err)
+	}
+
+	d = &Document{Objects: []Object{obj("a", "rule", "", &Rule{}), obj("h", "host", "H", &Host{}), obj("b", "rule", "", &Rule{}), obj("c", "rule", "", &Rule{})}}
+	for _, c := range []struct {
+		id   ID
+		to   int
+		want string
+	}{{"c", 0, "cab"}, {"c", 1, "acb"}, {"a", 9, "cba"}} {
+		if err := d.Move(c.id, c.to); err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		for _, o := range d.Objects {
+			if o.Kind == "rule" {
+				got += string(o.ID)
+			}
+		}
+		if got != c.want {
+			t.Errorf("move %s to %d: %s, want %s", c.id, c.to, got, c.want)
+		}
+	}
+}
+
+func TestJSON(t *testing.T) {
+	d := office(t)
+	c := d.Clone()
+	if !reflect.DeepEqual(d, c) {
+		t.Error("a document survives its encoding")
+	}
+	for text, field := range map[string]string{
+		`{"id":"x","kind":"host","data":{"ipv4":"10.0.0.300"}}`:            "ipv4",
+		`{"id":"x","kind":"host","data":{"ipv5":"10.0.0.3"}}`:              "ipv5",
+		`{"id":"x","kind":"service","data":{"destination":"99999"}}`:       "destination",
+		`{"id":"x","kind":"interface","data":{"ipv4":{"modus":"static"}}}`: "ipv4",
+		`{"id":"x","kind":"command","data":{}}`:                            "kind",
+	} {
+		var o Object
+		var is Issues
+		if err := json.Unmarshal([]byte(text), &o); !errors.As(err, &is) || is[0].Field != field {
+			t.Errorf("%s: want an issue on %s, got %v", text, field, err)
+		}
+	}
+}

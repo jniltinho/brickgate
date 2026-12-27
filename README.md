@@ -10,7 +10,7 @@ Until it has sign-in, the console accepts only a loopback address.
 ```bash
 make deps build                    # Go 1.27, Node 24
 GO_ASTARO_DATA_DIR=data ./bin/go-astaro server   # https://127.0.0.1:4444
-make check test test-integration   # the last one needs Docker
+make check test test-integration   # the last one needs Docker (network lab, MariaDB)
 ```
 
 The console is always HTTPS: with your certificate (`tls_cert_file`, `tls_key_file`) or a self-signed one made on the

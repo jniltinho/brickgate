@@ -1,0 +1,271 @@
+package model
+
+import (
+	"fmt"
+	"net/netip"
+	"strconv"
+	"strings"
+)
+
+// Kind is the type of an object.
+type Kind string
+
+// class groups the kinds a field may refer to; names are unique inside one.
+type class string
+
+const (
+	classNetwork   class = "network"
+	classService   class = "service"
+	classInterface class = "interface"
+	classSettings  class = "settings"
+	classOther     class = "other"
+)
+
+var kinds = map[Kind]struct {
+	class class
+	label string
+	make  func() any
+}{
+	"host":          {classNetwork, "Host", func() any { return &Host{} }},
+	"network":       {classNetwork, "Network", func() any { return &Network{} }},
+	"range":         {classNetwork, "Range", func() any { return &Range{} }},
+	"dns_host":      {classNetwork, "DNS host", func() any { return &DNSHost{} }},
+	"dns_group":     {classNetwork, "DNS group", func() any { return &DNSGroup{} }},
+	"network_group": {classNetwork, "Network group", func() any { return &NetworkGroup{} }},
+	"service":       {classService, "Service", func() any { return &Service{} }},
+	"service_group": {classService, "Service group", func() any { return &ServiceGroup{} }},
+	"interface":     {classInterface, "Interface", func() any { return &Interface{} }},
+	"route":         {classOther, "Route", func() any { return &Route{} }},
+	"rule":          {classOther, "Rule", func() any { return &Rule{} }},
+	"nat":           {classOther, "NAT rule", func() any { return &NAT{} }},
+	"masquerading":  {classOther, "Masquerading rule", func() any { return &Masquerading{} }},
+	"vpn_profile":   {classOther, "VPN profile", func() any { return &VPNProfile{} }},
+	"console":       {classSettings, "Console access", func() any { return &Console{} }},
+	"shell":         {classSettings, "Shell access", func() any { return &Shell{} }},
+	"icmp":          {classSettings, "ICMP", func() any { return &ICMP{} }},
+	"advanced":      {classSettings, "Advanced", func() any { return &Advanced{} }},
+	"system":        {classSettings, "System", func() any { return &System{} }},
+	"vpn":           {classSettings, "VPN server", func() any { return &VPN{} }},
+}
+
+// Definitions. Interface binds one to an interface: it matches only packets that enter or leave through it.
+type (
+	// Host is one address, or one of each family.
+	Host struct {
+		IPv4      netip.Addr `json:"ipv4"`
+		IPv6      netip.Addr `json:"ipv6"`
+		Interface ID         `json:"interface,omitempty" ref:"interface"`
+	}
+	// Network is one prefix, or one of each family.
+	Network struct {
+		IPv4      netip.Prefix `json:"ipv4"`
+		IPv6      netip.Prefix `json:"ipv6"`
+		Interface ID           `json:"interface,omitempty" ref:"interface"`
+	}
+	// Range includes both ends.
+	Range struct {
+		IPv4From  netip.Addr `json:"ipv4_from"`
+		IPv4To    netip.Addr `json:"ipv4_to"`
+		IPv6From  netip.Addr `json:"ipv6_from"`
+		IPv6To    netip.Addr `json:"ipv6_to"`
+		Interface ID         `json:"interface,omitempty" ref:"interface"`
+	}
+	// DNSHost uses one address of each family of the name.
+	DNSHost struct {
+		Hostname  string `json:"hostname"`
+		Interface ID     `json:"interface,omitempty" ref:"interface"`
+	}
+	// DNSGroup uses every address of the name.
+	DNSGroup struct {
+		Hostname  string `json:"hostname"`
+		Interface ID     `json:"interface,omitempty" ref:"interface"`
+	}
+	// NetworkGroup may hold other groups.
+	NetworkGroup struct {
+		Members []ID `json:"members" ref:"network"`
+	}
+	// Service is a protocol with its ports or numbers.
+	Service struct {
+		Protocol    string `json:"protocol"` // tcp, udp, tcp_udp, icmp, icmpv6, ip
+		Destination Ports  `json:"destination"`
+		Source      Ports  `json:"source"`
+		Type        *uint8 `json:"type,omitempty"`   // icmp, icmpv6: every type when absent
+		Code        *uint8 `json:"code,omitempty"`   // icmp, icmpv6
+		Number      uint8  `json:"number,omitempty"` // ip
+	}
+	// ServiceGroup may hold other groups.
+	ServiceGroup struct {
+		Members []ID `json:"members" ref:"service"`
+	}
+)
+
+// Ports is a port ("443"), a range ("8000:8010") or, empty, every port.
+type Ports struct{ From, To uint16 }
+
+// MarshalText implements encoding.TextMarshaler.
+func (p Ports) MarshalText() ([]byte, error) {
+	switch {
+	case p == Ports{}:
+		return nil, nil
+	case p.From == p.To:
+		return fmt.Append(nil, p.From), nil
+	}
+	return fmt.Appendf(nil, "%d:%d", p.From, p.To), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler. The order of the ends is left to the validation.
+func (p *Ports) UnmarshalText(b []byte) error {
+	*p = Ports{}
+	if len(b) == 0 {
+		return nil
+	}
+	from, to, ranged := strings.Cut(string(b), ":")
+	if !ranged {
+		to = from
+	}
+	f, err1 := strconv.ParseUint(from, 10, 16)
+	t, err2 := strconv.ParseUint(to, 10, 16)
+	if err1 != nil || err2 != nil || f == 0 || t == 0 {
+		return fmt.Errorf("%q is not a port or a range of ports", b)
+	}
+	p.From, p.To = uint16(f), uint16(t)
+	return nil
+}
+
+// Interface modes.
+const (
+	ModeOff    = ""
+	ModeStatic = "static"
+	ModeDHCP   = "dhcp"
+	ModeAuto   = "auto" // IPv6 router advertisement
+)
+
+type (
+	// Interface is a card, or a VLAN on one.
+	Interface struct {
+		Device     string         `json:"device"`
+		VLAN       uint16         `json:"vlan,omitempty"`
+		MTU        uint16         `json:"mtu,omitempty"`
+		Enabled    bool           `json:"enabled"`
+		IPv4       Addressing     `json:"ipv4"`
+		IPv6       Addressing     `json:"ipv6"`
+		Additional []ExtraAddress `json:"additional,omitempty"`
+		// Advertise announces the IPv6 network to its hosts, with these name servers.
+		Advertise    bool         `json:"advertise,omitempty"`
+		AdvertiseDNS []netip.Addr `json:"advertise_dns,omitempty"`
+	}
+	// Addressing is how an interface gets its address of one family.
+	Addressing struct {
+		Mode    string       `json:"mode,omitempty"`
+		Address netip.Prefix `json:"address"` // static: the address with its network's length
+		Gateway netip.Addr   `json:"gateway"` // static: the default gateway, when it is on this interface
+		// DefaultRoute takes the default gateway the network offers (dhcp, auto).
+		DefaultRoute bool `json:"default_route,omitempty"`
+	}
+	// ExtraAddress has an automatic definition of its own.
+	ExtraAddress struct {
+		ID      ID           `json:"id"`
+		Name    string       `json:"name"`
+		Address netip.Prefix `json:"address"`
+	}
+	// Route is a static route.
+	Route struct {
+		Type      string `json:"type"` // gateway, interface, blackhole
+		Network   ID     `json:"network" ref:"network"`
+		Gateway   ID     `json:"gateway,omitempty" ref:"network"`
+		Interface ID     `json:"interface,omitempty" ref:"interface"`
+		Metric    uint32 `json:"metric,omitempty"`
+		Enabled   bool   `json:"enabled"`
+	}
+	// Rule is a rule of the packet filter.
+	Rule struct {
+		Group        string `json:"group,omitempty"`
+		Sources      []ID   `json:"sources" ref:"network"`
+		Services     []ID   `json:"services" ref:"service"`
+		Destinations []ID   `json:"destinations" ref:"network"`
+		Action       string `json:"action"` // allow, drop, reject
+		Log          bool   `json:"log,omitempty"`
+		Enabled      bool   `json:"enabled"`
+	}
+	// NAT is a translation. NewSource, NewDestination and NewService replace what matched; MapTo is the other
+	// network of a 1:1 translation.
+	NAT struct {
+		Group          string `json:"group,omitempty"`
+		Type           string `json:"type"` // snat, dnat, full, map_source, map_destination, none
+		Source         ID     `json:"source" ref:"network"`
+		Service        ID     `json:"service" ref:"service"`
+		Destination    ID     `json:"destination" ref:"network"`
+		NewSource      ID     `json:"new_source,omitempty" ref:"network"`
+		NewDestination ID     `json:"new_destination,omitempty" ref:"network"`
+		NewService     ID     `json:"new_service,omitempty" ref:"service"`
+		MapTo          ID     `json:"map_to,omitempty" ref:"network"`
+		AutoRule       bool   `json:"auto_rule,omitempty"`
+		Log            bool   `json:"log,omitempty"`
+		Enabled        bool   `json:"enabled"`
+	}
+	// Masquerading hides a network behind an address of the interface it leaves through.
+	Masquerading struct {
+		Network   ID   `json:"network" ref:"network"`
+		Interface ID   `json:"interface" ref:"interface"`
+		Address   ID   `json:"address,omitempty" ref:"network"` // an additional address; the primary when empty
+		IPv4      bool `json:"ipv4"`
+		IPv6      bool `json:"ipv6,omitempty"`
+		Enabled   bool `json:"enabled"`
+	}
+	// VPNProfile gives accounts access to networks.
+	VPNProfile struct {
+		Accounts []ID `json:"accounts"`
+		Networks []ID `json:"networks" ref:"network"`
+		AutoRule bool `json:"auto_rule,omitempty"`
+		Enabled  bool `json:"enabled"`
+	}
+)
+
+// Settings: one object of each, always present.
+type (
+	// Console says who reaches the web console.
+	Console struct {
+		Networks []ID   `json:"networks" ref:"network"`
+		Port     uint16 `json:"port"`
+		// AllowAny acknowledges that the console is open to the world.
+		AllowAny bool `json:"allow_any,omitempty"`
+	}
+	// Shell says who reaches SSH; nobody when Networks is empty.
+	Shell struct {
+		Networks []ID   `json:"networks" ref:"network"`
+		Port     uint16 `json:"port"`
+		AllowAny bool   `json:"allow_any,omitempty"`
+	}
+	// ICMP settings; errors and neighbour discovery always work.
+	ICMP struct {
+		AnswerPing   bool `json:"answer_ping"`
+		ForwardPing  bool `json:"forward_ping"`
+		ForwardOther bool `json:"forward_other"`
+	}
+	// Advanced settings of the packet filter.
+	Advanced struct {
+		AntiSpoofing  bool `json:"anti_spoofing"`
+		BlockInvalid  bool `json:"block_invalid"`
+		LogBroadcasts bool `json:"log_broadcasts"`
+		FTPHelper     bool `json:"ftp_helper"`
+		TFTPHelper    bool `json:"tftp_helper"`
+	}
+	// System is the identity of the firewall itself.
+	System struct {
+		Hostname    string       `json:"hostname"`
+		NameServers []netip.Addr `json:"name_servers"`
+		IPv6        bool         `json:"ipv6"`
+	}
+	// VPN is the remote access server.
+	VPN struct {
+		Enabled    bool         `json:"enabled"`
+		Address    ID           `json:"address,omitempty" ref:"network"` // every address when empty
+		Protocol   string       `json:"protocol"`                        // udp, tcp
+		Port       uint16       `json:"port"`
+		PublicHost string       `json:"public_host"`
+		PoolIPv4   netip.Prefix `json:"pool_ipv4"`
+		PoolIPv6   netip.Prefix `json:"pool_ipv6"`
+		DNS        []netip.Addr `json:"dns,omitempty"`
+		Domain     string       `json:"domain,omitempty"`
+	}
+)

@@ -10,10 +10,10 @@
 
 ## 2. Configuration document
 
-- [ ] 2.1 Add `internal/model` with network and service definitions, groups and references; table tests cover every type, both families, cycles, duplicate names and host bits
-- [ ] 2.2 Add interfaces, routes, rules, translations, services and access settings to the document with their validation; tests cover each refusal scenario of the specs, one case each
-- [ ] 2.3 Add `internal/store` (SQLite, WAL) with objects, references and revisions, on SQLite (WAL) and MariaDB; tests run on both and cover undo, where-used, concurrent edit refused and a revision written together with its objects
-- [ ] 2.4 Add predefined services and the automatic definitions (Any, Internet, interface address, network, broadcast); tests cover rename and that they cannot be edited
+- [x] 2.1 Add `internal/model` with network and service definitions, groups and references; table tests cover every type, both families, cycles, duplicate names and host bits
+- [x] 2.2 Add interfaces, routes, rules, translations, services and access settings to the document with their validation; tests cover each refusal scenario of the specs, one case each
+- [x] 2.3 Add `internal/store` with the revisions, on SQLite (WAL) and MariaDB; tests run on both and cover undo, where-used, concurrent edit refused and a database that stops answering
+- [x] 2.4 Add predefined services and the automatic definitions (Any, Internet, interface address, network, broadcast); tests cover rename and that they cannot be edited
 
 ## 3. Agent
 

@@ -1,0 +1,280 @@
+// Package store keeps the revisions of the configuration in SQLite or MariaDB.
+package store
+
+import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/libtnb/sqlite" // GORM dialect over modernc.org/sqlite: pure Go, no C compiler
+	"gorm.io/driver/mysql"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+
+	"go-astaro/internal/config"
+	"go-astaro/internal/model"
+)
+
+// States of a revision. A revision is pending from its writing until the agent has it in use.
+const (
+	Pending = "pending"
+	Active  = "active"
+	Undone  = "undone"
+)
+
+var (
+	// ErrConflict means another process wrote a revision at the same time.
+	ErrConflict = errors.New("the configuration was changed at the same time: try again")
+	// ErrPending refuses a change while another waits.
+	ErrPending = errors.New("another change is waiting for confirmation")
+	// ErrNotFound is a revision that does not exist.
+	ErrNotFound = errors.New("no such revision")
+)
+
+// Revision is one change of the configuration. Document is the whole result, as compressed JSON: undo, changelog and
+// backup need nothing else, and a revision can never disagree with its objects.
+type Revision struct {
+	Number  uint64   `gorm:"primaryKey;autoIncrement:false" json:"number"`
+	At      int64    `json:"at"` // milliseconds since 1970
+	Author  string   `gorm:"size:100" json:"author"`
+	Source  string   `gorm:"size:100" json:"source"` // address of the browser, or "command line"
+	State   string   `gorm:"size:10" json:"state"`
+	Changes []Change `gorm:"serializer:json;type:longtext" json:"changes"`
+	// Document stays out of the lists: read it with Store.Document.
+	Document []byte `gorm:"type:longblob" json:"-"`
+}
+
+// Change is one line of the changelog.
+type Change struct {
+	Op     string     `json:"op"` // add, change, delete, reorder
+	Kind   model.Kind `json:"kind"`
+	Object model.ID   `json:"object,omitempty"`
+	Name   string     `json:"name,omitempty"`
+}
+
+// Store is the database.
+type Store struct{ db *gorm.DB }
+
+// Open connects to the database of the settings and creates or upgrades its tables.
+func Open(cfg config.Config) (*Store, error) {
+	var dialect gorm.Dialector
+	file := filepath.Join(cfg.DataDir, "go-astaro.db")
+	if cfg.DBDriver == "mariadb" {
+		dialect = mysql.Open(cfg.DBDSN)
+	} else {
+		if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
+			return nil, err
+		}
+		// created here so that it is never readable by others, not even for an instant
+		f, err := os.OpenFile(file, os.O_CREATE|os.O_RDWR, 0o600)
+		if err != nil {
+			return nil, err
+		}
+		f.Close()
+		dialect = sqlite.Open("file:" + file + "?_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)&_txlock=immediate")
+	}
+	db, err := gorm.Open(dialect, &gorm.Config{Logger: logger.Default.LogMode(logger.Silent), TranslateError: true})
+	if err != nil {
+		return nil, fmt.Errorf("database: %w", err)
+	}
+	if err := db.AutoMigrate(&Revision{}); err != nil {
+		return nil, fmt.Errorf("database: %w", err)
+	}
+	return &Store{db}, nil
+}
+
+// Close ends the connections.
+func (s *Store) Close() error {
+	db, err := s.db.DB()
+	if err != nil {
+		return err
+	}
+	return db.Close()
+}
+
+// Current is the configuration in use, or waiting for its confirmation, and its revision. A database without
+// revisions gives the document of a new firewall and revision 0.
+func (s *Store) Current() (*model.Document, Revision, error) {
+	var r []Revision
+	if err := s.db.Where("state <> ?", Undone).Order("number DESC").Limit(1).Find(&r).Error; err != nil {
+		return nil, Revision{}, err
+	}
+	if len(r) == 0 {
+		return model.NewDocument(), Revision{}, nil
+	}
+	d, err := decode(r[0].Document)
+	return d, r[0], err
+}
+
+// Document is the configuration of a revision.
+func (s *Store) Document(number uint64) (*model.Document, error) {
+	var r []Revision
+	if err := s.db.Where("number = ?", number).Find(&r).Error; err != nil {
+		return nil, err
+	}
+	if len(r) == 0 {
+		return nil, ErrNotFound
+	}
+	return decode(r[0].Document)
+}
+
+// Revisions lists the changelog, newest first, before a revision (0: from the last).
+func (s *Store) Revisions(before uint64, limit int) ([]Revision, error) {
+	q := s.db.Omit("document").Order("number DESC").Limit(limit)
+	if before > 0 {
+		q = q.Where("number < ?", before)
+	}
+	var r []Revision
+	return r, q.Find(&r).Error
+}
+
+// Change edits a copy of the current configuration, validates the result and writes it as a pending revision. An edit
+// that changes nothing writes nothing and returns the current revision.
+func (s *Store) Change(author, source string, edit func(*model.Document) error) (Revision, error) {
+	// read before the configuration: whatever is written after this line takes the number and makes this change fail
+	var last uint64 // undone revisions keep theirs
+	if err := s.db.Model(&Revision{}).Select("COALESCE(MAX(number), 0)").Scan(&last).Error; err != nil {
+		return Revision{}, err
+	}
+	old, current, err := s.Current()
+	if err != nil {
+		return Revision{}, err
+	}
+	if current.State == Pending {
+		return current, ErrPending
+	}
+	d := old.Clone()
+	if err := edit(d); err != nil {
+		return Revision{}, err
+	}
+	if err := d.Validate(); err != nil {
+		return Revision{}, err
+	}
+	r := Revision{Number: last + 1, At: time.Now().UnixMilli(), Author: author, Source: source, State: Pending}
+	if r.Changes, err = compare(old, d, r.Number); err != nil {
+		return Revision{}, err
+	}
+	if len(r.Changes) == 0 && current.Number > 0 {
+		return current, nil
+	}
+	if r.Document, err = encode(d); err != nil {
+		return Revision{}, err
+	}
+	// the number is the lock: of two processes that started from the same revision, one gets it
+	if err := s.db.Create(&r).Error; errors.Is(err, gorm.ErrDuplicatedKey) {
+		return Revision{}, ErrConflict
+	} else if err != nil {
+		return Revision{}, err
+	}
+	return r, nil
+}
+
+// Restore writes the configuration of an earlier revision as a new one.
+func (s *Store) Restore(author, source string, number uint64) (Revision, error) {
+	old, err := s.Document(number)
+	if err != nil {
+		return Revision{}, err
+	}
+	return s.Change(author, source, func(d *model.Document) error {
+		*d = *old
+		return nil
+	})
+}
+
+// Finish records what became of a pending revision: Active or Undone.
+func (s *Store) Finish(number uint64, state string) error {
+	res := s.db.Model(&Revision{}).Where("number = ? AND state = ?", number, Pending).Update("state", state)
+	if res.Error == nil && res.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return res.Error
+}
+
+// compare lists the differences and gives the changed objects of the new document its revision as version.
+func compare(from, to *model.Document, number uint64) ([]Change, error) {
+	content := func(o model.Object) ([]byte, error) {
+		o.Version = 0
+		return json.Marshal(o)
+	}
+	was := map[model.ID]model.Object{}
+	for _, o := range from.Objects {
+		was[o.ID] = o
+	}
+	var out []Change
+	is := map[model.ID]bool{}
+	for i := range to.Objects {
+		o := &to.Objects[i]
+		is[o.ID] = true
+		before, existed := was[o.ID]
+		a, err := content(before)
+		if err != nil {
+			return nil, err
+		}
+		b, err := content(*o)
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case !existed:
+			out = append(out, Change{"add", o.Kind, o.ID, to.Label(*o)})
+		case !bytes.Equal(a, b):
+			out = append(out, Change{"change", o.Kind, o.ID, to.Label(*o)})
+		default:
+			o.Version = before.Version
+			continue
+		}
+		o.Version = number
+	}
+	for _, o := range from.Objects {
+		if !is[o.ID] {
+			out = append(out, Change{"delete", o.Kind, o.ID, from.Label(o)})
+		}
+	}
+	// the order of the objects that both have
+	order := func(d *model.Document) map[model.Kind][]model.ID {
+		m := map[model.Kind][]model.ID{}
+		for _, o := range d.Objects {
+			if _, both := was[o.ID]; both && is[o.ID] {
+				m[o.Kind] = append(m[o.Kind], o.ID)
+			}
+		}
+		return m
+	}
+	after := order(to)
+	for kind, ids := range order(from) {
+		if !slices.Equal(ids, after[kind]) {
+			out = append(out, Change{Op: "reorder", Kind: kind})
+		}
+	}
+	return out, nil
+}
+
+func encode(d *model.Document) ([]byte, error) {
+	var b bytes.Buffer
+	z := gzip.NewWriter(&b)
+	if err := json.NewEncoder(z).Encode(d); err != nil {
+		return nil, err
+	}
+	if err := z.Close(); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
+}
+
+func decode(b []byte) (*model.Document, error) {
+	z, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		return nil, fmt.Errorf("stored revision: %w", err)
+	}
+	d := &model.Document{}
+	if err := json.NewDecoder(z).Decode(d); err != nil {
+		return nil, fmt.Errorf("stored revision: %w", err)
+	}
+	return d, nil
+}

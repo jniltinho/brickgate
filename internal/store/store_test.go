@@ -1,0 +1,193 @@
+package store
+
+import (
+	"errors"
+	"fmt"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"testing"
+
+	"go-astaro/internal/config"
+	"go-astaro/internal/model"
+)
+
+// The same behaviour in both databases. MariaDB runs when GO_ASTARO_TEST_MARIADB has a DSN (make test-mariadb).
+func TestSQLite(t *testing.T) {
+	cfg := config.Config{DBDriver: "sqlite", DataDir: filepath.Join(t.TempDir(), "data")}
+	behaviour(t, cfg)
+	if st, err := os.Stat(filepath.Join(cfg.DataDir, "go-astaro.db")); err != nil || st.Mode().Perm() != 0o600 {
+		t.Errorf("the database is for its owner only: %v %v", st.Mode(), err)
+	}
+}
+
+func TestMariaDB(t *testing.T) {
+	dsn := os.Getenv("GO_ASTARO_TEST_MARIADB")
+	if dsn == "" {
+		t.Skip("GO_ASTARO_TEST_MARIADB is not set")
+	}
+	behaviour(t, config.Config{DBDriver: "mariadb", DBDSN: dsn})
+}
+
+func host(id, ip string, version uint64) model.Object {
+	return model.Object{ID: model.ID(id), Kind: "host", Name: "Host " + id, Version: version, Data: &model.Host{IPv4: netip.MustParseAddr(ip)}}
+}
+
+func find(t *testing.T, s *Store, id model.ID) (model.Object, bool) {
+	t.Helper()
+	d, _, err := s.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(d.Objects, func(o model.Object) bool { return o.ID == id })
+	if i < 0 {
+		return model.Object{}, false
+	}
+	return d.Objects[i], true
+}
+
+func behaviour(t *testing.T, cfg config.Config) {
+	s, err := Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	change := func(want error, edit func(*model.Document) error) Revision {
+		t.Helper()
+		r, err := s.Change("ana", "192.0.2.9", edit)
+		if !errors.Is(err, want) {
+			t.Fatalf("got %v, want %v", err, want)
+		}
+		if err == nil && r.State == Pending {
+			if err := s.Finish(r.Number, Active); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return r
+	}
+	put := func(o model.Object) func(*model.Document) error {
+		return func(d *model.Document) error { return d.Put(o) }
+	}
+
+	// an invalid result writes nothing
+	var issues model.Issues
+	if _, err := s.Change("ana", "", put(host("a", "192.0.2.1", 0))); !errors.As(err, &issues) {
+		t.Fatalf("without networks for the console the configuration is invalid: %v", err)
+	}
+	if _, r, _ := s.Current(); r.Number != 0 {
+		t.Fatalf("nothing should be written: %+v", r)
+	}
+
+	first := change(nil, func(d *model.Document) error {
+		if err := d.Put(host("a", "192.0.2.1", 0)); err != nil {
+			return err
+		}
+		for _, o := range d.Objects {
+			if c, ok := o.Data.(*model.Console); ok {
+				c.Networks = []model.ID{"a"}
+			}
+		}
+		return nil
+	})
+	if first.Number != 1 || first.Author != "ana" || first.Source != "192.0.2.9" ||
+		!slices.Contains(first.Changes, Change{"add", "host", "a", "Host a"}) || !slices.Contains(first.Changes, Change{"change", "console", "console", "Console access"}) {
+		t.Fatalf("first revision: %+v", first)
+	}
+
+	// two administrators open the same object and both save
+	read, _ := find(t, s, "a")
+	mine, theirs := host("a", "192.0.2.2", read.Version), host("a", "192.0.2.3", read.Version)
+	change(nil, put(mine))
+	change(model.ErrStale, put(theirs))
+	if o, _ := find(t, s, "a"); o.Version != 2 || o.Data.(*model.Host).IPv4.String() != "192.0.2.2" {
+		t.Fatalf("the first save stays: %+v", o)
+	}
+
+	// saving without a change is not a revision
+	if r := change(nil, func(*model.Document) error { return nil }); r.Number != 2 {
+		t.Fatalf("no change, no revision: %d", r.Number)
+	}
+
+	// deleting an object in use is refused
+	if _, err := s.Change("ana", "", func(d *model.Document) error { return d.Delete("a", 2) }); !errors.As(err, &issues) || issues[0].Object != "console" {
+		t.Fatalf("in use: %v", err)
+	}
+
+	// a change that waits blocks the others, and once undone it leaves no trace but its number
+	r, err := s.Change("ana", "", put(host("b", "192.0.2.20", 0)))
+	if err != nil || r.Number != 3 {
+		t.Fatal(r, err)
+	}
+	change(ErrPending, put(host("c", "192.0.2.30", 0)))
+	if err := s.Finish(3, Undone); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Finish(3, Active); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an undone revision does not come back: %v", err)
+	}
+	if _, there := find(t, s, "b"); there {
+		t.Fatal("undone")
+	}
+	if r := change(nil, put(host("c", "192.0.2.30", 0))); r.Number != 4 {
+		t.Fatalf("numbers are not reused: %d", r.Number)
+	}
+
+	// return to the first revision: a new one, with the history kept
+	back, err := s.Restore("bruno", "command line", 1)
+	if err != nil || back.Number != 5 || !slices.Contains(back.Changes, Change{"delete", "host", "c", "Host c"}) || !slices.Contains(back.Changes, Change{"change", "host", "a", "Host a"}) {
+		t.Fatalf("restore: %+v %v", back, err)
+	}
+	if err := s.Finish(5, Active); err != nil {
+		t.Fatal(err)
+	}
+	if o, _ := find(t, s, "a"); o.Version != 5 || o.Data.(*model.Host).IPv4.String() != "192.0.2.1" {
+		t.Fatalf("old content, new version: %+v", o)
+	}
+	list, err := s.Revisions(0, 2)
+	if err != nil || len(list) != 2 || list[0].Number != 5 || list[0].Document != nil || list[0].Author != "bruno" {
+		t.Fatalf("changelog: %+v %v", list, err)
+	}
+	if list, _ = s.Revisions(4, 10); len(list) != 3 || list[0].State != Undone {
+		t.Fatalf("changelog before 4: %+v", list)
+	}
+	if _, err := s.Document(99); !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
+	}
+
+	// order
+	change(nil, func(d *model.Document) error {
+		return errors.Join(d.Put(host("x", "192.0.2.40", 0)), d.Put(host("y", "192.0.2.41", 0)))
+	})
+	if r := change(nil, func(d *model.Document) error { return d.Move("y", 0) }); len(r.Changes) != 1 || r.Changes[0] != (Change{Op: "reorder", Kind: "host"}) {
+		t.Fatalf("a move is one line: %+v", r.Changes)
+	}
+
+	// processes that write at the same time: each number is written once, and nobody's change is lost
+	var wg sync.WaitGroup
+	results := make([]error, 8)
+	for i := range results {
+		wg.Go(func() {
+			other, err := Open(cfg)
+			if err != nil {
+				results[i] = err
+				return
+			}
+			defer other.Close()
+			_, results[i] = other.Change("p", "", put(host(fmt.Sprintf("p%d", i), fmt.Sprintf("198.51.100.%d", i+1), 0)))
+		})
+	}
+	wg.Wait()
+	written := 0
+	for _, err := range results {
+		if err == nil {
+			written++
+		} else if !errors.Is(err, ErrConflict) && !errors.Is(err, ErrPending) {
+			t.Error(err)
+		}
+	}
+	if written != 1 {
+		t.Errorf("%d changes written at the same time, want 1", written)
+	}
+}

@@ -37,7 +37,7 @@ dual-stack public networks.
 main.go                cmd/{root,server,agent,setup,status,confirm,rollback,backup,access,user,version}.go
 internal/config        process settings (TOML + GO_ASTARO_*), strict keys
 internal/model         the typed configuration document: pure data, validation, references
-internal/store         GORM, SQLite (WAL) or MariaDB: objects, revisions, accounts, sessions, metrics
+internal/store         GORM, SQLite (WAL) or MariaDB: revisions, accounts, sessions, metrics
 internal/service       business rules, authorization, changelog
 internal/server        Echo routes, sessions, SPA fallback, openapi.yaml
 internal/agent         unix-socket API, apply, confirm timer, address and DNS watchers, VPN, firewall log
@@ -67,11 +67,16 @@ Alternative: one root process. Rejected for that reason. D-Bus: rejected, more m
 
 ### 3. Configuration as a document of typed objects
 
-Each object is a row `(id, kind, name, data JSON)` and `object_ref (from, to, field)` indexes the references. `data`
-is decoded into one Go struct per kind. References are by id, so a rename changes nothing else; a delete of a
-referenced object is refused with the list of users. Ordered rules carry a position.
+An object has an id, a kind, a name and data, decoded into one Go struct per kind. `ref` tags on the fields say what
+they may refer to, so references, where-used and their validation are one function for every kind. References are by
+id, so a rename changes nothing else; a delete of a referenced object is refused with the list of users. The order of
+the objects is the position of the rules.
 
-A revision stores the complete document, its author, time and the list of changed objects. That gives the changelog,
+A revision stores the complete document (compressed JSON), its author, time and the list of changed objects, and the
+current configuration is the last revision not undone. There is no separate table of objects or references, so a
+revision cannot disagree with them; an object keeps the revision that last changed it, which refuses stale edits. The
+revision number is the primary key and the lock: of two processes that write from the same revision, one gets it.
+About 6000 objects are read in memory in milliseconds, so no query needs their columns. That gives the changelog,
 undo and backup from one mechanism. Accounts, sessions, certificates and password hashes are **not** in the document:
 undoing a firewall change must not bring back an old password.
 
@@ -251,8 +256,8 @@ Alternative: rows in SQLite. Rejected: a flood would compete with configuration 
 
 GORM with `libtnb/sqlite` (pure Go, WAL), the default, or `gorm.io/driver/mysql` for MariaDB, chosen by `db_driver`
 and `db_dsn` in the process settings; the DSN has a password, so the file is 0640 `root:go-astaro` and the value never
-reaches a log. Object data is text decoded in Go, never queried with JSON functions, and unique names use a separate
-lower-case column, so both databases behave alike. Tests of `internal/store` run on both.
+reaches a log. The document is decoded in Go, never queried in SQL, so both databases behave alike. Tests of
+`internal/store` run on both; failures of the connection are simulated with `go-sqlmock`.
 
 The database is needed to edit, not to filter: the agent has its own files. With MariaDB on another machine its
 address must stay reachable, and an outage only stops changes and sign-ins.

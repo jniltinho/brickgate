@@ -1,0 +1,762 @@
+package model
+
+import (
+	"fmt"
+	"net/netip"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+)
+
+var (
+	idPattern     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+	devicePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,14}$`)
+	labelPattern  = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?$`)
+)
+
+// leaf is a network definition after opening the groups, with what the validation needs to know about it.
+type leaf struct {
+	name   string
+	v4, v6 bool         // families it can match
+	p4, p6 netip.Prefix // its networks, when they are fixed
+	single bool         // exactly one address of each family
+	bound  bool         // matches one interface only
+	own    bool         // an address of the firewall itself
+	dns    bool
+	all    bool // every address
+}
+
+type validator struct {
+	d        *Document
+	byID     map[ID]*Object
+	networks map[ID]leaf           // everything but groups
+	own      map[netip.Addr]string // addresses of the firewall, with the name of their definition
+	issues   Issues
+}
+
+// Validate checks the whole document. Every problem is reported, each on its object and field.
+func (d *Document) Validate() error {
+	v := &validator{d: d, byID: map[ID]*Object{}, networks: map[ID]leaf{}}
+	v.identities()
+	v.references()
+	if v.issues != nil {
+		return v.issues // what follows relies on references that exist and end
+	}
+	v.definitions()
+	v.interfaces()
+	v.own = map[netip.Addr]string{}
+	for _, l := range v.networks {
+		if l.own {
+			v.own[l.p4.Addr()], v.own[l.p6.Addr()] = l.name, l.name
+		}
+	}
+	for _, o := range d.Objects {
+		switch x := o.Data.(type) {
+		case *Host:
+			v.ownAddress(o, x)
+		case *Route:
+			v.route(o, x)
+		case *Rule:
+			v.rule(o, x)
+		case *NAT:
+			v.nat(o, x)
+		case *Masquerading:
+			v.masquerading(o, x)
+		case *VPNProfile:
+			if x.Enabled {
+				v.notEmpty(o, "networks", x.Networks)
+				v.check(len(x.Accounts) > 0, o, "accounts", "at least one account is needed")
+			}
+		case *Console:
+			v.check(len(x.Networks) > 0, o, "networks", "at least one network is needed, or nobody reaches the console")
+			v.access(o, x.Networks, x.Port, x.AllowAny)
+		case *Shell:
+			v.access(o, x.Networks, x.Port, x.AllowAny)
+		case *System:
+			v.check(hostname(x.Hostname), o, "hostname", "not a valid host name")
+			v.addresses(o, "name_servers", x.NameServers)
+		case *VPN:
+			v.vpn(o, x)
+		}
+	}
+	if v.issues != nil {
+		return v.issues
+	}
+	return nil
+}
+
+func (v *validator) fail(o Object, field, format string, args ...any) {
+	v.issues = append(v.issues, Issue{o.ID, v.d.Label(o), field, fmt.Sprintf(format, args...)})
+}
+
+func (v *validator) check(ok bool, o Object, field, message string) {
+	if !ok {
+		v.fail(o, field, "%s", message)
+	}
+}
+
+// identities checks IDs, names and kinds.
+func (v *validator) identities() {
+	names := map[string]string{}
+	key := func(c class, name string) string { return string(c) + "/" + strings.ToLower(name) }
+	for i := range predefined {
+		o := &predefined[i]
+		v.byID[o.ID] = o
+		names[key(classService, o.Name)] = o.Name
+	}
+	settings := map[Kind]bool{}
+	for i := range v.d.Objects {
+		o := &v.d.Objects[i]
+		k, ok := kinds[o.Kind]
+		if !ok || o.Data == nil {
+			v.fail(*o, "kind", "unknown kind")
+			continue
+		}
+		v.check(idPattern.MatchString(string(o.ID)), *o, "id", "not a valid identifier")
+		v.check(v.byID[o.ID] == nil, *o, "id", "identifier already in use")
+		v.byID[o.ID] = o
+		if k.class == classSettings {
+			v.check(o.ID == ID(o.Kind), *o, "id", "a settings object has a fixed identifier")
+			settings[o.Kind] = true
+		}
+		v.check(len(o.Comment) <= 1000, *o, "comment", "longer than 1000 bytes")
+		v.check(!strings.ContainsFunc(o.Comment, func(r rune) bool { return unicode.IsControl(r) && r != '\n' }), *o, "comment", "control characters are not accepted")
+		if k.class == classOther {
+			continue // rules are known by their position
+		}
+		v.name(*o, "name", o.Name)
+		// the automatic definitions are network definitions too
+		if n, was := names[key(k.class, o.Name)]; was {
+			v.fail(*o, "name", "the name %q is already in use", n)
+		}
+		names[key(k.class, o.Name)] = o.Name
+	}
+	for _, a := range v.d.Automatics() {
+		if n, was := names[key(classNetwork, a.Name)]; was {
+			for _, o := range v.d.Objects {
+				if kinds[o.Kind].class == classNetwork && o.Name == n {
+					v.fail(o, "name", "the name %q belongs to an automatic definition", a.Name)
+				}
+			}
+		}
+	}
+	for k, x := range kinds {
+		if x.class == classSettings && !settings[k] {
+			v.issues = append(v.issues, Issue{ID(k), x.label, "", "the settings object is missing"})
+		}
+	}
+}
+
+func (v *validator) name(o Object, field, name string) {
+	v.check(name != "" && len(name) <= 100 && name == strings.TrimSpace(name) && !strings.ContainsFunc(name, unicode.IsControl),
+		o, field, "a name of 1 to 100 bytes is needed, without spaces at its ends")
+}
+
+// references checks that every reference exists, is of the right class, and that groups do not contain themselves.
+func (v *validator) references() {
+	auto := map[ID]bool{}
+	for _, a := range v.d.Automatics() {
+		auto[a.ID] = true
+	}
+	for _, o := range v.d.Objects {
+		if o.Data == nil {
+			continue
+		}
+		for _, r := range refs(o) {
+			to := v.byID[r.to]
+			switch {
+			case r.class == classNetwork && auto[r.to]:
+			case to == nil:
+				v.fail(o, r.field, "refers to %q, which does not exist", r.to)
+			case kinds[to.Kind].class != r.class:
+				v.fail(o, r.field, "%q is not a %s", to.Name, r.class)
+			}
+		}
+	}
+	// a group is in a cycle when it can be reached from itself
+	state := map[ID]int{} // 1 open, 2 done
+	var walk func(id ID) bool
+	walk = func(id ID) bool {
+		if state[id] != 0 {
+			return state[id] == 1
+		}
+		state[id] = 1
+		defer func() { state[id] = 2 }()
+		return slices.ContainsFunc(v.members(id), walk)
+	}
+	for _, o := range v.d.Objects {
+		if (o.Kind == "network_group" || o.Kind == "service_group") && state[o.ID] == 0 && walk(o.ID) {
+			v.fail(o, "members", "the group contains itself, directly or through another group")
+		}
+	}
+}
+
+func (v *validator) members(id ID) []ID {
+	if o := v.byID[id]; o != nil {
+		switch g := o.Data.(type) {
+		case *NetworkGroup:
+			return g.Members
+		case *ServiceGroup:
+			return g.Members
+		}
+	}
+	return nil
+}
+
+// flatten opens the groups; an empty group gives nothing.
+func (v *validator) flatten(ids ...ID) []ID {
+	var out []ID
+	seen := map[ID]bool{}
+	var add func(ids []ID)
+	add = func(ids []ID) {
+		for _, id := range ids {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			if o := v.byID[id]; o != nil && (o.Kind == "network_group" || o.Kind == "service_group") {
+				add(v.members(id))
+			} else {
+				out = append(out, id)
+			}
+		}
+	}
+	add(ids)
+	return out
+}
+
+func (v *validator) leaves(ids ...ID) []leaf {
+	var out []leaf
+	for _, id := range v.flatten(ids...) {
+		out = append(out, v.networks[id])
+	}
+	return out
+}
+
+func (v *validator) services(ids ...ID) []*Service {
+	var out []*Service
+	for _, id := range v.flatten(ids...) {
+		out = append(out, v.byID[id].Data.(*Service))
+	}
+	return out
+}
+
+func is4(a netip.Addr) bool { return a.Is4() }
+func is6(a netip.Addr) bool { return a.Is6() && !a.Is4In6() && a.Zone() == "" }
+
+func hostPrefix(a netip.Addr) netip.Prefix {
+	if !a.IsValid() {
+		return netip.Prefix{}
+	}
+	return netip.PrefixFrom(a, a.BitLen())
+}
+
+func hostname(s string) bool {
+	if len(s) > 253 {
+		return false
+	}
+	for l := range strings.SplitSeq(s, ".") {
+		if !labelPattern.MatchString(l) {
+			return false
+		}
+	}
+	return true
+}
+
+// definitions checks each network and service definition by itself and fills v.networks.
+func (v *validator) definitions() {
+	v.networks[Any] = leaf{name: "Any", v4: true, v6: true, all: true}
+	v.networks[Internet] = leaf{name: "Internet", v4: true, v6: true, all: true, bound: true}
+	for _, o := range v.d.Objects {
+		l := leaf{name: o.Name}
+		family := func(field string, a netip.Addr, ok func(netip.Addr) bool, what string) {
+			v.check(!a.IsValid() || ok(a), o, field, "not an "+what+" address")
+		}
+		switch x := o.Data.(type) {
+		case *Host:
+			v.check(x.IPv4.IsValid() || x.IPv6.IsValid(), o, "ipv4", "an IPv4 or an IPv6 address is needed")
+			family("ipv4", x.IPv4, is4, "IPv4")
+			family("ipv6", x.IPv6, is6, "IPv6")
+			l.p4, l.p6, l.single, l.bound = hostPrefix(x.IPv4), hostPrefix(x.IPv6), true, x.Interface != ""
+			l.v4, l.v6 = l.p4.IsValid(), l.p6.IsValid()
+		case *Network:
+			v.check(x.IPv4.IsValid() || x.IPv6.IsValid(), o, "ipv4", "an IPv4 or an IPv6 network is needed")
+			family("ipv4", x.IPv4.Addr(), is4, "IPv4")
+			family("ipv6", x.IPv6.Addr(), is6, "IPv6")
+			for field, p := range map[string]netip.Prefix{"ipv4": x.IPv4, "ipv6": x.IPv6} {
+				if p.IsValid() && p != p.Masked() {
+					v.fail(o, field, "%s is an address inside a network; the network is %s", p, p.Masked())
+				}
+			}
+			l.p4, l.p6, l.bound = x.IPv4, x.IPv6, x.Interface != ""
+			l.v4, l.v6 = l.p4.IsValid(), l.p6.IsValid()
+			l.all = l.v4 && l.p4.Bits() == 0 || l.v6 && l.p6.Bits() == 0
+		case *Range:
+			l.v4, l.v6, l.bound = x.IPv4From.IsValid(), x.IPv6From.IsValid(), x.Interface != ""
+			v.check(l.v4 || l.v6, o, "ipv4_from", "an IPv4 or an IPv6 range is needed")
+			for _, r := range []struct {
+				from, to   netip.Addr
+				field      string
+				ok         func(netip.Addr) bool
+				familyName string
+			}{{x.IPv4From, x.IPv4To, "ipv4", is4, "IPv4"}, {x.IPv6From, x.IPv6To, "ipv6", is6, "IPv6"}} {
+				family(r.field+"_from", r.from, r.ok, r.familyName)
+				family(r.field+"_to", r.to, r.ok, r.familyName)
+				v.check(r.from.IsValid() == r.to.IsValid(), o, r.field+"_to", "both ends of the range are needed")
+				v.check(!r.from.IsValid() || !r.to.IsValid() || r.from.Compare(r.to) <= 0, o, r.field+"_to", "the last address comes before the first")
+			}
+		case *DNSHost:
+			v.check(hostname(x.Hostname), o, "hostname", "not a valid host name")
+			l.v4, l.v6, l.dns, l.single, l.bound = true, true, true, true, x.Interface != ""
+		case *DNSGroup:
+			v.check(hostname(x.Hostname), o, "hostname", "not a valid host name")
+			l.v4, l.v6, l.dns, l.bound = true, true, true, x.Interface != ""
+		case *Service:
+			v.service(o, x)
+			continue
+		case *Interface:
+			v4, v6 := x.IPv4.Mode != ModeOff, x.IPv6.Mode != ModeOff
+			a4, a6 := x.IPv4.Address, x.IPv6.Address
+			v.networks[o.ID+suffixAddress] = leaf{name: o.Name + " (Address)", v4: v4, v6: v6, p4: hostPrefix(a4.Addr()), p6: hostPrefix(a6.Addr()), single: true, own: true}
+			v.networks[o.ID+suffixNetwork] = leaf{name: o.Name + " (Network)", v4: v4, v6: v6, p4: a4.Masked(), p6: a6.Masked()}
+			v.networks[o.ID+suffixBroadcast] = leaf{name: o.Name + " (Broadcast)", v4: v4, single: true, own: true}
+			for _, e := range x.Additional {
+				p := hostPrefix(e.Address.Addr())
+				el := leaf{name: o.Name + " [" + e.Name + "] (Address)", v4: is4(p.Addr()), v6: is6(p.Addr()), single: true, own: true}
+				if el.v4 {
+					el.p4 = p
+				} else {
+					el.p6 = p
+				}
+				v.networks[o.ID+suffixAddress+":"+e.ID] = el
+			}
+			continue
+		default:
+			continue
+		}
+		v.networks[o.ID] = l
+	}
+}
+
+func (v *validator) service(o Object, x *Service) {
+	ports := x.Protocol == "tcp" || x.Protocol == "udp" || x.Protocol == "tcp_udp"
+	icmp := x.Protocol == "icmp" || x.Protocol == "icmpv6"
+	v.check(ports || icmp || x.Protocol == "ip", o, "protocol", "unknown protocol")
+	v.check(x.Destination.From <= x.Destination.To, o, "destination", "the first port is greater than the last")
+	v.check(x.Source.From <= x.Source.To, o, "source", "the first port is greater than the last")
+	v.check(ports || x.Destination == Ports{} && x.Source == Ports{}, o, "destination", "only TCP and UDP have ports")
+	v.check(icmp || x.Type == nil && x.Code == nil, o, "type", "only ICMP has a type and a code")
+	v.check(x.Code == nil || x.Type != nil, o, "code", "a code needs a type")
+	v.check((x.Protocol == "ip") == (x.Number != 0), o, "number", "an IP protocol, and only it, needs a number from 1 to 255")
+}
+
+type connected struct {
+	object Object
+	prefix netip.Prefix
+}
+
+// connected lists the static networks of the enabled interfaces.
+func (v *validator) connected() []connected {
+	var out []connected
+	for _, o := range v.d.Objects {
+		x, ok := o.Data.(*Interface)
+		if !ok || !x.Enabled {
+			continue
+		}
+		for _, a := range []Addressing{x.IPv4, x.IPv6} {
+			if a.Mode == ModeStatic && a.Address.IsValid() {
+				out = append(out, connected{o, a.Address})
+			}
+		}
+		for _, e := range x.Additional {
+			if e.Address.IsValid() {
+				out = append(out, connected{o, e.Address})
+			}
+		}
+	}
+	return out
+}
+
+func (v *validator) interfaces() {
+	tags := map[string]string{}
+	gateways := map[string]string{}
+	for _, o := range v.d.Objects {
+		x, ok := o.Data.(*Interface)
+		if !ok {
+			continue
+		}
+		v.check(devicePattern.MatchString(x.Device), o, "device", "not a valid network card")
+		v.check(x.VLAN <= 4094, o, "vlan", "a VLAN tag goes from 1 to 4094")
+		card := fmt.Sprintf("%s/%d", x.Device, x.VLAN)
+		if other, was := tags[card]; was {
+			v.fail(o, "vlan", "the card is already used with this tag by %s", other)
+		}
+		tags[card] = o.Name
+		least := uint16(576)
+		if x.IPv6.Mode != ModeOff {
+			least = 1280
+		}
+		v.check(x.MTU == 0 || x.MTU >= least && x.MTU <= 9216, o, "mtu", fmt.Sprintf("the MTU goes from %d to 9216", least))
+
+		for _, f := range []struct {
+			field, family string
+			a             Addressing
+			ok            func(netip.Addr) bool
+			modes         []string
+		}{
+			{"ipv4", "IPv4", x.IPv4, is4, []string{ModeOff, ModeStatic, ModeDHCP}},
+			{"ipv6", "IPv6", x.IPv6, is6, []string{ModeOff, ModeStatic, ModeDHCP, ModeAuto}},
+		} {
+			v.check(slices.Contains(f.modes, f.a.Mode), o, f.field, "unknown way of getting an address")
+			static := f.a.Mode == ModeStatic
+			v.check(static || !f.a.Address.IsValid() && !f.a.Gateway.IsValid(), o, f.field, "an address or gateway is only given to a static interface")
+			v.check(!static || !f.a.DefaultRoute, o, f.field, "a static interface names its gateway")
+			if static {
+				v.address(o, f.field, f.a.Address, f.ok, f.family)
+				g := f.a.Gateway
+				v.check(!g.IsValid() || f.ok(g) && g != f.a.Address.Addr() && (f.a.Address.Masked().Contains(g) || g.IsLinkLocalUnicast() && g.Is6()),
+					o, f.field, "the gateway is not another address of the interface's network")
+			}
+			if x.Enabled && (f.a.Gateway.IsValid() || f.a.DefaultRoute) {
+				if other, was := gateways[f.field]; was {
+					v.fail(o, f.field, "%s already has the %s default gateway", other, f.family)
+				}
+				gateways[f.field] = o.Name
+			}
+		}
+		ids := map[ID]bool{}
+		for _, e := range x.Additional {
+			v.check(idPattern.MatchString(string(e.ID)) && !ids[e.ID], o, "additional", "each additional address needs its own identifier")
+			ids[e.ID] = true
+			v.name(o, "additional", e.Name)
+			if is4(e.Address.Addr()) {
+				v.address(o, "additional", e.Address, is4, "IPv4")
+			} else {
+				v.address(o, "additional", e.Address, is6, "IPv6")
+			}
+		}
+		if x.Advertise {
+			v.check(x.IPv6.Mode == ModeStatic && x.IPv6.Address.Bits() == 64, o, "advertise", "only a static /64 network can be advertised: clients could not configure themselves")
+		}
+		for _, a := range x.AdvertiseDNS {
+			v.check(is6(a), o, "advertise_dns", "a name server announced over IPv6 needs an IPv6 address")
+		}
+	}
+	nets := v.connected()
+	for i, a := range nets {
+		for _, b := range nets[:i] {
+			if a.object.ID != b.object.ID && a.prefix.Overlaps(b.prefix) {
+				v.fail(a.object, "ipv"+family(a.prefix), "the network %s of %s overlaps %s of %s", a.prefix.Masked(), a.object.Name, b.prefix.Masked(), b.object.Name)
+			} else if a.object.ID == b.object.ID && a.prefix.Addr() == b.prefix.Addr() {
+				v.fail(a.object, "additional", "the address %s is repeated", a.prefix.Addr())
+			}
+		}
+	}
+}
+
+func family(p netip.Prefix) string {
+	if p.Addr().Is4() {
+		return "4"
+	}
+	return "6"
+}
+
+// address checks the address of an interface: usable by a host, with the length of its network.
+func (v *validator) address(o Object, field string, p netip.Prefix, ok func(netip.Addr) bool, name string) {
+	a := p.Addr()
+	usable := p.IsValid() && p.Bits() > 0 && ok(a) && !a.IsUnspecified() && !a.IsMulticast() && !a.IsLoopback()
+	if usable && a.Is4() && p.Bits() < 31 {
+		usable = a != p.Masked().Addr() && p.Contains(a.Next()) // neither the network nor its broadcast
+	}
+	v.check(usable, o, field, "an "+name+" address of a host is needed, with the length of its network")
+}
+
+func (v *validator) ownAddress(o Object, x *Host) {
+	for field, a := range map[string]netip.Addr{"ipv4": x.IPv4, "ipv6": x.IPv6} {
+		if name, own := v.own[a]; a.IsValid() && own {
+			v.fail(o, field, "this address is of the firewall itself: use %q", name)
+		}
+	}
+}
+
+func (v *validator) route(o Object, x *Route) {
+	to := v.leaves(x.Network)
+	fixed := len(to) == 1 && (to[0].p4.IsValid() || to[0].p6.IsValid()) && !to[0].all && !to[0].own
+	v.check(fixed, o, "network", "a route goes to one host or network with a fixed address")
+	v.check((x.Type == "gateway") == (x.Gateway != ""), o, "gateway", "a gateway route, and only it, needs a gateway")
+	v.check((x.Type == "interface") == (x.Interface != ""), o, "interface", "an interface route, and only it, needs an interface")
+	v.check(x.Type == "gateway" || x.Type == "interface" || x.Type == "blackhole", o, "type", "unknown type of route")
+	if x.Type != "gateway" || x.Gateway == "" || !fixed {
+		return
+	}
+	by := v.leaves(x.Gateway)
+	if len(by) != 1 || !by[0].single || by[0].own || by[0].dns {
+		v.fail(o, "gateway", "the gateway is one host with a fixed address")
+		return
+	}
+	if to[0].p4.IsValid() && !by[0].p4.IsValid() || to[0].p6.IsValid() && !by[0].p6.IsValid() {
+		v.fail(o, "gateway", "the gateway needs an address of the same family as the network")
+		return
+	}
+	if !x.Enabled {
+		return
+	}
+	for _, p := range []struct{ to, by netip.Prefix }{{to[0].p4, by[0].p4}, {to[0].p6, by[0].p6}} {
+		if p.to.IsValid() && !v.reachable(p.by.Addr()) {
+			v.fail(o, "gateway", "the gateway %s is in no connected network", p.by.Addr())
+		}
+	}
+}
+
+// reachable is true as well when an interface gets its network from outside: only the running system knows it.
+func (v *validator) reachable(a netip.Addr) bool {
+	for _, o := range v.d.Objects {
+		if x, ok := o.Data.(*Interface); ok && x.Enabled {
+			if m := x.IPv4.Mode; a.Is4() && m == ModeDHCP {
+				return true
+			}
+			if m := x.IPv6.Mode; a.Is6() && (m == ModeDHCP || m == ModeAuto) {
+				return true
+			}
+		}
+	}
+	return slices.ContainsFunc(v.connected(), func(c connected) bool { return c.prefix.Contains(a) && c.prefix.Addr() != a })
+}
+
+// notEmpty refuses a list that matches nothing because its groups are empty.
+func (v *validator) notEmpty(o Object, field string, ids []ID) {
+	if len(ids) == 0 {
+		v.fail(o, field, "at least one is needed")
+		return
+	}
+	for _, id := range ids {
+		if id != "" && len(v.flatten(id)) == 0 {
+			v.fail(o, field, "the group %q is empty", v.byID[id].Name)
+		}
+	}
+}
+
+func (v *validator) rule(o Object, x *Rule) {
+	v.check(x.Action == "allow" || x.Action == "drop" || x.Action == "reject", o, "action", "unknown action")
+	v.check(len(x.Group) <= 100 && !strings.ContainsFunc(x.Group, unicode.IsControl), o, "group", "not a valid name of a group")
+	for field, ids := range map[string][]ID{"sources": x.Sources, "services": x.Services, "destinations": x.Destinations} {
+		if x.Enabled {
+			v.notEmpty(o, field, ids)
+		} else {
+			v.check(len(ids) > 0, o, field, "at least one is needed")
+		}
+	}
+	for _, l := range v.leaves(x.Sources...) {
+		if l.own {
+			v.fail(o, "sources", "%s is the firewall itself, whose own traffic is not filtered", l.name)
+		}
+	}
+}
+
+// families are the address families a set of definitions can match.
+func families(ls []leaf) (v4, v6 bool) {
+	for _, l := range ls {
+		v4, v6 = v4 || l.v4, v6 || l.v6
+	}
+	return
+}
+
+func (v *validator) nat(o Object, x *NAT) {
+	uses := map[string]struct{ newSource, newDestination, mapTo bool }{
+		"snat": {newSource: true}, "dnat": {newDestination: true}, "full": {newSource: true, newDestination: true},
+		"map_source": {mapTo: true}, "map_destination": {mapTo: true}, "none": {},
+	}
+	u, ok := uses[x.Type]
+	v.check(ok, o, "type", "unknown type of translation")
+	for _, f := range []struct {
+		field string
+		id    ID
+		used  bool
+	}{{"new_source", x.NewSource, u.newSource}, {"new_destination", x.NewDestination, u.newDestination}, {"map_to", x.MapTo, u.mapTo}} {
+		if ok {
+			v.check(f.used == (f.id != ""), o, f.field, map[bool]string{true: "this type of translation needs it", false: "this type of translation does not use it"}[f.used])
+		}
+	}
+	for field, id := range map[string]ID{"source": x.Source, "service": x.Service, "destination": x.Destination} {
+		v.check(id != "", o, field, "it is needed")
+		if x.Enabled && id != "" {
+			v.notEmpty(o, field, []ID{id})
+		}
+	}
+	if !ok || x.Source == "" || x.Service == "" || x.Destination == "" {
+		return
+	}
+	for _, l := range v.leaves(x.Source) {
+		if l.own {
+			v.fail(o, "source", "%s is the firewall itself, whose own traffic is not translated", l.name)
+		}
+	}
+	if u.newDestination || x.Type == "map_destination" {
+		for _, l := range v.leaves(x.Destination) {
+			if l.bound {
+				v.fail(o, "destination", "%s is bound to an interface, and the outgoing interface is not known before the destination is translated", l.name)
+			}
+		}
+	}
+	// a family counts when every part of the translation has it
+	v4, v6 := families(v.leaves(x.Source))
+	and := func(ls []leaf) { a, b := families(ls); v4, v6 = v4 && a, v6 && b }
+	and(v.leaves(x.Destination))
+	for field, id := range map[string]ID{"new_source": x.NewSource, "new_destination": x.NewDestination} {
+		if id == "" {
+			continue
+		}
+		ls := v.leaves(id)
+		v.check(len(ls) == 1 && ls[0].single && v.byID[id].notGroup(), o, field, "a translation goes to exactly one address, not to a group, range or network")
+		and(ls)
+	}
+	if x.MapTo != "" {
+		field, from := "source", v.leaves(x.Source)
+		if x.Type == "map_destination" {
+			field, from = "destination", v.leaves(x.Destination)
+		}
+		to := v.leaves(x.MapTo)
+		and(to)
+		fixed := func(ls []leaf) bool { return len(ls) == 1 && (ls[0].p4.IsValid() || ls[0].p6.IsValid()) }
+		v.check(fixed(from), o, field, "a 1:1 translation starts from one network with fixed addresses")
+		v.check(fixed(to), o, "map_to", "a 1:1 translation goes to one network with fixed addresses")
+		if fixed(from) && fixed(to) {
+			v.check(!(v4 && from[0].p4.Bits() != to[0].p4.Bits()) && !(v6 && from[0].p6.Bits() != to[0].p6.Bits()), o, "map_to", "both networks of a 1:1 translation have the same size")
+		}
+	}
+	if v.flattened(x) {
+		v.check(v4 || v6, o, "type", "no address family is common to every part of the translation")
+	}
+	if x.NewService != "" {
+		v.check(u.newDestination, o, "new_service", "only a translation of the destination changes the service")
+		to := v.services(x.NewService)
+		one := len(to) == 1 && v.byID[x.NewService].notGroup() && to[0].Destination.From != 0 && to[0].Destination.From == to[0].Destination.To
+		v.check(one, o, "new_service", "the new service has exactly one port")
+		for _, s := range v.services(x.Service) {
+			if one && s.Protocol != to[0].Protocol {
+				v.fail(o, "new_service", "the protocol cannot change: both services need the same one")
+				break
+			}
+		}
+	}
+}
+
+func (o *Object) notGroup() bool {
+	return o == nil || o.Kind != "network_group" && o.Kind != "service_group"
+}
+
+// flattened tells whether source and destination match something; an empty group is reported only on an enabled rule.
+func (v *validator) flattened(x *NAT) bool {
+	return len(v.flatten(x.Source)) > 0 && len(v.flatten(x.Destination)) > 0
+}
+
+func (v *validator) masquerading(o Object, x *Masquerading) {
+	v.check(x.Network != "", o, "network", "it is needed")
+	v.check(x.Interface != "", o, "interface", "it is needed")
+	v.check(x.IPv4 || x.IPv6, o, "ipv4", "IPv4, IPv6 or both are needed")
+	if x.Enabled && x.Network != "" {
+		v.notEmpty(o, "network", []ID{x.Network})
+	}
+	if x.Address != "" {
+		l := v.networks[x.Address]
+		v.check(l.own && l.single && x.Address.owner() == x.Interface && !strings.HasSuffix(string(x.Address), suffixBroadcast), o, "address", "it is not an address of the interface")
+		v.check(!(x.IPv4 && !l.v4 && !x.IPv6 || x.IPv6 && !l.v6 && !x.IPv4), o, "address", "the address is of the other family")
+	}
+}
+
+// access checks who may reach the firewall itself.
+func (v *validator) access(o Object, ids []ID, port uint16, allowAny bool) {
+	v.check(port != 0, o, "port", "a port is needed")
+	if len(ids) > 0 {
+		v.notEmpty(o, "networks", ids)
+	}
+	for _, l := range v.leaves(ids...) {
+		if l.dns {
+			v.fail(o, "networks", "%s is a DNS name: a change of the name would change who has access", l.name)
+		}
+		if l.all && !allowAny {
+			v.fail(o, "networks", "%s opens the access to everyone, which needs a separate acknowledgement", l.name)
+		}
+	}
+}
+
+func (v *validator) addresses(o Object, field string, as []netip.Addr) {
+	for _, a := range as {
+		v.check((is4(a) || is6(a)) && !a.IsUnspecified() && !a.IsMulticast(), o, field, "not the address of a host")
+	}
+}
+
+func (v *validator) vpn(o Object, x *VPN) {
+	v.check(x.Protocol == "udp" || x.Protocol == "tcp", o, "protocol", "the protocol is udp or tcp")
+	v.check(x.Port != 0, o, "port", "a port is needed")
+	v.check(x.PoolIPv4.IsValid() && is4(x.PoolIPv4.Addr()) && x.PoolIPv4 == x.PoolIPv4.Masked() && x.PoolIPv4.Bits() >= 16 && x.PoolIPv4.Bits() <= 29,
+		o, "pool_ipv4", "an IPv4 network from /16 to /29 is needed")
+	v.check(x.PoolIPv6.IsValid() && is6(x.PoolIPv6.Addr()) && x.PoolIPv6 == x.PoolIPv6.Masked() && x.PoolIPv6.Bits() == 64, o, "pool_ipv6", "an IPv6 /64 network is needed")
+	v.check(x.Domain == "" || hostname(x.Domain), o, "domain", "not a valid domain")
+	v.addresses(o, "dns", x.DNS)
+	if x.Address != "" {
+		l := v.networks[x.Address]
+		v.check(l.own && l.single && !strings.HasSuffix(string(x.Address), suffixBroadcast), o, "address", "the server listens on an address of the firewall")
+	}
+	if x.PublicHost != "" || x.Enabled {
+		_, err := netip.ParseAddr(x.PublicHost)
+		v.check(err == nil || hostname(x.PublicHost), o, "public_host", "the name or address that clients use is needed")
+	}
+	if !x.Enabled {
+		return
+	}
+	for _, p := range []struct {
+		field string
+		pool  netip.Prefix
+	}{{"pool_ipv4", x.PoolIPv4}, {"pool_ipv6", x.PoolIPv6}} {
+		for _, c := range v.connected() {
+			if p.pool.IsValid() && p.pool.Overlaps(c.prefix) {
+				v.fail(o, p.field, "the pool overlaps the network of %s", c.object.Name)
+			}
+		}
+		for _, r := range v.d.Objects {
+			rt, ok := r.Data.(*Route)
+			if !ok || !rt.Enabled {
+				continue
+			}
+			for _, l := range v.leaves(rt.Network) {
+				if p.pool.IsValid() && (l.p4.IsValid() && p.pool.Overlaps(l.p4) || l.p6.IsValid() && p.pool.Overlaps(l.p6)) {
+					v.fail(o, p.field, "the pool overlaps the route to %s", l.name)
+				}
+			}
+		}
+	}
+	for _, s := range v.d.Objects {
+		var port uint16
+		switch a := s.Data.(type) {
+		case *Console:
+			port = a.Port
+		case *Shell:
+			port = a.Port
+		}
+		if x.Protocol == "tcp" && port == x.Port {
+			v.fail(o, "port", "TCP port %d belongs to %s", port, s.Name)
+		}
+	}
+}
+
+// Warnings are problems that do not stop a valid configuration: rules that can never match.
+func (d *Document) Warnings() Issues {
+	v := &validator{d: d, byID: map[ID]*Object{}, networks: map[ID]leaf{}}
+	v.identities()
+	v.definitions()
+	v.issues = nil
+	for _, o := range d.Objects {
+		x, ok := o.Data.(*Rule)
+		if !ok {
+			continue
+		}
+		s4, s6 := families(v.leaves(x.Sources...))
+		d4, d6 := families(v.leaves(x.Destinations...))
+		if (s4 || s6) && (d4 || d6) && !(s4 && d4) && !(s6 && d6) {
+			v.fail(o, "destinations", "the rule can never match: sources and destinations have no address family in common")
+		}
+	}
+	return v.issues
+}
