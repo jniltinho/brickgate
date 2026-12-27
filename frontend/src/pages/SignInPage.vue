@@ -80,8 +80,8 @@ async function signIn() {
         <p v-else-if="capsLock" class="text-warn">{{ t('Caps Lock is on') }}</p>
       </div>
       <button type="submit" class="submit" :disabled="busy">{{ busy ? t('Signing in…') : t('Sign in') }}</button>
-      <p class="mt-5 flex justify-between gap-4 text-sm text-fg-muted">
-        <span class="truncate">{{ host }}</span><span :title="t('Version')">{{ version }}</span>
+      <p class="foot">
+        <span class="truncate">{{ host }}</span><span :title="`${t('Version')} ${version}`">{{ version.replace(/-\d+-g.*/, '') }}</span>
       </p>
     </form>
   </main>
@@ -106,13 +106,24 @@ async function signIn() {
   position: relative;
   width: 25.5rem;
   margin: 10vh auto 2rem;
-  padding: 2.5rem 2.25rem 1.5rem;
+  padding: 2.5rem 2.25rem 0;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: 2px;
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.12),
     0 1.25rem 3rem rgba(0, 0, 0, 0.2);
+}
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 2rem -2.25rem 0;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+  color: var(--color-fg-muted);
+  background: var(--color-surface-2);
+  border-top: 1px solid var(--color-line);
 }
 @media (prefers-reduced-motion: reduce) {
   .wall {
