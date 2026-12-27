@@ -91,16 +91,33 @@ async function signIn() {
 .wall {
   position: absolute;
   inset: 0;
-  background: var(--color-action);
-  opacity: 0.16;
+  overflow: hidden;
+  color: var(--color-action);
+  background: color-mix(in srgb, currentColor 13%, transparent);
   mask:
     url('/wall.svg') center / 8.25rem 5.5rem,
     radial-gradient(50% 65% at 50% 35%, #000 25%, transparent);
   mask-composite: intersect;
-  transition: background-color 0.3s;
+  transition: color 0.4s;
+}
+/* a light that drifts along the wall; only its transform moves, so nothing is laid out again */
+.wall::before {
+  content: '';
+  position: absolute;
+  inset: 0 25%;
+  background: radial-gradient(closest-side, color-mix(in srgb, currentColor 32%, transparent), transparent);
+  animation: drift 16s ease-in-out infinite alternate;
 }
 .wall.refused {
-  background: var(--color-err);
+  color: var(--color-err);
+}
+@keyframes drift {
+  from {
+    transform: translate(-60%, -20%);
+  }
+  to {
+    transform: translate(60%, 10%);
+  }
 }
 .card {
   position: relative;
@@ -128,6 +145,9 @@ async function signIn() {
 @media (prefers-reduced-motion: reduce) {
   .wall {
     transition: none;
+  }
+  .wall::before {
+    animation: none;
   }
 }
 .entry {
