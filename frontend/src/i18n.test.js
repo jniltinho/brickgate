@@ -1,0 +1,46 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { expect, test } from 'vite-plus/test'
+import { kinds } from './kinds'
+import ptBR, { server } from './pt-BR'
+
+const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8')
+
+test('every text of the console is translated', () => {
+  const texts = Object.values(kinds).flatMap((k) => [
+    k.label,
+    ...k.fields.flatMap((f) => [f.label, f.hint, ...(f.options || []).map((o) => o[1])]),
+  ])
+  for (const f of readdirSync(new URL('.', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.vue'))) {
+    const source = read(f)
+    texts.push(...[...source.matchAll(/\bt\('([^']+)'/g)].map((m) => m[1]))
+    // tables of labels in the scripts: 'Label' after "label:", in menu pairs and in the maps of states
+    texts.push(
+      ...[...source.matchAll(/label: '([^']+)'|\['([^']+)', '\/|(?:add|change|delete|reorder|active|pending|undone): '([^']+)'/g)].map(
+        (m) => m[1] || m[2] || m[3],
+      ),
+    )
+  }
+  expect([...new Set(texts)].filter((x) => x && !(x in ptBR))).toEqual([])
+})
+
+test('every message of the server is translated', () => {
+  const shape = (s) => s.replace(/\{\w+\}/g, '{}')
+  const known = new Set(Object.keys(server).map(shape))
+  const messages = []
+  for (const f of [
+    'model/validate.go',
+    'model/document.go',
+    'service/service.go',
+    'store/store.go',
+    'store/accounts.go',
+    'server/api.go',
+  ]) {
+    for (const line of read(`../../internal/${f}`).split('\n')) {
+      if (!/v\.(fail|check|address)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |needs it"/.test(line)) continue
+      const joined = line.replace(/"\s*\+\s*\w+\s*\+\s*"/g, '%s').replace(/"\s*\+\s*[\w.[\]]+/g, '%s"')
+      messages.push(...[...joined.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).filter((m) => m.includes(' ')))
+    }
+  }
+  expect(messages.length).toBeGreaterThan(80)
+  expect([...new Set(messages.map((m) => shape(m.replace(/%[sqdv]/g, '{}'))))].filter((m) => !known.has(m))).toEqual([])
+})

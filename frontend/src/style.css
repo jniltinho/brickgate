@@ -66,6 +66,94 @@ body {
 }
 
 /* the volume surface: bars and titles darken towards their foot */
-[data-surface='volume'] :is(.bar, .section-title) {
+[data-surface='volume'] :is(.bar, .section-title, .btn) {
   background-image: linear-gradient(to bottom, transparent, var(--color-shade));
+}
+
+.lbl {
+  padding-top: 0.3rem;
+}
+.btn {
+  height: 1.9rem;
+  padding: 0 0.9rem;
+  color: var(--color-on-action-2);
+  background-color: var(--color-action-2);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.btn:hover {
+  background-color: var(--color-action-2-hover);
+}
+.btn-main {
+  color: var(--color-on-action);
+  background-color: var(--color-action);
+}
+.btn-main:hover {
+  background-color: var(--color-action-hover);
+}
+.btn-danger {
+  color: var(--color-on-danger);
+  background-color: var(--color-danger);
+}
+.btn-danger:hover {
+  background-color: var(--color-danger-hover);
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.linkbtn {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+[aria-invalid='true'] {
+  border-color: var(--color-err);
+}
+dialog::backdrop {
+  background: var(--color-backdrop);
+}
+
+/* the lists: dense rows, one colour in two */
+.list {
+  width: 100%;
+  border-collapse: collapse;
+}
+.list :is(th, td) {
+  padding: 0.35rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-line);
+}
+.list th {
+  font-weight: 600;
+  background: var(--color-surface-2);
+}
+.list tbody tr:nth-child(even) {
+  background: var(--color-row-alt);
+}
+.list tbody tr:hover {
+  background: var(--color-row-hover);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.4rem;
+  padding-right: 0.6rem;
+  border-left: 4px solid transparent;
+}
+.menu-item:not(.pl-9) {
+  padding-left: 0.6rem;
+}
+a.menu-item:hover,
+.router-link-exact-active.menu-item {
+  color: var(--color-on-nav-active);
+  background: var(--color-nav-active);
+}
+.router-link-exact-active.menu-item {
+  border-left-color: var(--color-header-bar);
 }

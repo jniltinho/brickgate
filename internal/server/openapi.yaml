@@ -1,0 +1,139 @@
+openapi: 3.1.0
+info:
+  title: go-astaro
+  version: "1"
+  description: >
+    JSON over HTTPS with the session cookie. Requests that change something carry the X-Requested-With header.
+    A refusal is an RFC 9457 body; `issues` ties each problem to an object and a field.
+security: [{ session: [] }]
+paths:
+  /api/session:
+    get:
+      summary: "Account of the session"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    post:
+      summary: "Sign in"
+      security: []
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/SignIn" } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    delete:
+      summary: "Sign out"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/openapi.yaml:
+    get:
+      summary: "This document"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/config:
+    get:
+      summary: "Current configuration, with automatic and predefined definitions and warnings"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/objects:
+    post:
+      summary: "Create an object"
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Object" } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/objects/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: "Replace an object; `version` is the one it was read with"
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Object" } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    delete:
+      summary: "Delete an object that nothing uses; query `version`"
+      parameters: [{ name: version, in: query, required: true, schema: { type: integer } }]
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/objects/{id}/position:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: "Move an object among those of its kind"
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Position" } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/objects/{id}/uses:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: "Where an object is used"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/revisions:
+    get:
+      summary: "Changelog, 50 at a time; query `before`"
+      parameters: [{ name: before, in: query, required: false, schema: { type: integer } }]
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/revisions/{number}:
+    parameters:
+      - { name: number, in: path, required: true, schema: { type: string } }
+    get:
+      summary: "Complete configuration of a revision"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/revisions/{number}/restore:
+    parameters:
+      - { name: number, in: path, required: true, schema: { type: string } }
+    post:
+      summary: "Return to a revision, as a new one"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/accounts:
+    get:
+      summary: "Accounts of the console"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    post:
+      summary: "Create an account"
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/accounts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: "Edit an account; an empty password keeps the current one"
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    delete:
+      summary: "Delete an account"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/events:
+    get:
+      summary: "Access log, last 200 lines"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: go-astaro }
+  schemas:
+    SignIn:
+      type: object
+      required: [username, password]
+      properties: { username: { type: string }, password: { type: string } }
+    Object:
+      type: object
+      required: [kind, data]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        name: { type: string }
+        comment: { type: string }
+        version: { type: integer, description: Revision that last changed the object }
+        data: { type: object, description: "Fields of the kind: see internal/model/kinds.go" }
+    Position:
+      type: object
+      required: [position]
+      properties: { position: { type: integer, minimum: 0 } }
+    Account:
+      type: object
+      required: [username, role]
+      properties:
+        username: { type: string }
+        full_name: { type: string }
+        role: { type: string, enum: [admin, auditor] }
+        enabled: { type: boolean }
+        password: { type: string }
+    Problem:
+      type: object
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        issues:
+          type: array
+          items:
+            type: object
+            properties: { object: { type: string }, name: { type: string }, field: { type: string }, message: { type: string } }

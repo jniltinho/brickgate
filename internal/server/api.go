@@ -1,0 +1,367 @@
+package server
+
+import (
+	"crypto/rand"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/labstack/echo/v5"
+
+	"go-astaro/internal/model"
+	"go-astaro/internal/service"
+	"go-astaro/internal/store"
+)
+
+const cookieName = "go-astaro"
+
+//go:embed openapi.yaml
+var openapi []byte
+
+// Who may call a route.
+type access int
+
+const (
+	open    access = iota // no session: sign-in only
+	reader                // any signed-in account
+	changer               // administrators
+)
+
+type route struct {
+	method, path string
+	access       access
+	handler      echo.HandlerFunc
+}
+
+type api struct {
+	s *service.Service
+}
+
+func (a *api) routes() []route {
+	return []route{
+		{"POST", "/api/session", open, a.signIn},
+		{"GET", "/api/session", reader, a.session},
+		{"DELETE", "/api/session", reader, a.signOut},
+		{"GET", "/api/openapi.yaml", reader, func(c *echo.Context) error { return c.Blob(200, "application/yaml", openapi) }},
+		{"GET", "/api/config", reader, a.config},
+		{"POST", "/api/objects", changer, a.putObject},
+		{"PUT", "/api/objects/:id", changer, a.putObject},
+		{"DELETE", "/api/objects/:id", changer, a.deleteObject},
+		{"POST", "/api/objects/:id/position", changer, a.moveObject},
+		{"GET", "/api/objects/:id/uses", reader, a.uses},
+		{"GET", "/api/revisions", reader, a.revisions},
+		{"GET", "/api/revisions/:number", reader, a.revision},
+		{"POST", "/api/revisions/:number/restore", changer, a.restore},
+		{"GET", "/api/accounts", reader, a.accounts},
+		{"POST", "/api/accounts", changer, a.saveAccount},
+		{"PUT", "/api/accounts/:id", changer, a.saveAccount},
+		{"DELETE", "/api/accounts/:id", changer, a.deleteAccount},
+		{"GET", "/api/events", reader, a.events},
+	}
+}
+
+// guard is the one place where a request is judged: its origin, then its session, then its role.
+func (a *api) guard(r route) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		req := c.Request()
+		c.Response().Header().Set("Cache-Control", "no-store")
+		if req.Method != "GET" {
+			// a page of another site cannot add this header without a preflight, which this API never grants
+			if req.Header.Get("X-Requested-With") == "" {
+				return refusal{403, "the X-Requested-With header is missing"}
+			}
+			if o := req.Header.Get("Origin"); o != "" {
+				if u, err := url.Parse(o); err != nil || u.Host != req.Host {
+					return refusal{403, "the request comes from another site"}
+				}
+			}
+		}
+		if r.access == open {
+			return r.handler(c)
+		}
+		account, err := a.s.Session(token(c), req.Header.Get("X-Background") == "")
+		if err != nil {
+			return err
+		}
+		c.Set("account", account)
+		if r.access == changer && account.Role != store.Admin {
+			a.s.Record(account.Username, source(c), req.Method+" "+req.URL.Path, "refused: the role "+account.Role+" changes nothing")
+			return refusal{403, "your role changes nothing"}
+		}
+		return r.handler(c)
+	}
+}
+
+func token(c *echo.Context) string {
+	if k, err := c.Cookie(cookieName); err == nil {
+		return k.Value
+	}
+	return ""
+}
+
+func source(c *echo.Context) string {
+	host, _, err := net.SplitHostPort(c.Request().RemoteAddr)
+	if err != nil {
+		return c.Request().RemoteAddr
+	}
+	return host
+}
+
+func who(c *echo.Context) string { return c.Get("account").(*store.Account).Username }
+
+// refusal is an answer with its status.
+type refusal struct {
+	status int
+	text   string
+}
+
+func (r refusal) Error() string { return r.text }
+
+// problem is an RFC 9457 body.
+type problem struct {
+	Title  string       `json:"title"`
+	Status int          `json:"status"`
+	Detail string       `json:"detail,omitempty"`
+	Issues model.Issues `json:"issues,omitempty"`
+}
+
+func errorHandler(c *echo.Context, err error) {
+	if r, _ := echo.UnwrapResponse(c.Response()); r != nil && r.Committed {
+		return
+	}
+	p := problem{Status: 500, Detail: "internal error: see the log of the server"}
+	var rf refusal
+	var coder echo.HTTPStatusCoder
+	switch {
+	case errors.As(err, &p.Issues):
+		p.Status, p.Detail = 422, "the configuration is not valid"
+	case errors.As(err, &rf):
+		p.Status, p.Detail = rf.status, rf.text
+	case errors.Is(err, service.ErrSignIn), errors.Is(err, service.ErrNoSession):
+		p.Status, p.Detail = 401, err.Error()
+	case errors.Is(err, service.ErrThrottled):
+		p.Status, p.Detail = 429, err.Error()
+	case errors.Is(err, model.ErrNotFound), errors.Is(err, store.ErrNotFound):
+		p.Status, p.Detail = 404, err.Error()
+	case errors.Is(err, model.ErrStale), errors.Is(err, model.ErrFixed), errors.Is(err, store.ErrConflict),
+		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin):
+		p.Status, p.Detail = 409, err.Error()
+	case errors.As(err, &coder) && coder.StatusCode() >= 400:
+		p.Status, p.Detail = coder.StatusCode(), ""
+	default:
+		slog.Error("request failed", "method", c.Request().Method, "path", c.Request().URL.Path, "err", err)
+	}
+	p.Title = http.StatusText(p.Status)
+	c.Response().Header().Set("Content-Type", "application/problem+json")
+	_ = c.JSON(p.Status, p)
+}
+
+// read decodes a body of at most 1 MiB; an unknown key is refused.
+func read(c *echo.Context, to any) error {
+	d := json.NewDecoder(io.LimitReader(c.Request().Body, 1<<20))
+	d.DisallowUnknownFields()
+	err := d.Decode(to)
+	var issues model.Issues
+	if err == nil || errors.As(err, &issues) {
+		return err
+	}
+	return refusal{400, "the body is not what this route expects"}
+}
+
+func (a *api) signIn(c *echo.Context) error {
+	var in struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := read(c, &in); err != nil {
+		return err
+	}
+	tok, account, err := a.s.SignIn(in.Username, in.Password, source(c))
+	if err != nil {
+		return err
+	}
+	c.SetCookie(&http.Cookie{Name: cookieName, Value: tok, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+	return c.JSON(200, account)
+}
+
+func (a *api) session(c *echo.Context) error {
+	return c.JSON(200, struct {
+		*store.Account
+		Version string `json:"version"`
+	}{c.Get("account").(*store.Account), Version})
+}
+
+func (a *api) signOut(c *echo.Context) error {
+	if err := a.s.SignOut(token(c)); err != nil {
+		return err
+	}
+	c.SetCookie(&http.Cookie{Name: cookieName, Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+	return c.NoContent(204)
+}
+
+// config is everything the lists and forms of the console need, in one answer.
+func (a *api) config(c *echo.Context) error {
+	d, r, err := a.s.Store.Current()
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, map[string]any{"revision": r, "objects": d.Objects, "automatic": d.Automatics(), "predefined": model.Predefined(),
+		"warnings": d.Warnings(), "applied": false}) // nothing applies the configuration before the agent exists (task 3.2)
+}
+
+func (a *api) putObject(c *echo.Context) error {
+	var o model.Object
+	if err := read(c, &o); err != nil {
+		return err
+	}
+	if id := c.Param("id"); id != "" {
+		o.ID = model.ID(id)
+		if o.Version == 0 {
+			return model.ErrStale // an edit says which version it was made on
+		}
+	} else {
+		o.ID, o.Version = model.ID(strings.ToLower(rand.Text())), 0
+	}
+	r, err := a.s.Change(who(c), source(c), func(d *model.Document) error { return d.Put(o) })
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, map[string]any{"id": o.ID, "revision": r})
+}
+
+func (a *api) deleteObject(c *echo.Context) error {
+	version, err := strconv.ParseUint(c.QueryParam("version"), 10, 64)
+	if err != nil {
+		return refusal{400, "the version of the object is missing"}
+	}
+	r, err := a.s.Change(who(c), source(c), func(d *model.Document) error { return d.Delete(model.ID(c.Param("id")), version) })
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, map[string]any{"revision": r})
+}
+
+func (a *api) moveObject(c *echo.Context) error {
+	var in struct {
+		Position int `json:"position"`
+	}
+	if err := read(c, &in); err != nil {
+		return err
+	}
+	r, err := a.s.Change(who(c), source(c), func(d *model.Document) error { return d.Move(model.ID(c.Param("id")), in.Position) })
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, map[string]any{"revision": r})
+}
+
+func (a *api) uses(c *echo.Context) error {
+	d, _, err := a.s.Store.Current()
+	if err != nil {
+		return err
+	}
+	uses := d.UsedBy(model.ID(c.Param("id")))
+	if uses == nil {
+		uses = []model.Use{}
+	}
+	return c.JSON(200, uses)
+}
+
+func (a *api) revisions(c *echo.Context) error {
+	before, _ := strconv.ParseUint(c.QueryParam("before"), 10, 64) // absent: from the last
+	list, err := a.s.Store.Revisions(before, 50)
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, list)
+}
+
+func number(c *echo.Context, name string) (uint64, error) {
+	n, err := strconv.ParseUint(c.Param(name), 10, 32)
+	if err != nil {
+		return 0, store.ErrNotFound
+	}
+	return n, nil
+}
+
+func (a *api) revision(c *echo.Context) error {
+	n, err := number(c, "number")
+	if err != nil {
+		return err
+	}
+	d, err := a.s.Store.Document(n)
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, d)
+}
+
+func (a *api) restore(c *echo.Context) error {
+	n, err := number(c, "number")
+	if err != nil {
+		return err
+	}
+	r, err := a.s.Restore(who(c), source(c), n)
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, map[string]any{"revision": r})
+}
+
+func (a *api) accounts(c *echo.Context) error {
+	list, err := a.s.Store.Accounts()
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, list)
+}
+
+func (a *api) saveAccount(c *echo.Context) error {
+	var in service.AccountInput
+	if err := read(c, &in); err != nil {
+		return err
+	}
+	var id uint64
+	if c.Param("id") != "" {
+		var err error
+		if id, err = number(c, "id"); err != nil {
+			return err
+		}
+		if id == 0 {
+			return store.ErrNotFound
+		}
+	}
+	account, err := a.s.SaveAccount(uint(id), in)
+	if err != nil {
+		return err
+	}
+	a.s.Record(who(c), source(c), "save account "+account.Username, "accepted")
+	return c.JSON(200, account)
+}
+
+func (a *api) deleteAccount(c *echo.Context) error {
+	id, err := number(c, "id")
+	if err != nil {
+		return err
+	}
+	if err := a.s.Store.DeleteAccount(uint(id)); err != nil {
+		return err
+	}
+	a.s.Record(who(c), source(c), "delete account "+c.Param("id"), "accepted")
+	return c.NoContent(204)
+}
+
+func (a *api) events(c *echo.Context) error {
+	list, err := a.s.Store.Events(200)
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, list)
+}

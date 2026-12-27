@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -18,6 +19,8 @@ type Config struct {
 	// DBDriver is "sqlite" (a file in DataDir) or "mariadb" (DBDSN). DBDSN carries a password: never log it.
 	DBDriver string `toml:"db_driver"`
 	DBDSN    string `toml:"db_dsn"`
+	// IdleMinutes ends a session without activity of its user.
+	IdleMinutes int `toml:"idle_minutes"`
 	// TLSCertFile and TLSKeyFile are the console's certificate; without them it is self-signed, for this machine and
 	// TLSHosts (names and addresses, comma separated).
 	TLSCertFile string `toml:"tls_cert_file"`
@@ -27,7 +30,7 @@ type Config struct {
 
 // Load reads path (defaults only when empty) and applies the environment.
 func Load(path string) (Config, error) {
-	c := Config{Addr: "127.0.0.1:4444", DataDir: "/var/lib/go-astaro", DBDriver: "sqlite"}
+	c := Config{Addr: "127.0.0.1:4444", DataDir: "/var/lib/go-astaro", DBDriver: "sqlite", IdleMinutes: 30}
 	if path != "" {
 		b, err := os.ReadFile(path)
 		if err != nil {
@@ -47,7 +50,16 @@ func Load(path string) (Config, error) {
 			*p = v
 		}
 	}
+	if v, ok := os.LookupEnv("GO_ASTARO_IDLE_MINUTES"); ok {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			return c, fmt.Errorf("GO_ASTARO_IDLE_MINUTES: %q is not a number", v)
+		}
+		c.IdleMinutes = n
+	}
 	switch {
+	case c.IdleMinutes < 1 || c.IdleMinutes > 1440:
+		return c, errors.New("idle_minutes goes from 1 to 1440")
 	case c.DBDriver != "sqlite" && c.DBDriver != "mariadb":
 		return c, fmt.Errorf("db_driver: %q is not sqlite or mariadb", c.DBDriver)
 	case c.DBDriver == "mariadb" && c.DBDSN == "":

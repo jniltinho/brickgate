@@ -1,0 +1,57 @@
+// Interface language. Source strings are English; pt-BR.js maps them. t() is reactive: a new language redraws everything.
+import { ref } from 'vue'
+import ptBR, { server } from './pt-BR'
+
+const dictionaries = { 'pt-BR': ptBR }
+const messages = { 'pt-BR': server }
+export const languages = [
+  ['en', 'English'],
+  ['pt-BR', 'Português (Brasil)'],
+]
+
+const KEY = 'go-astaro.lang'
+function stored() {
+  try {
+    return localStorage.getItem(KEY)
+  } catch {
+    return null
+  }
+}
+const browserLang = () => ((globalThis.navigator?.language || '').toLowerCase().startsWith('pt') ? 'pt-BR' : 'en')
+const known = (l) => languages.some(([id]) => id === l)
+export const lang = ref(known(stored()) ? stored() : browserLang())
+if (globalThis.document) document.documentElement.lang = lang.value
+
+export function setLang(l) {
+  lang.value = l
+  document.documentElement.lang = l
+  try {
+    localStorage.setItem(KEY, l)
+  } catch {
+    // private window: the choice lasts until reload
+  }
+}
+
+const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m))
+
+// t translates an English source string and fills its {name} placeholders.
+export const t = (text, vars = {}) => fill(dictionaries[lang.value]?.[text] ?? text, vars)
+
+// serverText translates a message of the server, whose values are already in place: "{a} overlaps {b}" in the
+// dictionary matches "10.0.0.0/8 overlaps LAN". A message without translation stays in English.
+export function serverText(text) {
+  const dictionary = messages[lang.value]
+  if (!text || !dictionary) return text
+  if (dictionary[text]) return dictionary[text]
+  for (const [en, translated] of Object.entries(dictionary)) {
+    if (!en.includes('{')) continue
+    const names = []
+    const pattern = en.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, (_, name) => (names.push(name), '(.+)'))
+    const m = text.match(new RegExp(`^${pattern}$`))
+    if (m) return fill(translated, Object.fromEntries(names.map((n, i) => [n, m[i + 1]])))
+  }
+  return text
+}
+
+export const locale = () => (lang.value === 'en' ? 'en-US' : 'pt-BR')
+export const when = (ms) => new Intl.DateTimeFormat(locale(), { dateStyle: 'short', timeStyle: 'medium' }).format(ms)

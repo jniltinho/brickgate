@@ -4,12 +4,14 @@ Network firewall for Debian 13 with the working style of Astaro / Sophos UTM 9: 
 NAT for IPv4 and IPv6, OpenVPN, one web console. One Go binary (Cobra, Echo v5) with an embedded Vue 3 console, on top
 of nftables. Data in SQLite or MariaDB.
 
-**Status: skeleton.** The console opens, with its themes, and the network tests run; no firewall feature exists yet.
-Until it has sign-in, the console accepts only a loopback address.
+**Status: in development.** The console has sign-in, network and service definitions and the changelog. Nothing is
+applied to the network yet, so for now the console accepts only a loopback address.
 
 ```bash
 make deps build                    # Go 1.27, Node 24
-GO_ASTARO_DATA_DIR=data ./bin/go-astaro server   # https://127.0.0.1:4444
+export GO_ASTARO_DATA_DIR=data
+./bin/go-astaro setup --allow 127.0.0.0/8   # once: asks the password of "admin"
+./bin/go-astaro server                      # https://127.0.0.1:4444
 make check test test-integration   # the last one needs Docker (network lab, MariaDB)
 ```
 

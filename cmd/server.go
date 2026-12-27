@@ -19,13 +19,14 @@ func init() {
 	root.AddCommand(&cobra.Command{
 		Use: "server", Short: "Serve the web console", Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			cfg, err := loadConfig()
+			s, cfg, err := openService()
 			if err != nil {
 				return err
 			}
-			// shortcut: loopback only, until sign-in and allowed networks exist (tasks 7.1 and 7.2)
+			defer s.Store.Close()
+			// shortcut: loopback only, until the allowed networks are checked (task 7.2)
 			if a, err := netip.ParseAddrPort(cfg.Addr); err != nil || !a.Addr().IsLoopback() {
-				return fmt.Errorf("addr %q: only a loopback address is accepted while the console has no sign-in", cfg.Addr)
+				return fmt.Errorf("addr %q: only a loopback address is accepted until the console checks its allowed networks", cfg.Addr)
 			}
 			tlsConfig, err := server.TLSConfig(cfg)
 			if err != nil {
@@ -34,7 +35,7 @@ func init() {
 			ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
 			slog.Info("console started", "url", "https://"+cfg.Addr, "version", server.Version)
-			return echo.StartConfig{Address: cfg.Addr, HideBanner: true, HidePort: true, TLSConfig: tlsConfig, GracefulTimeout: 15 * time.Second}.Start(ctx, server.New())
+			return echo.StartConfig{Address: cfg.Addr, HideBanner: true, HidePort: true, TLSConfig: tlsConfig, GracefulTimeout: 15 * time.Second}.Start(ctx, server.New(s))
 		},
 	})
 }

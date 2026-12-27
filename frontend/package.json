@@ -11,7 +11,9 @@
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.2.7",
     "@fontsource/ibm-plex-sans": "^5.2.8",
-    "vue": "^3.5.44"
+    "lucide-vue-next": "^1.0.0",
+    "vue": "^3.5.44",
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

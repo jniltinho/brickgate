@@ -1,0 +1,93 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { canChange, config } from '../api'
+import { t } from '../i18n'
+import { classes, kinds } from '../kinds'
+import ObjectDialog from '../components/ObjectDialog.vue'
+import UsesDialog from '../components/UsesDialog.vue'
+
+const props = defineProps({ of: String })
+const kind = ref('')
+const search = ref('')
+const editing = ref(null)
+const asking = ref(null)
+const limit = ref(100)
+watch(
+  () => props.of,
+  () => ((kind.value = search.value = ''), (limit.value = 100)),
+)
+
+const all = computed(() =>
+  [
+    ...config.objects.filter((o) => classes[props.of].includes(o.kind)),
+    ...(props.of === 'service' ? config.predefined : config.automatic).map((o) => ({ ...o, fixed: true })),
+  ]
+    .map((o) => ({ ...o, summary: o.data ? kinds[o.kind].summary(o.data).filter(Boolean).join(', ') : '' }))
+    .sort((a, b) => a.name.localeCompare(b.name)),
+)
+const rows = computed(() => {
+  const words = search.value.toLowerCase().split(/\s+/).filter(Boolean)
+  return all.value.filter((o) => {
+    if (kind.value === 'fixed' ? !o.fixed : kind.value && o.kind !== kind.value) return false
+    const text = `${o.name} ${o.summary} ${o.comment || ''}`.toLowerCase()
+    return words.every((w) => text.includes(w))
+  })
+})
+watch([kind, search], () => (limit.value = 100))
+
+const create = () => (editing.value = { kind: kinds[kind.value] ? kind.value : classes[props.of][0] })
+const clone = (o) => (editing.value = { kind: o.kind, name: t('Copy of {name}', { name: o.name }), comment: o.comment, data: o.data })
+</script>
+
+<template>
+  <section class="section">
+    <h1 class="section-title">{{ of === 'service' ? t('Service definitions') : t('Network definitions') }}</h1>
+    <div class="flex items-center gap-2 border-b border-line p-2">
+      <button v-if="canChange()" type="button" class="btn btn-main" @click="create">
+        {{ of === 'service' ? t('New service definition…') : t('New network definition…') }}
+      </button>
+      <select v-model="kind" class="field" :aria-label="t('Type')">
+        <option value="">{{ t('All types') }}</option>
+        <option v-for="k in classes[of]" :key="k" :value="k">{{ t(kinds[k].label) }}</option>
+        <option value="fixed">{{ of === 'service' ? t('Predefined') : t('Automatic') }}</option>
+      </select>
+      <input v-model="search" type="search" class="field w-72" :placeholder="t('Find')" :aria-label="t('Find')" />
+      <span class="ml-auto text-fg-muted" aria-live="polite">{{ t('{n} of {total}', { n: rows.length, total: all.length }) }}</span>
+    </div>
+    <table class="list">
+      <thead>
+        <tr>
+          <th class="w-72">{{ t('Actions') }}</th>
+          <th>{{ t('Name') }}</th>
+          <th>{{ t('Type') }}</th>
+          <th>{{ t('Content') }}</th>
+          <th>{{ t('Comment') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="o in rows.slice(0, limit)" :key="o.id">
+          <td class="space-x-3 whitespace-nowrap">
+            <template v-if="canChange() && !o.fixed">
+              <button type="button" class="linkbtn" @click="editing = o">{{ t('Edit') }}</button>
+              <button type="button" class="linkbtn" @click="asking = { object: o, remove: true }">{{ t('Delete') }}</button>
+            </template>
+            <button v-if="canChange() && o.data && o.data.protocol !== 'any'" type="button" class="linkbtn" @click="clone(o)">
+              {{ t('Clone') }}
+            </button>
+            <button type="button" class="linkbtn" @click="asking = { object: o }">{{ t('Uses') }}</button>
+          </td>
+          <td class="font-semibold">{{ o.name }}</td>
+          <td>{{ o.kind ? t(kinds[o.kind].label) : t('Automatic') }}</td>
+          <td>{{ o.summary }}</td>
+          <td class="text-fg-muted">{{ o.comment }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p v-if="!rows.length" class="p-4 text-fg-muted">{{ t('Nothing found.') }}</p>
+    <p v-if="rows.length > limit" class="p-2">
+      <button type="button" class="linkbtn" @click="limit += 200">{{ t('Show more') }}</button>
+    </p>
+    <ObjectDialog v-if="editing" :object="editing" :choices="classes[of]" @close="editing = null" />
+    <UsesDialog v-if="asking" v-bind="asking" @close="asking = null" />
+  </section>
+</template>

@@ -8,6 +8,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
+	"go-astaro/internal/service"
 	"go-astaro/web"
 )
 
@@ -15,9 +16,14 @@ import (
 var Version = "dev"
 
 // New builds the HTTP server.
-func New() *echo.Echo {
+func New(s *service.Service) *echo.Echo {
 	e := echo.New()
+	e.HTTPErrorHandler = errorHandler
 	e.Use(securityHeaders)
+	a := &api{s}
+	for _, r := range a.routes() {
+		e.Add(r.method, r.path, a.guard(r))
+	}
 	e.Any("/api/*", func(*echo.Context) error { return echo.ErrNotFound })
 	spa(e, web.Assets())
 	return e

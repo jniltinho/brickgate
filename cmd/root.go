@@ -4,10 +4,13 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"go-astaro/internal/config"
+	"go-astaro/internal/service"
+	"go-astaro/internal/store"
 )
 
 var configFile string
@@ -29,3 +32,16 @@ func Execute() {
 }
 
 func loadConfig() (config.Config, error) { return config.Load(configFile) }
+
+// openService loads the settings and opens the database.
+func openService() (*service.Service, config.Config, error) {
+	cfg, err := loadConfig()
+	if err != nil {
+		return nil, cfg, err
+	}
+	st, err := store.Open(cfg)
+	if err != nil {
+		return nil, cfg, err
+	}
+	return service.New(st, time.Duration(cfg.IdleMinutes)*time.Minute), cfg, nil
+}

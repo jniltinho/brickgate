@@ -23,3 +23,6 @@ tls_key_file = ""
 # extra names and addresses in the self-signed certificate: "fw.example.lan,192.0.2.1". To change them later, delete
 # console-cert.pem in data_dir and restart
 tls_hosts = ""
+
+# minutes without activity after which a session of the console ends
+idle_minutes = 30

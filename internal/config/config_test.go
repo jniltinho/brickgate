@@ -19,6 +19,7 @@ func TestLoad(t *testing.T) {
 	for text, want := range map[string]string{
 		"adr = \"x\"\n":             "adr",
 		"db_driver = \"oracle\"\n":  "oracle",
+		"idle_minutes = 0\n":        "idle_minutes",
 		"db_driver = \"mariadb\"\n": "db_dsn",
 		"tls_cert_file = \"c\"\n":   "tls_key_file",
 	} {

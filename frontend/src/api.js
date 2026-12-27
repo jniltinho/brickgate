@@ -1,0 +1,59 @@
+// The console's only door to the server: JSON over /api with the session cookie.
+import { reactive } from 'vue'
+import { serverText } from './i18n'
+
+// session.account is null when signed out; ready turns true after the first check.
+export const session = reactive({ account: null, ready: false })
+export const canChange = () => session.account?.role === 'admin'
+
+export class ApiError extends Error {
+  constructor(message, status, issues = []) {
+    super(message)
+    this.status = status
+    this.issues = issues
+  }
+}
+
+export async function api(method, path, body, background = false) {
+  let r
+  try {
+    r = await fetch('/api' + path, {
+      method,
+      headers: {
+        'X-Requested-With': 'go-astaro',
+        ...(background && { 'X-Background': '1' }),
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError(serverText('the server did not answer'), 0)
+  }
+  if (r.status === 204) return null
+  const data = (r.headers.get('Content-Type') || '').includes('json') ? await r.json() : null
+  if (r.ok) return data
+  if (r.status === 401) session.account = null // ended: back to sign-in
+  const issues = (data?.issues || []).map((i) => ({ ...i, message: serverText(i.message) }))
+  throw new ApiError(serverText(data?.detail || data?.title || r.statusText), r.status, issues)
+}
+
+// config is the whole configuration: lists, forms and names of references work on it without other requests.
+export const config = reactive({ loaded: false, revision: {}, objects: [], automatic: [], predefined: [], warnings: [], applied: true })
+
+export async function loadConfig() {
+  Object.assign(config, await api('GET', '/config'), { loaded: true })
+  config.warnings ||= []
+}
+
+export async function checkSession() {
+  try {
+    session.account = await api('GET', '/session')
+  } catch {
+    session.account = null
+  }
+  session.ready = true
+}
+
+// byId finds an object of any origin; automatic definitions have only a name.
+export const byId = (id) => [config.objects, config.predefined, config.automatic].map((l) => l.find((o) => o.id === id)).find(Boolean)
+export const nameOf = (id) => byId(id)?.name || id

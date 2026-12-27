@@ -48,7 +48,7 @@
 
 ## 7. Access and API
 
-- [ ] 7.1 Add users, bcrypt, sessions, roles, throttling and the origin check; handler tests cover each scenario of `admin-access`, and a table test calls every route as each role
+- [x] 7.1 Add users, bcrypt, sessions, roles, throttling and the origin check; handler tests cover each scenario of `admin-access`, and a table test calls every route as each role
 - [ ] 7.2 Add the upload of a certificate (HTTPS with a self-signed one or files of the settings exists) and the check of allowed networks in the server; tests cover a mismatched key and an outside address
 - [ ] 7.3 Add the CRUD, order, where-used, revision, confirm and undo routes with `openapi.yaml`; a test compares routes and document
 - [ ] 7.4 Add the refusal of changes while one is pending and of stale edits; tests cover two administrators

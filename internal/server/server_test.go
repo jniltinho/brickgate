@@ -23,7 +23,7 @@ func TestSPA(t *testing.T) {
 		{built, "/firewall/rules", "<app>", 200}, // a deep link opens the console
 		{built, "/assets/a.js", "js", 200},
 		{empty, "/", "not built", 503},
-		{New(), "/api/unknown", "", 404}, // never the console's page
+		{New(nil), "/api/unknown", "", 404}, // never the console's page
 	} {
 		w := httptest.NewRecorder()
 		c.h.ServeHTTP(w, httptest.NewRequest("GET", c.path, nil))

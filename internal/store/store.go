@@ -83,7 +83,7 @@ func Open(cfg config.Config) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("database: %w", err)
 	}
-	if err := db.AutoMigrate(&Revision{}); err != nil {
+	if err := db.AutoMigrate(&Revision{}, &Account{}, &Session{}, &Event{}); err != nil {
 		return nil, fmt.Errorf("database: %w", err)
 	}
 	return &Store{db}, nil

@@ -1,0 +1,260 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"go-astaro/internal/config"
+	"go-astaro/internal/model"
+	"go-astaro/internal/service"
+	"go-astaro/internal/store"
+)
+
+const password = "correct horse"
+
+type client struct {
+	t      *testing.T
+	h      http.Handler
+	s      *service.Service
+	now    time.Time
+	cookie string
+	from   string
+	header map[string]string
+}
+
+// console is a console after its setup, with the administrator "ana" and the auditor "aldo".
+func console(t *testing.T) *client {
+	t.Helper()
+	st, err := store.Open(config.Config{DBDriver: "sqlite", DataDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	c := &client{t: t, s: service.New(st, 30*time.Minute), now: time.Now(), from: "192.0.2.9"}
+	c.s.Now = func() time.Time { return c.now }
+	for _, in := range []service.AccountInput{{Username: "ana", Role: store.Admin}, {Username: "aldo", Role: store.Auditor}} {
+		in.Enabled, in.Password = true, password
+		if _, err := c.s.SaveAccount(0, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := c.s.Change("setup", "", func(d *model.Document) error {
+		for _, o := range d.Objects {
+			if x, ok := o.Data.(*model.Console); ok {
+				x.Networks, x.AllowAny = []model.ID{model.Any}, true
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	c.h = New(c.s)
+	return c
+}
+
+func (c *client) do(method, path, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, "https://fw.example"+path, strings.NewReader(body))
+	r.RemoteAddr = c.from + ":5000"
+	r.Header.Set("X-Requested-With", "go-astaro")
+	for k, v := range c.header {
+		if v == "" {
+			r.Header.Del(k)
+		} else {
+			r.Header.Set(k, v)
+		}
+	}
+	if c.cookie != "" {
+		r.AddCookie(&http.Cookie{Name: cookieName, Value: c.cookie})
+	}
+	w := httptest.NewRecorder()
+	c.h.ServeHTTP(w, r)
+	return w
+}
+
+func (c *client) want(code int, method, path, body string) *httptest.ResponseRecorder {
+	c.t.Helper()
+	w := c.do(method, path, body)
+	if w.Code != code {
+		c.t.Fatalf("%s %s: %d, want %d: %s", method, path, w.Code, code, w.Body)
+	}
+	return w
+}
+
+func (c *client) signIn(name, pass string, code int) string {
+	c.t.Helper()
+	w := c.want(code, "POST", "/api/session", `{"username":"`+name+`","password":"`+pass+`"}`)
+	if code == 200 {
+		k := w.Result().Cookies()[0]
+		if !k.HttpOnly || !k.Secure || k.SameSite != http.SameSiteStrictMode {
+			c.t.Errorf("cookie: %+v", k)
+		}
+		c.cookie = k.Value
+	}
+	return w.Body.String()
+}
+
+func TestAccess(t *testing.T) {
+	c := console(t)
+	// the same answer for every failure
+	wrong := c.signIn("ana", "wrong", 401)
+	if other := c.signIn("nobody", "wrong", 401); other != wrong {
+		t.Errorf("an unknown user is told apart: %s / %s", wrong, other)
+	}
+	if strings.Contains(c.signIn("ana", password, 200), "$2") {
+		t.Error("the hash of the password left the server")
+	}
+
+	// an automatic refresh does not keep a session alive; the user does
+	c.now = c.now.Add(20 * time.Minute)
+	c.header = map[string]string{"X-Background": "1"}
+	c.want(200, "GET", "/api/config", "")
+	c.now = c.now.Add(11 * time.Minute)
+	c.want(401, "GET", "/api/config", "")
+	c.header = nil
+	c.signIn("ana", password, 200)
+	c.now = c.now.Add(20 * time.Minute)
+	c.want(200, "GET", "/api/config", "")
+	c.now = c.now.Add(20 * time.Minute)
+	c.want(200, "GET", "/api/config", "")
+
+	// forged requests
+	object := `{"kind":"host","name":"H","data":{"ipv4":"198.51.100.1"}}`
+	c.header = map[string]string{"Origin": "https://evil.example"}
+	c.want(403, "POST", "/api/objects", object)
+	c.header = map[string]string{"X-Requested-With": ""}
+	c.want(403, "POST", "/api/objects", object)
+	c.header = map[string]string{"Origin": "https://fw.example"}
+	c.want(200, "POST", "/api/objects", object)
+	c.header = nil
+
+	// signing out ends the session itself, not only the cookie
+	c.want(204, "DELETE", "/api/session", "")
+	c.want(401, "GET", "/api/config", "")
+
+	// five failures from one address close it for that account, not the account for other addresses
+	for range 5 {
+		c.signIn("ana", "wrong", 401)
+	}
+	c.signIn("ana", password, 429)
+	c.from = "192.0.2.10"
+	c.signIn("ana", password, 200)
+	c.from = "192.0.2.9"
+	c.now = c.now.Add(10*time.Minute + time.Second)
+	c.signIn("ana", password, 200)
+}
+
+// Every route, as each role: nobody without a session, no change by an auditor.
+func TestRoles(t *testing.T) {
+	c := console(t)
+	param := regexp.MustCompile(`:\w+`)
+	for _, r := range (&api{c.s}).routes() {
+		path := param.ReplaceAllString(r.path, "999")
+		c.cookie = ""
+		if code := c.do(r.method, path, "").Code; (code == 401) != (r.access != open) {
+			t.Errorf("%s %s without a session: %d", r.method, r.path, code)
+		}
+		if r.access == open {
+			continue
+		}
+		c.signIn("aldo", password, 200)
+		if code := c.do(r.method, path, "").Code; (code == 403) != (r.method != "GET" && r.path != "/api/session") {
+			t.Errorf("%s %s as auditor: %d", r.method, r.path, code)
+		}
+		c.signIn("ana", password, 200)
+		if code := c.do(r.method, path, "").Code; code == 401 || code == 403 || code >= 500 {
+			t.Errorf("%s %s as administrator: %d", r.method, r.path, code)
+		}
+	}
+	events, err := c.s.Store.Events(200)
+	if err != nil || !slices.ContainsFunc(events, func(e store.Event) bool {
+		return e.Username == "aldo" && strings.HasPrefix(e.Action, "POST /api/objects") && strings.HasPrefix(e.Result, "refused")
+	}) {
+		t.Errorf("the attempt of the auditor is recorded: %v", err)
+	}
+}
+
+func TestDocumented(t *testing.T) {
+	var documented, served []string
+	path := ""
+	for line := range strings.Lines(string(openapi)) {
+		if m := regexp.MustCompile(`^  (/api/\S+):$`).FindStringSubmatch(strings.TrimRight(line, "\n")); m != nil {
+			path = regexp.MustCompile(`\{(\w+)\}`).ReplaceAllString(m[1], ":$1")
+		} else if m := regexp.MustCompile(`^    (get|post|put|delete):$`).FindStringSubmatch(strings.TrimRight(line, "\n")); m != nil {
+			documented = append(documented, strings.ToUpper(m[1])+" "+path)
+		}
+	}
+	for _, r := range (&api{}).routes() {
+		served = append(served, r.method+" "+r.path)
+	}
+	slices.Sort(documented)
+	slices.Sort(served)
+	if !slices.Equal(documented, served) {
+		t.Errorf("openapi.yaml and the routes differ:\n%v\n%v", documented, served)
+	}
+}
+
+func TestObjects(t *testing.T) {
+	c := console(t)
+	c.signIn("ana", password, 200)
+	field := func(w *httptest.ResponseRecorder) string {
+		var p problem
+		if err := json.Unmarshal(w.Body.Bytes(), &p); err != nil || len(p.Issues) == 0 {
+			t.Fatalf("no issue in %s", w.Body)
+		}
+		return p.Issues[0].Field
+	}
+	if f := field(c.want(422, "POST", "/api/objects", `{"kind":"host","name":"H","data":{"ipv4":"1.2.3"}}`)); f != "ipv4" {
+		t.Errorf("issue on %q", f)
+	}
+	if f := field(c.want(422, "POST", "/api/objects", `{"kind":"network","name":"N","data":{"ipv4":"192.0.2.10/24"}}`)); f != "ipv4" {
+		t.Errorf("issue on %q", f)
+	}
+	var made struct {
+		ID       string
+		Revision store.Revision
+	}
+	if err := json.Unmarshal(c.want(200, "POST", "/api/objects", `{"kind":"host","name":"H","data":{"ipv4":"198.51.100.1"}}`).Body.Bytes(), &made); err != nil {
+		t.Fatal(err)
+	}
+	if made.Revision.Author != "ana" || made.Revision.Source != "192.0.2.9" || made.Revision.State != store.Active {
+		t.Errorf("revision: %+v", made.Revision)
+	}
+	edit := `{"kind":"host","name":"H2","version":2,"data":{"ipv4":"198.51.100.2"}}`
+	c.want(200, "PUT", "/api/objects/"+made.ID, edit)
+	c.want(409, "PUT", "/api/objects/"+made.ID, edit) // the second administrator
+	c.want(409, "DELETE", "/api/objects/"+made.ID+"?version=2", "")
+	c.want(200, "DELETE", "/api/objects/"+made.ID+"?version=3", "")
+	c.want(409, "DELETE", "/api/objects/vpn?version=1", "")
+	c.want(200, "POST", "/api/revisions/2/restore", "")
+	if !strings.Contains(c.want(200, "GET", "/api/config", "").Body.String(), "198.51.100.1") {
+		t.Error("the restored revision has the host")
+	}
+}
+
+func TestAccounts(t *testing.T) {
+	c := console(t)
+	c.signIn("aldo", password, 200)
+	auditor := c.cookie
+	c.signIn("ana", password, 200)
+	c.want(409, "PUT", "/api/accounts/1", `{"username":"ana","role":"auditor","enabled":true}`)
+	c.want(409, "PUT", "/api/accounts/1", `{"username":"ana","role":"admin","enabled":false}`)
+	c.want(409, "DELETE", "/api/accounts/1", "")
+	c.want(200, "GET", "/api/session", "") // and nothing was changed by the refusals
+	c.want(422, "POST", "/api/accounts", `{"username":"ana","role":"admin","enabled":true,"password":"long enough"}`)
+	c.want(422, "POST", "/api/accounts", `{"username":"bia","role":"admin","enabled":true,"password":"short"}`)
+
+	c.want(200, "PUT", "/api/accounts/2", `{"username":"aldo","role":"auditor","enabled":false}`)
+	admin := c.cookie
+	c.cookie = auditor
+	c.want(401, "GET", "/api/config", "")
+	c.signIn("aldo", password, 401)
+	c.cookie = admin
+	c.want(204, "DELETE", "/api/accounts/2", "")
+	c.want(404, "DELETE", "/api/accounts/2", "")
+}
