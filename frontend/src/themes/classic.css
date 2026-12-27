@@ -47,7 +47,7 @@
   --color-edge-dark: rgba(0, 0, 0, 0.25);
   --color-shade: rgba(0, 0, 0, 0.08);
   --radius: 0;
-  --paint-page: var(--color-page);
+  --paint-page: oklch(from var(--color-action) 0.24 min(c, 0.06) h);
   --font-sans: Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
 }

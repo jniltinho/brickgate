@@ -92,7 +92,8 @@ async function signIn() {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  color: var(--color-action);
+  /* the colour of the light: never dark, as the action colour of a light theme is, or it would cast a shadow */
+  color: oklch(from var(--color-action) max(l, 0.78) c h);
   background: color-mix(in srgb, currentColor 13%, transparent);
   mask:
     url('/wall.svg') center / 8.25rem 5.5rem,
@@ -109,7 +110,7 @@ async function signIn() {
   animation: drift 16s ease-in-out infinite alternate;
 }
 .wall.refused {
-  color: var(--color-err);
+  color: oklch(from var(--color-err) max(l, 0.65) c h);
 }
 @keyframes drift {
   from {
