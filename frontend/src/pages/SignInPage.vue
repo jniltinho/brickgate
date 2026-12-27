@@ -13,6 +13,7 @@ const error = ref('')
 const busy = ref(false)
 const secret = useTemplateRef('secret')
 const host = location.hostname
+const version = import.meta.env.VITE_VERSION || 'dev' // set by the Makefile, as in the binary
 
 async function signIn() {
   busy.value = true
@@ -32,7 +33,7 @@ async function signIn() {
 </script>
 
 <template>
-  <main class="relative grid h-screen place-items-center overflow-auto p-6" style="background: var(--paint-page)">
+  <main class="relative h-screen overflow-auto" style="background: var(--paint-page)">
     <!-- the wall behind the form; it turns to the error colour when a sign-in is refused -->
     <div class="wall" :class="{ refused: error }" aria-hidden="true" />
     <form class="card" @submit.prevent="signIn">
@@ -79,7 +80,9 @@ async function signIn() {
         <p v-else-if="capsLock" class="text-warn">{{ t('Caps Lock is on') }}</p>
       </div>
       <button type="submit" class="submit" :disabled="busy">{{ busy ? t('Signing in…') : t('Sign in') }}</button>
-      <p class="mt-4 text-center text-fg-muted">{{ host }}</p>
+      <p class="mt-5 flex justify-between gap-4 text-sm text-fg-muted">
+        <span class="truncate">{{ host }}</span><span :title="t('Version')">{{ version }}</span>
+      </p>
     </form>
   </main>
 </template>
@@ -92,7 +95,7 @@ async function signIn() {
   opacity: 0.16;
   mask:
     url('/wall.svg') center / 8.25rem 5.5rem,
-    radial-gradient(closest-side, #000 25%, transparent);
+    radial-gradient(50% 65% at 50% 35%, #000 25%, transparent);
   mask-composite: intersect;
   transition: background-color 0.3s;
 }
@@ -102,10 +105,11 @@ async function signIn() {
 .card {
   position: relative;
   width: 25.5rem;
+  margin: 10vh auto 2rem;
   padding: 2.5rem 2.25rem 1.5rem;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: 0.9rem;
+  border-radius: 2px;
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.12),
     0 1.25rem 3rem rgba(0, 0, 0, 0.2);
@@ -124,7 +128,7 @@ async function signIn() {
   color: var(--color-fg-muted);
   background: var(--color-field);
   border: 1px solid var(--color-field-line);
-  border-radius: 0.5rem;
+  border-radius: 2px;
 }
 .entry:focus-within {
   border-color: var(--color-focus);
@@ -149,7 +153,7 @@ async function signIn() {
   font-weight: 600;
   color: var(--color-on-action);
   background: var(--color-action);
-  border-radius: 0.5rem;
+  border-radius: 2px;
   cursor: pointer;
 }
 .submit:hover {

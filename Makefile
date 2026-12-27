@@ -1,6 +1,7 @@
 # go-astaro — build and test.
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X go-astaro/internal/server.Version=$(VERSION)
+export VITE_VERSION := $(VERSION)
 NETLAB  := go-astaro-netlab
 
 .PHONY: deps frontend build test check test-integration test-mariadb
