@@ -1,0 +1,30 @@
+# secrets and local data
+.env
+.env.*
+config.toml
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.key
+*.pem
+
+# reference material: never in the repository (Sophos images, manuals, screenshots of real firewalls, backups)
+/base/
+*.iso
+*.vmdk
+*.vdi
+*.ova
+*.abf
+*.ebf
+
+# build output
+/bin/
+/dist/
+web/dist/*
+!web/dist/.gitkeep
+node_modules/
+
+.vagrant/
+.claude/settings.local.json
+
