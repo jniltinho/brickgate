@@ -6,22 +6,24 @@ import { ArrowRight, GripVertical, TriangleAlert } from 'lucide-vue-next'
 import { api, byId, canChange, config, loadConfig, nameOf } from '../api'
 import { serverText, t } from '../i18n'
 import { kinds, labelOf } from '../kinds'
-import ObjectDialog from '../components/ObjectDialog.vue'
+import { toast, toastError } from '../toast'
+import DeleteDialog from '../dialogs/DeleteDialog.vue'
+import ObjectDialog from '../dialogs/ObjectDialog.vue'
 import ToggleSwitch from '../components/ToggleSwitch.vue'
-import UsesDialog from '../components/UsesDialog.vue'
+import UsesDialog from '../dialogs/UsesDialog.vue'
 
 const props = defineProps({ kind: String })
 const it = computed(() => kinds[props.kind])
 const search = ref('')
 const group = ref('')
 const editing = ref(null)
-const asking = ref(null)
-const error = ref('')
+const deleting = ref(null)
+const using = ref(null)
 const busy = ref(false)
 const limit = ref(100)
 watch(
   () => props.kind,
-  () => (search.value = group.value = error.value = ''),
+  () => (search.value = group.value = ''),
 )
 watch([() => props.kind, search, group], () => (limit.value = 100))
 
@@ -57,25 +59,34 @@ const rows = computed(() => {
   return all.value.filter((r) => (!group.value || r.o.data.group === group.value) && words.every((w) => r.text.includes(w)))
 })
 
-async function change(...request) {
+async function change(done, ...request) {
   busy.value = true
-  error.value = ''
   try {
     await api(...request)
     await loadConfig()
+    toast(done)
   } catch (e) {
-    error.value = e.issues?.length ? e.issues.map((i) => i.message).join('; ') : e.message
+    toastError(e)
   } finally {
     busy.value = false
   }
 }
-const toggle = (o) => change('PUT', `/objects/${o.id}`, { ...o, data: { ...o.data, enabled: !o.data.enabled } })
+const toggle = (o) =>
+  change(
+    o.data.enabled ? t('{name} was turned off', { name: labelOf(o) }) : t('{name} was turned on', { name: labelOf(o) }),
+    'PUT',
+    `/objects/${o.id}`,
+    { ...o, data: { ...o.data, enabled: !o.data.enabled } },
+  )
 
 const dragged = ref(null)
 const over = ref(null)
 function move(row, position) {
   const to = Math.min(Math.max(Math.trunc(position) || row.position, 1), all.value.length)
-  if (to !== row.position) change('POST', `/objects/${row.o.id}/position`, { position: to - 1 })
+  if (to !== row.position)
+    change(t('{name} was moved to position {n}', { name: labelOf(row.o), n: to }), 'POST', `/objects/${row.o.id}/position`, {
+      position: to - 1,
+    })
 }
 function typed(row, input) {
   move(row, Number(input.value))
@@ -101,7 +112,6 @@ const clone = (o) =>
       <input v-model="search" type="search" class="field w-72" :placeholder="t('Find')" :aria-label="t('Find')" />
       <span class="ml-auto text-fg-muted" aria-live="polite">{{ t('{n} of {total}', { n: rows.length, total: all.length }) }}</span>
     </div>
-    <p v-if="error" class="border-b border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
     <table class="list">
       <thead>
         <tr>
@@ -177,10 +187,10 @@ const clone = (o) =>
           <td class="space-x-3 whitespace-nowrap">
             <template v-if="canChange()">
               <button type="button" class="linkbtn" @click="editing = r.o">{{ t('Edit') }}</button>
-              <button type="button" class="linkbtn" @click="asking = { object: r.o, remove: true }">{{ t('Delete') }}</button>
+              <button type="button" class="linkbtn" @click="deleting = r.o">{{ t('Delete') }}</button>
               <button type="button" class="linkbtn" @click="clone(r.o)">{{ t('Clone') }}</button>
             </template>
-            <button v-if="!it.nameless" type="button" class="linkbtn" @click="asking = { object: r.o }">{{ t('Uses') }}</button>
+            <button v-if="!it.nameless" type="button" class="linkbtn" @click="using = r.o">{{ t('Uses') }}</button>
           </td>
         </tr>
       </tbody>
@@ -190,6 +200,7 @@ const clone = (o) =>
       <button type="button" class="linkbtn" @click="limit += 200">{{ t('Show more') }}</button>
     </p>
     <ObjectDialog v-if="editing" :object="editing" :choices="[kind]" @close="editing = null" />
-    <UsesDialog v-if="asking" v-bind="asking" @close="asking = null" />
+    <DeleteDialog v-if="deleting" :object="deleting" @close="deleting = null" />
+    <UsesDialog v-if="using" :object="using" @close="using = null" />
   </section>
 </template>

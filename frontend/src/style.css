@@ -112,6 +112,135 @@ body {
 [aria-invalid='true'] {
   border-color: var(--color-err);
 }
+/* the bar is thin, in the colours of the theme, and lies on whatever it scrolls */
+::-webkit-scrollbar {
+  width: 0.45rem;
+  height: 0.45rem;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 1rem;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, currentColor 60%, transparent);
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+}
+
+/* still the select of the browser, with its keyboard; its list takes the theme where the browser lets it */
+select.field {
+  appearance: none;
+  padding-right: 1.6rem;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position:
+    right 0.9rem center,
+    right 0.6rem center;
+  background-size: 0.32rem 0.32rem;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+select.field:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+@supports (appearance: base-select) {
+  select.field,
+  select.field::picker(select) {
+    appearance: base-select;
+  }
+  select.field {
+    display: inline-flex;
+    align-items: center;
+  }
+  select.field::picker-icon {
+    display: none;
+  }
+  select.field::picker(select) {
+    max-height: 22rem;
+    margin-block: 2px;
+    padding: 0.2rem;
+    color: var(--color-fg);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius);
+    box-shadow: 0 0.4rem 1.2rem rgba(0, 0, 0, 0.28);
+  }
+  select.field option {
+    padding: 0.3rem 0.5rem;
+    border-radius: var(--radius);
+  }
+  select.field option::checkmark {
+    display: none;
+  }
+  select.field option:is(:hover, :focus-visible) {
+    outline: none;
+    background: var(--color-row-hover);
+  }
+  select.field option:checked {
+    font-weight: 600;
+    box-shadow: inset 3px 0 var(--color-header-bar);
+  }
+}
+
+/* dialogs */
+.dialog {
+  max-width: 100%;
+  margin: auto;
+  color: var(--color-fg);
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.35);
+}
+.dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  background: var(--color-surface-2);
+  border-top: 1px solid var(--color-line);
+}
+
+/* messages in the corner */
+.toasts {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  width: 24rem;
+  padding: 0;
+  overflow: visible;
+  background: none;
+  border: 0;
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-left: 4px solid currentColor;
+  border-radius: var(--radius);
+  box-shadow: 0 0.4rem 1.2rem rgba(0, 0, 0, 0.28);
+}
+.toast.ok {
+  color: var(--color-ok);
+}
+.toast.err {
+  color: var(--color-err);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast-enter-active,
+  .toast-leave-active {
+    transition: 0.18s ease-out;
+  }
+  .toast-enter-from,
+  .toast-leave-to {
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+}
 dialog::backdrop {
   background: var(--color-backdrop);
 }

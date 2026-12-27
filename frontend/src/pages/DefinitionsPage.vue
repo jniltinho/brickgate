@@ -3,14 +3,16 @@ import { computed, ref, watch } from 'vue'
 import { canChange, config } from '../api'
 import { t } from '../i18n'
 import { classes, kinds } from '../kinds'
-import ObjectDialog from '../components/ObjectDialog.vue'
-import UsesDialog from '../components/UsesDialog.vue'
+import DeleteDialog from '../dialogs/DeleteDialog.vue'
+import ObjectDialog from '../dialogs/ObjectDialog.vue'
+import UsesDialog from '../dialogs/UsesDialog.vue'
 
 const props = defineProps({ of: String })
 const kind = ref('')
 const search = ref('')
 const editing = ref(null)
-const asking = ref(null)
+const deleting = ref(null)
+const using = ref(null)
 const limit = ref(100)
 watch(
   () => props.of,
@@ -69,12 +71,12 @@ const clone = (o) => (editing.value = { kind: o.kind, name: t('Copy of {name}', 
           <td class="space-x-3 whitespace-nowrap">
             <template v-if="canChange() && !o.fixed">
               <button type="button" class="linkbtn" @click="editing = o">{{ t('Edit') }}</button>
-              <button type="button" class="linkbtn" @click="asking = { object: o, remove: true }">{{ t('Delete') }}</button>
+              <button type="button" class="linkbtn" @click="deleting = o">{{ t('Delete') }}</button>
             </template>
             <button v-if="canChange() && o.data && o.data.protocol !== 'any'" type="button" class="linkbtn" @click="clone(o)">
               {{ t('Clone') }}
             </button>
-            <button type="button" class="linkbtn" @click="asking = { object: o }">{{ t('Uses') }}</button>
+            <button type="button" class="linkbtn" @click="using = o">{{ t('Uses') }}</button>
           </td>
           <td class="font-semibold">{{ o.name }}</td>
           <td>{{ o.kind ? t(kinds[o.kind].label) : t('Automatic') }}</td>
@@ -88,6 +90,7 @@ const clone = (o) => (editing.value = { kind: o.kind, name: t('Copy of {name}', 
       <button type="button" class="linkbtn" @click="limit += 200">{{ t('Show more') }}</button>
     </p>
     <ObjectDialog v-if="editing" :object="editing" :choices="classes[of]" @close="editing = null" />
-    <UsesDialog v-if="asking" v-bind="asking" @close="asking = null" />
+    <DeleteDialog v-if="deleting" :object="deleting" @close="deleting = null" />
+    <UsesDialog v-if="using" :object="using" @close="using = null" />
   </section>
 </template>

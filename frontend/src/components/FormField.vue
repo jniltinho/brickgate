@@ -1,0 +1,55 @@
+<script setup>
+// The input of one field of a kind, by its type; the message of the server or the hint goes under it.
+import { t } from '../i18n'
+import AddressesField from './AddressesField.vue'
+import RefField from './RefField.vue'
+
+defineProps({ field: Object, form: Object, self: String, inputId: String, groupsId: String, issue: String, current: Boolean })
+defineEmits(['browse', 'current'])
+const model = defineModel()
+</script>
+
+<template>
+  <div>
+    <RefField
+      v-if="field.type === 'ref' || field.type === 'refs'"
+      v-model="model"
+      :field="field"
+      :self="self"
+      :form="form"
+      :current="current"
+      :input-id="inputId"
+      :invalid="!!issue"
+      @browse="$emit('browse')"
+      @current="$emit('current')"
+    />
+    <select v-else-if="field.type === 'select'" :id="inputId" v-model="model" class="field w-full">
+      <option v-for="[v, label] in field.options" :key="v" :value="v">{{ t(label) }}</option>
+    </select>
+    <AddressesField v-else-if="field.type === 'addresses'" v-model="model" :input-id="inputId" :invalid="!!issue" />
+    <label v-else-if="field.type === 'checkbox'" class="flex min-h-[1.9rem] items-center gap-2">
+      <input :id="inputId" v-model="model" type="checkbox" class="size-4" />
+      <span v-if="field.hint" class="text-fg-muted">{{ t(field.hint) }}</span>
+    </label>
+    <input
+      v-else-if="field.type === 'list'"
+      :id="inputId"
+      :value="(model || []).join(', ')"
+      class="field w-full"
+      :aria-invalid="!!issue"
+      @change="model = $event.target.value.split(/[\s,]+/).filter(Boolean)"
+    />
+    <input
+      v-else
+      :id="inputId"
+      v-model="model"
+      class="field w-full"
+      :type="field.type"
+      :list="field.suggest && groupsId"
+      :placeholder="field.example"
+      :aria-invalid="!!issue"
+    />
+    <p v-if="issue" class="text-err">{{ issue }}</p>
+    <p v-else-if="field.hint && field.type !== 'checkbox'" class="text-fg-muted">{{ t(field.hint) }}</p>
+  </div>
+</template>

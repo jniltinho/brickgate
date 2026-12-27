@@ -1,5 +1,13 @@
 // Brazilian Portuguese. i18n.test.js fails when a text of the console or a message of the server is missing here.
 export default {
+  '{name} was deleted': '{name}: excluído',
+  '{name} was moved to position {n}': '{name}: movido para a posição {n}',
+  '{name} was saved': '{name}: salvo',
+  '{name} was turned off': '{name}: desligado',
+  '{name} was turned on': '{name}: ligado',
+  'Everything changed after it is replaced. The changelog keeps it, so this can be undone too.':
+    'Tudo que mudou depois dela é substituído. O histórico guarda tudo, então isto também pode ser desfeito.',
+  'The configuration of revision {n} is in use again': 'A configuração da revisão {n} está em uso de novo',
   'Drag to a field, or click to add to {field}': 'Arraste para um campo, ou clique para pôr em {field}',
   'Drop here': 'Solte aqui',
   Networks: 'Redes',
@@ -164,7 +172,6 @@ export default {
   'New definition': 'Nova definição',
   'New network definition…': 'Nova definição de rede…',
   'New service definition…': 'Nova definição de serviço…',
-  No: 'Não',
   'Nothing found.': 'Nada encontrado.',
   'Nothing uses it.': 'Nada usa este objeto.',
   'Nothing uses it. It can be brought back from the changelog.':
@@ -206,7 +213,6 @@ export default {
   'Uses of {name}': 'Usos de {name}',
   Version: 'Versão',
   Waiting: 'Aguardando',
-  Yes: 'Sim',
 }
 
 // Messages of the server, with a {placeholder} where it puts a value.

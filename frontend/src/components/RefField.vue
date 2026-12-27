@@ -7,7 +7,7 @@ import { canChange, nameOf } from '../api'
 import { candidates, dragged, put } from '../assets'
 import { t } from '../i18n'
 import { classes } from '../kinds'
-import ObjectDialog from './ObjectDialog.vue'
+import ObjectDialog from '../dialogs/ObjectDialog.vue'
 import ObjectIcon from './ObjectIcon.vue'
 
 const props = defineProps({ field: Object, self: String, form: Object, inputId: String, invalid: Boolean, current: Boolean })

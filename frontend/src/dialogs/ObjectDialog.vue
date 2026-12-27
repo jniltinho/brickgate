@@ -1,13 +1,14 @@
 <script setup>
 // Creates or edits one object, with the fields of its kind. A refusal of the server stays on its field.
-import { computed, onMounted, reactive, ref, useId, useTemplateRef } from 'vue'
-import { api, config, loadConfig } from '../api'
+import { computed, reactive, ref, useId, useTemplateRef } from 'vue'
+import { api, byId, config, loadConfig } from '../api'
 import { t } from '../i18n'
 import { clean, kinds, labelOf, toForm } from '../kinds'
 import { put } from '../assets'
-import AddressesField from './AddressesField.vue'
-import ObjectList from './ObjectList.vue'
-import RefField from './RefField.vue'
+import { toast } from '../toast'
+import FormField from '../components/FormField.vue'
+import ObjectList from '../components/ObjectList.vue'
+import BaseDialog from './BaseDialog.vue'
 
 const props = defineProps({ object: Object, choices: Array })
 const emit = defineEmits(['close', 'saved'])
@@ -29,10 +30,6 @@ const issues = ref([])
 const error = ref('')
 const busy = ref(false)
 const dialog = useTemplateRef('dialog')
-onMounted(() => {
-  dialog.value.showModal()
-  dialog.value.querySelector('form :is(input, select)').focus() // not the list, which comes before it
-})
 
 const own = (i) => !i.object || !editing || i.object === props.object.id
 const issue = (key) => issues.value.find((i) => i.field === key && own(i))?.message
@@ -76,6 +73,7 @@ async function save() {
       : await api('POST', '/objects', body)
     await loadConfig()
     emit('saved', id)
+    toast(t('{name} was saved', { name: labelOf({ ...byId(id), id, kind: form.kind }) }))
     dialog.value.close()
   } catch (e) {
     issues.value = e.issues || []
@@ -87,14 +85,7 @@ async function save() {
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
-    class="section m-auto max-w-full text-fg"
-    :class="browsing && listed ? 'w-[58rem]' : 'w-[40rem]'"
-    :aria-labelledby="uid + 'title'"
-    @close="emit('close')"
-  >
-    <h2 :id="uid + 'title'" class="section-title">{{ title }}</h2>
+  <BaseDialog ref="dialog" :title="title" :size="browsing && listed ? 'w-[58rem]' : 'w-[40rem]'" @close="emit('close')">
     <div class="flex">
       <div v-if="browsing && listed" class="relative w-[18rem] flex-none border-r border-line bg-surface-2">
         <ObjectList
@@ -126,48 +117,18 @@ async function save() {
         </template>
         <template v-for="f in fields" :key="form.kind + f.key">
           <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
-          <div>
-            <RefField
-              v-if="isRef(f)"
-              v-model="data[f.key]"
-              :field="f"
-              :self="object.id"
-              :form="data"
-              :current="browsing && current === f.key"
-              @browse="browse(f)"
-              @current="browsing && (current = f.key)"
-              :input-id="uid + f.key"
-              :invalid="!!fieldIssue(f)"
-            />
-            <select v-else-if="f.type === 'select'" :id="uid + f.key" v-model="data[f.key]" class="field w-full">
-              <option v-for="[v, label] in f.options" :key="v" :value="v">{{ t(label) }}</option>
-            </select>
-            <AddressesField v-else-if="f.type === 'addresses'" v-model="data[f.key]" :input-id="uid + f.key" :invalid="!!fieldIssue(f)" />
-            <label v-else-if="f.type === 'checkbox'" class="flex min-h-[1.9rem] items-center gap-2">
-              <input :id="uid + f.key" v-model="data[f.key]" type="checkbox" class="size-4" />
-              <span v-if="f.hint" class="text-fg-muted">{{ t(f.hint) }}</span>
-            </label>
-            <input
-              v-else-if="f.type === 'list'"
-              :id="uid + f.key"
-              :value="(data[f.key] || []).join(', ')"
-              class="field w-full"
-              :aria-invalid="!!fieldIssue(f)"
-              @change="data[f.key] = $event.target.value.split(/[\s,]+/).filter(Boolean)"
-            />
-            <input
-              v-else
-              :list="f.suggest && uid + 'groups'"
-              :id="uid + f.key"
-              v-model="data[f.key]"
-              class="field w-full"
-              :type="f.type"
-              :placeholder="f.example"
-              :aria-invalid="!!fieldIssue(f)"
-            />
-            <p v-if="fieldIssue(f)" class="text-err">{{ fieldIssue(f) }}</p>
-            <p v-else-if="f.hint && f.type !== 'checkbox'" class="text-fg-muted">{{ t(f.hint) }}</p>
-          </div>
+          <FormField
+            v-model="data[f.key]"
+            :field="f"
+            :form="data"
+            :self="object.id"
+            :input-id="uid + f.key"
+            :groups-id="uid + 'groups'"
+            :issue="fieldIssue(f)"
+            :current="browsing && current === f.key"
+            @browse="browse(f)"
+            @current="browsing && (current = f.key)"
+          />
         </template>
         <label :for="uid + 'comment'" class="lbl">{{ t('Comment') }}</label>
         <div>
@@ -187,5 +148,5 @@ async function save() {
         </div>
       </form>
     </div>
-  </dialog>
+  </BaseDialog>
 </template>

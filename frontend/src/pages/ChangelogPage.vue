@@ -3,6 +3,8 @@ import { onMounted, ref } from 'vue'
 import { api, canChange, config, loadConfig } from '../api'
 import { t, when } from '../i18n'
 import { kinds } from '../kinds'
+import { toast } from '../toast'
+import ConfirmDialog from '../dialogs/ConfirmDialog.vue'
 
 const list = ref([])
 const more = ref(false)
@@ -22,15 +24,10 @@ async function load(before = 0) {
 }
 onMounted(load)
 
-async function restore(number) {
-  error.value = ''
-  try {
-    await api('POST', `/revisions/${number}/restore`)
-    await Promise.all([loadConfig(), load()])
-  } catch (e) {
-    error.value = e.message
-  }
-  asking.value = 0
+async function restore() {
+  await api('POST', `/revisions/${asking.value}/restore`)
+  await Promise.all([loadConfig(), load()])
+  toast(t('The configuration of revision {n} is in use again', { n: asking.value }))
 }
 const state = (r) => (r.state === 'active' && r.number !== config.revision.number ? '' : t(states[r.state]))
 </script>
@@ -66,12 +63,7 @@ const state = (r) => (r.state === 'active' && r.number !== config.revision.numbe
           <td>{{ state(r) }}</td>
           <td class="space-x-3 text-right whitespace-nowrap">
             <template v-if="canChange() && r.number !== config.revision.number && r.state === 'active'">
-              <template v-if="asking === r.number">
-                {{ t('Return to revision {n}?', { n: r.number }) }}
-                <button type="button" class="linkbtn" @click="restore(r.number)">{{ t('Yes') }}</button>
-                <button type="button" class="linkbtn" @click="asking = 0">{{ t('No') }}</button>
-              </template>
-              <button v-else type="button" class="linkbtn" @click="asking = r.number">{{ t('Return to this revision') }}</button>
+              <button type="button" class="linkbtn" @click="asking = r.number">{{ t('Return to this revision') }}</button>
             </template>
           </td>
         </tr>
@@ -80,5 +72,14 @@ const state = (r) => (r.state === 'active' && r.number !== config.revision.numbe
     <p v-if="more" class="p-2">
       <button type="button" class="linkbtn" @click="load(list.at(-1).number)">{{ t('Show more') }}</button>
     </p>
+    <ConfirmDialog
+      v-if="asking"
+      :title="t('Return to revision {n}?', { n: asking })"
+      :confirm="t('Return to this revision')"
+      :action="restore"
+      @close="asking = 0"
+    >
+      <p>{{ t('Everything changed after it is replaced. The changelog keeps it, so this can be undone too.') }}</p>
+    </ConfirmDialog>
   </section>
 </template>

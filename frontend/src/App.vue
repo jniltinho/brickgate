@@ -5,6 +5,7 @@ import { LayoutDashboard, LogOut, Network, RefreshCw, Settings, ShieldCheck, Tag
 import { api, checkSession, config, loadConfig, session } from './api'
 import { t } from './i18n'
 import PreferenceMenus from './components/PreferenceMenus.vue'
+import ToastStack from './components/ToastStack.vue'
 import SignInPage from './pages/SignInPage.vue'
 
 // an entry is its label, its address and, when it has more than one page, their tabs
@@ -145,5 +146,6 @@ async function signOut() {
         </template>
       </main>
     </div>
+    <ToastStack />
   </div>
 </template>
