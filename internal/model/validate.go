@@ -103,6 +103,8 @@ func (d *Document) Validate() error {
 			}
 		case *VPN:
 			v.vpn(o, x)
+		case *WireGuard:
+			v.wireguard(o, x)
 		case *Usage:
 			v.usage(o, x)
 		case *Site:
@@ -772,6 +774,30 @@ func (v *validator) vpn(o Object, x *VPN) {
 	}
 }
 
+func (v *validator) wireguard(o Object, x *WireGuard) {
+	v.check(x.Port != 0, o, "port", "a port is needed")
+	v.pool(o, x)
+	v.addresses(o, "dns", x.DNS)
+	if x.PublicHost != "" || x.Enabled {
+		v.check(PublicHost(x.PublicHost), o, "public_host", "the name or address that clients use is needed")
+	}
+	if !x.Enabled {
+		return
+	}
+	for _, other := range v.d.Objects {
+		taken := false
+		switch y := other.Data.(type) {
+		case *VPN:
+			taken = y.Enabled && y.Protocol == "udp" && y.Port == x.Port
+		case *IPsec:
+			taken = y.Enabled && (x.Port == 500 || x.Port == 4500)
+		}
+		if taken { // a tunnel with this port says so itself
+			v.fail(o, "port", "port %d belongs to %s", x.Port, other.Name)
+		}
+	}
+}
+
 // pool checks the addresses that a server for the accounts gives.
 func (v *validator) pool(o Object, x RemoteAccess) {
 	clients := x.Clients()
@@ -788,6 +814,11 @@ func (v *validator) pool(o Object, x RemoteAccess) {
 		for _, c := range v.connected() {
 			if p.pool.IsValid() && p.pool.Overlaps(c.prefix) {
 				v.fail(o, p.field, "the pool overlaps the network of %s", c.object.Name)
+			}
+		}
+		for _, other := range v.d.Objects {
+			if y, ok := other.Data.(RemoteAccess); ok && y.On() && other.ID != o.ID && slices.ContainsFunc(y.Clients().Networks(), p.pool.Overlaps) {
+				v.fail(o, p.field, "the pool overlaps the one of %s", other.Name)
 			}
 		}
 		for _, r := range v.d.Objects {
@@ -890,8 +921,9 @@ func (v *validator) site(o Object, x *Site) {
 	for _, other := range v.d.Objects {
 		port, protocol, on := uint16(0), "tcp", x.Enabled
 		switch y := other.Data.(type) {
-		case *VPN:
-			port, protocol, on = y.Port, y.Protocol, on && y.Enabled
+		case RemoteAccess:
+			protocol, port, _ = y.Entrance()
+			on = on && y.On()
 		case *Site:
 			port, protocol, on = y.Port, y.Protocol, on && y.Enabled && y.Role == SiteServer && other.ID != o.ID
 		case *Console:

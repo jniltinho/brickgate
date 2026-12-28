@@ -191,6 +191,27 @@ paths:
     delete:
       summary: "End a connection of the VPN"
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/wireguard:
+    get:
+      summary: "Whether WireGuard runs, and its devices: when each one was last heard, from where, and its traffic"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/wireguard/devices:
+    post:
+      summary: "Add a device to an account and get its file; the private key in it is only in this answer"
+      requestBody: { content: { application/json: { schema: { type: object, required: [account_id, name], properties: { account_id: { type: integer }, name: { type: string, maxLength: 60 } } } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/wireguard/devices/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: "Remove a device; its connections end"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/wireguard/devices/{id}/file:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: "Give a device a new key and get its file; the one before stops working"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/sites:
     get:
       summary: "Site-to-site tunnels with their state: off, missing (its file or key), down, partial or up"

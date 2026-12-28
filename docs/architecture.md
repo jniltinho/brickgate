@@ -52,6 +52,7 @@ Each kind of VPN has a file of its own in each layer, and what the kinds share i
 |---|---|---|---|---|
 | Shared | `vpn.go`: places in a pool, profiles, guards against leaks and false sources, ports, size of TCP segments | `vpn.go`: the accounts, the end of connections when a pool changes, keeping a program running | `vpn.go`: accounts and their addresses | `kinds.js` |
 | OpenVPN, accounts | `vpn_openvpn.go` | `vpn_openvpn.go`, `authority.go` | `vpn_openvpn.go` | `openvpn.js`, `OpenVPNConnectionsPage.vue` |
+| WireGuard, accounts | `vpn_wireguard.go` | `vpn_wireguard.go` | `vpn_wireguard.go`, `store/devices.go` | `wireguard.js`, `WireGuardDevicesPage.vue` |
 | OpenVPN, site to site | `vpn_site.go` | `vpn_site.go` | `vpn_site.go` | `sites.js` |
 | IPsec, site to site | `vpn_ipsec.go` | `vpn_ipsec.go` | `vpn_ipsec.go` | `sites.js` |
 
@@ -65,7 +66,7 @@ A new kind for the accounts:
    `later()` and one in `Validate`.
 2. `internal/render/vpn_NAME.go`: its configuration and the file of a client. Nothing in `ruleset.go`.
 3. `internal/agent/vpn_NAME.go`: a type with `use`, and with `review` for a change of the accounts; one line in the list
-   `vpns` of `New`.
+   `vpns` of `New`. The fixed addresses of its clients go into `Members.Addresses`; from them come the rules of the profiles.
 4. `internal/service/vpn_NAME.go`, its routes, and its page.
 
 A new kind of tunnel is the same with `Tunnel` in place of `RemoteAccess`, and one line in `kind` of `internal/render/vpn.go`.

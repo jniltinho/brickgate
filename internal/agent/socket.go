@@ -36,19 +36,20 @@ type request struct {
 }
 
 type answer struct {
-	Status  Status          `json:"status"`
-	Error   string          `json:"error,omitempty"`
-	Issues  model.Issues    `json:"issues,omitempty"`
-	Links   []Link          `json:"links,omitempty"`
-	VPN     *VPNStatus      `json:"vpn,omitempty"`
-	Traffic *Traffic        `json:"traffic,omitempty"`
-	Sites   []SiteStatus    `json:"sites,omitempty"`
-	Names   map[string]Name `json:"names,omitempty"`
-	File    *ClientFile     `json:"file,omitempty"`
-	Shell   *ShellStatus    `json:"shell,omitempty"`
-	Usage   *UsageStatus    `json:"usage,omitempty"`
-	Leases  []Lease         `json:"leases,omitempty"`
-	Capture *CaptureStatus  `json:"capture,omitempty"`
+	Status    Status           `json:"status"`
+	Error     string           `json:"error,omitempty"`
+	Issues    model.Issues     `json:"issues,omitempty"`
+	Links     []Link           `json:"links,omitempty"`
+	VPN       *VPNStatus       `json:"vpn,omitempty"`
+	WireGuard *WireGuardStatus `json:"wireguard,omitempty"`
+	Traffic   *Traffic         `json:"traffic,omitempty"`
+	Sites     []SiteStatus     `json:"sites,omitempty"`
+	Names     map[string]Name  `json:"names,omitempty"`
+	File      *ClientFile      `json:"file,omitempty"`
+	Shell     *ShellStatus     `json:"shell,omitempty"`
+	Usage     *UsageStatus     `json:"usage,omitempty"`
+	Leases    []Lease          `json:"leases,omitempty"`
+	Capture   *CaptureStatus   `json:"capture,omitempty"`
 }
 
 // refusals are answers, not failures: the client gives them back as they are.
@@ -99,6 +100,11 @@ func (a *Agent) Handler() http.Handler {
 		st := a.openvpn.status(in.ID)
 		out.VPN = &st
 		return nil
+	})
+	reply("GET /wireguard", func(_ request, out *answer) error {
+		st, err := a.wireguard.status()
+		out.WireGuard = &st
+		return err
 	})
 	reply("GET /traffic", func(_ request, out *answer) error {
 		t := a.Traffic()
@@ -492,6 +498,15 @@ func (c *Client) VPN(seen uint64) (VPNStatus, error) {
 		return VPNStatus{}, err
 	}
 	return *out.VPN, nil
+}
+
+// WireGuard tells whether it runs, and when each device was heard.
+func (c *Client) WireGuard() (WireGuardStatus, error) {
+	out, err := c.send("GET", "wireguard", request{})
+	if err != nil || out.WireGuard == nil {
+		return WireGuardStatus{}, err
+	}
+	return *out.WireGuard, nil
 }
 
 // EndConnection closes a connection of the VPN.

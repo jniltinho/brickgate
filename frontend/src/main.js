@@ -26,6 +26,7 @@ import UsageFlowsPage from './pages/UsageFlowsPage.vue'
 import UsageHistoryPage from './pages/UsageHistoryPage.vue'
 import UsageHostPage from './pages/UsageHostPage.vue'
 import UsagePage from './pages/UsagePage.vue'
+import WireGuardDevicesPage from './pages/WireGuardDevicesPage.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -43,6 +44,8 @@ const router = createRouter({
     { path: '/remote-access/profiles', component: ListPage, props: { kind: 'vpn_profile' } },
     { path: '/remote-access/connections', component: OpenVPNConnectionsPage },
     { path: '/remote-access/settings', component: SettingsPage, props: { kind: 'vpn' } },
+    { path: '/remote-access/wireguard', component: WireGuardDevicesPage },
+    { path: '/remote-access/wireguard-settings', component: SettingsPage, props: { kind: 'wireguard' } },
     { path: '/management/system', component: SettingsPage, props: { kind: 'organization' } },
     { path: '/management/hostname', component: SettingsPage, props: { kind: 'hostname' } },
     { path: '/management/time', component: SettingsPage, props: { kind: 'time' } },

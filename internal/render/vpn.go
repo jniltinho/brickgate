@@ -231,14 +231,22 @@ func segments(d *model.Document) string {
 	return c.String()
 }
 
-// reach is what the enabled profiles let an account reach, everything when all is set; not ok when none names it.
-func (r *renderer) reach(d *model.Document, account model.ID) (networks []netip.Prefix, all, ok bool) {
-	var ids []model.ID
+// profiled are the networks of the enabled profiles of an account; none when it may not connect.
+func profiled(d *model.Document, account model.ID) (ids []model.ID) {
 	for _, o := range d.Objects {
 		if p, is := o.Data.(*model.VPNProfile); is && p.Enabled && slices.Contains(p.Accounts, account) {
 			ids = append(ids, p.Networks...)
 		}
 	}
+	return ids
+}
+
+// Admitted tells whether an enabled profile lets an account in.
+func Admitted(d *model.Document, account model.ID) bool { return profiled(d, account) != nil }
+
+// reach is what the enabled profiles let an account reach, everything when all is set; not ok when none names it.
+func (r *renderer) reach(d *model.Document, account model.ID) (networks []netip.Prefix, all, ok bool) {
+	ids := profiled(d, account)
 	if ids == nil {
 		return nil, false, false
 	}

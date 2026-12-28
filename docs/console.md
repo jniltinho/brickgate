@@ -28,6 +28,7 @@ administrators, and groups of users.
 | Network Protection › NAT › Masquerading, NAT | Network Protection › NAT, the same tabs |
 | Site-to-site VPN › IPsec, SSL | Site-to-site VPN › IPsec, OpenVPN |
 | Remote Access › SSL | Remote Access › OpenVPN |
+| — | Remote Access › WireGuard |
 | Logging & Reporting › Network Protection, View Log Files | Logging & Reporting › Firewall log |
 | Logging & Reporting › Network Usage | Logging & Reporting › Network usage, with ntopng: see [network-usage.md](network-usage.md) |
 | Management › Backup/Restore, of a UTM 9 | Management › Import from UTM: see [import-from-utm.md](import-from-utm.md) |

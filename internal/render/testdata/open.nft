@@ -69,6 +69,10 @@ table inet go_astaro {
 		iifname "ga-s2" meta nfproto ipv6 tcp flags syn tcp option maxseg size > 1340 tcp option maxseg size set 1340
 		oifname "ga-s2" meta nfproto ipv4 tcp flags syn tcp option maxseg size > 1360 tcp option maxseg size set 1360
 		oifname "ga-s2" meta nfproto ipv6 tcp flags syn tcp option maxseg size > 1340 tcp option maxseg size set 1340
+		iifname "wg-ga0" meta nfproto ipv4 tcp flags syn tcp option maxseg size > 1380 tcp option maxseg size set 1380
+		iifname "wg-ga0" meta nfproto ipv6 tcp flags syn tcp option maxseg size > 1360 tcp option maxseg size set 1360
+		oifname "wg-ga0" meta nfproto ipv4 tcp flags syn tcp option maxseg size > 1380 tcp option maxseg size set 1380
+		oifname "wg-ga0" meta nfproto ipv6 tcp flags syn tcp option maxseg size > 1360 tcp option maxseg size set 1360
 	}
 	chain c_dstnat {
 		type nat hook prerouting priority dstnat; policy accept;
@@ -111,6 +115,8 @@ table inet go_astaro {
 		udp dport 1195 accept
 		ip saddr 198.51.100.254 udp dport { 500, 4500 } accept
 		ip saddr 198.51.100.254 meta l4proto esp accept
+		meta nfproto ipv4 udp dport 51820 accept
+		meta nfproto ipv6 udp dport 51820 accept
 		fib daddr type { broadcast, multicast } drop
 		goto drop_default
 	}
@@ -119,6 +125,8 @@ table inet go_astaro {
 		oifname != "ga-o3" ip daddr { 10.30.0.0/16 } counter name "blocked" drop
 		oifname != "ga-s2" ip daddr { 10.40.0.0/16 } counter name "blocked" drop
 		oifname != "ga-s2" ip6 daddr { fd00:40::/48 } counter name "blocked" drop
+		oifname != "wg-ga0" ip daddr 10.242.3.0/24 counter name "blocked" drop
+		oifname != "wg-ga0" ip6 daddr fd00:51::/64 counter name "blocked" drop
 		ct state established,related accept
 		ct state invalid goto drop_invalid
 		tcp dport 21 ct helper set "ftp"
@@ -146,6 +154,8 @@ table inet go_astaro {
 		oifname "ga-s2" ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff ip6 daddr fd00:40::-fd00:40:0:ffff:ffff:ffff:ffff:ffff accept
 		iifname "ga-s2" ip saddr 10.40.0.0-10.40.255.255 ip daddr 10.0.0.0-10.0.0.255 accept
 		iifname "ga-s2" ip6 saddr fd00:40::-fd00:40:0:ffff:ffff:ffff:ffff:ffff ip6 daddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff accept
+		iifname "wg-ga0" ip saddr 10.242.3.2 ip daddr 10.0.0.0-10.0.0.255 accept
+		iifname "wg-ga0" ip6 saddr fd00:51::2 ip6 daddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff accept
 		goto drop_default
 	}
 	chain c_output {
@@ -154,6 +164,8 @@ table inet go_astaro {
 		oifname != "ga-o3" ip daddr { 10.30.0.0/16 } counter name "blocked" drop
 		oifname != "ga-s2" ip daddr { 10.40.0.0/16 } counter name "blocked" drop
 		oifname != "ga-s2" ip6 daddr { fd00:40::/48 } counter name "blocked" drop
+		oifname != "wg-ga0" ip daddr 10.242.3.0/24 counter name "blocked" drop
+		oifname != "wg-ga0" ip6 daddr fd00:51::/64 counter name "blocked" drop
 	}
 	chain c_allowed_in {
 		type filter hook input priority 10; policy accept;

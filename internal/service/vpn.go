@@ -56,7 +56,11 @@ func (s *Service) accountsExist(d *model.Document) error {
 	if err != nil {
 		return err
 	}
-	return accountsFit(d, addresses)
+	devices, err := s.Store.Devices()
+	if err != nil {
+		return err
+	}
+	return errors.Join(accountsFit(d, addresses), devicesFit(d, devices))
 }
 
 func accountsFit(d *model.Document, addresses map[model.ID][]netip.Addr) error {
@@ -103,7 +107,7 @@ func (s *Service) ownAccess(d *model.Document, a *store.Account, source string) 
 			return ErrOwnAccess
 		}
 	}
-	return nil
+	return s.ownDevice(d, from, func(x store.Device) bool { return x.AccountID == a.ID })
 }
 
 // DeleteAccount removes an account that the configuration does not name.
@@ -141,6 +145,13 @@ func (s *Service) sendMembers() error {
 			in.List = append(in.List, agent.Member{ID: model.Account(a.ID), Username: a.Username, PasswordHash: a.PasswordHash, Serial: a.VPNSerial, Slot: *a.VPNSlot, Enabled: a.Enabled})
 		}
 	}
+	devices, err := s.Store.Devices() // after the version: if one is newer than that, the list is sent again
+	if err != nil {
+		return err
+	}
+	for _, x := range devices {
+		in.Devices = append(in.Devices, agent.Device{Account: model.Account(x.AccountID), Key: x.PublicKey, Slot: x.Slot})
+	}
 	return s.Agent.SetMembers(in)
 }
 
@@ -171,11 +182,17 @@ func (s *Service) Watch(ctx context.Context) {
 		return
 	}
 	seen, said := uint64(0), ""
-	for tick := time.NewTicker(3 * time.Second); ; {
+	n := 0
+	for tick := time.NewTicker(3 * time.Second); ; n++ {
 		text := ""
 		var err error
 		if seen, err = s.follow(seen); err != nil {
 			text = fmt.Sprint(err)
+		}
+		if n%20 == 0 { // the kernel forgets it with the device
+			if err := s.heardDevices(); err != nil {
+				text = fmt.Sprint(err)
+			}
 		}
 		if text != "" && text != said {
 			slog.Error("the VPN cannot be followed", "err", text)

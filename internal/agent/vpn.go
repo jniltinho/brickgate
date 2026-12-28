@@ -49,6 +49,26 @@ type Member struct {
 type Members struct {
 	Version uint64   `json:"version"`
 	List    []Member `json:"list"`
+	Devices []Device `json:"devices,omitempty"` // of WireGuard
+}
+
+// Device is one that connects with WireGuard, for an account of the list.
+type Device struct {
+	Account model.ID `json:"account"`
+	Key     string   `json:"key"`  // the public one
+	Slot    uint32   `json:"slot"` // its place in the pool
+}
+
+// Addresses gives the fixed addresses that each account has in the pools of a configuration, of every kind.
+func (m Members) Addresses(d *model.Document) map[model.ID][]netip.Addr {
+	out := addresses(d, m.List)
+	x := d.Index()["wireguard"].Data.(*model.WireGuard)
+	for _, dev := range m.Devices {
+		if v4, v6 := render.SlotAddresses(x.Pool, dev.Slot); v4.IsValid() {
+			out[dev.Account] = append(out[dev.Account], v4, v6)
+		}
+	}
+	return out
 }
 
 // accounts is the list that every kind for the accounts uses. It is kept for a restart.
@@ -82,10 +102,10 @@ func (c *accounts) list() []Member {
 	return c.now.List
 }
 
-func (c *accounts) version() uint64 {
+func (c *accounts) all() Members {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.now.Version
+	return c.now
 }
 
 // replace puts a list in use. The same version may come again.
@@ -127,7 +147,7 @@ func (c *accounts) use(d *model.Document) {
 	}
 }
 
-// addresses gives the fixed addresses of the accounts in the pools of a configuration.
+// addresses gives the fixed addresses of the accounts in the pools of OpenVPN.
 func addresses(d *model.Document, list []Member) map[model.ID][]netip.Addr {
 	x := d.Index()["vpn"].Data.(*model.VPN)
 	out := map[model.ID][]netip.Addr{}

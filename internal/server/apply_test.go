@@ -20,20 +20,21 @@ import (
 
 // double is an agent that does what the test says.
 type double struct {
-	traffic agent.Traffic
-	sites   []agent.SiteStatus
-	file    string
-	names   map[string]agent.Name
-	st      agent.Status
-	risky   bool
-	err     error
-	lost    bool // the answer of the next apply is lost, after it was done
-	called  int
-	vpn     agent.VPNStatus
-	list    agent.Members
-	ended   uint64
-	usage   agent.UsageStatus
-	capture *agent.Capture
+	traffic   agent.Traffic
+	sites     []agent.SiteStatus
+	file      string
+	names     map[string]agent.Name
+	st        agent.Status
+	risky     bool
+	err       error
+	lost      bool // the answer of the next apply is lost, after it was done
+	called    int
+	vpn       agent.VPNStatus
+	list      agent.Members
+	ended     uint64
+	wireguard agent.WireGuardStatus
+	usage     agent.UsageStatus
+	capture   *agent.Capture
 }
 
 func (d *double) Captured() (agent.CaptureStatus, error) {
@@ -71,7 +72,8 @@ func (d *double) VPN(seen uint64) (agent.VPNStatus, error) {
 	}
 	return st, d.err
 }
-func (d *double) EndConnection(id uint64) error { d.ended = id; return d.err }
+func (d *double) WireGuard() (agent.WireGuardStatus, error) { return d.wireguard, d.err }
+func (d *double) EndConnection(id uint64) error             { d.ended = id; return d.err }
 func (d *double) IssueClientFile(a model.ID) (*agent.ClientFile, error) {
 	return &agent.ClientFile{Text: "file of " + string(a), Serial: "77", Expires: time.Now().AddDate(3, 0, 0)}, d.err
 }

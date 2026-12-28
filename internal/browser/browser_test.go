@@ -132,6 +132,17 @@ func (m *machine) Capture(ctx context.Context, _, _ string, _ int, out io.Writer
 func (m *machine) Leases() ([]agent.Lease, error) {
 	return []agent.Lease{{Address: netip.MustParseAddr("10.0.0.150"), MAC: "02:00:00:00:01:50", Name: "printer", Until: time.Now().Add(20 * time.Hour)}}, nil
 }
+func (m *machine) WireGuard(string, []netip.Prefix) error { return nil }
+
+// Peers has heard every device.
+func (m *machine) Peers() (map[string]agent.Peer, error) {
+	list, err := m.store.Devices()
+	out := map[string]agent.Peer{}
+	for _, d := range list {
+		out[d.PublicKey] = agent.Peer{Source: "198.51.100.77:40000", Heard: time.Now(), Received: 52000, Sent: 810000}
+	}
+	return out, err
+}
 func (m *machine) Usage() (agent.UsageService, error)         { return agent.UsageService{}, nil }
 func (m *machine) PrepareUsage(string) error                  { return nil }
 func (m *machine) StartUsage() error                          { return nil }

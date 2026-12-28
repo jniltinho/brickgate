@@ -121,20 +121,30 @@ func NewDocument() *Document {
 	// a random private /64 (RFC 4193) for the VPN
 	ula := [16]byte{0xfd}
 	_, _ = rand.Read(ula[1:6]) // never fails (crypto/rand)
+	clients := Pool{netip.MustParsePrefix("10.242.2.0/24"), netip.PrefixFrom(netip.AddrFrom16(ula), 64)}
 	return &Document{Objects: append([]Object{
 		{ID: "console", Kind: "console", Name: "Console access", Data: &Console{Port: 4444}},
 		{ID: "shell", Kind: "shell", Name: "Shell access", Data: &Shell{Port: 22}},
 		{ID: "icmp", Kind: "icmp", Name: "ICMP", Data: &ICMP{AnswerPing: true}},
 		{ID: "advanced", Kind: "advanced", Name: "Advanced", Data: &Advanced{AntiSpoofing: true, BlockInvalid: true}},
 		{ID: "system", Kind: "system", Name: "System", Data: &System{Hostname: "firewall", IPv6: true}},
-		{ID: "vpn", Kind: "vpn", Name: "VPN server", Data: &VPN{Protocol: "udp", Port: 1194,
-			Pool: Pool{netip.MustParsePrefix("10.242.2.0/24"), netip.PrefixFrom(netip.AddrFrom16(ula), 64)}}},
-	}, later()...)}
+		{ID: "vpn", Kind: "vpn", Name: "VPN server", Data: &VPN{Protocol: "udp", Port: 1194, Pool: clients}},
+	}, later(clients)...)}
 }
 
-// later are the settings that the first versions did not have, turned off.
-func later() []Object {
+// later are the settings that the first versions did not have, turned off. The IPv6 network for WireGuard is the one
+// after that of the OpenVPN clients, so that an old document gets the same each time it is read.
+func later(clients Pool) []Object {
+	devices := Pool{PoolIPv4: netip.MustParsePrefix("10.242.3.0/24")}
+	if clients.PoolIPv6.IsValid() && clients.PoolIPv6.Addr().Is6() {
+		b := clients.PoolIPv6.Addr().As16()
+		if b[7]++; b[7] == 0 {
+			b[6]++
+		}
+		devices.PoolIPv6 = netip.PrefixFrom(netip.AddrFrom16(b), 64)
+	}
 	return []Object{
+		{ID: "wireguard", Kind: "wireguard", Name: "WireGuard", Data: &WireGuard{Port: 51820, Pool: devices}},
 		{ID: "usage", Kind: "usage", Name: "Network usage", Data: &Usage{KeepDays: 30}},
 		{ID: "dns", Kind: "dns", Name: "DNS", Data: &DNS{}},
 		{ID: "ntp", Kind: "ntp", Name: "NTP", Data: &NTP{}},

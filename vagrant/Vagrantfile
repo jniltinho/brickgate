@@ -54,7 +54,7 @@ Vagrant.configure("2") do |config|
       if consoles[name] # what the package needs, so that the lab itself needs no Internet
         # by the card of VirtualBox: the Internet of the lab leads nowhere
         away = "for half in 0.0.0.0/1 128.0.0.0/1; do ip route replace $half via 10.0.2.2 dev eth0; done; "
-        m.vm.provision "shell", inline: away + tools + "charon-systemd nftables conntrack openvpn procps kmod dbus unbound dns-root-data kea-dhcp4-server chrony tcpdump; e=$?; ip route del 0.0.0.0/1; ip route del 128.0.0.0/1; exit $e"
+        m.vm.provision "shell", inline: away + tools + "charon-systemd nftables conntrack openvpn procps kmod dbus unbound dns-root-data kea-dhcp4-server chrony tcpdump wireguard-tools; e=$?; ip route del 0.0.0.0/1; ip route del 128.0.0.0/1; exit $e"
         m.vm.provision "ntopng", type: "shell", path: "ntopng.sh", run: "never" # from another repository: only when asked for
       else
         m.vm.provision "shell", inline: tools + "curl openvpn python3 hping3 iproute2 sshpass udhcpc bind9-host chrony tcpdump"

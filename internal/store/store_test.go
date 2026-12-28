@@ -250,9 +250,13 @@ func restore(t *testing.T, cfg config.Config) {
 	}
 	zero := uint32(0)
 	in := []Account{{ID: 70, Username: "restored", Role: Admin, Enabled: true, PasswordHash: "h", VPN: true, VPNSlot: &zero}}
+	devices := []Device{{ID: 5, AccountID: 70, Name: "telephone", PublicKey: "restored key", Slot: 3}}
+	if err := s.AddDevice(&Device{AccountID: was[0].ID, Name: "phone", PublicKey: "k"}, 10); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a device of an account without the VPN: %v", err)
+	}
 	try := func(state string) {
 		t.Helper()
-		r, err := s.RestoreBackup("ana", "", d, in, Certificate{Chain: "chain", Key: "key"})
+		r, err := s.RestoreBackup("ana", "", d, in, devices, Certificate{Chain: "chain", Key: "key"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -274,7 +278,13 @@ func restore(t *testing.T, cfg config.Config) {
 	if x, err := s.TokenByHash("secret hash"); err != nil || x == nil || x.Name != "job" || x.AccountID != was[0].ID || !x.Change {
 		t.Errorf("the token after the undo: %+v %v", x, err)
 	}
+	if list, err := s.Devices(); err != nil || len(list) != 0 {
+		t.Errorf("devices after the undo: %+v %v", list, err)
+	}
 	try(Active)
+	if list, err := s.Devices(); err != nil || !reflect.DeepEqual(list, devices) {
+		t.Errorf("devices after the confirmation: %+v %v", list, err)
+	}
 	if r, err := s.Revisions(0, 1); err != nil || r[0].Changes == nil {
 		t.Errorf("a revision without changes is an empty list: %v", err)
 	}
@@ -285,7 +295,7 @@ func restore(t *testing.T, cfg config.Config) {
 	if list, err := s.Tokens(); err != nil || len(list) != 0 {
 		t.Errorf("tokens of accounts that are gone: %+v %v", list, err)
 	}
-	if _, err := s.RestoreBackup("ana", "", d, nil, Certificate{}); !errors.Is(err, ErrLastAdmin) {
+	if _, err := s.RestoreBackup("ana", "", d, nil, nil, Certificate{}); !errors.Is(err, ErrLastAdmin) {
 		t.Errorf("a backup without an administrator: %v", err)
 	}
 	if err := s.AddBackup(&Backup{Content: bytes.Repeat([]byte{0, 1}, 1<<20)}, 1); err != nil {

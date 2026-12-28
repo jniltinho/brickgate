@@ -5,14 +5,22 @@
 
 ### 1. One interface, one device per key
 
-`wg0` belongs to go-astaro and is made by the agent. Every device has fixed addresses from the pool, as OpenVPN has with its
-slots (`render.Slots`): that is how rules know the account. `AllowedIPs` of the server is just these addresses, so a
-device cannot take the one of another.
+`wg-ga0` belongs to go-astaro and is made by the agent. Every device has fixed addresses from the pool, as OpenVPN has
+with its slots (`render.Slots`): that is how rules know the account. `AllowedIPs` of the server is just these addresses,
+so a device cannot take the one of another.
 
-### 2. Configured over netlink
+### 2. Configured with `wg syncconf`
 
-`wgctrl-go`, of the authors of WireGuard, in place of `wg`: no key in an argument and no text to parse. Its last changes
-are looked at before it is added; `wg syncconf` with a file in `/run` is the way out.
+The configuration goes to `wg syncconf wg-ga0 /dev/stdin` by the standard input: no key is in an argument, in a file or
+in the output. `wgctrl-go` was the other way. It brings four modules into the process that runs as root, has no release
+and few changes, and makes no interface: addresses and state would still need `ip`. The agent already runs `ip`, `nft`
+and `conntrack` with one function, and the tests in namespaces work without a second way in. `syncconf` leaves the
+sessions of the devices that did not change alone.
+
+`wg` repeats a wrong key in its message, so the agent looks at every key before. The only text that is read is `wg show
+dump`, which is made for programs; its first line has the key of the server and is thrown away.
+
+When any step fails the interface is taken away and tried again: a device that was removed must not stay in.
 
 ### 3. Keys
 

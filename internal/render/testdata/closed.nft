@@ -76,6 +76,8 @@ table inet go_astaro {
 		oifname != "ga-o3" ip daddr { 10.30.0.0/16 } counter name "blocked" drop
 		oifname != "ga-s2" ip daddr { 10.40.0.0/16 } counter name "blocked" drop
 		oifname != "ga-s2" ip6 daddr { fd00:40::/48 } counter name "blocked" drop
+		oifname != "wg-ga0" ip daddr 10.242.3.0/24 counter name "blocked" drop
+		oifname != "wg-ga0" ip6 daddr fd00:51::/64 counter name "blocked" drop
 	}
 	chain c_allowed_in {
 		type filter hook input priority 10; policy accept;

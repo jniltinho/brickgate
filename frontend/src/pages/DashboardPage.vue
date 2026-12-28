@@ -66,7 +66,8 @@ const meters = computed(() => {
 // an interface by its name; a device without one is shown too
 const nameOf = (l) =>
   config.objects.find((o) => o.kind === 'interface' && o.data.device === (l.card || l.name) && (o.data.vlan || 0) === (l.tag || 0))?.name
-const links = computed(() => (now.value?.links || []).filter((l) => l.mac || l.name === 'tun-ga0' || nameOf(l)))
+const servers = { 'tun-ga0': 'OpenVPN', 'wg-ga0': 'WireGuard' }
+const links = computed(() => (now.value?.links || []).filter((l) => l.mac || servers[l.name] || nameOf(l)))
 
 const times = computed(() =>
   chart.value ? Array.from({ length: Math.ceil(count()) }, (_, i) => chart.value.from + i * chart.value.step) : [],
@@ -188,7 +189,7 @@ const states = {
               </thead>
               <tbody>
                 <tr v-for="l in links" :key="l.name">
-                  <td class="font-semibold">{{ nameOf(l) || (l.name === 'tun-ga0' ? 'OpenVPN' : '—') }}</td>
+                  <td class="font-semibold">{{ nameOf(l) || servers[l.name] || '—' }}</td>
                   <td>{{ l.tag ? `${l.card} (VLAN ${l.tag})` : l.name }}</td>
                   <td><LinkState :link="l" /></td>
                   <td class="!text-right tabular-nums">{{ bits(l.in) }}</td>

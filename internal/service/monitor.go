@@ -324,7 +324,7 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 		server.State, server.Problem = "failed", vpn.Problem
 		warn("/remote-access/settings", "the VPN server is not running: %s", vpn.Problem)
 	}
-	l.Features = append(l.Features, server, site)
+	l.Features = append(l.Features, server, s.wireGuardFeature(d, warn), site)
 	return nil
 }
 

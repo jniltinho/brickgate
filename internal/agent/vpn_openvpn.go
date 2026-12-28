@@ -369,7 +369,7 @@ func (v *openvpn) status(seen uint64) VPNStatus {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.events = slices.DeleteFunc(v.events, func(e VPNEvent) bool { return e.ID <= seen })
-	st := VPNStatus{Version: v.accounts.version(), Running: v.running, Problem: v.problem, Authority: Fingerprint(v.dir), Connections: []Connection{}, Events: slices.Clone(v.events)}
+	st := VPNStatus{Version: v.accounts.all().Version, Running: v.running, Problem: v.problem, Authority: Fingerprint(v.dir), Connections: []Connection{}, Events: slices.Clone(v.events)}
 	for _, x := range v.conns {
 		if x.open {
 			st.Connections = append(st.Connections, *x)
