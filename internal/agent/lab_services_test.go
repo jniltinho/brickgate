@@ -137,8 +137,8 @@ func TestLabDHCP(t *testing.T) {
 	netlab.Run(netlab.FW, "", "sh", "-ec", "ip link add link lan0 name lan0.7 type vlan id 7; ip addr add 10.0.7.1/24 dev lan0.7; ip link set lan0.7 up")
 	netlab.Run(netlab.LAN, "", "sh", "-ec", "ip link add link eth0 name eth0.7 type vlan id 7; ip link set eth0.7 up")
 	netlab.Load(t, render.Ruleset(d, render.Facts{Counter: 1}, false))
-	for _, dir := range []string{"/run/kea", "/run/lock/kea", "/var/lib/kea"} {
-		if err := os.MkdirAll(dir, 0o750); err != nil {
+	for _, dir := range []string{"/run/kea", "/run/lock/kea", "/var/lib/kea", filepath.Dir(leaser.file)} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
