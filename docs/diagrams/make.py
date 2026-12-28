@@ -1,0 +1,228 @@
+"""The diagrams of the documentation: python3 docs/diagrams/make.py [name...] writes a PNG for each function below.
+
+Needs Pillow, to measure the texts, rsvg-convert, and the font Noto Sans. The addresses are those reserved for examples.
+"""
+import functools, os, subprocess, sys
+from html import escape
+
+from PIL import ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+INK, SOFT, LINE, PAPER = "#1c2733", "#5a6978", "#8b9aa9", "#f6f8fa"
+# fill, border: what a box is
+KINDS = {
+    "plain": ("#ffffff", "#c3ced8"),
+    "web": ("#e8f1fc", "#3b7dc4"),
+    "root": ("#fdeceb", "#d0342c"),
+    "good": ("#e9f6ee", "#2f8f57"),
+    "warn": ("#fdf4e0", "#c98a12"),
+    "vpn": ("#f1ecfb", "#7a55c0"),
+}
+
+
+@functools.cache
+def font(size, bold):
+    path = subprocess.run(["fc-match", "-f", "%{file}", "Noto Sans" + ":bold" * bold], capture_output=True, text=True, check=True).stdout
+    return ImageFont.truetype(path, size)
+
+
+def width(text, size, bold=False):
+    return font(size, bold).getlength(text)
+
+
+class Picture:
+    def __init__(self, w, h, title, about):
+        self.w, self.h, self.under, self.over = w, h, [], []
+        self.text(48, 62, title, 34, bold=True)
+        self.text(48, 98, about, 20, color=SOFT)
+        self.over.append(f'<rect x="0" y="0" width="{w}" height="8" fill="#c8202a"/>')
+
+    def text(self, x, y, text, size=18, bold=False, color=INK, middle=False):
+        long = width(text, size, bold)
+        left = x - long / 2 if middle else x
+        assert left >= 0 and left + long <= self.w, f"outside the picture: {text}"
+        self.over.append(f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{700 if bold else 400}" fill="{color}" text-anchor="{"middle" if middle else "start"}">{escape(text)}</text>')
+
+    def box(self, x, y, w, h, title, *lines, kind="plain", number=None, size=21, small=17):
+        fill, border = KINDS[kind]
+        self.over.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="{fill}" stroke="{border}" stroke-width="2"/>')
+        step = small + 7
+        top = y + (h - size - step * len(lines)) / 2 + size * 0.86
+        for i, (text, s, bold) in enumerate([(title, size, True)] + [(t, small, False) for t in lines]):
+            assert width(text, s, bold) <= w - 20, f"does not fit in {w - 20}: {text} ({width(text, s, bold):.0f})"
+            self.text(x + w / 2, top + (i * step + 3 if i else 0), text, s, bold, INK if not i else SOFT, middle=True)
+        assert size + step * len(lines) <= h - 12, f"too many lines: {title}"
+        if number:
+            self.over.append(f'<circle cx="{x}" cy="{y}" r="17" fill="{SOFT if kind == "plain" else border}"/>')
+            self.text(x, y + 6, str(number), 18, True, "#fff", middle=True)
+
+    def group(self, x, y, w, h, label, kind="plain", note=""):
+        border = KINDS[kind][1]
+        self.under.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="#fff" stroke="{border}" stroke-width="2" stroke-dasharray="7 5"/>')
+        self.text(x + 18, y + 32, label, 20, True, border if kind != "plain" else INK)
+        if note:
+            self.text(x + 18 + width(label, 20, True) + 12, y + 32, note, 17, color=SOFT)
+
+    def arrow(self, *points, label="", at=None, color=LINE, both=False, dash=False, middle=True):
+        """at is the place of the label; without it, the middle of the first stretch"""
+        ends = f'marker-end="url(#{color[1:]})"' + (f' marker-start="url(#{color[1:]})"' if both else "")
+        self.under.append(f'<polyline points="{" ".join(f"{a},{b}" for a, b in points)}" fill="none" stroke="{color}" stroke-width="3" stroke-linejoin="round" {ends}{" stroke-dasharray=" + chr(34) + "8 6" + chr(34) if dash else ""}/>')
+        if label:
+            (a, b), (c, d) = points[:2]
+            x, y = at or ((a + c) / 2, (b + d) / 2 - 10)
+            for i, line in enumerate(label.split("\n")):
+                self.text(x, y + i * 22, line, 17, color=SOFT, middle=middle)
+
+    def save(self, name):
+        colors = {LINE} | {b for _, b in KINDS.values()}
+        marks = "".join(f'<marker id="{c[1:]}" viewBox="0 0 10 10" refX="8.500" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="{c}"/></marker>' for c in sorted(colors))
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" font-family="Noto Sans, sans-serif"><defs>{marks}</defs>'
+               f'<rect width="100%" height="100%" fill="{PAPER}"/>{"".join(self.under)}{"".join(self.over)}</svg>')
+        subprocess.run(["rsvg-convert", "-z", "1.500", "-o", os.path.join(HERE, name + ".png")], input=svg.encode(), check=True)
+
+
+def architecture():
+    p = Picture(1400, 980, "Architecture", "Two processes: the one that listens to the network has no rights, and the one with rights does not listen to it")
+    p.box(60, 180, 230, 100, "Browser", "the console, in Vue 3")
+    p.box(60, 320, 230, 100, "Program", "a token of the API")
+    p.group(410, 140, 930, 800, "The firewall", note="Debian 13, one binary: go-astaro")
+    p.box(450, 210, 380, 180, "go-astaro server", "user go-astaro, without capabilities", "pages, API, sessions, who may do what", "checks each configuration", kind="web", size=24)
+    p.box(980, 210, 320, 180, "Database", "SQLite, or MariaDB", "revisions, accounts, sessions,", "changelog, measures")
+    p.box(450, 510, 380, 180, "go-astaro agent", "root; not on the network", "checks it again, applies, confirms, undoes", "keeps the last good one and the VPN keys", kind="root", size=24)
+    p.arrow((290, 230), (450, 230), label="HTTPS 4444", at=(350, 218))
+    p.arrow((290, 370), (450, 370), label="HTTPS 4444", at=(350, 358))
+    p.arrow((830, 300), (980, 300), both=True)
+    p.arrow((640, 390), (640, 510), color=KINDS["root"][1], label="unix socket: a typed configuration,\nnever a command, a path or a file", at=(660, 442), middle=False)
+    p.box(980, 430, 320, 100, "nftables, in the kernel", "one table, replaced at once", kind="good")
+    p.box(980, 550, 320, 100, "systemd-networkd", "addresses, VLANs, routes", kind="good")
+    p.box(980, 670, 320, 100, "Firewall log", "the server only reads it", kind="good")
+    p.arrow((830, 560), (905, 560), (905, 480), (980, 480))
+    p.arrow((830, 600), (980, 600))
+    p.arrow((830, 640), (905, 640), (905, 720), (980, 720))
+    p.arrow((640, 690), (640, 820))
+    p.box(450, 820, 200, 90, "VPN", "OpenVPN, strongSwan,", "WireGuard", kind="vpn", small=16)
+    p.box(670, 820, 200, 90, "Services", "unbound, Kea,", "chrony", kind="good", small=16)
+    p.box(890, 820, 200, 90, "Capture", "tcpdump, with", "a user of its own", small=16)
+    p.box(1110, 820, 190, 90, "Usage", "ntopng, Redis;", "optional", small=16)
+    p.arrow((640, 790), (770, 790), (770, 820))
+    p.arrow((770, 790), (990, 790), (990, 820))
+    p.arrow((990, 790), (1205, 790), (1205, 820))
+    p.box(60, 560, 290, 160, "If both processes stop", "the rules stay in the kernel,", "and are in place before the", "network when it starts", kind="warn", size=20)
+    p.save("architecture")
+
+
+def network():
+    p = Picture(1400, 800, "Where the firewall stands", "Each network has a card or a VLAN of its own, and what goes from one to another passes through the rules")
+    p.box(560, 150, 280, 90, "Internet", "IPv4 and IPv6")
+    p.box(500, 340, 400, 150, "go-astaro", "firewall, NAT, VPN", "DNS, DHCP and time for the inside", "closed until a rule opens", kind="root", size=26)
+    p.arrow((700, 240), (700, 340), both=True, label="External: 203.0.113.2/24", at=(716, 296), middle=False)
+    for x, name, card, address, who, kind in (
+        (60, "Internal", "eth1", "10.0.0.1/24", "computers; go out by masquerading", "good"),
+        (500, "Servers", "eth2", "198.51.100.1/24", "published with DNAT, or without NAT", "web"),
+        (940, "Guests", "eth1, VLAN 20", "10.0.20.1/24", "only web and DNS", "warn"),
+    ):
+        p.box(x, 620, 400, 120, name, f"{card}: {address}", who, kind=kind)
+    p.arrow((560, 490), (560, 555), (260, 555), (260, 620), both=True)
+    p.arrow((700, 490), (700, 620), both=True)
+    p.arrow((840, 490), (840, 555), (1140, 555), (1140, 620), both=True)
+    p.box(60, 350, 280, 130, "Person at home", "OpenVPN or WireGuard", "reaches what the", "profile allows", kind="vpn")
+    p.arrow((340, 415), (500, 415), both=True, color=KINDS["vpn"][1], dash=True)
+    p.box(1060, 350, 280, 130, "Another office", "OpenVPN or IPsec", "both networks see", "each other", kind="vpn")
+    p.arrow((900, 415), (1060, 415), both=True, color=KINDS["vpn"][1], dash=True)
+    p.save("network")
+
+
+def packet():
+    p = Picture(1400, 1060, "The way of a packet", "In which order the firewall decides. The first match ends the search")
+    p.box(60, 150, 300, 100, "A packet arrives", "on a card, a VLAN or a VPN")
+    p.box(440, 150, 380, 100, "Is the source possible here?", "anti-spoofing", number=1)
+    p.box(900, 150, 440, 100, "Destination NAT", "DNAT, full NAT and 1:1 change where it goes", number=2)
+    p.arrow((360, 200), (440, 200))
+    p.arrow((820, 200), (900, 200))
+    p.box(1090, 330, 250, 80, "For whom is it?", number=3)
+    p.arrow((1215, 250), (1215, 330))
+    p.group(60, 330, 460, 610, "The firewall itself", "web")
+    p.group(580, 450, 760, 490, "Another machine", "root")
+    p.arrow((1090, 370), (520, 370), label="an address of the firewall", at=(800, 358))
+    p.arrow((1215, 410), (1215, 450))
+    p.text(1075, 436, "another address", 17, color=SOFT)
+    for i, (a, b, k) in enumerate((("Known connection", "passes", "good"), ("Invalid", "dropped", "root"), ("Console, SSH and ping", "for the networks and answers that you chose", "good"),
+                                   ("Your rules", "that name an address of the firewall", "plain"), ("DNS, DHCP, time and VPN ports", "opened by their own pages", "good"), ("Everything else", "dropped and logged", "root"))):
+        p.box(90, 385 + i * 90, 400, 74, a, b, kind=k, size=19, small=16)
+    for i, (a, b, k) in enumerate((("Known connection", "passes", "good"), ("Invalid", "dropped", "root"), ("Automatic rules of the NAT", "of what you published", "good"))):
+        p.box(610, 505 + i * 105, 330, 84, a, b, kind=k, size=19, small=16)
+    for i, (a, b, k) in enumerate((("Your rules, in their order", "allow, drop or reject", "warn"), ("Automatic rules of the VPN", "of profiles and connections", "vpn"), ("Everything else", "dropped and logged", "root"))):
+        p.box(980, 505 + i * 105, 330, 84, a, b, kind=k, size=19, small=16)
+    for i in range(5):
+        p.arrow((290, 459 + i * 90), (290, 475 + i * 90))
+    for y in (589, 694):
+        p.arrow((775, y), (775, y + 21))
+        p.arrow((1145, y), (1145, y + 21))
+    p.arrow((940, 757), (960, 757), (960, 547), (980, 547))
+    p.box(610, 840, 700, 76, "Source NAT", "of what was allowed: masquerading, SNAT, and none for who has public addresses", number=4, size=19, small=16)
+    p.text(60, 990, "A drop of yours stops what an automatic rule of the VPN would allow, and not what the automatic rule of a NAT allows:", 19, bold=True)
+    p.text(60, 1020, "for that, turn off the automatic rule of that NAT and write yours.", 19)
+    p.save("packet")
+
+
+def change():
+    p = Picture(1400, 900, "The life of a change", "A mistake does not lock you out: what could do it is undone unless you confirm it")
+    y = 160
+    for i, (t, a, b, k) in enumerate((("You save", "in the console, or", "with the API", "plain"), ("The server checks", "and stores a revision", "as pending", "web"), ("The agent checks", "again, and asks", "nft -c about the rules", "root"), ("It is applied", "all rules at once; closed", "while the network changes", "root"))):
+        p.box(60 + i * 335, y, 275, 130, t, a, b, kind=k, number=i + 1)
+        if i:
+            p.arrow((60 + i * 335 - 60, y + 65), (60 + i * 335, y + 65))
+    p.box(440, 410, 520, 110, "Could it cut you off?", "access to the console, addresses, routes, VPN, SSH", kind="warn", number=5)
+    p.arrow((1202, 290), (1202, 465), (960, 465))
+    p.box(60, 410, 260, 110, "Active", "it is the last good one", kind="good")
+    p.arrow((440, 465), (320, 465), label="no")
+    p.box(440, 640, 520, 110, "The console asks to keep it", "over a new connection, which proves that you get in", kind="warn", number=6)
+    p.arrow((700, 520), (700, 640), label="yes", at=(716, 586), middle=False)
+    p.arrow((440, 695), (190, 695), (190, 520), label="you confirm in time", at=(312, 683), color=KINDS["good"][1])
+    p.box(1060, 620, 280, 150, "Undone", "the last good one is back:", "rules, addresses, routes", "and VPN", kind="root")
+    p.arrow((960, 695), (1060, 695), color=KINDS["root"][1])
+    p.text(60, 830, "No answer in the time shown, an error, or a process that stops: the last good one is back. After a power cut the machine starts with it.", 19)
+    p.save("change")
+
+
+def vpn():
+    p = Picture(1400, 950, "The four VPNs", "Two for people, two between offices. None opens a port to everything: OpenVPN and WireGuard on one address, IPsec to the other gateway")
+    p.group(60, 140, 420, 330, "People", "vpn", "remote access")
+    p.box(90, 195, 360, 115, "OpenVPN", "file, user and password", "UDP or TCP; one port for all", kind="vpn")
+    p.box(90, 330, 360, 115, "WireGuard", "a key and a file, or QR code, per device", "UDP; faster and simpler on a telephone", kind="vpn")
+    p.group(60, 530, 420, 330, "Offices", "web", "site to site")
+    p.box(90, 585, 360, 115, "OpenVPN", "with another go-astaro", "each connection has its own port", kind="web")
+    p.box(90, 720, 360, 115, "IPsec", "with other makers too, as UTM 9", "by key or by certificate", kind="web")
+    p.box(590, 380, 270, 240, "go-astaro", "Listen on:", "the only address where", "OpenVPN and WireGuard", "open their port", kind="root", size=25)
+    p.arrow((480, 305), (725, 305), (725, 380), color=KINDS["vpn"][1], label="the port opens by itself", at=(605, 293))
+    p.arrow((480, 695), (725, 695), (725, 620), color=KINDS["web"][1], label="the port opens by itself", at=(605, 722))
+    p.box(970, 195, 370, 220, "Profile", "which users, which networks", "Automatic firewall rule: on,", "they reach those networks;", "off, your own rules say what", kind="vpn")
+    p.box(970, 585, 370, 220, "Connection", "networks here, networks there", "Automatic firewall rule: on,", "both sides reach each other;", "off, your own rules say what", kind="web")
+    p.arrow((860, 430), (915, 430), (915, 305), (970, 305), color=KINDS["vpn"][1])
+    p.arrow((860, 570), (915, 570), (915, 695), (970, 695), color=KINDS["web"][1])
+    p.box(970, 450, 370, 100, "Your networks", "a drop rule of yours comes first", kind="good")
+    p.arrow((1155, 415), (1155, 450))
+    p.arrow((1155, 585), (1155, 550))
+    p.text(60, 915, "Traffic for a VPN never leaves outside its tunnel, not even while the VPN starts again.", 19)
+    p.save("vpn")
+
+
+def setup():
+    p = Picture(1400, 700, "From an empty machine to a firewall", "With the installer image. Nothing is open to the outside before the last step")
+    steps = (("Write the image", "to a USB stick", "or a DVD", "plain"), ("Install", "Debian 13 and go-astaro,", "without a network", "plain"), ("At the screen", "say which card is inside,", "and its address", "warn"),
+             ("Read the code", "address, fingerprint", "and a code good once", "warn"), ("In the browser", "administrator, Internet,", "internal network, access", "web"), ("Confirm", "or it is undone", "after three minutes", "good"))
+    for i, (t, a, b, k) in enumerate(steps):
+        row, col = divmod(i, 3)
+        x, y = 60 + col * 460, 160 + row * 220
+        p.box(x, y, 360, 130, t, a, b, kind=k, number=i + 1)
+        if col:
+            p.arrow((x - 100, y + 65), (x, y + 65))
+    p.arrow((1160, 290), (1160, 335), (240, 335), (240, 380))
+    p.group(60, 560, 1280, 90, "Already have a Debian 13?")
+    p.text(78, 627, "apt install ./go-astaro_amd64.deb, and then go-astaro setup: the same questions in the terminal, undone after a minute without a confirmation.", 17, color=SOFT)
+    p.save("setup")
+
+
+if __name__ == "__main__":
+    for name in sys.argv[1:] or ["architecture", "network", "packet", "change", "vpn", "setup"]:
+        globals()[name]()

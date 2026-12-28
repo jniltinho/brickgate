@@ -4,7 +4,7 @@ LDFLAGS := -X go-astaro/internal/server.Version=$(VERSION)
 export VITE_VERSION := $(VERSION)
 NETLAB  := go-astaro-netlab
 
-.PHONY: deps frontend build deb test check test-integration test-mariadb test-browser screenshots iso test-iso vm vm-ntopng vm-password vm-test lab
+.PHONY: deps frontend build deb test check test-integration test-mariadb test-browser screenshots diagrams iso test-iso vm vm-ntopng vm-password vm-test lab
 
 deps: ## Go modules and the frontend's packages
 	go mod download
@@ -43,6 +43,9 @@ test-browser: frontend
 screenshots: frontend ## the pictures of the README, with invented data
 	mkdir -p docs/screenshots
 	SCREENS=$(CURDIR)/docs/screenshots go test -tags=browser -count=1 -run 'TestBrowser/parts/(screens|setup)$$' ./internal/browser
+
+diagrams: ## the diagrams of docs/ (needs Pillow, rsvg-convert and Noto Sans)
+	python3 docs/diagrams/make.py
 
 # The database tests on MariaDB, in a container that is gone at the end.
 test-mariadb:

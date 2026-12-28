@@ -3,22 +3,15 @@
 The decisions, with their reasons and the alternatives, are in
 [design.md](../openspec/changes/add-firewall-platform/design.md). This is the map.
 
-```
- browser ──HTTPS──▶ go-astaro server            user go-astaro, no capabilities
-                      │   database: revisions, accounts, sessions, measures
-                      │
-                      │ unix socket: a typed configuration, never a command, a path or the content of a file
-                      ▼
-                    go-astaro agent             root
-                      │   last confirmed configuration, keys of the VPN
-                      ├─▶ nftables              one table, replaced in one transaction
-                      ├─▶ systemd-networkd      addresses, VLANs, routes
-                      ├─▶ OpenVPN, strongSwan   its children
-                      ├─▶ unbound, Kea, chrony  services of Debian with a file of go-astaro: names, addresses, time
-                      ├─▶ tcpdump               as a user of its own, while somebody captures
-                      ├─▶ Redis, ntopng         services of systemd without rights, only while network usage is on
-                      └─▶ firewall log          files that the server only reads
-```
+![The server without rights, the agent with them, and what each one touches](diagrams/architecture.png)
+
+- **server**, user `go-astaro`: pages, API, sessions, database. It sends the agent a typed configuration by a unix socket,
+  never a command, a path or the content of a file.
+- **agent**, root, not on the network: checks the configuration again, applies it, and keeps the last confirmed one and
+  the keys of the VPN. OpenVPN and strongSwan are its children; unbound, Kea and chrony are services of Debian with
+  a file of go-astaro; tcpdump runs as a user of its own while somebody captures; Redis and ntopng have no rights, and run only
+  while network usage is on.
+- **kernel**: the rules are one nftables table, replaced in one transaction. They stay when both processes stop.
 
 | Directory | What is in it |
 |---|---|
@@ -34,6 +27,8 @@ The decisions, with their reasons and the alternatives, are in
 | `frontend` | The console (Vue 3), embedded in the binary |
 
 ## The life of a change
+
+![What happens from saving a change until it is kept or undone](diagrams/change.png)
 
 1. The server validates the document and stores a revision as *pending*.
 2. The agent validates it again, renders ruleset and network files, and lets `nft -c` check them.

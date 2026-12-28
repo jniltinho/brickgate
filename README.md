@@ -78,19 +78,23 @@ make vm-password   # its password
 
 Four of the themes; the data is invented.
 
+## How it works
+
+![The server without rights, the agent with them, and what each one touches](docs/diagrams/architecture.png)
+
+In which order a packet is judged, and how a mistake is undone: [How it decides](docs/how-it-decides.md).
+
 ## Documentation
 
 | Read | To |
 |---|---|
-| [Installation](docs/installation.md) | install, upgrade, remove, use MariaDB |
-| [Installer image](docs/iso.md) | make the image and install from a stick |
-| [Moving from UTM 9](docs/import-from-utm.md) | import the backup of an Astaro / UTM 9 |
-| [The console for who knows UTM 9](docs/console.md) | see what is equal and what is different |
-| [API](docs/api.md) | read and change the firewall with a program |
+| **[Documentation](docs/README.md)** | the list of everything |
+| [First steps](docs/first-steps.md) | let the inside out, publish a server, connect a person |
+| [Installation](docs/installation.md) · [Installer image](docs/iso.md) | install, upgrade, remove |
+| [Moving from UTM 9](docs/import-from-utm.md) · [The console for who knows it](docs/console.md) | import its backup, and see what is different |
 | [Connecting to the VPN](docs/vpn-client.md) | OpenVPN and WireGuard, on a computer or telephone |
+| [API](docs/api.md) | read and change the firewall with a program |
 | [Recovery](docs/recovery.md) | get back in, restore, start again |
-| [Network usage](docs/network-usage.md) | see who uses the network, with ntopng |
-| [Architecture](docs/architecture.md) · [Lab](docs/lab.md) | understand how it works and how it is tested |
 
 ## Development
 
@@ -110,7 +114,7 @@ export GO_ASTARO_DATA_DIR=data
 | `make test-browser` | the whole console, in Google Chrome |
 | `make lab` | the package between two hosts: power cuts, full disk, flood |
 | `make deb` · `make iso` | the package · the installer image |
-| `make screenshots` | the pictures of this page |
+| `make screenshots` · `make diagrams` | the pictures and the diagrams |
 
 Each feature is specified in [openspec/changes](openspec/changes) before it is written. Proposed and not begun:
 [second uplink](openspec/changes/add-uplink-failover/proposal.md),

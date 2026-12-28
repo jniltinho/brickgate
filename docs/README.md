@@ -1,0 +1,33 @@
+# Documentation
+
+New here? Install, follow [First steps](first-steps.md), and keep [Recovery](recovery.md) at hand.
+
+## Use it
+
+| Read | To |
+|---|---|
+| [Installer image](iso.md) | install on an empty machine |
+| [Installation](installation.md) | install on a Debian 13 that is there; upgrade, remove, MariaDB |
+| [First steps](first-steps.md) | let the inside out, publish a server, connect a person |
+| [How it decides](how-it-decides.md) | know in which order rules, NAT and VPN are looked at |
+| [Connecting to the VPN](vpn-client.md) | set up OpenVPN and WireGuard on a computer or telephone |
+| [Network usage](network-usage.md) | see who uses the network, with ntopng |
+| [Recovery](recovery.md) | get back in, restore, start again |
+
+## Come from UTM 9
+
+| Read | To |
+|---|---|
+| [Moving from UTM 9](import-from-utm.md) | import the backup of an Astaro / UTM 9 |
+| [The console for who knows UTM 9](console.md) | find each page, and see what is different |
+| [The backup file of UTM 9](utm-backup.md) | know what the importer reads |
+
+## Programs and code
+
+| Read | To |
+|---|---|
+| [API](api.md) | read and change the firewall with a program |
+| [Architecture](architecture.md) | understand how it works inside |
+| [Lab](lab.md) | test it with real packets |
+
+The diagrams are drawn by [diagrams/make.py](diagrams/make.py): change the text there and run `make diagrams`.

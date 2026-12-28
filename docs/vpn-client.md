@@ -1,5 +1,7 @@
 # Connecting to the VPN
 
+![The four kinds of VPN and what each one opens](diagrams/vpn.png)
+
 There are two kinds. OpenVPN asks for a password and also passes where only TCP is open; WireGuard is faster and simpler
 on a telephone, and who has the device is in. A user may have both, with the same profiles.
 

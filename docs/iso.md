@@ -1,5 +1,7 @@
 # The installer image
 
+![Six steps from an empty machine to a firewall](diagrams/setup.png)
+
 One file for a USB stick or a DVD, for amd64 with BIOS or UEFI. It installs Debian 13 and go-astaro without a network, and
 the machine asks for its first setup on its own screen. The installer is the one of Debian; the image is not a product of
 the Debian project.
@@ -19,7 +21,7 @@ The workflow of a release makes only the package. When the image is wanted too, 
 makes a draft, which only you see until you publish it:
 
 ```bash
-gh workflow run iso.yml -f tag=v0.2.0
+gh workflow run iso.yml -f tag=v0.3.0
 ```
 
 It never runs by itself. The checksums are not signed.
