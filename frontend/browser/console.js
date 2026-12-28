@@ -1,0 +1,82 @@
+import { test as base, expect } from '@playwright/test'
+
+// Every test fails when the page reports an error, also one that nobody would see.
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => {
+      // the browser writes every refused request itself: those are part of some tests
+      if (['error', 'warning'].includes(m.type()) && !m.text().startsWith('Failed to load resource')) errors.push(m.text())
+    })
+    await use(page)
+    expect(errors).toEqual([])
+  },
+})
+export { expect }
+
+export const dialog = (page) => page.getByRole('dialog').last()
+export const row = (page, text) => page.getByRole('row').filter({ hasText: text })
+export const toast = (page, text) => expect(page.getByText(text).last()).toBeVisible()
+
+export async function signIn(page, username = 'ana', password = process.env.PASSWORD) {
+  await page.getByLabel('User name').fill(username)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+}
+
+export async function action(page, line, name) {
+  await line.getByRole('button', { name: /^Actions of/ }).click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
+}
+
+export async function save(page) {
+  const d = dialog(page)
+  await d.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(d).toBeHidden()
+}
+
+// a change of an interface may need its confirmation
+export async function keep(page) {
+  const button = page.getByRole('button', { name: 'Keep the change' })
+  await button.click()
+  await expect(button).toBeHidden()
+}
+
+// put adds an object to a field by its name, with the keyboard
+export async function put(page, label, name) {
+  const field = dialog(page).getByLabel(label, { exact: true })
+  await field.fill(name)
+  await field.press('Enter')
+  await expect(dialog(page).getByRole('button', { name: `Remove ${name}`, exact: true })).toBeVisible()
+}
+
+export const pages = [
+  '/',
+  '/management/system',
+  '/management/console',
+  '/management/shell',
+  '/management/changelog',
+  '/management/access-log',
+  '/management/backups',
+  '/management/certificate',
+  '/definitions',
+  '/definitions/users',
+  '/definitions/networks',
+  '/definitions/services',
+  '/interfaces/interfaces',
+  '/interfaces/hardware',
+  '/interfaces/routes',
+  '/protection/firewall/rules',
+  '/protection/firewall/icmp',
+  '/protection/firewall/advanced',
+  '/protection/nat/masquerading',
+  '/protection/nat/rules',
+  '/site-to-site/ipsec',
+  '/site-to-site/openvpn',
+  '/remote-access/profiles',
+  '/remote-access/connections',
+  '/remote-access/settings',
+  '/logs/firewall/live',
+  '/logs/firewall/search',
+]

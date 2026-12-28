@@ -552,6 +552,9 @@ export default {
 
 // Messages of the server, with a {placeholder} where it puts a value.
 export const server = {
+  'the console moves to https://{a} and the change has to be confirmed there':
+    'o console muda para https://{a} e a alteração precisa ser confirmada lá',
+  'the address that this console was opened with goes away': 'o endereço pelo qual este console foi aberto deixa de existir',
   'your address {a} would no longer reach the console': 'o seu endereço {a} não alcançaria mais o console',
   'a gateway without a fixed address needs an identity': 'um gateway sem endereço fixo precisa de uma identidade',
   'an identity is an address, a host name or an e-mail address': 'uma identidade é um endereço, um nome de host ou um endereço de e-mail',

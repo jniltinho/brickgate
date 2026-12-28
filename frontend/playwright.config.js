@@ -1,0 +1,28 @@
+import { defineConfig } from '@playwright/test'
+
+// Started by internal/browser, which serves the consoles: make test-browser
+const results = process.env.RESULTS
+
+export default defineConfig({
+  testDir: 'browser',
+  outputDir: results,
+  workers: 1, // the tests of a part share one configuration
+  forbidOnly: !!process.env.CI,
+  timeout: 30_000,
+  expect: { timeout: 7_000 },
+  reporter: 'list',
+  use: {
+    baseURL: process.env.CONSOLE,
+    channel: 'chrome',
+    ignoreHTTPSErrors: true,
+    viewport: { width: 1920, height: 1080 },
+    locale: 'en-US',
+    storageState: `${results}/session.json`,
+    actionTimeout: 7_000,
+    screenshot: 'only-on-failure',
+  },
+  projects: [
+    { name: 'sign-in', testMatch: 'sign-in.js', use: { storageState: { cookies: [], origins: [] } } },
+    { name: 'console', testMatch: `${process.env.PART}.spec.js`, dependencies: ['sign-in'] },
+  ],
+})

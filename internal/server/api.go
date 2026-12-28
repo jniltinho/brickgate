@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +23,7 @@ import (
 	"go-astaro/internal/agent"
 	"go-astaro/internal/backup"
 	"go-astaro/internal/model"
+	"go-astaro/internal/render"
 	"go-astaro/internal/service"
 	"go-astaro/internal/store"
 )
@@ -291,6 +293,7 @@ func (a *api) putObject(c *echo.Context) error {
 		if edit && d.Index()[o.ID] == nil {
 			return model.ErrStale // deleted meanwhile: an edit never creates
 		}
+		before := render.Links(d)
 		if err := d.Put(o); err != nil || c.QueryParam("leave") != "" {
 			return err
 		}
@@ -303,7 +306,7 @@ func (a *api) putObject(c *echo.Context) error {
 				return refusal{428, "your address " + address + " would no longer reach the console"}
 			}
 		}
-		return nil
+		return moved(before, d, c.Request())
 	})
 	if err != nil {
 		return err
@@ -570,4 +573,35 @@ func (a *api) events(c *echo.Context) error {
 		return err
 	}
 	return c.JSON(200, list)
+}
+
+// moved refuses a change that takes the address of this very request away from the firewall, and says the new one.
+func moved(before []render.Link, d *model.Document, r *http.Request) error {
+	local, _ := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
+	if local == nil {
+		return nil
+	}
+	here := local.AddrPort()
+	has := func(p netip.Prefix) bool { return p.Addr() == here.Addr().Unmap() }
+	after := render.Links(d)
+	for _, l := range after {
+		if slices.ContainsFunc(l.Addresses, has) {
+			return nil
+		}
+	}
+	for _, l := range before {
+		if !slices.ContainsFunc(l.Addresses, has) {
+			continue
+		}
+		for _, now := range after {
+			for _, p := range now.Addresses {
+				if now.Name == l.Name && p.Addr().Is4() == here.Addr().Unmap().Is4() {
+					address := netip.AddrPortFrom(p.Addr(), here.Port()).String()
+					return refusal{428, "the console moves to https://" + address + " and the change has to be confirmed there"}
+				}
+			}
+		}
+		return refusal{428, "the address that this console was opened with goes away"}
+	}
+	return nil
 }

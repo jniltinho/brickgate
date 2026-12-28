@@ -40,7 +40,7 @@ paths:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
     put:
-      summary: "Replace an object; `version` is the one it was read with. 428: the address of the request would no longer reach the console, unless `leave` is given"
+      summary: "Replace an object; `version` is the one it was read with. 428: the address of the request would no longer reach the console, or the console moves to another address, unless `leave` is given"
       parameters: [{ name: leave, in: query, schema: { type: boolean } }]
       requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Object" } } } }
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }

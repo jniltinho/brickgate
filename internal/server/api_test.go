@@ -1,8 +1,11 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"go-astaro/internal/render"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -150,6 +153,29 @@ func TestLeave(t *testing.T) {
 	c.want(200, "GET", "/api/config", "")
 	c.want(200, "PUT", "/api/objects/"+string(office)+"?leave=true", smaller)
 	c.want(403, "GET", "/api/config", "")
+}
+
+func TestMoved(t *testing.T) {
+	doc := func(device, address string) *model.Document {
+		d := model.NewDocument()
+		d.Objects = append(d.Objects, model.Object{ID: "lan", Kind: "interface", Name: "LAN", Data: &model.Interface{Device: device, Enabled: true,
+			IPv4: model.Addressing{Mode: model.ModeStatic, Address: netip.MustParsePrefix(address)}}})
+		return d
+	}
+	before := render.Links(doc("eth0", "192.0.2.1/24"))
+	for _, x := range []struct{ here, device, address, want string }{
+		{"192.0.2.1", "eth0", "192.0.2.5/24", "https://192.0.2.5:4444"},
+		{"::ffff:192.0.2.1", "eth0", "192.0.2.5/24", "https://192.0.2.5:4444"},
+		{"192.0.2.1", "eth1", "192.0.2.5/24", "goes away"},
+		{"192.0.2.1", "eth1", "192.0.2.1/24", ""},
+		{"127.0.0.1", "eth0", "192.0.2.5/24", ""},
+	} {
+		r := httptest.NewRequest("PUT", "/", nil)
+		r = r.WithContext(context.WithValue(r.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.ParseIP(x.here), Port: 4444}))
+		if err := moved(before, doc(x.device, x.address), r); (err == nil) != (x.want == "") || err != nil && !strings.Contains(err.Error(), x.want) {
+			t.Errorf("%+v: %v", x, err)
+		}
+	}
 }
 
 func TestAccess(t *testing.T) {

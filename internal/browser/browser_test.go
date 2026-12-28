@@ -1,0 +1,236 @@
+//go:build browser
+
+// Package browser serves the real console and the real agent over a machine that exists only in memory, and runs the
+// browser tests of frontend/browser against it: make test-browser. Nothing of this computer is changed.
+package browser
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"net"
+	"net/http/httptest"
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"go-astaro/internal/agent"
+	"go-astaro/internal/config"
+	"go-astaro/internal/fwlog"
+	"go-astaro/internal/model"
+	"go-astaro/internal/render"
+	"go-astaro/internal/sample"
+	"go-astaro/internal/server"
+	"go-astaro/internal/service"
+	"go-astaro/internal/store"
+)
+
+const password = "browser tests"
+
+// machine is an agent.System in memory.
+type machine struct {
+	mu     sync.Mutex
+	loaded string
+	files  map[string]string
+	store  *store.Store
+	start  time.Time
+}
+
+func (m *machine) Addresses() (render.Facts, error) { return render.Facts{}, nil }
+func (m *machine) Check(string) error               { return nil }
+func (m *machine) Load(r string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.loaded = r
+	return nil
+}
+func (m *machine) Loaded() (n uint8, _ error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, mark, ok := strings.Cut(m.loaded, "ct mark 0 ct mark set 0x"); ok {
+		_, err := fmt.Sscanf(mark[:2], "%x", &n)
+		return n, err
+	}
+	return 0, nil
+}
+func (m *machine) Counters() (map[string]uint64, error) {
+	n := uint64(time.Since(m.start).Milliseconds())
+	return map[string]uint64{render.CountAllowed: 10 * n, render.CountBlocked: n}, nil
+}
+func (m *machine) InUse(uint8) (bool, error) { return false, nil }
+func (m *machine) Forget(uint8) error        { return nil }
+func (m *machine) Files() (map[string]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.files, nil
+}
+func (m *machine) Network(files map[string]string, _ []render.Link) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.files = files
+	return nil
+}
+func (m *machine) Links() ([]agent.Link, error) {
+	n := uint64(time.Since(m.start).Milliseconds())
+	link := func(name, mac, address string) agent.Link {
+		return agent.Link{Name: name, MAC: mac, Up: true, Carrier: true, Addresses: []netip.Prefix{netip.MustParsePrefix(address)}, Received: n * 900, Sent: n * 200}
+	}
+	wan := link("wan0", "02:00:00:00:00:02", "203.0.113.1/24")
+	wan.Gateways = []netip.Addr{netip.MustParseAddr("203.0.113.2")}
+	return []agent.Link{link("lan0", "02:00:00:00:00:01", "10.0.0.1/24"), wan, {Name: "spare0", MAC: "02:00:00:00:00:03", Addresses: []netip.Prefix{}}}, nil
+}
+func (m *machine) IPsec(ctx context.Context, _ string) error { <-ctx.Done(); return nil }
+func (m *machine) ClientKey(string) (string, error)          { return "a key", nil }
+
+// OpenVPN is a server to which the first account with a client file connects at once.
+func (m *machine) OpenVPN(ctx context.Context, conf string) error {
+	b, err := os.ReadFile(conf)
+	if err != nil {
+		return err
+	}
+	_, path, _ := strings.Cut(string(b), "management ")
+	path, _, _ = strings.Cut(path, " ")
+	c, err := net.Dial("unix", path)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	go func() { <-ctx.Done(); c.Close() }()
+	var mu sync.Mutex
+	say := func(lines ...string) {
+		mu.Lock()
+		defer mu.Unlock()
+		fmt.Fprint(c, strings.Join(lines, "\r\n")+"\r\n")
+	}
+	say(">STATE:1,CONNECTED,SUCCESS,10.242.2.1,,,,")
+	if filepath.Base(conf) == "server.conf" {
+		go func() {
+			for ; ctx.Err() == nil; time.Sleep(200 * time.Millisecond) {
+				_, list, _ := m.store.VPNAccounts()
+				for _, a := range list {
+					if a.VPNSerial != "" {
+						time.Sleep(300 * time.Millisecond) // the agent learns the serial
+						say(">CLIENT:CONNECT,1,1", ">CLIENT:ENV,username="+a.Username, ">CLIENT:ENV,password="+password,
+							fmt.Sprintf(">CLIENT:ENV,common_name=account-%d", a.ID), ">CLIENT:ENV,tls_serial_0="+a.VPNSerial, ">CLIENT:ENV,untrusted_ip=198.51.100.44", ">CLIENT:ENV,END",
+							">CLIENT:ESTABLISHED,1", ">CLIENT:ENV,END", ">BYTECOUNT_CLI:1,52000,810000")
+						return
+					}
+				}
+			}
+		}()
+	}
+	for in := bufio.NewScanner(c); in.Scan(); {
+		if in.Text() == "client-kill 1" {
+			say("SUCCESS: killed", ">CLIENT:DISCONNECT,1", ">CLIENT:ENV,END")
+		}
+	}
+	return nil
+}
+
+// console serves a configuration and returns its address.
+func console(t *testing.T, d *model.Document) string {
+	t.Helper()
+	dir := t.TempDir()
+	st, err := store.Open(config.Config{DBDriver: "sqlite", DataDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	m := &machine{store: st, start: time.Now().Add(-time.Hour)}
+	a, err := agent.New(m, filepath.Join(dir, "agent"), time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logs := filepath.Join(dir, "log")
+	a.Log = &fwlog.Writer{Dir: logs, Group: os.Getgid(), Days: 30, Size: 10 << 20}
+	ctx, stop := context.WithCancel(t.Context())
+	served := make(chan error, 1)
+	socket := filepath.Join(dir, "agent.sock")
+	go func() { served <- a.Serve(ctx, socket, os.Getgid(), uint32(os.Getuid())) }()
+	t.Cleanup(func() {
+		stop()
+		a.Close()
+		if err := <-served; err != nil {
+			t.Error(err)
+		}
+	})
+	client := agent.NewClient(socket)
+	if err := client.WaitSocket(5 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	s := service.New(st, 30*time.Minute)
+	s.Agent, s.Machine.DataDir, s.Machine.LogDir, s.Machine.Version = client, dir, logs, "test"
+	for _, in := range []service.AccountInput{{Username: "ana", FullName: "Ana Example", Role: store.Admin}, {Username: "aldo", FullName: "Aldo Example", Role: store.Auditor},
+		{Username: "bia", FullName: "Bia Example", Role: store.NoRole, VPN: true}} {
+		in.Enabled, in.Password = true, password
+		if _, err := s.SaveAccount(0, in, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Change("setup", "", func(now *model.Document) error { now.Objects = d.Objects; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Truncate(time.Minute)
+	for i := range 7 * 24 * 60 / 5 { // a week, and each minute of the last hour
+		for _, at := range []time.Time{now.Add(-time.Duration(i) * 5 * time.Minute), now.Add(-time.Duration(i%60) * time.Minute)} {
+			x := uint64(i%97) * 1000
+			if err := st.AddSample(store.Sample{At: at.UnixMilli(), Seconds: 60, CPU: float64(i % 40), Memory: 40, Allowed: x, Blocked: x / 9, Clients: i % 5,
+				Traffic: map[string][2]uint64{"wan0": {x * 900, x * 100}, "lan0": {x * 100, x * 900}}}, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	go s.Monitor(ctx)
+	go func() {
+		for i := 0; ctx.Err() == nil; i++ {
+			e := fwlog.Entry{At: time.Now().UnixMilli(), Action: "allow", Rule: "web", In: "lan0", Out: "wan0", Protocol: "TCP", Source: "10.0.0.5", SourcePort: 40000, Target: "198.51.100.80", TargetPort: 443, Length: 60}
+			if i%2 == 1 {
+				e.Action, e.Rule, e.In, e.Out, e.Source, e.Target, e.TargetPort = "drop", "default", "wan0", "", "198.51.100.66", "203.0.113.1", 23
+			}
+			a.Log.Add(e)
+			time.Sleep(300 * time.Millisecond)
+		}
+	}()
+	srv := httptest.NewUnstartedServer(server.New(s))
+	if err := server.NoteAccepted(srv.Config); err != nil {
+		t.Fatal(err)
+	}
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+func TestBrowser(t *testing.T) {
+	big := model.NewDocument()
+	for i := range 5000 {
+		big.Objects = append(big.Objects, model.Object{ID: model.ID(fmt.Sprintf("h%d", i)), Kind: "host", Name: fmt.Sprintf("Host %04d", i),
+			Data: &model.Host{IPv4: netip.AddrFrom4([4]byte{10, 1, byte(i >> 8), byte(i)})}})
+	}
+	big.Index()["console"].Data.(*model.Console).Networks = []model.ID{"h1"}
+	parts, err := filepath.Glob("../../frontend/browser/*.spec.js")
+	if err != nil || len(parts) == 0 {
+		t.Fatal(parts, err)
+	}
+	for _, path := range parts { // each part has a console of its own, so they run at the same time
+		part := strings.TrimSuffix(filepath.Base(path), ".spec.js")
+		// made one after the other: an agent changes the umask of the whole process while it opens its socket
+		one, other := console(t, sample.Document()), console(t, big)
+		t.Run(part, func(t *testing.T) {
+			t.Parallel()
+			c := exec.Command("npx", append([]string{"playwright", "test"}, strings.Fields(os.Getenv("ARGS"))...)...)
+			c.Dir = "../../frontend"
+			c.Env = append(os.Environ(), "PART="+part, "RESULTS=browser/results/"+part, "CONSOLE="+one, "BIG_CONSOLE="+other, "PASSWORD="+password)
+			out, err := c.CombinedOutput()
+			t.Logf("%s", out)
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
