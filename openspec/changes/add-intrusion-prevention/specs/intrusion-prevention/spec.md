@@ -231,6 +231,11 @@ how much it keeps and say what it left out. It SHALL NOT keep the content of the
 The system SHALL say on the page what the protection does not see, how old the rules and the engine are, how many rules are in
 use, and how many were left out.
 
+#### Scenario: What is not seen
+
+- **WHEN** an administrator opens the page
+- **THEN** it says that the content of TLS is not seen, and that an attack cut in pieces in an unknown protocol passes
+
 #### Scenario: Old rules
 
 - **WHEN** no new set was fetched for 7 days

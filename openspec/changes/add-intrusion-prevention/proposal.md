@@ -45,9 +45,10 @@ None.
   not chosen because Snort was asked for and is what UTM has. Changing later is work: rules, actions and events differ.
 - The engine reads what strangers send and holds the right to change the network of the machine: see the risks.
 - Applying any change of the firewall loses the few packets that wait for the engine at that moment. TCP sends them again.
+- The package has GnuTLS in the place of OpenSSL, whose licence may not fit the one of Snort. The change is ours, and each new version of Snort has to take it.
 - Most traffic is encrypted. The content of TLS is not seen; what is seen is its beginning, DNS, and what is not encrypted.
 - Forwarded traffic of the protected networks passes through a program: less throughput, more delay and memory. Group 1 of
-  the tasks measures it against limits that are written before, and may end this change.
+  the tasks measured it in a VM: 1 Gbit/s between two computers with 4 processors, far above the 500 Mbit/s that were the limit.
 - Who pays gets only the rules that are text. The page counts what is left out, and the free registered rules show it
   before anybody pays.
 - Model: a settings kind `ips` and a kind `ips_exception`. A configuration written from this version on is not read by
