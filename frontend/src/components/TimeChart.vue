@@ -8,11 +8,12 @@ import { theme, themes } from '../themes'
 
 Chart.register(Filler, LinearScale, LineController, LineElement, PointElement, Tooltip)
 
-// series: [{ label, values }], at the times of the chart; format writes a value
-const props = defineProps({ title: String, times: Array, series: Array, format: Function, max: Number })
+// series: [{ label, values }], at the times of the chart; format writes a value; of tells
+// which view it is: another one rises again, and the next values of the same view stand still
+const props = defineProps({ of: String, title: String, times: Array, series: Array, format: Function, max: Number })
 const table = ref(false)
 const canvas = useTemplateRef('canvas')
-let chart
+let chart, drawn
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 
 // checked for colour blindness and contrast on the fields of the light and of the dark themes
@@ -23,9 +24,17 @@ const clock = (ms) => {
   return new Intl.DateTimeFormat(locale(), long ? { weekday: 'short', day: '2-digit' } : { hour: '2-digit', minute: '2-digit' }).format(ms)
 }
 
-// the lines grow from the axis when the chart appears, and glide to the new values when they come
+// from left to right, in 0.7 s whatever the number of points
+const rise = {
+  duration: 500,
+  easing: 'easeOutCubic',
+  delay: (c) => (c.type === 'data' ? (c.dataIndex / c.dataset.data.length) * 200 : 0),
+}
+const none = { animation: { duration: 0, delay: 0 } }
 function draw() {
   if (!canvas.value) return
+  if (drawn !== props.of) chart = void chart?.destroy()
+  drawn = props.of
   const css = getComputedStyle(document.documentElement)
   const color = (name) => css.getPropertyValue(`--color-${name}`).trim()
   const size = parseFloat(css.fontSize) * 0.85
@@ -47,8 +56,8 @@ function draw() {
   }
   const [min, last] = [props.times[0], props.times.at(-1)]
   const options = {
-    animation: still.matches ? false : { duration: chart ? 450 : 800, easing: 'easeOutQuart' },
-    transitions: { resize: { animation: { duration: 0 } } },
+    animation: chart || still.matches ? false : rise,
+    transitions: { active: none, resize: none },
     maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
     scales: {
@@ -78,6 +87,7 @@ function draw() {
     },
     plugins: {
       tooltip: {
+        animation: false,
         backgroundColor: color('surface'),
         borderColor: color('line-strong'),
         borderWidth: 1,
@@ -89,11 +99,9 @@ function draw() {
     },
   }
   if (chart) {
-    // the same sets with other values: new ones would grow from the axis again at every refresh
-    if (chart.data.datasets.length === data.datasets.length) data.datasets.forEach((d, i) => Object.assign(chart.data.datasets[i], d))
-    else chart.data = data
+    chart.data = data
     chart.options = options
-    chart.update()
+    chart.update('none')
   } else chart = new Chart(canvas.value, { type: 'line', data, options })
 }
 // a measure between two gaps would be invisible as a line

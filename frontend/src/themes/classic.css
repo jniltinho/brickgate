@@ -47,6 +47,9 @@
   --color-edge-dark: rgba(0, 0, 0, 0.25);
   --color-shade: rgba(0, 0, 0, 0.08);
   --radius: 0.25rem;
+  --paint-nav: linear-gradient(170deg, color-mix(in srgb, var(--color-nav) 60%, white), var(--color-nav) 75%);
+  --paint-desk: var(--color-page);
+  --paint-lift: 0 1px 2px rgba(20, 30, 50, 0.08), 0 3px 8px rgba(20, 30, 50, 0.06);
   --paint-page: oklch(from var(--color-action) 0.24 min(c, 0.06) h);
   --font-sans: Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;

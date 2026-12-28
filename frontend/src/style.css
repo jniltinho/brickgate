@@ -12,6 +12,17 @@
 @import './themes/macos.css';
 @import './themes/macos-dark.css';
 @import './themes/matrix.css';
+@import './themes/grafana.css';
+@import './themes/navy.css';
+@import './themes/navy-dark.css';
+@import './themes/lagoon.css';
+@import './themes/lagoon-dark.css';
+@import './themes/orchid.css';
+@import './themes/orchid-dark.css';
+@import './themes/ubuntu.css';
+@import './themes/ubuntu-dark.css';
+@import './themes/windows-xp-dark.css';
+@import './themes/windows-98-dark.css';
 
 /* Every size is in rem: the three steps make one layout fit Full HD, QHD and an unscaled 4K screen. A 4K screen with
  * 150–200 % scaling reports 1920–2560 px and lands in the first two. */
@@ -37,7 +48,7 @@ html {
 }
 body {
   min-width: 1280px;
-  background: var(--color-page);
+  background: var(--paint-desk);
   color: var(--color-fg);
   font-family: var(--font-sans);
   line-height: 1.4;
@@ -57,6 +68,7 @@ body {
   background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius);
+  box-shadow: var(--paint-lift);
 }
 .setpair {
   display: grid;
@@ -104,6 +116,7 @@ body {
   background: var(--color-surface-2);
   display: flex;
   justify-content: flex-end;
+  gap: 0.5rem;
 }
 .section-title {
   display: flex;
@@ -143,6 +156,10 @@ body {
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius);
   cursor: pointer;
+  transition: background-color 0.12s;
+}
+[data-surface='volume'] .btn:enabled {
+  box-shadow: 0 1px 1px var(--color-shade);
 }
 .btn:hover {
   background-color: var(--color-action-2-hover);
@@ -266,7 +283,7 @@ select.field:disabled {
   overflow: hidden;
   color: var(--color-fg);
   border: 1px solid var(--color-line-strong);
-  border-radius: calc(var(--radius) * 1.6);
+  border-radius: var(--radius);
   box-shadow:
     0 0.25rem 0.75rem rgba(0, 0, 0, 0.18),
     0 1.5rem 4rem rgba(0, 0, 0, 0.38);
@@ -275,7 +292,7 @@ select.field:disabled {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.65rem 0.75rem 0.65rem 1.25rem;
+  padding: 0.65rem var(--pad);
   color: var(--color-fg-strong);
   background: var(--color-surface-2);
   border-bottom: 2px solid var(--color-header-bar);
@@ -426,7 +443,7 @@ select.field:disabled {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
-  padding: 0.75rem 1.25rem;
+  padding: 0.5rem var(--pad);
   background: var(--color-surface-2);
   border-top: 1px solid var(--color-line);
 }
@@ -715,7 +732,7 @@ dialog::backdrop {
   flex-direction: column;
   width: 15.5rem;
   color: var(--color-on-nav);
-  background: var(--color-nav);
+  background: var(--paint-nav);
   border-right: 1px solid var(--color-line);
 }
 .menu.small {
@@ -930,7 +947,7 @@ a.menu-head.here {
   color: var(--color-fg);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: calc(var(--radius) * 1.6);
+  border-radius: var(--radius);
   box-shadow: 0 0.6rem 1.6rem rgba(0, 0, 0, 0.28);
 }
 .icon-menu button {
@@ -995,10 +1012,7 @@ a.menu-head.here {
   margin-block: -0.1rem;
 }
 /* the actions of a row */
-.actions-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
+.list td .actions-btn {
   height: 1.6rem;
   margin-block: -0.1rem;
   padding: 0 0.55rem;

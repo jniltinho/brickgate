@@ -1,0 +1,56 @@
+/* Grafana (dark): flat near-black panels, blue links, orange marker.
+ * Only roles of the contract in contract.css; text pairs keep 7:1 (themes.test.js), also under the
+ * shade of the volume style. */
+:root[data-theme='grafana'],
+.swatch[data-theme='grafana'] {
+  --color-page: #111217;
+  --color-surface: #181b1f;
+  --color-surface-2: #22252b;
+  --color-row-alt: #1c2024;
+  --color-row-hover: #22252b;
+  --color-line: #2f3238;
+  --color-line-strong: #6b6d78;
+  --color-fg: #ccccdc;
+  --color-fg-strong: #ffffff;
+  --color-fg-muted: #afb0bc;
+  --color-link: #9fbfff;
+  --color-field: #111217;
+  --color-field-line: #72747f;
+  --color-focus: #6e9fff;
+  --color-action: #afc2e3;
+  --color-action-hover: #b1c3e4;
+  --color-on-action: #08090c;
+  --color-action-2: #23262b;
+  --color-action-2-hover: #2b2e34;
+  --color-on-action-2: #ccccdc;
+  --color-danger: #ffacc5;
+  --color-danger-hover: #ffabc4;
+  --color-on-danger: #1f0403;
+  --color-header: #111316;
+  --color-on-header: #ffffff;
+  --color-on-header-muted: #a2a3b0;
+  --color-header-bar: #ff9830;
+  --color-nav: #181b1f;
+  --color-on-nav: #ccccdc;
+  --color-nav-active: #22252b;
+  --color-on-nav-active: #ffffff;
+  --color-ok: #6ccf8e;
+  --color-err: #ff8cae;
+  --color-warn: #fbb141;
+  --color-info: #9fbfff;
+  --color-ok-soft: #182b26;
+  --color-err-soft: #361929;
+  --color-warn-soft: #3d2f1a;
+  --color-info-soft: #263043;
+  --color-backdrop: rgba(0, 0, 0, 0.6);
+  --color-edge-light: rgba(255, 255, 255, 0.12);
+  --color-edge-dark: rgba(0, 0, 0, 0.5);
+  --color-shade: rgba(0, 0, 0, 0.2);
+  --radius: 0.1875rem;
+  --paint-nav: linear-gradient(170deg, color-mix(in srgb, var(--color-nav) 72%, black), var(--color-nav) 75%);
+  --paint-desk: var(--color-page);
+  --paint-lift: inset 0 1px rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --paint-page: var(--color-page);
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+}

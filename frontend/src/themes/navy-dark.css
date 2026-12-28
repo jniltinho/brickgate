@@ -1,0 +1,56 @@
+/* Navy Dark (dark): navy panels with orange actions.
+ * Only roles of the contract in contract.css; text pairs keep 7:1 (themes.test.js), also under the
+ * shade of the volume style. */
+:root[data-theme='navy-dark'],
+.swatch[data-theme='navy-dark'] {
+  --color-page: #0e172d;
+  --color-surface: #16233f;
+  --color-surface-2: #1e3054;
+  --color-row-alt: #1a2948;
+  --color-row-hover: #1e3054;
+  --color-line: #2a3d63;
+  --color-line-strong: #6880a5;
+  --color-fg: #d3dded;
+  --color-fg-strong: #ffffff;
+  --color-fg-muted: #b5c2d6;
+  --color-link: #b2d1f6;
+  --color-field: #0b1325;
+  --color-field-line: #6880a5;
+  --color-focus: #f58322;
+  --color-action: #f5c291;
+  --color-action-hover: #f8c393;
+  --color-on-action: #0e172d;
+  --color-action-2: #1e3054;
+  --color-action-2-hover: #26395e;
+  --color-on-action-2: #eaf0f8;
+  --color-danger: #ffaeb4;
+  --color-danger-hover: #ffb9be;
+  --color-on-danger: #1f0403;
+  --color-header: #0e2748;
+  --color-on-header: #ffffff;
+  --color-on-header-muted: #b9c9dc;
+  --color-header-bar: #f58322;
+  --color-nav: #113058;
+  --color-on-nav: #ffffff;
+  --color-nav-active: #1d4a7e;
+  --color-on-nav-active: #ffffff;
+  --color-ok: #6fd08f;
+  --color-err: #ffa7ae;
+  --color-warn: #ffc05c;
+  --color-info: #b2d1f6;
+  --color-ok-soft: #123329;
+  --color-err-soft: #43202f;
+  --color-warn-soft: #3d2f1c;
+  --color-info-soft: #283b5b;
+  --color-backdrop: rgba(0, 0, 0, 0.6);
+  --color-edge-light: rgba(255, 255, 255, 0.12);
+  --color-edge-dark: rgba(0, 0, 0, 0.5);
+  --color-shade: rgba(0, 0, 0, 0.2);
+  --radius: 0.25rem;
+  --paint-nav: linear-gradient(170deg, color-mix(in srgb, var(--color-nav) 72%, black), var(--color-nav) 75%);
+  --paint-desk: var(--color-page);
+  --paint-lift: inset 0 1px rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --paint-page: var(--color-page);
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+}

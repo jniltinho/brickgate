@@ -1,0 +1,56 @@
+/* Windows XP Dark (dark): the blue bars of XP over slate windows, at night.
+ * Only roles of the contract in contract.css; text pairs keep 7:1 (themes.test.js), also under the
+ * shade of the volume style. */
+:root[data-theme='windows-xp-dark'],
+.swatch[data-theme='windows-xp-dark'] {
+  --color-page: #161b27;
+  --color-surface: #1e2433;
+  --color-surface-2: #2a3246;
+  --color-row-alt: #232a3c;
+  --color-row-hover: #283658;
+  --color-line: #36405a;
+  --color-line-strong: #6f88b0;
+  --color-fg: #dfe6f5;
+  --color-fg-strong: #ffffff;
+  --color-fg-muted: #bdc7db;
+  --color-link: #b3d0ff;
+  --color-field: #141926;
+  --color-field-line: #6f88b0;
+  --color-focus: #ffb454;
+  --color-action: #a2c5ff;
+  --color-action-hover: #afcdff;
+  --color-on-action: #0b0e14;
+  --color-action-2: #333d57;
+  --color-action-2-hover: #353f59;
+  --color-on-action-2: #ffffff;
+  --color-danger: #ffb0a5;
+  --color-danger-hover: #ffbdb4;
+  --color-on-danger: #1f0403;
+  --color-header: #1946aa;
+  --color-on-header: #ffffff;
+  --color-on-header-muted: #e2ebff;
+  --color-header-bar: #ffb72b;
+  --color-nav: #1d4fbf;
+  --color-on-nav: #ffffff;
+  --color-nav-active: #1a43a8;
+  --color-on-nav-active: #ffffff;
+  --color-ok: #7ddc8a;
+  --color-err: #ffb5aa;
+  --color-warn: #ffc65c;
+  --color-info: #b3d0ff;
+  --color-ok-soft: #1b3a2a;
+  --color-err-soft: #4a2028;
+  --color-warn-soft: #43361a;
+  --color-info-soft: #303c54;
+  --color-backdrop: rgba(0, 0, 0, 0.6);
+  --color-edge-light: rgba(255, 255, 255, 0.12);
+  --color-edge-dark: rgba(0, 0, 0, 0.5);
+  --color-shade: rgba(0, 0, 0, 0.2);
+  --radius: 0.1875rem;
+  --paint-nav: linear-gradient(170deg, color-mix(in srgb, var(--color-nav) 72%, black), var(--color-nav) 75%);
+  --paint-desk: linear-gradient(#101a38, #1a2747 65%, #14251f) fixed;
+  --paint-lift: inset 0 1px rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --paint-page: var(--color-page);
+  --font-sans: Tahoma, Verdana, 'DejaVu Sans', 'IBM Plex Sans', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+}

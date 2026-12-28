@@ -49,9 +49,13 @@ func nameServer(t *testing.T, answer func(dnsmessage.Question) *dnsmessage.Messa
 func TestNames(t *testing.T) {
 	var asked atomic.Int32
 	var state atomic.Value
+	var lost atomic.Bool
 	state.Store("first")
 	port := nameServer(t, func(q dnsmessage.Question) *dnsmessage.Message {
 		asked.Add(1)
+		if lost.CompareAndSwap(true, false) {
+			return nil
+		}
 		m := &dnsmessage.Message{}
 		if state.Load() == "gone" {
 			m.RCode = dnsmessage.RCodeNameError
@@ -103,12 +107,16 @@ func TestNames(t *testing.T) {
 	has("first", "192.0.2.8", "192.0.2.9")
 	n := asked.Load()
 	state.Store("second")
+	lost.Store(true) // one question gets no answer: it is asked again
 	a.resolve(t.Context(), now.Add(4*time.Minute))
 	if asked.Load() != n {
 		t.Error("asked again before the record expired")
 	}
 	a.resolve(t.Context(), now.Add(6*time.Minute))
 	has("changed", "192.0.2.7", "192.0.2.8")
+	if x := a.Names()["cdn.example.com"]; x.Problem != "" || !x.Since.IsZero() {
+		t.Errorf("a lost datagram is no problem: %+v", x)
+	}
 	if st := a.Status(); st.Revision != 1 {
 		t.Error("a new revision", st)
 	}
@@ -116,7 +124,7 @@ func TestNames(t *testing.T) {
 	state.Store("gone")
 	a.resolve(t.Context(), now.Add(12*time.Minute))
 	has("failed", "192.0.2.7", "192.0.2.8")
-	if x := a.Names()["cdn.example.com"]; !strings.Contains(x.Problem, "does not exist") {
+	if x := a.Names()["cdn.example.com"]; !strings.Contains(x.Problem, "does not exist") || !x.Since.Equal(now.Add(12*time.Minute)) {
 		t.Errorf("%+v", x)
 	}
 	// the answer and the ruleset are there for a restart

@@ -13,6 +13,7 @@ const chart = ref(null)
 const error = ref('')
 const period = ref('hour')
 const device = ref('')
+const allWarnings = ref(false)
 
 const number = (n) => new Intl.NumberFormat(locale(), { maximumFractionDigits: n < 10 ? 1 : 0 }).format(n)
 function bits(n) {
@@ -33,7 +34,7 @@ async function ask(set, path) {
 const loadNow = () => ask((x) => (now.value = x), '/status')
 function loadChart() {
   const wanted = period.value
-  return ask((x) => wanted === period.value && (chart.value = x), `/charts/${wanted}`)
+  return ask((x) => wanted === period.value && (chart.value = { ...x, period: wanted }), `/charts/${wanted}`)
 }
 let timers = []
 onMounted(() => {
@@ -75,7 +76,7 @@ const links = computed(() => (now.value?.links || []).filter((l) => l.mac || l.n
 const times = computed(() =>
   chart.value ? Array.from({ length: Math.ceil(count()) }, (_, i) => chart.value.from + i * chart.value.step) : [],
 )
-const count = () => ({ hour: 60, day: 288, week: 336 })[period.value]
+const count = () => ({ hour: 60, day: 288, week: 336 })[chart.value.period]
 const parts = computed(() => new Map((chart.value?.points || []).map((p) => [p.at, p])))
 const values = (get) => times.value.map((at) => (parts.value.has(at) ? get(parts.value.get(at)) : null))
 const devices = computed(() => {
@@ -112,16 +113,28 @@ const states = {
   <div class="flex min-h-0 flex-1 flex-col gap-3">
     <p v-if="error" class="rounded-(--radius) border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
     <template v-if="now">
-      <ul
+      <div
         v-if="now.warnings.length"
-        class="rounded-(--radius) border border-warn bg-warn-soft max-h-20 flex-none overflow-auto px-3 py-1 text-fg"
-        role="status"
+        class="flex flex-none items-start gap-3 rounded-(--radius) border border-warn bg-warn-soft px-3 py-1.5 text-fg"
       >
-        <li v-for="w in now.warnings" :key="w.message" class="flex items-center gap-2 py-0.5">
-          <TriangleAlert class="size-4 flex-none" />{{ serverText(w.message) }}
-          <RouterLink v-if="w.page" :to="w.page" class="linkbtn">{{ t('Open') }}</RouterLink>
-        </li>
-      </ul>
+        <TriangleAlert class="mt-0.5 size-4 flex-none text-warn" aria-hidden="true" />
+        <!-- whole lines only: two, and the others when asked for -->
+        <ul class="min-w-0 flex-1 space-y-0.5 overflow-auto" :class="{ 'max-h-40': allWarnings }" role="status">
+          <li v-for="w in allWarnings ? now.warnings : now.warnings.slice(0, 2)" :key="w.message" class="flex items-baseline gap-2">
+            <span class="truncate" :title="serverText(w.message)">{{ serverText(w.message) }}</span>
+            <RouterLink v-if="w.page" :to="w.page" class="linkbtn flex-none">{{ t('Open') }}</RouterLink>
+          </li>
+        </ul>
+        <button
+          v-if="now.warnings.length > 2"
+          type="button"
+          class="linkbtn flex-none"
+          :aria-expanded="allWarnings"
+          @click="allWarnings = !allWarnings"
+        >
+          {{ allWarnings ? t('Show less') : t('Show all {n}', { n: now.warnings.length }) }}
+        </button>
+      </div>
       <!-- the charts take the height that is left: the whole page fits the window -->
       <div class="grid flex-none grid-cols-4 gap-3">
         <section class="section">
@@ -210,14 +223,14 @@ const states = {
         </button>
       </div>
       <div class="grid min-h-80 flex-1 grid-cols-2 grid-rows-2 gap-3">
-        <TimeChart :title="t('Traffic')" :times="times" :series="traffic" :format="bits">
+        <TimeChart :of="chart?.period + device" :title="t('Traffic')" :times="times" :series="traffic" :format="bits">
           <select v-if="devices.length" v-model="device" class="field font-normal" :aria-label="t('Interface')">
             <option v-for="[id, label] in devices" :key="id" :value="id">{{ label }}</option>
           </select>
         </TimeChart>
-        <TimeChart :title="t('Packets')" :times="times" :series="packets" :format="rate" />
-        <TimeChart :title="t('CPU and memory')" :times="times" :series="machine" :format="percent" :max="100" />
-        <TimeChart :title="t('VPN clients')" :times="times" :series="clients" :format="number" />
+        <TimeChart :of="chart?.period" :title="t('Packets')" :times="times" :series="packets" :format="rate" />
+        <TimeChart :of="chart?.period" :title="t('CPU and memory')" :times="times" :series="machine" :format="percent" :max="100" />
+        <TimeChart :of="chart?.period" :title="t('VPN clients')" :times="times" :series="clients" :format="number" />
       </div>
     </template>
   </div>

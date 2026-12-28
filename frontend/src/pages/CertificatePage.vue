@@ -53,31 +53,29 @@ async function remove() {
 </script>
 
 <template>
-  <section class="section max-w-4xl">
+  <section class="section max-w-5xl">
     <h1 class="section-title">{{ t('Certificate of the console') }}</h1>
-    <dl v-if="now" class="grid grid-cols-[12rem_1fr] gap-y-1.5 p-4">
+    <dl v-if="now" class="setform">
       <template v-for="[label, value] in facts" :key="label">
         <dt class="text-fg-muted">{{ label }}</dt>
         <dd class="break-words">{{ value }}</dd>
       </template>
     </dl>
-    <form
-      v-if="now && now.source !== 'settings' && canChange()"
-      class="grid grid-cols-[12rem_1fr] items-center gap-2 border-t border-line p-4"
-      @submit.prevent="save"
-    >
-      <label for="chain">{{ t('Certificate (PEM), with its chain') }}</label>
-      <input id="chain" type="file" accept=".pem,.crt,.cer" @change="read($event, 'chain')" />
-      <label for="key">{{ t('Private key (PEM)') }}</label>
-      <input id="key" type="file" accept=".pem,.key" @change="read($event, 'key')" />
-      <div class="col-start-2 flex gap-2">
+    <p v-if="error" class="p-(--pad) text-err" role="alert">{{ error }}</p>
+    <form v-if="now && now.source !== 'settings' && canChange()" class="border-t border-line" @submit.prevent="save">
+      <div class="setform">
+        <label for="chain">{{ t('Certificate (PEM), with its chain') }}</label>
+        <input id="chain" type="file" accept=".pem,.crt,.cer" @change="read($event, 'chain')" />
+        <label for="key">{{ t('Private key (PEM)') }}</label>
+        <input id="key" type="file" accept=".pem,.key" @change="read($event, 'key')" />
+      </div>
+      <div class="setfoot">
         <button type="submit" class="btn btn-main" :disabled="busy || !form.chain || !form.key">{{ t('Upload') }}</button>
         <button v-if="now.source === 'uploaded'" type="button" class="btn" @click="asking = true">
           {{ t('Return to the self-signed one') }}
         </button>
       </div>
     </form>
-    <p v-if="error" class="px-4 pb-4 text-err" role="alert">{{ error }}</p>
     <ConfirmDialog
       v-if="asking"
       :title="t('Return to the self-signed certificate?')"

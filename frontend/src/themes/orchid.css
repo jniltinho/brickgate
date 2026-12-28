@@ -1,0 +1,56 @@
+/* Orchid (light): purple bars over lilac.
+ * Only roles of the contract in contract.css; text pairs keep 7:1 (themes.test.js), also under the
+ * shade of the volume style. */
+:root[data-theme='orchid'],
+.swatch[data-theme='orchid'] {
+  --color-page: #faf5fd;
+  --color-surface: #ffffff;
+  --color-surface-2: #f5e9fc;
+  --color-row-alt: #faf5fe;
+  --color-row-hover: #faf5fd;
+  --color-line: #dccbe6;
+  --color-line-strong: #997ea7;
+  --color-fg: #33283a;
+  --color-fg-strong: #480e67;
+  --color-fg-muted: #463d4d;
+  --color-link: #64188e;
+  --color-field: #ffffff;
+  --color-field-line: #997ea7;
+  --color-focus: #7d2fae;
+  --color-action: #480e67;
+  --color-action-hover: #64188e;
+  --color-on-action: #ffffff;
+  --color-action-2: #ffffff;
+  --color-action-2-hover: #e6dbee;
+  --color-on-action-2: #480e67;
+  --color-danger: #a82222;
+  --color-danger-hover: #9e2020;
+  --color-on-danger: #ffffff;
+  --color-header: #3b0b54;
+  --color-on-header: #ffffff;
+  --color-on-header-muted: #dccbe6;
+  --color-header-bar: #9b5ec0;
+  --color-nav: #480e67;
+  --color-on-nav: #ffffff;
+  --color-nav-active: #64188e;
+  --color-on-nav-active: #ffffff;
+  --color-ok: #17592a;
+  --color-err: #8b1b1b;
+  --color-warn: #823900;
+  --color-info: #64188e;
+  --color-ok-soft: #dff0e2;
+  --color-err-soft: #f9e0e0;
+  --color-warn-soft: #fdefd3;
+  --color-info-soft: #ebe1f0;
+  --color-backdrop: rgba(0, 0, 0, 0.45);
+  --color-edge-light: rgba(255, 255, 255, 0.7);
+  --color-edge-dark: rgba(0, 0, 0, 0.25);
+  --color-shade: rgba(0, 0, 0, 0.08);
+  --radius: 0.25rem;
+  --paint-nav: linear-gradient(170deg, color-mix(in srgb, var(--color-nav) 72%, black), var(--color-nav) 75%);
+  --paint-desk: var(--color-page);
+  --paint-lift: 0 1px 2px rgba(20, 30, 50, 0.08), 0 3px 8px rgba(20, 30, 50, 0.06);
+  --paint-page: var(--color-page);
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+}

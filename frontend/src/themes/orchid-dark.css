@@ -1,0 +1,56 @@
+/* Orchid Dark (dark): purple panels, lilac actions.
+ * Only roles of the contract in contract.css; text pairs keep 7:1 (themes.test.js), also under the
+ * shade of the volume style. */
+:root[data-theme='orchid-dark'],
+.swatch[data-theme='orchid-dark'] {
+  --color-page: #180721;
+  --color-surface: #270d36;
+  --color-surface-2: #37154b;
+  --color-row-alt: #2e113f;
+  --color-row-hover: #37154b;
+  --color-line: #4a2462;
+  --color-line-strong: #8d68a5;
+  --color-fg: #e6d9ee;
+  --color-fg-strong: #ffffff;
+  --color-fg-muted: #bea9cc;
+  --color-link: #d9b2f3;
+  --color-field: #12051a;
+  --color-field-line: #8d68a5;
+  --color-focus: #b678e0;
+  --color-action: #d9b0f3;
+  --color-action-hover: #e0c1f4;
+  --color-on-action: #0c0410;
+  --color-action-2: #37154b;
+  --color-action-2-hover: #44205b;
+  --color-on-action-2: #f5e9fc;
+  --color-danger: #ffaeb4;
+  --color-danger-hover: #ffb9be;
+  --color-on-danger: #1f0403;
+  --color-header: #3b0b54;
+  --color-on-header: #ffffff;
+  --color-on-header-muted: #dccbe6;
+  --color-header-bar: #b678e0;
+  --color-nav: #480e67;
+  --color-on-nav: #ffffff;
+  --color-nav-active: #64188e;
+  --color-on-nav-active: #ffffff;
+  --color-ok: #6fd08f;
+  --color-err: #ff9da5;
+  --color-warn: #ffc05c;
+  --color-info: #d9b2f3;
+  --color-ok-soft: #123329;
+  --color-err-soft: #43202f;
+  --color-warn-soft: #3d2f1c;
+  --color-info-soft: #432554;
+  --color-backdrop: rgba(0, 0, 0, 0.6);
+  --color-edge-light: rgba(255, 255, 255, 0.12);
+  --color-edge-dark: rgba(0, 0, 0, 0.5);
+  --color-shade: rgba(0, 0, 0, 0.2);
+  --radius: 0.25rem;
+  --paint-nav: linear-gradient(170deg, color-mix(in srgb, var(--color-nav) 72%, black), var(--color-nav) 75%);
+  --paint-desk: var(--color-page);
+  --paint-lift: inset 0 1px rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --paint-page: var(--color-page);
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+}

@@ -1,0 +1,56 @@
+/* Windows 98 Dark (dark): graphite windows, navy title bars, teal desktop.
+ * Only roles of the contract in contract.css; text pairs keep 7:1 (themes.test.js), also under the
+ * shade of the volume style. */
+:root[data-theme='windows-98-dark'],
+.swatch[data-theme='windows-98-dark'] {
+  --color-page: #1a1a1a;
+  --color-surface: #202020;
+  --color-surface-2: #303030;
+  --color-row-alt: #272727;
+  --color-row-hover: #2c2c4c;
+  --color-line: #404040;
+  --color-line-strong: #8a8a8a;
+  --color-fg: #e6e6e6;
+  --color-fg-strong: #ffffff;
+  --color-fg-muted: #bfbfbf;
+  --color-link: #aacbff;
+  --color-field: #202020;
+  --color-field-line: #8a8a8a;
+  --color-focus: #8ab8ff;
+  --color-action: #a3c7ff;
+  --color-action-hover: #adcdff;
+  --color-on-action: #101010;
+  --color-action-2: #404040;
+  --color-action-2-hover: #404040;
+  --color-on-action-2: #e6e6e6;
+  --color-danger: #ffaeae;
+  --color-danger-hover: #ffb7b7;
+  --color-on-danger: #1f0403;
+  --color-header: #000080;
+  --color-on-header: #ffffff;
+  --color-on-header-muted: #c8c8c8;
+  --color-header-bar: #2fb5b5;
+  --color-nav: #303030;
+  --color-on-nav: #e6e6e6;
+  --color-nav-active: #000080;
+  --color-on-nav-active: #ffffff;
+  --color-ok: #7fd68a;
+  --color-err: #ffa5a5;
+  --color-warn: #f0c050;
+  --color-info: #aacbff;
+  --color-ok-soft: #1c3820;
+  --color-err-soft: #4a1c1c;
+  --color-warn-soft: #40340f;
+  --color-info-soft: #313844;
+  --color-backdrop: rgba(0, 0, 0, 0.6);
+  --color-edge-light: rgba(255, 255, 255, 0.12);
+  --color-edge-dark: rgba(0, 0, 0, 0.5);
+  --color-shade: rgba(0, 0, 0, 0.2);
+  --radius: 0;
+  --paint-nav: var(--color-nav);
+  --paint-desk: var(--color-page);
+  --paint-lift: none;
+  --paint-page: var(--color-page);
+  --font-sans: Tahoma, Arial, 'DejaVu Sans', 'IBM Plex Sans', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+}

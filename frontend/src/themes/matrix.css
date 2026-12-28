@@ -47,6 +47,9 @@
   --color-edge-dark: rgba(0, 0, 0, 0.7);
   --color-shade: rgba(0, 0, 0, 0.12);
   --radius: 0;
+  --paint-nav: var(--color-nav);
+  --paint-desk: var(--color-page);
+  --paint-lift: none;
   --paint-page: repeating-linear-gradient(0deg, rgba(0, 255, 65, 0.06) 0 1px, transparent 1px 3px), #010502;
   --font-sans: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;

@@ -34,6 +34,7 @@ type Name struct {
 	Addresses []netip.Addr `json:"addresses"`
 	At        time.Time    `json:"at"`                // of the last answer
 	Problem   string       `json:"problem,omitempty"` // of the last question; the addresses are then the ones of before
+	Since     time.Time    `json:"since,omitzero"`    // when the problem began
 	next      time.Time
 }
 
@@ -138,6 +139,11 @@ func (n *names) ask(ctx context.Context, d *model.Document, now time.Time, keep 
 			} else if len(x.Addresses) == 0 {
 				x = Name{Addresses: old.Addresses, At: old.At, Problem: "the name has no address", next: now.Add(shortest)}
 			}
+			if x.Problem != "" {
+				if x.Since = old.Since; old.Problem == "" {
+					x.Since = now
+				}
+			}
 			if x.Problem != "" && x.Problem != old.Problem {
 				slog.Warn("a name was not resolved", "name", name, "err", x.Problem)
 			}
@@ -173,23 +179,35 @@ func family(list []netip.Addr, v6 bool) (out []netip.Addr) {
 
 // lookup asks one server after the other for the addresses of a name, in a fixed order: servers rotate them.
 func lookup(ctx context.Context, servers []netip.Addr, port uint16, name string, t dnsmessage.Type) ([]netip.Addr, time.Duration, error) {
-	problem := errors.New("no name server is configured")
-	for i, s := range servers {
-		if i == 0 {
-			problem = nil
+	if len(servers) == 0 {
+		return nil, 0, errors.New("no name server is configured")
+	}
+	var problem error
+	failed := make([]bool, len(servers))
+	for round := range 2 { // a datagram may get lost: silence is asked a second time
+		for i, s := range servers {
+			if failed[i] {
+				continue
+			}
+			at := netip.AddrPortFrom(s, port).String()
+			out, ttl, short, err := question(ctx, "udp", at, name, t)
+			if short {
+				out, ttl, _, err = question(ctx, "tcp", at, name, t)
+			}
+			if err == nil {
+				return out, ttl, nil
+			}
+			if round == 0 && errors.Is(err, errSilent) {
+				continue
+			}
+			failed[i] = true
+			problem = errors.Join(problem, fmt.Errorf("%s: %w", s, err))
 		}
-		at := netip.AddrPortFrom(s, port).String()
-		out, ttl, short, err := question(ctx, "udp", at, name, t)
-		if short {
-			out, ttl, _, err = question(ctx, "tcp", at, name, t)
-		}
-		if err == nil {
-			return out, ttl, nil
-		}
-		problem = errors.Join(problem, fmt.Errorf("%s: %w", s, err))
 	}
 	return nil, 0, problem
 }
+
+var errSilent = errors.New("no answer")
 
 func question(ctx context.Context, network, server, name string, t dnsmessage.Type) (out []netip.Addr, ttl time.Duration, short bool, err error) {
 	q := dnsmessage.Question{Type: t, Class: dnsmessage.ClassINET}
@@ -229,7 +247,7 @@ func question(ctx context.Context, network, server, name string, t dnsmessage.Ty
 		if err != nil {
 			var late net.Error
 			if errors.As(err, &late) && late.Timeout() {
-				err = errors.New("no answer")
+				err = errSilent
 			}
 			return
 		}

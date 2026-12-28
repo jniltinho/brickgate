@@ -126,7 +126,7 @@ async function save() {
         novalidate
         @submit.prevent="save"
       >
-        <div class="form grid grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-3.5 p-5">
+        <div class="form grid grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-3.5 p-(--pad)">
           <template v-if="!kinds[form.kind].nameless">
             <label :for="uid + 'name'" class="lbl">{{ t('Name') }}</label>
             <div>

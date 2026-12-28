@@ -1,0 +1,56 @@
+/* Lagoon Dark (dark): night blue panels, water blue actions.
+ * Only roles of the contract in contract.css; text pairs keep 7:1 (themes.test.js), also under the
+ * shade of the volume style. */
+:root[data-theme='lagoon-dark'],
+.swatch[data-theme='lagoon-dark'] {
+  --color-page: #10162e;
+  --color-surface: #1a2342;
+  --color-surface-2: #263258;
+  --color-row-alt: #1f2a4c;
+  --color-row-hover: #263258;
+  --color-line: #303e69;
+  --color-line-strong: #6b7fae;
+  --color-fg: #d3dcec;
+  --color-fg-strong: #ffffff;
+  --color-fg-muted: #bac2d8;
+  --color-link: #9dd7f6;
+  --color-field: #0b1022;
+  --color-field-line: #6b7fae;
+  --color-focus: #3aaae1;
+  --color-action: #82cbf2;
+  --color-action-hover: #98d5f3;
+  --color-on-action: #080b17;
+  --color-action-2: #263258;
+  --color-action-2-hover: #2d3a64;
+  --color-on-action-2: #eaf0f8;
+  --color-danger: #ffaeb4;
+  --color-danger-hover: #ffb9be;
+  --color-on-danger: #1f0403;
+  --color-header: #1b2448;
+  --color-on-header: #ffffff;
+  --color-on-header-muted: #c9d6e0;
+  --color-header-bar: #3aaae1;
+  --color-nav: #212c58;
+  --color-on-nav: #ffffff;
+  --color-nav-active: #2a3a6e;
+  --color-on-nav-active: #ffffff;
+  --color-ok: #6fd08f;
+  --color-err: #ffafb6;
+  --color-warn: #ffc05c;
+  --color-info: #9dd7f6;
+  --color-ok-soft: #123329;
+  --color-err-soft: #43202f;
+  --color-warn-soft: #3d2f1c;
+  --color-info-soft: #273d5e;
+  --color-backdrop: rgba(0, 0, 0, 0.6);
+  --color-edge-light: rgba(255, 255, 255, 0.12);
+  --color-edge-dark: rgba(0, 0, 0, 0.5);
+  --color-shade: rgba(0, 0, 0, 0.2);
+  --radius: 0.25rem;
+  --paint-nav: linear-gradient(170deg, color-mix(in srgb, var(--color-nav) 72%, black), var(--color-nav) 75%);
+  --paint-desk: var(--color-page);
+  --paint-lift: inset 0 1px rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --paint-page: var(--color-page);
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+}

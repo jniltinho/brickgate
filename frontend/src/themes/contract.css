@@ -1,5 +1,7 @@
 /* The contract: every colour the console uses is one of the --color-* roles; the typefaces are --font-*; and
- * --paint-page is the wallpaper of the sign-in screen in the volume style (no text is drawn on it); --radius is
+ * --paint-page is the wallpaper of the sign-in screen in the volume style (no text is drawn on it); --paint-nav, --paint-desk
+ * and --paint-lift are the fill of the menu, what is behind the pages, and the shadow of a box (the first two are
+ * never harder to read on than their colour); --radius is
  * the corner of everything that has one (0: the theme is square); pages, dialogs and menus all follow it.
  * The last three colours are what the volume style (style.css, [data-surface='volume']) builds its depth with:
  * edge-light and edge-dark are the lit and the shadowed edge of a raised thing, shade is what darkens the foot of
@@ -59,6 +61,9 @@
 @layer theme {
   :root {
     --radius: 0;
+    --paint-nav: var(--color-nav);
+    --paint-desk: var(--color-page);
+    --paint-lift: none;
     --paint-page: var(--color-page);
   }
 }

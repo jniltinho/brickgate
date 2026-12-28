@@ -1,0 +1,56 @@
+/* Ubuntu Dark (dark): aubergine menu, charcoal panels, orange actions.
+ * Only roles of the contract in contract.css; text pairs keep 7:1 (themes.test.js), also under the
+ * shade of the volume style. */
+:root[data-theme='ubuntu-dark'],
+.swatch[data-theme='ubuntu-dark'] {
+  --color-page: #1e1e1e;
+  --color-surface: #2b2b2b;
+  --color-surface-2: #363636;
+  --color-row-alt: #303030;
+  --color-row-hover: #3a3331;
+  --color-line: #434343;
+  --color-line-strong: #85807c;
+  --color-fg: #dcdad8;
+  --color-fg-strong: #ffffff;
+  --color-fg-muted: #c8c5c2;
+  --color-link: #ffcbb6;
+  --color-field: #1f1f1f;
+  --color-field-line: #85807c;
+  --color-focus: #ff8a5c;
+  --color-action: #ffb393;
+  --color-action-hover: #ffb89b;
+  --color-on-action: #0f0f0f;
+  --color-action-2: #3a3a3a;
+  --color-action-2-hover: #404040;
+  --color-on-action-2: #f2f0ee;
+  --color-danger: #ffadb4;
+  --color-danger-hover: #ffb8be;
+  --color-on-danger: #1f0403;
+  --color-header: #240019;
+  --color-on-header: #ffffff;
+  --color-on-header-muted: #c9b3c1;
+  --color-header-bar: #e95420;
+  --color-nav: #38102b;
+  --color-on-nav: #f5eef2;
+  --color-nav-active: #54203f;
+  --color-on-nav-active: #ffffff;
+  --color-ok: #7bd195;
+  --color-err: #ffb2ba;
+  --color-warn: #ffb95c;
+  --color-info: #ffcbb6;
+  --color-ok-soft: #1d3324;
+  --color-err-soft: #451f25;
+  --color-warn-soft: #40300f;
+  --color-info-soft: #4d3d36;
+  --color-backdrop: rgba(0, 0, 0, 0.6);
+  --color-edge-light: rgba(255, 255, 255, 0.12);
+  --color-edge-dark: rgba(0, 0, 0, 0.5);
+  --color-shade: rgba(0, 0, 0, 0.2);
+  --radius: 0.375rem;
+  --paint-nav: linear-gradient(170deg, color-mix(in srgb, var(--color-nav) 72%, black), var(--color-nav) 75%);
+  --paint-desk: var(--color-page);
+  --paint-lift: inset 0 1px rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --paint-page: var(--color-page);
+  --font-sans: 'Ubuntu', 'Ubuntu Sans', 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+}

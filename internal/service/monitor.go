@@ -277,7 +277,7 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 		return err
 	}
 	if d != nil {
-		for _, w := range nameWarnings(d, names) {
+		for _, w := range nameWarnings(d, names, time.Now()) {
 			if o := d.Index()[w.Object]; o != nil && w.Field == "hostname" {
 				l.Warnings = append(l.Warnings, Warning{o.Name + ": " + w.Message, "/definitions/networks"})
 			}
@@ -311,7 +311,7 @@ func (s *Service) Warnings(d *model.Document) model.Issues {
 	out := d.Warnings()
 	if s.Agent != nil {
 		if names, err := s.Agent.Names(); err == nil { // without the agent the dashboard says so
-			out = append(out, nameWarnings(d, names)...)
+			out = append(out, nameWarnings(d, names, time.Now())...)
 		}
 	}
 	_, periods := s.Periods(d)
@@ -325,7 +325,10 @@ func (s *Service) Warnings(d *model.Document) model.Issues {
 	return out
 }
 
-func nameWarnings(d *model.Document, names map[string]agent.Name) (out model.Issues) {
+// staleNames is how long a name may go without an answer before somebody is told: its last addresses are in use.
+const staleNames = 15 * time.Minute
+
+func nameWarnings(d *model.Document, names map[string]agent.Name, now time.Time) (out model.Issues) {
 	for _, o := range d.Objects {
 		name := ""
 		switch x := o.Data.(type) {
@@ -339,6 +342,9 @@ func nameWarnings(d *model.Document, names map[string]agent.Name) (out model.Iss
 			continue
 		}
 		if len(n.Addresses) > 0 {
+			if now.Sub(n.Since) < staleNames {
+				continue
+			}
 			out = append(out, model.Issue{Object: o.ID, Field: "hostname", Message: "the last addresses are in use, for the name is not answered: " + n.Problem})
 			continue
 		}

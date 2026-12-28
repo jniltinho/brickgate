@@ -239,7 +239,7 @@ test('every text is translated', async ({ page }) => {
   }
   // names of groups and rules of the tested configuration, of cards, and examples
   const data =
-    /English|Português|Classic|ADManager|Steel|Graphite|Tape|High contrast|Windows|Mac OS|Matrix|LAN \(Network\)|Working hours|Move of the office|search: Regra \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443|Europe\/Berlin|ntp\.org|shell: (root|ana)$/
+    /English|Português|Classic|ADManager|Steel|Graphite|Grafana|Navy|Lagoon|Orchid|Ubuntu|Tape|High contrast|Windows|Mac OS|Matrix|LAN \(Network\)|Working hours|Move of the office|search: Regra \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443|Europe\/Berlin|ntp\.org|shell: (root|ana)$/
   expect([...missing].filter((m) => !data.test(m))).toEqual([])
   await choose(page, 'Idioma', 'English')
   await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeVisible()
@@ -253,22 +253,45 @@ test('a theme stays after a reload', async ({ page }) => {
   await choose(page, 'Theme', 'Classic')
 })
 
-test('the charts glide to other values, and not for who asked for less motion', async ({ page }) => {
-  const frames = (period) =>
-    page.evaluate(async (period) => {
-      const canvas = document.querySelector('main canvas')
-      const seen = new Set()
-      ;[...document.querySelectorAll('.tab')].find((e) => e.textContent.includes(period)).click()
-      for (const end = performance.now() + 1500; performance.now() < end;) {
-        await new Promise(requestAnimationFrame)
-        seen.add(canvas.toDataURL())
+test('the charts rise for another period, stand still at a refresh, and for who asked for less motion', async ({ page }) => {
+  // how many pictures the first chart shows after something happens
+  const pictures = async (happens) => {
+    await page.evaluate(() => {
+      window.seen = new Set()
+      const look = () => {
+        const canvas = document.querySelector('main canvas')
+        if (canvas) window.seen.add(canvas.toDataURL())
+        if (window.seen) requestAnimationFrame(look)
       }
-      return seen.size
-    }, period)
+      look()
+    })
+    await happens()
+    await page.waitForTimeout(1200)
+    return page.evaluate(() => {
+      const { size } = window.seen
+      window.seen = null
+      return size
+    })
+  }
+  // every answer has other values
+  let scale = 1
+  await page.route('**/api/charts/*', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    scale *= 2
+    for (const p of body.points)
+      p.traffic = Object.fromEntries(Object.entries(p.traffic).map(([k, v]) => [k, v.map((n, i) => n + scale * (i + 1) * 1e6)]))
+    await route.fulfill({ response, json: body })
+  })
+  const show = (period) => () => page.locator('.tab', { hasText: period }).click()
+  await page.clock.install()
   await page.goto('/')
   await expect(page.locator('main canvas')).toHaveCount(4)
-  await page.waitForTimeout(300)
-  expect(await frames('Last day')).toBeLessThanOrEqual(3)
+  await page.clock.resume()
+  expect(await pictures(show('Last day'))).toBeLessThanOrEqual(3)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  expect(await frames('Last hour')).toBeGreaterThan(5)
+  expect(await pictures(show('Last hour'))).toBeGreaterThan(8)
+  const refreshed = await pictures(() => page.clock.fastForward(61_000))
+  expect(refreshed).toBeGreaterThan(1)
+  expect(refreshed).toBeLessThanOrEqual(3)
 })

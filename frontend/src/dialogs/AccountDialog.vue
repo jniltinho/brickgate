@@ -81,7 +81,7 @@ async function save() {
   >
     <template #icon><UserRound class="size-5" aria-hidden="true" /></template>
     <form class="flex min-h-0 flex-1 flex-col" novalidate autocomplete="off" @submit.prevent="save">
-      <div class="form grid grid-cols-[11rem_minmax(0,1fr)] gap-x-4 gap-y-3.5 p-5">
+      <div class="form grid grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-3.5 p-(--pad)">
         <template v-for="f in fields" :key="f.key">
           <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
           <FormField

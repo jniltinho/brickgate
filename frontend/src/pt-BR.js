@@ -80,6 +80,8 @@ export default {
   'Keep editing': 'Continuar editando',
   'What was typed in the form is lost.': 'O que foi digitado no formulário se perde.',
   'Choose all of this page': 'Escolher todos desta página',
+  'Show less': 'Mostrar menos',
+  'Show all {n}': 'Mostrar todos os {n}',
   'the chosen ones': 'os escolhidos',
   'Chosen: {n}': 'Escolhidos: {n}',
   'Lines per page': 'Linhas por página',

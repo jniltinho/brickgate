@@ -87,6 +87,10 @@ for (const [width, height, deviceScaleFactor] of [
         // the first button over the list, and what is under it, start on one line
         const left = (await page.locator('main .section .btn').first().boundingBox()).x
         expect(Math.abs((await page.locator('thead th').first().evaluate(edge)) - left), path).toBeLessThan(1)
+        // the actions of the chosen lines stand beside the search
+        const choose = page.locator('main tbody input[type=checkbox]')
+        if (await choose.count()) await choose.first().check()
+        await measure()
         await page.getByRole('button', { name: button }).click()
         await measure()
       }
