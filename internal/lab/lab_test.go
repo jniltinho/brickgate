@@ -159,6 +159,9 @@ class S(http.server.ThreadingHTTPServer):
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200); self.end_headers()
+        if self.path == "/large":
+            for i in range(400): self.wfile.write(bytes(100000)) # 40 MB
+            return
         self.wfile.write((sys.argv[1] + " " + self.client_address[0].replace("::ffff:", "")).encode())
     def log_message(self, *a): pass
 threading.Thread(target=S(("::", 81), H).serve_forever).start()
@@ -253,6 +256,10 @@ func TestLab(t *testing.T) {
 	wait.Go(func() { l.host("wan", wan4, wan6, gate4, gate6) })
 	// the package of before leaves the machine as it was, and this one starts from nothing
 	l.run("gate", "systemctl unmask -q go-astaro-agent.service; rm -f /var/lib/full /var/lib/full2; dpkg --purge go-astaro 2>&1 || true; userdel -r loginuser 2>/dev/null || true; systemctl is-active ssh")
+	if out := l.run("gate", "getent passwd go-astaro go-astaro-usage; ls -d /var/lib/go-astaro* /usr/lib/systemd/system/*astaro* /usr/lib/systemd/system/ntopng.service.d/* 2>/dev/null; pgrep -a 'ntopng|redis'; true"); out != "" {
+		t.Error("the package of before left: ", out)
+	}
+
 	deb, err := os.ReadFile("../../dist/go-astaro_amd64.deb")
 	if err != nil {
 		t.Fatal(err)
@@ -471,6 +478,87 @@ func TestLab(t *testing.T) {
 		l.signIn()
 		time.Sleep(3 * time.Second)
 		l.reach("after a boot with the last configuration damaged")
+	})
+
+	// who uses the network, with ntopng itself: vagrant provision gate --provision-with ntopng
+	t.Run("usage", func(t *testing.T) {
+		l := &lab{t, l.ssh, l.password, l.http}
+		state := func() (x struct{ State, Problem string }) {
+			b, _ := l.call("GET", "/api/usage", nil)
+			_ = json.Unmarshal(b, &x)
+			return
+		}
+		is := func(want string, limit time.Duration) {
+			t.Helper()
+			l.until(want, limit, func() bool { return state().State == want })
+		}
+		offload := func() string {
+			return l.run("gate", "command -v ethtool >/dev/null || exit 0; ethtool -k eth1 | grep -E '^(tcp-segmentation|generic-segmentation|generic-receive)-offload'")
+		}
+		had := offload()
+		l.want("PUT", "/api/objects/usage", model.Object{ID: "usage", Kind: "usage", Data: &model.Usage{Enabled: true, Interfaces: []model.ID{"lan"}, KeepDays: 30}})
+		if l.run("gate", "command -v ntopng || true") == "" {
+			is("missing", 15*time.Second)
+			l.reach("without ntopng")
+			t.Skip("ntopng is not installed on gate")
+		}
+		is("active", time.Minute)
+		time.Sleep(5 * time.Second) // it begins to capture
+		l.run("lan", "curl -s -o /dev/null http://"+wan4+"/large")
+		l.until("the download is seen", 15*time.Second, func() bool {
+			var now struct {
+				List []struct {
+					Address  string
+					Received uint64
+				}
+			}
+			_ = json.Unmarshal(l.want("GET", "/api/usage/lan/now", nil), &now)
+			return slices.ContainsFunc(now.List, func(h struct {
+				Address  string
+				Received uint64
+			}) bool {
+				return h.Address == lan4 && h.Received > 38e6
+			})
+		})
+
+		l.want("POST", "/api/objects", model.Object{Kind: "rule", Comment: "everything", Data: &model.Rule{Sources: []model.ID{model.Any}, Services: []model.ID{model.AnyService}, Destinations: []model.ID{model.Any}, Action: "allow", Enabled: true}})
+		for machine, addresses := range map[string]string{"lan": "10.0.0.1 [fd00:1::1]", "wan": gate4 + " [" + gate6 + "]"} {
+			if out := l.run(machine, "for a in "+addresses+"; do for p in 3000 3001 6379; do curl -gs -m 2 http://$a:$p/ && echo $a $p; done; done; true"); out != "" {
+				t.Errorf("open from %s: %s", machine, out)
+			}
+		}
+		if out := l.run("gate", "ss -Hltn | grep -E ':(3000|3001|6379) ' | grep -v 127.0.0.1:3000 || true; ps -o user= -C ntopng,redis-server | sort -u"); out != "go-asta+" && out != "go-astaro-usage" {
+			t.Error("it listens, or runs as another user: ", out)
+		}
+		var config struct{ Objects []model.Object }
+		if err := json.Unmarshal(l.want("GET", "/api/config", nil), &config); err != nil {
+			t.Fatal(err)
+		}
+		for _, o := range config.Objects {
+			if o.Comment == "everything" {
+				l.want("DELETE", "/api/objects/"+string(o.ID), nil)
+			}
+		}
+
+		l.run("gate", "systemctl kill -s STOP go-astaro-usage.service")
+		l.reach("with a stuck ntopng")
+		is("failed", time.Minute)
+		l.run("gate", "systemctl kill -s CONT go-astaro-usage.service")
+		is("active", time.Minute)
+		l.run("gate", "systemctl set-property --runtime go-astaro-usage.service MemoryMax=40M")
+		l.until("ntopng has no memory", time.Minute, func() bool { return strings.Contains(state().Problem, "memory") })
+		l.reach("with an ntopng out of memory")
+		l.run("gate", "systemctl set-property --runtime go-astaro-usage.service MemoryMax=50%")
+		is("active", 90*time.Second)
+		l.want("PUT", "/api/objects/usage", model.Object{ID: "usage", Kind: "usage", Data: &model.Usage{Interfaces: []model.ID{"lan"}, KeepDays: 30}})
+		is("off", 30*time.Second)
+		if out := l.run("gate", "pgrep 'ntopng|redis' || true"); out != "" {
+			t.Error("still running: ", out)
+		}
+		if now := offload(); now != had {
+			t.Errorf("the card was %s, and is now %s", had, now)
+		}
+		l.want("PUT", "/api/objects/usage", model.Object{ID: "usage", Kind: "usage", Data: &model.Usage{Enabled: true, Interfaces: []model.ID{"lan"}, KeepDays: 30}}) // the next run removes the package while it measures
 	})
 
 	t.Run("disk", func(t *testing.T) {

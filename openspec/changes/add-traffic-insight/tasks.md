@@ -40,12 +40,12 @@ In a clean Debian 13 virtual machine, never on a firewall in use, with invented 
 Each in English and Portuguese, in `menu.js`, `main.js` and the list of pages of `frontend/browser/console.js`; browser
 tests at the sizes of the others. The double of ntopng in `internal/browser` serves the answers of 1.2.
 
-- [ ] 5.1 Settings: switch, interfaces, days, and the state with how to install; browser tests cover ntopng absent
-- [ ] 5.2 Usage now: applications, hosts and flows, with interface, search and direction; browser tests cover search, a name with markup, and an auditor
-- [ ] 5.3 One host: applications, flows, alerts and history, with `TimeChart.vue` and its table
-- [ ] 5.4 History: day, week, month or chosen days, by host or application, in the time zone of the firewall also in a browser of another one, and deletion of a host with confirmation
-- [ ] 5.5 Read the fields of the log search from the address of the page, and link to it from host and flow
-- [ ] 5.6 Open a new rule from a flow, creating the missing definitions first; browser tests cover both known, both missing, and leaving without saving
+- [x] 5.1 Settings: switch, interfaces, days, and the state with how to install; browser tests cover ntopng absent
+- [x] 5.2 Usage now: applications, hosts and flows, with interface, search and direction; browser tests cover search, a name with markup, and an auditor
+- [x] 5.3 One host: applications, flows, alerts and history, with `TimeChart.vue` and its table
+- [x] 5.4 History: day, week, month or chosen days, by host or application, in the time zone of the firewall also in a browser of another one, and deletion of a host with confirmation
+- [x] 5.5 Read the fields of the log search from the address of the page, and link to it from host and flow
+- [x] 5.6 Open a new rule from a flow, creating the missing definitions first; browser tests cover both known, both missing, and leaving without saving
 
 ## 6. Lab and documentation
 

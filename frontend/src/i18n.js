@@ -58,4 +58,12 @@ export const weekday = (day, length = 'short') =>
   new Intl.DateTimeFormat(locale(), { weekday: length, timeZone: 'UTC' }).format(
     Date.UTC(2024, 0, ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].indexOf(day) + 1),
   )
-export const when = (ms) => new Intl.DateTimeFormat(locale(), { dateStyle: 'short', timeStyle: 'medium' }).format(ms)
+// zone: of the firewall, for what follows its clocks; without one, that of the browser
+export const when = (ms, zone) =>
+  new Intl.DateTimeFormat(locale(), { dateStyle: 'short', timeStyle: 'medium', timeZone: zone || undefined }).format(ms)
+// offset is what Date.getTimezoneOffset gives, for any zone
+export function offset(ms, zone) {
+  if (!zone) return new Date(ms).getTimezoneOffset()
+  const wall = new Intl.DateTimeFormat('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'medium' }).format(ms)
+  return Math.round((ms - Date.parse(wall.replace(' ', 'T') + 'Z')) / 60e3)
+}

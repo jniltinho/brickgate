@@ -86,5 +86,8 @@ sudo go-astaro restore firewall.backup --card eth0=enp1s0 --card eth1=enp2s0
 that you made: one brings accounts, rules and passwords. An old one also brings back the VPN client files and passwords that were
 valid then.
 
+The history of the network usage is in no backup, and ntopng has to be installed again:
+[network-usage.md](network-usage.md).
+
 A backup made in the console has no keys of the VPN: every user needs a new client file after it is restored on
 another machine.

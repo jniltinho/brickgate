@@ -40,14 +40,15 @@ Vagrant.configure("2") do |config|
       m.vm.provider "virtualbox" do |vb|
         vb.name = "go-astaro-#{name}"
         vb.cpus = 2
-        vb.memory = name == "gate" ? 1024 : 512
+        vb.memory = name == "gate" ? 4096 : 512 # what network usage asks for
         networks.each_with_index do |net, i|
           n = i + 2
           vb.customize ["modifyvm", :id, "--nic#{n}", "intnet", "--intnet#{n}", "go-astaro-lab-#{net}", "--nictype#{n}", "82540EM", "--cableconnected#{n}", "on"]
         end
       end
       if name == "gate" # what the package needs, so that the lab itself needs no Internet
-        m.vm.provision "shell", inline: tools + "charon-systemd nftables conntrack openvpn procps kmod"
+        m.vm.provision "shell", inline: tools + "charon-systemd nftables conntrack openvpn procps kmod dbus"
+        m.vm.provision "ntopng", type: "shell", path: "ntopng.sh", run: "never" # from another repository: only when asked for
       else
         m.vm.provision "shell", inline: tools + "curl openvpn python3 hping3 iproute2 sshpass"
       end

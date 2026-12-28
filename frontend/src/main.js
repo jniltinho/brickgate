@@ -18,6 +18,10 @@ import LiveLogPage from './pages/LiveLogPage.vue'
 import OverviewPage from './pages/OverviewPage.vue'
 import SearchLogPage from './pages/SearchLogPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
+import UsageFlowsPage from './pages/UsageFlowsPage.vue'
+import UsageHistoryPage from './pages/UsageHistoryPage.vue'
+import UsageHostPage from './pages/UsageHostPage.vue'
+import UsagePage from './pages/UsagePage.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -52,6 +56,11 @@ const router = createRouter({
     { path: '/protection/nat/rules', component: ListPage, props: { kind: 'nat' } },
     { path: '/logs/firewall/live', component: LiveLogPage },
     { path: '/logs/firewall/search', component: SearchLogPage },
+    { path: '/reporting/usage', component: UsagePage },
+    { path: '/reporting/usage-flows', component: UsageFlowsPage },
+    { path: '/reporting/usage-host', component: UsageHostPage },
+    { path: '/reporting/usage-history', component: UsageHistoryPage },
+    { path: '/reporting/usage-settings', component: SettingsPage, props: { kind: 'usage' } },
     { path: '/:rest(.*)', redirect: '/' },
   ],
 })

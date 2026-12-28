@@ -11,7 +11,7 @@ description: |
 homepage: https://github.com/jniltinho/go-astaro
 section: net
 priority: optional
-depends: [charon-systemd, nftables, conntrack, iproute2, kmod, "openvpn (>= 2.6)", passwd, procps, "systemd (>= 257)"]
+depends: [charon-systemd, "default-dbus-system-bus | dbus-system-bus", nftables, conntrack, iproute2, kmod, "openvpn (>= 2.6)", passwd, procps, "systemd (>= 257)"]
 # the corrections of Debian reach the firewall by themselves
 recommends: [unattended-upgrades, openssh-server, systemd-timesyncd]
 contents:

@@ -50,6 +50,10 @@ test('every message of the server is translated', () => {
     'service/backup.go',
     'backup/backup.go',
     'server/log.go',
+    'server/usage.go',
+    'service/usage.go',
+    'ntopng/client.go',
+    'agent/usage.go',
   ]) {
     for (const line of read(`../../internal/${f}`).split('\n')) {
       if (!/v\.(fail|check|address)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |warn\(|needs it"/.test(line)) continue

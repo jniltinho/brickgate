@@ -1,0 +1,13 @@
+#!/bin/sh
+# ntopng on the machine "gate", as docs/network-usage.md says: vagrant provision gate --provision-with ntopng
+set -eu
+export DEBIAN_FRONTEND=noninteractive
+apt-get install -qy --no-install-recommends wget gpg ca-certificates
+wget -qO /etc/apt/keyrings/ntop.asc https://packages.ntop.org/apt-stable/ntop.key
+gpg --show-keys --with-colons /etc/apt/keyrings/ntop.asc | grep -q '^fpr:*8E07231F05757F56FECE39773D84C955924F7599:'
+for d in x64 all; do echo "deb [signed-by=/etc/apt/keyrings/ntop.asc] https://packages.ntop.org/apt-stable/trixie $d/"; done >/etc/apt/sources.list.d/ntop.list
+printf 'Package: *\nPin: origin packages.ntop.org\nPin-Priority: -1\n\nPackage: ntopng ntopng-data pfring ndpi ntop-license\nPin: origin packages.ntop.org\nPin-Priority: 500\n' >/etc/apt/preferences.d/ntop
+apt-get update -q
+apt-get install -qy --no-install-recommends ntopng ethtool
+systemctl disable -q --now redis-server ntopng
+sed -i 's/^[^#]/#&/' /etc/cron.d/ntopng

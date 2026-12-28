@@ -741,6 +741,20 @@ export const kinds = {
       { key: 'domain', label: 'Domain of the clients', type: 'text', example: 'example.com' },
     ],
   },
+  usage: {
+    label: 'Network usage',
+    fields: [
+      { key: 'enabled', label: 'Measure', type: 'checkbox', hint: 'Who uses the network, with which application and where to' },
+      {
+        key: 'interfaces',
+        label: 'Interfaces',
+        type: 'refs',
+        of: 'interface',
+        hint: 'Those inside: on the way to the Internet every host has the address of the firewall',
+      },
+      { key: 'keep_days', label: 'Keep the history for (days)', type: 'number', hint: 'From 1 to 365' },
+    ],
+  },
 }
 
 export const classes = {
@@ -815,6 +829,13 @@ export const settings = {
       label: 'Authorized keys',
       about: 'The public key of each person, one a line. They count besides the keys that a user has in the own home.',
       fields: ['authorized'],
+    },
+  ],
+  usage: [
+    {
+      kind: 'usage',
+      about:
+        'Totals by hour of each host inside and its applications are kept; single connections never are. On these cards packets are no longer joined into larger ones, which lowers the highest speed of the firewall.',
     },
   ],
 }

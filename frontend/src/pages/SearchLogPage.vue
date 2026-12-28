@@ -1,6 +1,7 @@
 <script setup>
 // Search in the stored firewall log, page by page from the newest.
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { api, config } from '../api'
 import { t } from '../i18n'
 import { labelOf } from '../kinds'
@@ -12,6 +13,9 @@ import LogTable from '../components/LogTable.vue'
 
 const local = (d) => new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16)
 const form = reactive({ from: local(new Date(Date.now() - 24 * 3600e3)), to: '', address: '', port: '', action: '', rule: '', text: '' })
+// a link from another page brings what to search
+const query = useRoute().query
+for (const k of ['address', 'port', 'action', 'rule', 'text']) form[k] = query[k] || ''
 const list = ref([])
 const pages = useList(
   computed(() => list.value.map((e) => ({ id: e.key, e }))),
@@ -82,7 +86,9 @@ onMounted(() => search(false))
     <ListTools v-if="list.length" :list="pages" searched />
     <LoadingState v-if="busy && !list.length" />
     <div class="scroller"><LogTable :entries="pages.shown.value.map((r) => r.e)" /></div>
-    <p v-if="done && !list.length && !next && !busy" class="p-3 text-fg-muted">{{ t('Nothing found.') }}</p>
+    <p v-if="done && !list.length && !next && !busy" class="p-3 text-fg-muted">
+      {{ t('Nothing found.') }} {{ t('Only what a rule with its log on decided is here.') }}
+    </p>
     <p v-if="next" class="p-2">
       <button type="button" class="linkbtn" :disabled="busy" @click="search(true)">{{ t('Search further back') }}</button>
     </p>

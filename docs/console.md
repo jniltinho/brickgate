@@ -28,6 +28,7 @@ administrators, and groups of users.
 | Site-to-site VPN › IPsec, SSL | Site-to-site VPN › IPsec, OpenVPN |
 | Remote Access › SSL | Remote Access › OpenVPN |
 | Logging & Reporting › Network Protection, View Log Files | Logging & Reporting › Firewall log |
+| Logging & Reporting › Network Usage | Logging & Reporting › Network usage, with ntopng: see [network-usage.md](network-usage.md) |
 
 Country blocking, DNS, DHCP, NTP, web, mail, wireless and web server protection, RED, high availability and the other
 kinds of VPN do not exist here.

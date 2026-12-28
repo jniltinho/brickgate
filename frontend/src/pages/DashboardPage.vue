@@ -3,8 +3,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { CircleCheck, CircleMinus, CircleX, TriangleAlert } from 'lucide-vue-next'
 import { api, config, session } from '../api'
-import { locale, serverText, t, when } from '../i18n'
-import { bytes } from '../links'
+import { serverText, t, when } from '../i18n'
+import { bits, bytes, number } from '../links'
 import LinkState from '../components/LinkState.vue'
 import TimeChart from '../components/TimeChart.vue'
 
@@ -15,11 +15,6 @@ const period = ref('hour')
 const device = ref('')
 const allWarnings = ref(false)
 
-const number = (n) => new Intl.NumberFormat(locale(), { maximumFractionDigits: n < 10 ? 1 : 0 }).format(n)
-function bits(n) {
-  const i = n < 1000 ? 0 : Math.min(Math.floor(Math.log10(n) / 3), 3)
-  return `${number(n / 1000 ** i)} ${['bit/s', 'kbit/s', 'Mbit/s', 'Gbit/s'][i]}`
-}
 const percent = (n) => `${number(n)}%`
 const rate = (n) => `${number(n)}/s`
 

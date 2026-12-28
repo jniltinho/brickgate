@@ -85,4 +85,9 @@ export const pages = [
   '/remote-access/settings',
   '/logs/firewall/live',
   '/logs/firewall/search',
+  '/reporting/usage',
+  '/reporting/usage-flows',
+  '/reporting/usage-host',
+  '/reporting/usage-history',
+  '/reporting/usage-settings',
 ]

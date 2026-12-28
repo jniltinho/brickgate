@@ -39,6 +39,13 @@ The firewall of the lab answers at `https://127.0.0.1:4446`; the password change
 stops half way and the machine answers nobody, go to its window in VirtualBox, sign in as `vagrant` (password
 `vagrant`) and run `sudo systemctl unmask --now go-astaro-agent`.
 
+Network usage is only tested when ntopng is on `gate`. It comes from the repository of ntop, so it is installed only
+when you ask for it; `vagrant destroy gate` and `vagrant up gate` give a machine without it:
+
+```bash
+cd vagrant && vagrant up gate && vagrant provision gate --provision-with ntopng
+```
+
 To turn the machines off:
 
 ```bash

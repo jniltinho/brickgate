@@ -1,6 +1,7 @@
 // The network devices of the firewall as they are now, asked while a page that shows them is open.
 import { onMounted, onUnmounted, reactive } from 'vue'
 import { api } from './api'
+import { locale } from './i18n'
 
 export const links = reactive({ list: [], known: false })
 
@@ -23,6 +24,11 @@ export function useLinks() {
   onUnmounted(() => clearInterval(timer))
 }
 
+export const number = (n) => new Intl.NumberFormat(locale(), { maximumFractionDigits: n < 10 ? 1 : 0 }).format(n)
+export function bits(n) {
+  const i = n < 1000 ? 0 : Math.min(Math.floor(Math.log10(n) / 3), 3)
+  return `${number(n / 1000 ** i)} ${['bit/s', 'kbit/s', 'Mbit/s', 'Gbit/s'][i]}`
+}
 export function bytes(n) {
   const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
   const i = n < 1 ? 0 : Math.min(Math.floor(Math.log2(n) / 10), units.length - 1)

@@ -3,14 +3,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { Chart, Filler, LinearScale, LineController, LineElement, PointElement, Tooltip } from 'chart.js'
 import { Table2 } from 'lucide-vue-next'
-import { lang, locale, t, when } from '../i18n'
+import { lang, locale, offset, t, when } from '../i18n'
 import { theme, themes } from '../themes'
 
 Chart.register(Filler, LinearScale, LineController, LineElement, PointElement, Tooltip)
 
 // series: [{ label, values }], at the times of the chart; format writes a value; of tells
-// which view it is: another one rises again, and the next values of the same view stand still
-const props = defineProps({ of: String, title: String, times: Array, series: Array, format: Function, max: Number })
+// which view it is: another one rises again, and the next values of the same view stand still; zone is that of the times
+const props = defineProps({ of: String, title: String, times: Array, series: Array, format: Function, max: Number, zone: String })
 const table = ref(false)
 const canvas = useTemplateRef('canvas')
 let chart, drawn
@@ -21,7 +21,8 @@ const palettes = { light: ['#257de0', '#f47230'], dark: ['#338ced', '#e76624'] }
 const colors = computed(() => palettes[themes.find((x) => x.id === theme.value).scheme])
 const clock = (ms) => {
   const long = props.times.length && props.times.at(-1) - props.times[0] > 2 * 24 * 3600e3
-  return new Intl.DateTimeFormat(locale(), long ? { weekday: 'short', day: '2-digit' } : { hour: '2-digit', minute: '2-digit' }).format(ms)
+  const parts = long ? { weekday: 'short', day: '2-digit' } : { hour: '2-digit', minute: '2-digit' }
+  return new Intl.DateTimeFormat(locale(), { ...parts, timeZone: props.zone || undefined }).format(ms)
 }
 
 // from left to right, in 0.7 s whatever the number of points
@@ -69,8 +70,8 @@ function draw() {
         border: { color: color('line-strong') },
         ticks: { color: color('fg-muted'), maxTicksLimit: 8, maxRotation: 0, callback: clock },
         afterBuildTicks: (axis) => {
-          const step = [5, 10, 30, 60, 180, 360, 1440].map((m) => m * 60e3).find((s) => (last - min) / s <= 8) || 1440 * 60e3
-          const zone = new Date(min).getTimezoneOffset() * 60e3
+          const step = [5, 10, 30, 60, 180, 360, 1440, 2880, 7200].map((m) => m * 60e3).find((s) => (last - min) / s <= 8) || 7200 * 60e3
+          const zone = offset(min, props.zone) * 60e3
           const ticks = []
           for (let x = Math.ceil((min - zone) / step) * step + zone; x <= last; x += step) ticks.push({ value: x })
           axis.ticks = ticks
@@ -94,7 +95,10 @@ function draw() {
         titleColor: color('fg-strong'),
         bodyColor: color('fg'),
         cornerRadius: 2,
-        callbacks: { title: (items) => when(items[0].parsed.x), label: (c) => ` ${c.dataset.label}: ${props.format(c.parsed.y)}` },
+        callbacks: {
+          title: (items) => when(items[0].parsed.x, props.zone),
+          label: (c) => ` ${c.dataset.label}: ${props.format(c.parsed.y)}`,
+        },
       },
     },
   }
@@ -153,7 +157,7 @@ onBeforeUnmount(() => chart?.destroy())
         </thead>
         <tbody>
           <tr v-for="r in rows.toReversed()" :key="r.at">
-            <td>{{ when(r.at) }}</td>
+            <td>{{ when(r.at, zone) }}</td>
             <td v-for="(v, i) in r.values" :key="i">{{ v === null ? '—' : format(v) }}</td>
           </tr>
         </tbody>

@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"os"
@@ -152,6 +153,41 @@ func (m *machine) OpenVPN(ctx context.Context, conf string) error {
 	return nil
 }
 
+// measured is the agent on a machine with ntopng, which answers as the real one did when it was recorded.
+type measured struct {
+	*agent.Client
+	store *store.Store
+}
+
+func (m measured) Usage() (agent.UsageStatus, error) {
+	st := agent.UsageStatus{State: agent.UsageOff, Version: "7.0.261221"}
+	if d, _, err := m.store.Current(); err == nil && d.Index()["usage"].Data.(*model.Usage).Enabled {
+		st.State, st.Token = agent.UsageActive, "test"
+	}
+	return st, nil
+}
+
+func ntopng(t *testing.T) string {
+	start := time.Now()
+	files := map[string]string{"ntopng/interfaces": "interfaces", "interface/data": "interface", "interface/l7/stats": "l7", "host/active": "hosts", "host/data": "host",
+		"host/custom_data": "counters", "flow/active": "flows", "host/alert/list": "alerts-host", "flow/alert/list": "alerts-flow"}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/lua/rest/v2/get/"), ".lua")
+		if h := r.FormValue("host"); h != "" && h != "10.10.0.10" {
+			path = "notfound"
+			files[path] = path
+		}
+		b, _ := os.ReadFile("../ntopng/testdata/" + files[path] + ".json")
+		text := strings.ReplaceAll(string(b), `"name":"203.0.113.2"`, `"name":"<img src=x onerror=alert(1)>"`)
+		if path == "interface/l7/stats" { // TLS goes on
+			text = strings.Replace(text, "147099", fmt.Sprint(147099+time.Since(start).Milliseconds()*1000), 1)
+		}
+		fmt.Fprint(w, text)
+	}))
+	t.Cleanup(s.Close)
+	return s.Listener.Addr().String()
+}
+
 // console serves a configuration and returns its address.
 func console(t *testing.T, d *model.Document) string {
 	t.Helper()
@@ -184,7 +220,8 @@ func console(t *testing.T, d *model.Document) string {
 		t.Fatal(err)
 	}
 	s := service.New(st, 30*time.Minute)
-	s.Agent, s.Machine.DataDir, s.Machine.LogDir, s.Machine.Version = client, dir, logs, "test"
+	s.UsageAddress = ntopng(t)
+	s.Agent, s.Machine.DataDir, s.Machine.LogDir, s.Machine.Version = measured{client, st}, dir, logs, "test"
 	for _, in := range []service.AccountInput{{Username: "ana", FullName: "Ana Example", Role: store.Admin}, {Username: "aldo", FullName: "Aldo Example", Role: store.Auditor},
 		{Username: "bia", FullName: "Bia Example", Role: store.NoRole, VPN: true}} {
 		in.Enabled, in.Password = true, password
@@ -205,7 +242,18 @@ func console(t *testing.T, d *model.Document) string {
 			}
 		}
 	}
+	hour := now.Truncate(time.Hour)
+	for i := range 40 * 24 {
+		x := uint64(1+i%24) * 1e6
+		at := hour.Add(-time.Duration(i) * time.Hour).UnixMilli()
+		if err := st.SetUsage(at, []store.Usage{
+			{Hour: at, Interface: "lan", Host: "10.10.0.10", Sent: x / 10, Received: x, Applications: map[string][2]uint64{"TLS": {x / 20, x / 2}, "HTTP": {x / 20, x / 2}}},
+			{Hour: at, Interface: "lan", Host: "", Sent: x / 100, Received: x / 50, Applications: map[string][2]uint64{"": {x / 100, x / 50}}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	go s.Monitor(ctx)
+	go s.FollowUsage(ctx)
 	go func() {
 		for i := 0; ctx.Err() == nil; i++ {
 			e := fwlog.Entry{At: time.Now().UnixMilli(), Action: "allow", Rule: "web", In: "lan0", Out: "wan0", Protocol: "TCP", Source: "10.0.0.5", SourcePort: 40000, Target: "198.51.100.80", TargetPort: 443, Length: 60}

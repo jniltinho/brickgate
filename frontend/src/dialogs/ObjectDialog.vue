@@ -15,7 +15,7 @@ import ObjectIcon from '../components/ObjectIcon.vue'
 import ObjectList from '../components/ObjectList.vue'
 import BaseDialog from './BaseDialog.vue'
 
-const props = defineProps({ object: Object, choices: Array })
+const props = defineProps({ object: Object, choices: Array, note: String })
 const emit = defineEmits(['close', 'saved'])
 const form = reactive({ kind: props.object.kind, name: props.object.name || '', comment: props.object.comment || '' })
 const data = reactive(JSON.parse(JSON.stringify(toForm(form.kind, props.object.data))))
@@ -126,6 +126,7 @@ async function save() {
         novalidate
         @submit.prevent="save"
       >
+        <p v-if="note" class="border-b border-line bg-info-soft px-(--pad) py-2">{{ note }}</p>
         <div class="form grid grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-3.5 p-(--pad)">
           <template v-if="!kinds[form.kind].nameless">
             <label :for="uid + 'name'" class="lbl">{{ t('Name') }}</label>
