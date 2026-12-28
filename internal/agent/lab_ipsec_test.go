@@ -3,7 +3,10 @@
 package agent
 
 import (
+	"crypto/x509"
+	"errors"
 	"net/netip"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -331,4 +334,60 @@ func TestLabIPsecKinds(t *testing.T) {
 		x.Policy, y.Policy, x.Proposal, y.Proposal = "custom", "custom", custom, custom
 	}, labKey, up)
 	g.nothingInClear("at the end")
+}
+
+// Both ends prove who they are with certificates, and only the one that was registered is accepted.
+func TestLabIPsecCertificates(t *testing.T) {
+	for _, version := range []string{"ikev2", "ikev1"} {
+		g := newGateways(t)
+		here, there := connection("plant", "gw1", "wan", "lan:network"), connection("office", "hq", "out1", "plant")
+		there.Initiate = true
+		here.IKE, there.IKE, here.Auth, there.Auth = version, version, "certificate", "certificate"
+		here.Policy, there.Policy = model.PolicyCompatible, model.PolicyCompatible
+		g.put(g.here, "s1", here)
+		g.put(g.there, "s1", there)
+		g.apply()
+		g.until("no certificate of the other end", 10*time.Second, func(x, y SiteStatus) bool {
+			here.Certificate, there.Certificate = y.Certificate, x.Certificate
+			return x.State == "missing" && y.State == "missing" && x.Certificate != "" && y.Certificate != ""
+		})
+		put := func() {
+			g.there = g.there.Clone()
+			g.put(g.here, "s1", here)
+			g.put(g.there, "s1", there)
+			g.apply()
+		}
+		put()
+		t.Log(version, "up after", g.until("first time", 40*time.Second, up))
+		g.reach("up", true)
+		g.nothingInClear("up")
+
+		// a user of the remote access VPN has a certificate of this firewall too
+		ca, err := openAuthority(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		key, cert, _, err := ca.issue("account-1", clientYears, x509.ExtKeyUsageClientAuth)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := filepath.Join(g.b.dir, "s1")
+		if err := errors.Join(replace(filepath.Join(dir, "ipsec.key"), key, 0o600), replace(filepath.Join(dir, "ipsec.crt"), cert, 0o600)); err != nil {
+			t.Fatal(err)
+		}
+		g.b.use(g.there.Clone(), render.Facts{})
+		g.until("refused", 60*time.Second, func(x, y SiteStatus) bool { return x.State != "up" && y.State != "up" && x.Problem+y.Problem != "" })
+		for range 30 {
+			if x, y := g.a.ipsec.status()[0], g.b.status()[0]; x.State == "up" || y.State == "up" {
+				t.Fatalf("%s: the certificate of a user was accepted: %+v %+v", version, x, y)
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		x, y := g.a.ipsec.status()[0], g.b.status()[0]
+		t.Logf("%s: %q, %q", version, x.Problem, y.Problem)
+		g.reach("refused", false)
+		g.nothingInClear("refused")
+		g.b.use(nil, render.Facts{})
+		g.a.Close()
+	}
 }

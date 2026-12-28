@@ -576,9 +576,27 @@ export const kinds = {
         hint: 'IKEv1 only for a gateway that has nothing newer',
       },
       {
+        key: 'auth',
+        label: 'Authentication',
+        type: 'select',
+        options: [
+          ['', 'Preshared key'],
+          ['certificate', 'Certificate'],
+        ],
+        hint: 'The key is set after the connection is saved; the certificate of this end is downloaded there too',
+      },
+      {
+        key: 'certificate',
+        label: 'Certificate of the other end',
+        type: 'pem',
+        when: (d) => d.auth === 'certificate',
+        hint: 'No other one is accepted. Until it is here the connection waits',
+      },
+      {
         key: 'local_id',
         label: 'Local identity',
         type: 'text',
+        when: (d) => d.auth !== 'certificate',
         section: 'Advanced',
         example: 'fw.example.com',
         hint: 'Empty: the address of the interface',

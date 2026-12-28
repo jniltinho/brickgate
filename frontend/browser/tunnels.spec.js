@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { action, dialog, expect, put, row, save, test, toast } from './console.js'
 
 test.describe.configure({ mode: 'serial' })
@@ -49,4 +50,28 @@ test('every state of a tunnel says what it means', async ({ page }) => {
     await page.goto('/site-to-site/ipsec')
     for (const text of texts) await expect(row(page, 'Branch')).toContainText(text)
   }
+})
+
+test('two ends with certificates: each gives its own and gets that of the other', async ({ page }) => {
+  await page.goto('/site-to-site/ipsec')
+  await action(page, row(page, 'Branch'), 'Edit')
+  await dialog(page).getByLabel('Authentication').selectOption('Certificate')
+  await save(page)
+  const line = row(page, 'Branch')
+  await expect(line).toContainText('Waits for the file or key')
+  await line.getByRole('button', { name: /^Actions of/ }).click()
+  await expect(page.getByRole('menuitem', { name: 'Set the key' })).toHaveCount(0)
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Certificate of this end' }).click()])
+  expect(file.suggestedFilename()).toBe('Branch.crt')
+  const text = readFileSync(await file.path(), 'utf8')
+  expect(text).toMatch(/^-----BEGIN CERTIFICATE-----/)
+  expect(text).not.toContain('KEY')
+
+  await action(page, line, 'Edit')
+  await dialog(page).getByLabel('Certificate of the other end').fill('not a certificate')
+  await dialog(page).getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog(page).getByText('this is not the certificate of the other end')).toBeVisible()
+  await dialog(page).getByLabel('Certificate of the other end').fill(text) // any one will do here
+  await save(page)
+  await expect(line).not.toContainText('Waits for the file or key')
 })

@@ -232,13 +232,17 @@ def installed(mode, image, work, root):
 def packets():
     """what the choice "web" lets through, and that nothing comes in"""
     host("wan", "ip addr replace 203.0.113.2/24 dev eth1; ip link set eth1 up; pkill -f 'http.serve[r]'; "
-                "for p in 80 81; do setsid python3 -m http.server $p --directory /etc/apt >/tmp/web$p 2>&1 </dev/null & done; sleep 1")
+                "for p in 80 81; do setsid python3 -m http.server $p --directory /etc/apt >/dev/null 2>&1 </dev/null & done; sleep 1")
     host("lan", "ip addr replace 192.168.100.10/24 dev eth1; ip link set eth1 up; ip route replace 203.0.113.0/24 via 192.168.100.1; "
                 "pkill -f 'http.serve[r]'; setsid python3 -m http.server 80 --directory /etc/apt >/dev/null 2>&1 </dev/null & sleep 1")
     get = "curl -sk -m 4 -o /dev/null -w '%{http_code}\\n' "
     out = host("lan", get + "https://192.168.100.1:4444/; " + get + "http://203.0.113.2/; " + get + "http://203.0.113.2:81/; timeout 3 bash -c '</dev/tcp/192.168.100.1/22' && echo ssh")
     want(out.split()[:3] == ["200", "200", "000"] and "ssh" not in out, "from inside: " + out)
-    want("203.0.113.1 " in host("wan", "cat /tmp/web80"), "the address outside is not the one of the firewall")
+    p = subprocess.Popen(["vagrant", "ssh", "wan", "-c", "sudo timeout 12 tcpdump -lnni eth1 -c 1 tcp dst port 80 2>/dev/null"], cwd=VAGRANT, stdout=subprocess.PIPE, text=True)
+    time.sleep(5)
+    host("lan", get + "http://203.0.113.2/")
+    seen = p.communicate()[0]
+    want(" 203.0.113.1." in seen, "the address outside is not the one of the firewall: " + seen)
     out = host("wan", "ip route replace 192.168.100.0/24 via 203.0.113.1; " + get + "https://203.0.113.1:4444/; " + get + "https://192.168.100.1:4444/; " +
                get + "http://192.168.100.10/; timeout 3 bash -c '</dev/tcp/203.0.113.1/22' && echo ssh")
     want(out.split() == ["000", "000", "000"], "from outside: " + out)
@@ -279,11 +283,11 @@ def small(image, work, root):
 
 
 def cardless(image, work, root):
-    """a machine without a card says so in place of the questions, and root gets in"""
+    """a machine without a card says so in place of the questions, and looks again"""
     m = Machine("cardless", image, work)
     m.start()
     m.expect("no network card", 1500)
-    m.login(root)
+    m.expect(r"(?s)first setup of this firewall.*no network card", 60)
     m.remove()
     return "said so", ""
 

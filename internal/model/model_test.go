@@ -1,9 +1,15 @@
 package model
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
+	"math/big"
 	"net/netip"
 	"reflect"
 	"slices"
@@ -403,6 +409,33 @@ func TestShell(t *testing.T) {
 		}
 		if got != x.field {
 			t.Errorf("%s: refused %q, want %q", name, got, x.field)
+		}
+	}
+}
+
+func TestPeerCertificate(t *testing.T) {
+	make := func(bits int) string {
+		k, err := rsa.GenerateKey(rand.Reader, bits)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "branch"}}
+		der, err := x509.CreateCertificate(rand.Reader, c, c, &k.PublicKey, k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+	}
+	good := make(2048)
+	key := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: []byte("x")}))
+	for text, want := range map[string]string{good: "", "": "", "x": "in PEM", good + key: "without its key", good + good: "alone", make(1024): "weak"} {
+		d := office(t)
+		x := get[IPsec](d, "i1")
+		x.Auth, x.Certificate = "certificate", text
+		x.Gateway, x.RemoteID, x.IKE, x.Initiate = "", "", "ikev1", false // the certificate says who it is
+		err := d.Validate()
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%.60q: %v", text, err)
 		}
 	}
 }

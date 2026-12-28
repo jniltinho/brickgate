@@ -61,6 +61,16 @@ than 20 characters.
 - **WHEN** the keys of the two ends differ
 - **THEN** the tunnel stays down and the status says that the authentication failed
 
+#### Scenario: Two ends with certificates
+
+- **WHEN** each end has the certificate of the other one
+- **THEN** the tunnel comes up, with IKEv2 and with IKEv1, and no key was exchanged
+
+#### Scenario: Certificate not registered yet
+
+- **WHEN** a connection by certificate does not have that of the other end
+- **THEN** it waits, its status says so, and the certificate of this end can be downloaded
+
 #### Scenario: Certificate of the remote access VPN
 
 - **WHEN** a gateway presents a certificate issued for a user of OpenVPN

@@ -45,8 +45,12 @@ The document does not have the key. It goes once from the console to the agent, 
 when it is missing. An answer of the API, the changelog, a revision or a console backup never has it; the complete backup
 of root does. A key is deleted when a confirmed configuration no longer has the connection.
 
-Certificates are not implemented yet. They need an authority of their own: one of the remote access VPN proves nothing
-here.
+With certificates each connection has its own key pair, made by the agent and signed by itself, and the administrator
+exchanges the two certificates, which are not secret. Exactly the registered one is accepted. An authority would add
+nothing: with two ends there is nobody else to vouch for, and one that signs more than the other gateway, such as that of
+the remote access VPN, would let its users in. The certificate of the other end is in the configuration, because it is
+public; the key of this end is with the agent, as the preshared one. It is RSA, the only kind that many gateways accept
+with IKEv1. The names of the ends are those of the certificates. This also gives IKEv1 to an end without a fixed address.
 
 ### 3a. One object for a connection
 

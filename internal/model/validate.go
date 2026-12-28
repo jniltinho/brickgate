@@ -1,6 +1,8 @@
 package model
 
 import (
+	"crypto/ecdsa"
+	"crypto/rsa"
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
@@ -913,10 +915,15 @@ func (v *validator) ipsec(o Object, x *IPsec) {
 	for field, id := range map[string]string{"local_id": x.LocalID, "remote_id": x.RemoteID} {
 		v.check(id == "" || identityPattern.MatchString(id), o, field, "an identity is an address, a host name or an e-mail address")
 	}
+	v.check(x.Auth == "" || x.ByCertificate(), o, "auth", "choose one of the list")
+	if x.ByCertificate() && x.Certificate != "" { // without it the connection waits
+		v.peer(o, x)
+	}
+	named := x.RemoteID != "" || x.ByCertificate() // the certificate has a name
 	if gw := v.byID[x.Gateway]; gw != nil {
 		switch h := gw.Data.(type) {
 		case *DNSHost:
-			v.check(x.RemoteID != "", o, "remote_id", "a gateway without a fixed address needs an identity")
+			v.check(named, o, "remote_id", "a gateway without a fixed address needs an identity")
 		case *Host:
 			v.check(h.IPv4.IsValid() != h.IPv6.IsValid(), o, "gateway", "the gateway is a host with one address, or a DNS host")
 			for _, a := range []netip.Addr{h.IPv4, h.IPv6} {
@@ -928,9 +935,9 @@ func (v *validator) ipsec(o Object, x *IPsec) {
 			v.fail(o, "gateway", "the gateway is a host with one address, or a DNS host")
 		}
 	} else {
-		v.check(x.RemoteID != "", o, "remote_id", "a gateway without a fixed address needs an identity")
+		v.check(named, o, "remote_id", "a gateway without a fixed address needs an identity")
 		v.check(!x.Initiate, o, "initiate", "without the address of the gateway this end can only answer")
-		v.check(x.IKE != "ikev1", o, "ike", "IKEv1 with a preshared key needs the address of the gateway")
+		v.check(x.IKE != "ikev1" || x.ByCertificate(), o, "ike", "IKEv1 with a preshared key needs the address of the gateway")
 	}
 	if _, ok := policies[x.Policy]; !ok {
 		v.check(x.Policy == PolicyCustom, o, "policy", "unknown policy")
@@ -951,10 +958,27 @@ func (v *validator) ipsec(o Object, x *IPsec) {
 		return
 	}
 	for _, other := range v.d.Objects {
-		if y, ok := other.Data.(*IPsec); ok && y.Enabled && other.ID != o.ID && y.Gateway == x.Gateway && y.RemoteID == x.RemoteID {
+		if y, ok := other.Data.(*IPsec); ok && y.Enabled && other.ID != o.ID && y.Gateway == x.Gateway && y.RemoteID == x.RemoteID && y.Auth == x.Auth && y.Certificate == x.Certificate {
 			v.fail(o, "gateway", "%s joins the same gateway", other.Name)
 		}
 	}
+}
+
+// peer checks the certificate of the other end. When it ends is not checked: a configuration in use would stop being valid.
+func (v *validator) peer(o Object, x *IPsec) {
+	c, err := x.Peer()
+	if err != nil || len(x.Certificate) > 16<<10 {
+		v.fail(o, "certificate", "this is not the certificate of the other end in PEM, alone and without its key")
+		return
+	}
+	switch k := c.PublicKey.(type) {
+	case *rsa.PublicKey:
+		v.check(k.N.BitLen() >= 2048, o, "certificate", "the key of the certificate is weak")
+	case *ecdsa.PublicKey:
+	default:
+		v.fail(o, "certificate", "the certificate has a key that is neither RSA nor ECDSA")
+	}
+	v.check(len(c.RawSubject) > 2 || x.RemoteID != "", o, "remote_id", "the certificate has no name: the identity of the other end is needed")
 }
 
 // Warnings are problems that do not stop a valid configuration: rules that can never match, and weak ciphers.

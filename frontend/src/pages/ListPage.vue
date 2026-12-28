@@ -3,13 +3,13 @@
 // their handle or by typing the position.
 import { computed, ref } from 'vue'
 import { Copy, FileDown, FileUp, GripVertical, KeyRound, Pencil, Plus, RefreshCw, ScrollText, Trash2, TriangleAlert } from 'lucide-vue-next'
-import { api, byId, canChange, config, loadConfig, nameOf } from '../api'
+import { api, byId, canChange, config, download, loadConfig, nameOf } from '../api'
 import { serverText, t } from '../i18n'
 import { kinds, labelOf } from '../kinds'
 import { linkOf, links, useLinks } from '../links'
 import { useList } from '../list'
 import { useObjects } from '../objects'
-import { loadSites, useSites } from '../sites'
+import { loadSites, siteOf, useSites } from '../sites'
 import { toast, toastError } from '../toast'
 import DeleteDialog from '../dialogs/DeleteDialog.vue'
 import DeleteManyDialog from '../dialogs/DeleteManyDialog.vue'
@@ -133,8 +133,19 @@ const actions = (o) => [
                 ? { label: t('File for the other end'), icon: FileDown, run: () => (filing.value = o) }
                 : { label: t('Import the file'), icon: FileUp, run: () => (filing.value = o) },
             ]),
-        ...(o.kind === 'ipsec_connection' ? [{ label: t('Set the key'), icon: KeyRound, run: () => (keying.value = o) }] : []),
+        ...(o.kind === 'ipsec_connection' && o.data.auth !== 'certificate'
+          ? [{ label: t('Set the key'), icon: KeyRound, run: () => (keying.value = o) }]
+          : []),
         ...(tunnel && o.data.enabled ? [{ label: t('Restart the tunnel'), icon: RefreshCw, run: () => restart(o) }] : []),
+      ]
+    : []),
+  ...(siteOf(o.id)?.certificate
+    ? [
+        {
+          label: t('Certificate of this end'),
+          icon: FileDown,
+          run: () => download(new Blob([siteOf(o.id).certificate], { type: 'application/x-pem-file' }), `${o.name}.crt`),
+        },
       ]
     : []),
   ...(canChange() ? [{ label: t('Delete'), icon: Trash2, danger: true, run: () => (deleting.value = o) }] : []),

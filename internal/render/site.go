@@ -1,6 +1,9 @@
 package render
 
 import (
+	"crypto/x509"
+	"encoding/hex"
+	"encoding/pem"
 	"fmt"
 	"net/netip"
 	"strings"
@@ -169,6 +172,14 @@ func IPsecConnection(x *model.IPsec, d *model.Document, f Facts) Connection {
 			out.Address = address
 		}
 	}
+	auth, peer := "psk", (*x509.Certificate)(nil)
+	if x.ByCertificate() {
+		auth = "pubkey"
+		peer, _ = x.Peer() // valid: the document is
+	}
+	if remoteID == "" && peer != nil {
+		remoteID = "asn1dn:#" + hex.EncodeToString(peer.RawSubject)
+	}
 	if remoteID == "" {
 		remoteID = address
 	}
@@ -191,15 +202,17 @@ func IPsecConnection(x *model.IPsec, d *model.Document, f Facts) Connection {
 			}
 		}
 	}
-	local := map[string]any{"auth": "psk"}
-	if x.LocalID != "" {
+	local, remote := map[string]any{"auth": auth}, map[string]any{"auth": auth, "id": remoteID}
+	if peer != nil { // no other one, whoever signed it; the name of this end is that of its certificate
+		remote["certs"] = []string{string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: peer.Raw}))}
+	} else if x.LocalID != "" {
 		local["id"] = x.LocalID
 	}
 	out.Config = map[string]any{
 		"version": strings.TrimPrefix(x.IKE, "ikev"), "remote_addrs": []string{address}, "proposals": []string{ike},
 		"if_id_in": number, "if_id_out": number, "mobike": "no", "aggressive": "no", "unique": "replace", "keyingtries": "1",
 		"dpd_delay": "15s", "dpd_timeout": "60s", "rekey_time": fmt.Sprintf("%ds", p.IKELifetime),
-		"local": local, "remote": map[string]any{"auth": "psk", "id": remoteID}, "children": children,
+		"local": local, "remote": remote, "children": children,
 	}
 	if n, ok := r.index[x.Interface].Data.(*model.Interface); ok && address != "%any" {
 		if gw, ok := r.index[x.Gateway].Data.(*model.Host); ok && gw != nil {

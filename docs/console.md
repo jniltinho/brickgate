@@ -90,6 +90,14 @@ networks and only where they are; "Any" is refused.
 - An address that another client has now is refused for a host, with the time until which it is taken.
 - **NTP**: the firewall answers once its own clock is right. chrony keeps it, in place of systemd-timesyncd.
 
+## IPsec with certificates
+
+Save the connection with *Certificate* as its authentication, download *Certificate of this end* from its actions, and
+give that file to the administrator of the other firewall. Then paste theirs in *Certificate of the other end*. Neither
+is secret, but make sure that the one you get is really theirs: exactly that one is accepted, whoever signed it. It lasts
+ten years; to replace that of this end, make the connection again. Another maker's gateway must accept a certificate
+that is signed by itself, and call this end by the name in it.
+
 ## Packet capture
 
 *Support › Packet capture* shows the headers of the packets of one interface while they come, and gives the file for

@@ -12,7 +12,8 @@ Site-to-site VPN. Without them a firewall that has such tunnels cannot be replac
 - Site-to-site IPsec tunnels over IPv4 and IPv6. A connection holds its gateway, its networks and its policy: ready ones,
   or its own parameters.
 - IKEv2 by default. IKEv1 (main mode) can be chosen for a gateway that has nothing newer, which includes UTM 9 itself.
-- Authentication by preshared key, which is written and never read back; by certificate in a later step.
+- Authentication by preshared key, which is written and never read back, or by the certificate of the
+  other end.
 - Each connection is an interface of its own: rules, live state and traffic counters work as for any other.
 - Status page: state of each tunnel, why it is down, and start it again.
 - Depends on `add-firewall-platform`.

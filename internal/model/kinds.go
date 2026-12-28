@@ -1,6 +1,9 @@
 package model
 
 import (
+	"crypto/x509"
+	"encoding/pem"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"net/netip"
@@ -284,6 +287,21 @@ type IPsec struct {
 	RemoteID  string `json:"remote_id,omitempty"`
 	Policy    string `json:"policy"`
 	Proposal
+
+	Auth        string `json:"auth,omitempty"`        // certificate; a preshared key when empty
+	Certificate string `json:"certificate,omitempty"` // of the other end, the only one that is accepted: it is not secret
+}
+
+// ByCertificate tells whether the ends prove who they are with certificates.
+func (x *IPsec) ByCertificate() bool { return x.Auth == "certificate" }
+
+// Peer is the certificate of the other end.
+func (x *IPsec) Peer() (*x509.Certificate, error) {
+	b, rest := pem.Decode([]byte(x.Certificate))
+	if b == nil || b.Type != "CERTIFICATE" || strings.TrimSpace(string(rest)) != "" {
+		return nil, errors.New("one certificate in PEM is needed")
+	}
+	return x509.ParseCertificate(b.Bytes)
 }
 
 // Proposal is what both ends must accept.

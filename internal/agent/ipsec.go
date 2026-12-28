@@ -2,11 +2,17 @@ package agent
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"log/slog"
-	"math/rand/v2"
+	"math/big"
+	mathrand "math/rand/v2"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -56,7 +62,8 @@ const strongswan = `charon-systemd {
 // wanted is a connection that should be in strongSwan.
 type wanted struct {
 	render.Connection
-	key      string
+	key      string // the preshared one, or that of the certificate
+	cert     string // of this end; empty with a preshared key
 	initiate bool
 	sum      string // of all that strongSwan gets: another one is another connection
 }
@@ -97,14 +104,25 @@ func (s *ipsec) use(d *model.Document, f render.Facts) {
 	if d != nil {
 		for _, o := range d.Objects {
 			x, ok := o.Data.(*model.IPsec)
-			if !ok || !x.Enabled {
+			if !ok {
 				continue
 			}
-			key, err := os.ReadFile(s.keyFile(o.ID))
-			if err != nil {
+			var key, cert []byte
+			var err error
+			if x.ByCertificate() {
+				if key, cert, err = s.own(o.ID); err != nil {
+					slog.Error("the certificate of an IPsec connection", "connection", o.ID, "err", err)
+				}
+			} else {
+				key, err = os.ReadFile(s.keyFile(o.ID))
+			}
+			if err != nil || !x.Enabled || x.ByCertificate() && x.Certificate == "" {
 				continue // shown as missing
 			}
-			w := wanted{Connection: render.IPsecConnection(x, d, f), key: string(key), initiate: x.Initiate}
+			w := wanted{Connection: render.IPsecConnection(x, d, f), key: string(key), cert: string(cert), initiate: x.Initiate}
+			if w.cert != "" {
+				w.Config["local"].(map[string]any)["certs"] = []string{w.cert}
+			}
 			b, _ := json.Marshal([]any{w.Config, w.Owners, w.key, x.Link()})
 			w.sum = string(b)
 			want[o.ID] = w
@@ -270,7 +288,12 @@ func (s *ipsec) sync(ctx context.Context, c *vici.Session) {
 	}
 	for _, id := range fresh {
 		w, name := want[id], string(id)
-		err := call(ctx, c, "load-shared", map[string]any{"id": name, "type": "IKE", "data": w.key, "owners": w.Owners})
+		var err error
+		if w.cert != "" {
+			err = call(ctx, c, "load-key", map[string]any{"type": "any", "data": w.key})
+		} else {
+			err = call(ctx, c, "load-shared", map[string]any{"id": name, "type": "IKE", "data": w.key, "owners": w.Owners})
+		}
 		if err == nil {
 			err = call(ctx, c, "load-conn", map[string]any{name: w.Config})
 		}
@@ -366,7 +389,7 @@ func (s *ipsec) look(ctx context.Context, c *vici.Session) error {
 			slog.Info("IPsec", "connection", id, "state", x.State)
 		}
 		if s.want[id].initiate && x.Missing != nil && !n.connecting && time.Now().After(x.next) {
-			x.next = time.Now().Add(10*time.Second + rand.N(10*time.Second)) // two ends that both start must not do it together
+			x.next = time.Now().Add(10*time.Second + mathrand.N(10*time.Second)) // two ends that both start must not do it together
 			start[id] = slices.Clone(x.Missing)
 		}
 	}
@@ -385,11 +408,14 @@ var initiating = regexp.MustCompile(`^(\S+) is initiating`)
 
 // reasons are the messages of strongSwan that say why there is no tunnel.
 var reasons = []struct{ text, problem string }{
-	{"AUTHENTICATION_FAILED", "the authentication failed: the keys or the identities of the two ends differ"},
-	{"AUTH_FAILED", "the authentication failed: the keys or the identities of the two ends differ"},
-	{"MAC mismatched", "the authentication failed: the keys or the identities of the two ends differ"},
-	{"no shared key found", "the authentication failed: the keys or the identities of the two ends differ"},
-	{"could not decrypt payloads", "the authentication failed: the keys or the identities of the two ends differ"},
+	{"no trusted ", "the authentication failed: the certificate is not that of the other end, or has expired"},
+	{"constraint check failed", "the authentication failed: the certificate is not that of the other end, or has expired"},
+	{"selected peer config", "the authentication failed: the certificate is not that of the other end, or has expired"},
+	{"AUTHENTICATION_FAILED", "the authentication failed: the keys, the certificates or the identities of the two ends differ"},
+	{"AUTH_FAILED", "the authentication failed: the keys, the certificates or the identities of the two ends differ"},
+	{"MAC mismatched", "the authentication failed: the keys, the certificates or the identities of the two ends differ"},
+	{"no shared key found", "the authentication failed: the keys, the certificates or the identities of the two ends differ"},
+	{"could not decrypt payloads", "the authentication failed: the keys, the certificates or the identities of the two ends differ"},
 	{"no matching peer config found", "the other end has another identity"},
 	{"NO_PROPOSAL_CHOSEN", "the two ends have no cipher in common"},
 	{"NO_PROP", "the two ends have no cipher in common"},
@@ -464,14 +490,48 @@ func (s *ipsec) status() []SiteStatus {
 			if i := slices.IndexFunc(links, func(l Link) bool { return l.Name == x.Link() }); i >= 0 {
 				st.Received, st.Sent = links[i].Received, links[i].Sent
 			}
-		} else if _, err := os.Stat(s.keyFile(o.ID)); err != nil {
+		} else if _, err := os.Stat(s.keyFile(o.ID)); !x.ByCertificate() && err != nil || x.ByCertificate() && x.Certificate == "" {
 			st.State = "missing"
 		} else if x.Enabled {
 			st.State = "down" // it starts
 		}
+		if x.ByCertificate() {
+			b, _ := os.ReadFile(filepath.Join(s.dir, string(o.ID), "ipsec.crt"))
+			st.Certificate = string(b)
+		}
 		out = append(out, st)
 	}
 	return out
+}
+
+// own gives the key and the certificate of this end, and makes them the first time. It is signed by itself: the other
+// end accepts exactly this one, so an authority would add nothing. RSA, because IKEv1 of other makers has nothing else.
+func (s *ipsec) own(id model.ID) (key, cert []byte, err error) {
+	dir := filepath.Join(s.dir, string(id))
+	key, err1 := os.ReadFile(filepath.Join(dir, "ipsec.key"))
+	cert, err2 := os.ReadFile(filepath.Join(dir, "ipsec.crt"))
+	if !errors.Is(err2, os.ErrNotExist) {
+		return key, cert, errors.Join(err1, err2)
+	}
+	k, err := rsa.GenerateKey(rand.Reader, 3072)
+	if err != nil {
+		return nil, nil, err
+	}
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 127))
+	if err != nil {
+		return nil, nil, err
+	}
+	now := time.Now()
+	c := &x509.Certificate{SerialNumber: serial.Add(serial, big.NewInt(1)), Subject: pkix.Name{CommonName: fmt.Sprintf("go-astaro IPsec %x", serial)},
+		NotBefore: now.AddDate(0, 0, -1), NotAfter: now.AddDate(serverYears, 0, 0), KeyUsage: x509.KeyUsageDigitalSignature, BasicConstraintsValid: true}
+	der, err := x509.CreateCertificate(rand.Reader, c, c, &k.PublicKey, k)
+	if err != nil {
+		return nil, nil, err
+	}
+	key = pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(k)})
+	cert = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	// the certificate last: with it the pair is complete
+	return key, cert, errors.Join(os.MkdirAll(dir, 0o700), replace(filepath.Join(dir, "ipsec.key"), key, 0o600), replace(filepath.Join(dir, "ipsec.crt"), cert, 0o600))
 }
 
 func (s *ipsec) has(id model.ID) bool {

@@ -39,6 +39,8 @@ type SiteStatus struct {
 	Problem  string    `json:"problem,omitempty"`
 	Offered  string    `json:"offered,omitempty"` // the ciphers of the other end
 	Missing  []string  `json:"missing,omitempty"` // the pairs of networks that are not up
+
+	Certificate string `json:"certificate,omitempty"` // of this end, for the other one; it is not secret
 }
 
 // siteFiles are kept for each tunnel, for root only. The last one is of the client end alone.

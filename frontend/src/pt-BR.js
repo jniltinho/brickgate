@@ -272,6 +272,13 @@ export default {
   'The one that leads to the gateway': 'A que leva ao gateway',
   'the other end offers {ciphers}': 'a outra ponta oferece {ciphers}',
   'Set the key': 'Definir a chave',
+  'Preshared key': 'Chave pré-compartilhada',
+  'The key is set after the connection is saved; the certificate of this end is downloaded there too':
+    'A chave é definida depois de salvar a conexão; o certificado desta ponta também é baixado lá',
+  'Certificate of the other end': 'Certificado da outra ponta',
+  'No other one is accepted. Until it is here the connection waits':
+    'Nenhum outro é aceito. Enquanto ele não estiver aqui, a conexão espera',
+  'Certificate of this end': 'Certificado desta ponta',
   'Restart the tunnel': 'Reiniciar o túnel',
   'The tunnel {name} starts again': 'O túnel {name} está reiniciando',
   'Partly up': 'Parcialmente no ar',
@@ -996,8 +1003,16 @@ export const server = {
   'unknown policy': 'política desconhecida',
   'without the address of the gateway this end can only answer': 'sem o endereço do gateway esta ponta só pode responder',
   'the key has 20 to 200 letters, digits and signs, without spaces': 'a chave tem de 20 a 200 letras, números e sinais, sem espaços',
-  'the authentication failed: the keys or the identities of the two ends differ':
-    'a autenticação falhou: as chaves ou as identidades das duas pontas são diferentes',
+  'the authentication failed: the certificate is not that of the other end, or has expired':
+    'a autenticação falhou: o certificado não é o da outra ponta, ou venceu',
+  'this is not the certificate of the other end in PEM, alone and without its key':
+    'isto não é o certificado da outra ponta em PEM, sozinho e sem a chave dele',
+  'the key of the certificate is weak': 'a chave do certificado é fraca',
+  'the certificate has a key that is neither RSA nor ECDSA': 'o certificado tem uma chave que não é RSA nem ECDSA',
+  'the certificate has no name: the identity of the other end is needed':
+    'o certificado não tem nome: a identidade da outra ponta é necessária',
+  'the authentication failed: the keys, the certificates or the identities of the two ends differ':
+    'a autenticação falhou: as chaves, os certificados ou as identidades das duas pontas são diferentes',
   'the other end has another identity': 'a outra ponta tem outra identidade',
   'the two ends have no cipher in common': 'as duas pontas não têm uma cifra em comum',
   'the two ends do not have the same networks': 'as duas pontas não têm as mesmas redes',
