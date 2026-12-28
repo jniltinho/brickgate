@@ -4,7 +4,7 @@
 
 - [x] 1.1 Add `packaging/iso/` (package list, answers, late script) and `make iso`, in a container without privileges, with `simple-cdd` 0.6.10 by its checksum and the date of the mirror in the repository; the build fails when a package is missing
 - [x] 1.2 Write the checksum and the list of packages beside the image; a test builds twice and compares the lists
-- [ ] 1.5 Add a workflow that makes the image of a tag and attaches it to its release, by hand only; the workflow of the release makes only the package
+- [x] 1.5 Add a workflow that makes the image of a tag and attaches it to its release, by hand only; the workflow of the release makes only the package
 - [x] 1.3 Configure the sources of Debian and its security archive in the installed machine; check them after an installation without a network
 - [x] 1.4 Check that nothing in the image is a shared secret: host keys, machine identity, certificates and passwords of two installed machines
 
