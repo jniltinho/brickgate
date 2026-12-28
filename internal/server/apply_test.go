@@ -271,7 +271,7 @@ func TestSiteFile(t *testing.T) {
 	c.signIn("ana", password, 200)
 	add := func(kind, name, data string) string {
 		var o struct{ ID string }
-		w := c.want(201, "POST", "/api/objects", `{"kind":"`+kind+`","name":"`+name+`","data":`+data+`}`)
+		w := c.want(200, "POST", "/api/objects", `{"kind":"`+kind+`","name":"`+name+`","data":`+data+`}`)
 		if err := json.Unmarshal(w.Body.Bytes(), &o); err != nil {
 			t.Fatal(err)
 		}

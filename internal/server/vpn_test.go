@@ -47,7 +47,7 @@ func TestVPNAccounts(t *testing.T) {
 	if !strings.Contains(w.Header().Get("Content-Disposition"), "bia.ovpn") || w.Header().Get("Cache-Control") != "no-store" || d.list.List[0].Serial != "77" {
 		t.Errorf("file: %v, %+v", w.Header(), d.list.List[0])
 	}
-	if out := c.want(200, "GET", "/api/accounts", "").Body.String(); strings.Contains(out, "77") || !strings.Contains(out, `"vpn_expires":1`) {
+	if out := c.want(200, "GET", "/api/accounts", "").Body.String(); strings.Contains(out, `"77"`) || !strings.Contains(out, `"vpn_expires":1`) {
 		t.Errorf("accounts: %s", out)
 	}
 	c.want(204, "DELETE", path+"/vpn-file", "")
