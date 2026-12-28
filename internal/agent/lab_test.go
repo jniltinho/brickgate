@@ -271,7 +271,7 @@ func TestLabNetwork(t *testing.T) {
 
 	// DHCP: what the other side gives reaches the rules, and its name servers do not reach the firewall
 	sh(netlab.WAN, "ip addr add 198.51.100.1/24 dev eth0")
-	netlab.Start(t, netlab.WAN, "dnsmasq", "--no-daemon", "--port=0", "--conf-file=/dev/null", "--dhcp-leasefile=/tmp/leases", "--dhcp-range=198.51.100.50,198.51.100.60,1h")
+	netlab.Start(t, netlab.WAN, "dnsmasq", "--no-daemon", "--port=0", "--conf-file=/dev/null", "--dhcp-leasefile=/tmp/leases", "--dhcp-range=198.51.100.50,198.51.100.59,1h")
 	dynamic := base.Clone()
 	get(dynamic, "wan").IPv4 = model.Addressing{Mode: model.ModeDHCP, DefaultRoute: true}
 	dynamic.Objects = append(dynamic.Objects, model.Object{ID: "m", Kind: "masquerading", Data: &model.Masquerading{Network: "lan:network", Interface: "wan", IPv4: true, Enabled: true}},
