@@ -4,7 +4,7 @@ LDFLAGS := -X go-astaro/internal/server.Version=$(VERSION)
 export VITE_VERSION := $(VERSION)
 NETLAB  := go-astaro-netlab
 
-.PHONY: deps frontend build deb test check test-integration test-mariadb test-browser iso test-iso vm vm-password vm-test lab
+.PHONY: deps frontend build deb test check test-integration test-mariadb test-browser iso test-iso vm vm-ntopng vm-password vm-test lab
 
 deps: ## Go modules and the frontend's packages
 	go mod download
