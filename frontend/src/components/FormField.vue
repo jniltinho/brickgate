@@ -6,6 +6,7 @@ import AddressesField from './AddressesField.vue'
 import KeysField from './KeysField.vue'
 import PasswordField from './PasswordField.vue'
 import RefField from './RefField.vue'
+import ToggleSwitch from './ToggleSwitch.vue'
 import WeekdaysField from './WeekdaysField.vue'
 
 defineProps({ field: Object, form: Object, self: String, inputId: String, issue: String, current: Boolean })
@@ -44,7 +45,8 @@ const model = defineModel()
       :aria-invalid="!!issue"
     />
     <label v-else-if="field.type === 'checkbox'" class="flex min-h-(--control) items-center gap-2">
-      <input :id="inputId" v-model="model" type="checkbox" class="size-4" />
+      <ToggleSwitch v-if="field.key === 'enabled'" :id="inputId" :on="!!model" @click="model = !model" />
+      <input v-else :id="inputId" v-model="model" type="checkbox" class="size-4" />
       <span v-if="field.hint" class="text-fg-muted">{{ t(field.hint) }}</span>
     </label>
     <input
