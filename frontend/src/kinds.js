@@ -753,7 +753,8 @@ export const settings = {
     {
       kind: 'shell',
       label: 'Authentication',
-      about: 'Keys are safer than passwords. The change is undone unless you confirm it: try a new sign-in by SSH before that.',
+      about:
+        'Sign in as loginuser, and become root there with su. Keys are safer than passwords. The change is undone unless you confirm it: try a new sign-in by SSH before that.',
       fields: ['root', 'passwords', 'keys'],
     },
     {

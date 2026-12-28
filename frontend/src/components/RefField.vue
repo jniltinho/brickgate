@@ -58,7 +58,7 @@ const create = () => (creating.value = { kind: classes[props.field.of][0], name:
       @drop.prevent="drop"
     >
       <ul v-if="chosen.length" class="p-1">
-        <li v-for="id in chosen" :key="id" class="flex items-center gap-2 px-1 py-0.5">
+        <li v-for="id in chosen" :key="id" class="picked">
           <ObjectIcon :id="id" /><span class="min-w-0 flex-1 truncate" :title="nameOf(id)">{{ nameOf(id) }}</span>
           <button type="button" :aria-label="t('Remove {name}', { name: nameOf(id) })" @click="remove(id)">
             <Trash2 class="tone-delete size-3.5" />

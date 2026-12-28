@@ -46,6 +46,7 @@ export function useList(rows, { ordered } = {}) {
   watch(size, () => (state.page = 1))
   watch(state, () => {
     const query = Object.fromEntries(Object.entries(state).filter(([k, v]) => v && !(k === 'page' && v === 1)))
+    if (route.path !== path) return // the page is fading away
     if (JSON.stringify(read(route.query)) !== JSON.stringify({ ...state })) router.replace({ query })
   })
   watch(size, (n) => localStorage.setItem(KEY, n))

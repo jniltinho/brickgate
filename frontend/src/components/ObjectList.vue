@@ -1,7 +1,7 @@
 <script setup>
 // The list beside a form, as in UTM: an object is dragged from it to a field, or clicked to go to the current one.
 import { computed, ref, watch } from 'vue'
-import { X } from 'lucide-vue-next'
+import { Plus, X } from 'lucide-vue-next'
 import { t } from '../i18n'
 import { classes, kinds } from '../kinds'
 import { candidates, dragged } from '../assets'
@@ -56,7 +56,8 @@ function start(e, o) {
           @dragstart="start($event, o)"
           @dragend="dragged = null"
         >
-          <ObjectIcon :id="o.id" /><span class="truncate">{{ o.name }}</span>
+          <ObjectIcon :id="o.id" /><span class="min-w-0 flex-1 truncate">{{ o.name }}</span>
+          <Plus class="asset-add size-4" aria-hidden="true" />
         </button>
       </li>
       <li v-if="!found.length" class="p-2 text-fg-muted">{{ t('Nothing found.') }}</li>

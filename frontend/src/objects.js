@@ -1,19 +1,13 @@
-// What the lists of objects share: the form beside them, the details in place, and the actions on the chosen lines.
-import { computed, nextTick, ref } from 'vue'
+// What the lists of objects share: the form that edits one, the details in place, and the actions on the chosen lines.
+import { computed, ref } from 'vue'
 import { Power, PowerOff, Trash2 } from 'lucide-vue-next'
 import { api, byId, canChange, loadConfig } from './api'
 import { t } from './i18n'
-import { mayLeave } from './panel'
 import { toast, toastError } from './toast'
 
 export function useObjects(list, { switches } = {}) {
   const editing = ref(null)
-  async function edit(o) {
-    if (!(await mayLeave())) return
-    editing.value = null // the form of another object is another form
-    await nextTick()
-    editing.value = o
-  }
+  const edit = (o) => (editing.value = o)
 
   const detailed = ref('')
   const details = (id) => (detailed.value = detailed.value === id ? '' : id)

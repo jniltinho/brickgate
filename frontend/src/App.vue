@@ -1,11 +1,13 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { CircleUserRound, LogOut, RefreshCw } from 'lucide-vue-next'
 import { api, checkSession, config, loadConfig, question, session } from './api'
 import { t } from './i18n'
 import { placeOf } from './menu'
 import { mayLeave, panel } from './panel'
+import { spinner } from './spinner'
+import LoadingState from './components/LoadingState.vue'
 import MainMenu from './components/MainMenu.vue'
 import PreferenceMenus from './components/PreferenceMenus.vue'
 import PendingBar from './components/PendingBar.vue'
@@ -16,13 +18,19 @@ import SignInPage from './pages/SignInPage.vue'
 const route = useRoute()
 const place = computed(() => placeOf(route.path))
 const error = ref('')
+const loading = ref(false)
+const turns = spinner(() => loading.value)
+const main = useTemplateRef('main')
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches // pages then follow each other at once
 async function load() {
+  loading.value = true
   error.value = ''
   try {
     await loadConfig()
   } catch (e) {
     error.value = e.message
   }
+  loading.value = false
 }
 watch(
   () => session.account?.id,
@@ -45,8 +53,9 @@ async function signOut() {
 </script>
 
 <template>
-  <SignInPage v-if="session.ready && !session.account" />
-  <div v-else-if="session.account" class="flex h-screen flex-col">
+  <LoadingState v-if="!session.ready" />
+  <SignInPage v-else-if="!session.account" />
+  <div v-else class="flex h-screen flex-col">
     <header class="bar on-bar flex h-10 flex-none items-center justify-between border-b border-line bg-header px-3 text-on-header">
       <div class="flex items-center gap-2 text-base">
         <img src="/favicon.svg" alt="" class="size-6" />
@@ -58,7 +67,7 @@ async function signOut() {
         >
         <PreferenceMenus />
         <button type="button" class="icon-btn" :title="t('Reload')" :aria-label="t('Reload')" @click="load">
-          <RefreshCw class="size-4" />
+          <RefreshCw class="size-4" :class="turns && 'motion-safe:animate-spin'" />
         </button>
         <button type="button" class="icon-btn" :title="t('Sign out')" :aria-label="t('Sign out')" @click="signOut">
           <LogOut class="size-4" />
@@ -68,19 +77,23 @@ async function signOut() {
     <div class="flex min-h-0 flex-1">
       <MainMenu />
       <div id="panel"></div>
-      <main class="flex min-w-0 flex-1 flex-col overflow-auto px-3 pb-3">
+      <main ref="main" class="flex min-w-0 flex-1 flex-col overflow-auto px-3 pb-3">
         <h1 v-if="config.loaded" class="page-title">{{ t((place?.entry || [place?.group.label])[0]) }}</h1>
         <p v-if="config.loaded && !config.applied" class="mb-3 border border-warn bg-warn-soft px-3 py-2 text-fg">
           {{ t('Under development: changes are saved, but nothing is applied to the network of this machine yet.') }}
         </p>
         <PendingBar v-if="config.waiting" :key="config.waiting.revision" />
         <p v-if="error" class="mb-3 border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
-        <p v-if="!config.loaded && !error" class="loading">{{ t('Loading…') }}</p>
+        <LoadingState v-if="!config.loaded && !error" />
         <template v-if="config.loaded">
           <nav v-if="place?.entry?.[2]" class="tabs" :aria-label="t(place.entry[0])">
             <RouterLink v-for="[label, to] in place.entry[2]" :key="to" :to="to" class="tab">{{ t(label) }}</RouterLink>
           </nav>
-          <RouterView :key="route.path" />
+          <RouterView v-slot="{ Component }">
+            <Transition name="page" :css="!still" mode="out-in" @before-enter="main.scrollTop = 0">
+              <component :is="Component" :key="route.path" />
+            </Transition>
+          </RouterView>
         </template>
       </main>
     </div>

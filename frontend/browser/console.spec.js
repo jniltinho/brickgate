@@ -180,6 +180,36 @@ test('SSH: its switch, who comes, how they sign in, their keys and passwords', a
   await expect(page.getByText('The SSH server is not running.')).toBeVisible()
 })
 
+test('a page fades into the next one, and what is slow shows that it loads', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/management/backups')
+  let answer
+  await page.route('**/api/events', async (route) => {
+    await new Promise((go) => (answer = go))
+    await route.continue()
+  })
+  const seen = page.evaluate(
+    () =>
+      new Promise((done) =>
+        new MutationObserver(() => document.querySelector('.page-enter-active') && done(true)).observe(document.body, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+        }),
+      ),
+  )
+  await page.getByRole('link', { name: 'Access log' }).click()
+  expect(await seen).toBe(true)
+  const turning = page.locator('main [role=status] svg')
+  await expect(turning).toBeVisible()
+  expect(await turning.evaluate((e) => getComputedStyle(e).animationName)).toBe('spin')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  expect(await turning.evaluate((e) => getComputedStyle(e).animationName)).toBe('none')
+  answer()
+  await expect(turning).toHaveCount(0)
+  await expect(page.getByRole('row').nth(1)).toBeVisible()
+})
+
 test('every text is translated', async ({ page }) => {
   await page.goto('/')
   await choose(page, 'Language', 'Português (Brasil)')

@@ -13,9 +13,8 @@ images and texts are our own, and no screenshot of a real firewall enters the re
 
 ## Decisions
 
-- **Form beside the list.** A panel at the left, the width of a dialog, with the list at its right, narrower and alive.
-  The panel is not modal: search, pages and drag keep working. Confirmations and what interrupts stay dialogs. One
-  component serves both, so that validation and drag exist once.
+- **Forms in dialogs.** UTM opens the form beside the list. The owner of the project prefers a modal dialog, with the
+  objects to drag inside it, so here the console differs from UTM on purpose. One component serves every form.
 - **Details in place.** The row grows, instead of a dialog with the uses. A use is shown by its place in the menu
   ("Network protection → Firewall → Rules") and is a link that opens the list with that object found.
 - **Last change.** Each object already has the revision that changed it last; the server adds its time, author and
@@ -29,6 +28,5 @@ images and texts are our own, and no screenshot of a real firewall enters the re
 
 ## Risks / Trade-offs
 
-- [Three columns do not fit Full HD] → under 1700 pixels of width the panel covers the menu, not the list.
 - [Each page is refined alone and they drift apart] → components first, then pages; a page has no colours or measures of
   its own.

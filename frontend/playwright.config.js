@@ -18,6 +18,7 @@ export default defineConfig({
     viewport: { width: 1920, height: 1080 },
     locale: 'en-US',
     storageState: `${results}/session.json`,
+    contextOptions: { reducedMotion: 'reduce' }, // a test does not act on a page that is fading away
     actionTimeout: 7_000,
     screenshot: 'only-on-failure',
   },

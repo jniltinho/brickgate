@@ -1,10 +1,11 @@
 <script setup>
 // Creates or edits an account of the console, of the VPN or of both.
 import { reactive, ref, useId, useTemplateRef } from 'vue'
-import { Check } from 'lucide-vue-next'
+import { UserRound } from 'lucide-vue-next'
 import { api, loadConfig } from '../api'
 import { t } from '../i18n'
 import { toast } from '../toast'
+import BusyIcon from '../components/BusyIcon.vue'
 import FormField from '../components/FormField.vue'
 import BaseDialog from './BaseDialog.vue'
 
@@ -74,37 +75,34 @@ async function save() {
   <BaseDialog
     ref="dialog"
     :title="editing ? t('Edit {name}', { name: a.username }) : t('New user')"
-    size="w-[36rem]"
-    beside
+    size="w-[44rem]"
     :dirty="dirty"
     @close="emit('close')"
   >
-    <form
-      class="form grid min-h-0 flex-1 content-start grid-cols-[11rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 p-4"
-      novalidate
-      autocomplete="off"
-      @submit.prevent="save"
-    >
-      <template v-for="f in fields" :key="f.key">
-        <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
-        <FormField
-          v-model="data[f.key]"
-          :field="f"
-          :form="data"
-          :input-id="uid + f.key"
-          :issue="issues.find((i) => i.field === f.key)?.message"
-        />
-      </template>
-      <div class="col-span-2" role="alert">
-        <p v-if="error" class="text-err">{{ error }}</p>
-        <p v-for="i in issues.filter((x) => !fields.some((f) => f.key === x.field))" :key="i.object + i.field" class="text-err">
-          <b v-if="i.name">{{ i.name }}: </b>{{ i.message }}
-        </p>
+    <template #icon><UserRound class="size-5" aria-hidden="true" /></template>
+    <form class="flex min-h-0 flex-1 flex-col" novalidate autocomplete="off" @submit.prevent="save">
+      <div class="form grid grid-cols-[11rem_minmax(0,1fr)] gap-x-4 gap-y-3.5 p-5">
+        <template v-for="f in fields" :key="f.key">
+          <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
+          <FormField
+            v-model="data[f.key]"
+            :field="f"
+            :form="data"
+            :input-id="uid + f.key"
+            :issue="issues.find((i) => i.field === f.key)?.message"
+          />
+        </template>
+        <div class="col-span-2" role="alert">
+          <p v-if="error" class="text-err">{{ error }}</p>
+          <p v-for="i in issues.filter((x) => !fields.some((f) => f.key === x.field))" :key="i.object + i.field" class="text-err">
+            <b v-if="i.name">{{ i.name }}: </b>{{ i.message }}
+          </p>
+        </div>
       </div>
-      <div class="form-foot col-span-2">
-        <button type="submit" class="btn btn-main btn-icon" :disabled="busy"><Check class="size-4" />{{ t('Save') }}</button>
+      <footer class="dialog-foot">
         <button type="button" class="btn" @click="dialog.leave()">{{ t('Cancel') }}</button>
-      </div>
+        <button type="submit" class="btn btn-main btn-icon" :disabled="busy"><BusyIcon :busy="busy" />{{ t('Save') }}</button>
+      </footer>
     </form>
   </BaseDialog>
 </template>

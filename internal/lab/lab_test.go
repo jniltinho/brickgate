@@ -249,7 +249,7 @@ func TestLab(t *testing.T) {
 	wait.Go(func() { l.host("lan", lan4, lan6, "10.0.0.1", "fd00:1::1") })
 	wait.Go(func() { l.host("wan", wan4, wan6, gate4, gate6) })
 	// the package of before leaves the machine as it was, and this one starts from nothing
-	l.run("gate", "systemctl unmask -q go-astaro-agent.service; rm -f /var/lib/full /var/lib/full2; dpkg --purge go-astaro 2>&1 || true; systemctl is-active ssh")
+	l.run("gate", "systemctl unmask -q go-astaro-agent.service; rm -f /var/lib/full /var/lib/full2; dpkg --purge go-astaro 2>&1 || true; userdel -r loginuser 2>/dev/null || true; systemctl is-active ssh")
 	deb, err := os.ReadFile("../../dist/go-astaro_amd64.deb")
 	if err != nil {
 		t.Fatal(err)
@@ -353,11 +353,11 @@ func TestLab(t *testing.T) {
 				answer(verb)
 			}
 		}
-		l.run("gate", "id eva >/dev/null 2>&1 || useradd -m -s /bin/bash eva; rm -rf /home/eva/.ssh")
+		l.run("gate", "getent shadow loginuser | cut -d: -f2 | grep -qx '!'") // no way in until it is given one
 		l.run("lan", "command -v sshpass >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -qy sshpass >/dev/null; rm -f /tmp/key*; ssh-keygen -q -t ed25519 -N '' -f /tmp/key; ssh-keygen -q -t ed25519 -N '' -f /tmp/key2")
 		public := l.run("lan", "cat /tmp/key.pub")
 		password := rand.Text()
-		if out, code := l.call("PUT", "/api/shell/users/eva/password", map[string]string{"password": password}); code != 204 {
+		if out, code := l.call("PUT", "/api/shell/users/loginuser/password", map[string]string{"password": password}); code != 204 {
 			t.Fatalf("%d %s", code, out)
 		}
 		if _, code := l.call("PUT", "/api/shell/users/daemon/password", map[string]string{"password": password}); code/100 != 4 {
@@ -377,18 +377,21 @@ func TestLab(t *testing.T) {
 		}
 
 		set("confirm", func(x *model.Shell) { x.Networks = append(x.Networks, "lan:network") })
-		signs("as the machine has it", "eva", "password", true)
+		signs("as the machine has it", "loginuser", "password", true)
+		if out, _ := l.try("lan", "SSHPASS='"+password+"' sshpass -e ssh -o PubkeyAuthentication=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR loginuser@10.0.0.1 'id -nG; cat /etc/shadow 2>&1; sudo -n id 2>&1'"); !strings.HasPrefix(out, "loginuser\n") || strings.Contains(out, "root:") || strings.Contains(out, "uid=0") {
+			t.Error("loginuser has more than it should: ", out)
+		}
 		set("confirm", func(x *model.Shell) {
 			x.Root, x.Keys = "no", true
-			x.Authorized = []model.AuthorizedKey{{User: "eva", Key: public}, {User: "root", Key: public}}
+			x.Authorized = []model.AuthorizedKey{{User: "loginuser", Key: public}, {User: "root", Key: public}}
 		})
-		signs("only keys", "eva", "/tmp/key", true)
-		signs("only keys", "eva", "/tmp/key2", false)
-		signs("only keys", "eva", "password", false)
+		signs("only keys", "loginuser", "/tmp/key", true)
+		signs("only keys", "loginuser", "/tmp/key2", false)
+		signs("only keys", "loginuser", "password", false)
 		signs("root never", "root", "/tmp/key", false)
 		set("undo", func(x *model.Shell) { x.Root, x.Passwords, x.Keys = "keys", true, false })
-		signs("undone", "eva", "/tmp/key", true)
-		signs("undone", "eva", "password", false)
+		signs("undone", "loginuser", "/tmp/key", true)
+		signs("undone", "loginuser", "password", false)
 		set("confirm", func(x *model.Shell) { x.Root = "keys" })
 		signs("root with a key", "root", "/tmp/key", true)
 		if out, code := put("shell", func(x any) { x.(*model.Shell).Keys = false }); code != 422 || !strings.Contains(string(out), "nobody could sign in") {
@@ -397,24 +400,24 @@ func TestLab(t *testing.T) {
 
 		// another port, for this computer too: it comes back before the end
 		set("confirm", func(x *model.Shell) { x.Authorized = x.Authorized[:1]; x.Passwords, x.Keys = true, false })
-		signs("only passwords", "eva", "password", true)
-		signs("only passwords", "eva", "/tmp/key", false)
+		signs("only passwords", "loginuser", "password", true)
+		signs("only passwords", "loginuser", "/tmp/key", false)
 		set("", func(x *model.Shell) { x.Port, x.Keys = 2222, true })
 		port = 2222
-		signs("the other port", "eva", "/tmp/key", true)
+		signs("the other port", "loginuser", "/tmp/key", true)
 		port = 22
-		signs("the other port", "eva", "/tmp/key", false)
+		signs("the other port", "loginuser", "/tmp/key", false)
 		answer("undo")
-		signs("undone", "eva", "password", true)
+		signs("undone", "loginuser", "password", true)
 
 		// off: nobody comes in, until the change is undone
 		set("", func(x *model.Shell) { x.Off = true })
-		signs("off", "eva", "password", false)
+		signs("off", "loginuser", "password", false)
 		if out := string(l.want("GET", "/api/shell", nil)); !strings.Contains(out, `"running":false`) {
 			t.Error("the server still runs: ", out)
 		}
 		answer("undo")
-		signs("on again", "eva", "password", true)
+		signs("on again", "loginuser", "password", true)
 
 		// as the machine has it again, which this computer needs for its key
 		set("confirm", func(x *model.Shell) {

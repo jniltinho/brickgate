@@ -7,6 +7,7 @@ import { labelOf } from '../kinds'
 import { useList } from '../list'
 import { special } from '../log'
 import ListTools from '../components/ListTools.vue'
+import LoadingState from '../components/LoadingState.vue'
 import LogTable from '../components/LogTable.vue'
 
 const local = (d) => new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16)
@@ -79,6 +80,7 @@ onMounted(() => search(false))
     </form>
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
     <ListTools v-if="list.length" :list="pages" searched />
+    <LoadingState v-if="busy && !list.length" />
     <div class="scroller"><LogTable :entries="pages.shown.value.map((r) => r.e)" /></div>
     <p v-if="done && !list.length && !next && !busy" class="p-4 text-fg-muted">{{ t('Nothing found.') }}</p>
     <p v-if="next" class="p-2">

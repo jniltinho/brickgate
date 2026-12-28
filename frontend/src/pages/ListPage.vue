@@ -242,7 +242,7 @@ const actions = (o) => [
     <p v-if="!list.found.value.length" class="p-4 text-fg-muted">
       {{ all.length ? t('Nothing found.') : t('There is nothing here yet.') }}
     </p>
-    <ObjectDialog v-if="editing" beside :object="editing" :choices="[kind]" @close="editing = null" />
+    <ObjectDialog v-if="editing" :object="editing" :choices="[kind]" @close="editing = null" />
     <DeleteDialog v-if="deleting" :object="deleting" @close="deleting = null" />
     <DeleteManyDialog v-if="erasing" :objects="erasing" :action="erase" @close="erasing = null" />
     <SiteKeyDialog v-if="keying" :site="keying" @close="keying = null" />

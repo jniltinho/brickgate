@@ -9,6 +9,7 @@ import { setTheme, theme, themes } from '../themes'
 import ActionsMenu from '../components/ActionsMenu.vue'
 import FlowCell from '../components/FlowCell.vue'
 import FormField from '../components/FormField.vue'
+import LoadingState from '../components/LoadingState.vue'
 import ListTools from '../components/ListTools.vue'
 import ObjectIcon from '../components/ObjectIcon.vue'
 import SortHead from '../components/SortHead.vue'
@@ -127,7 +128,7 @@ const fields = [
         <p class="border border-err bg-err-soft px-3 py-2 text-fg">An error over the page</p>
         <p class="toast ok">What was done</p>
         <p class="toast err">What was refused</p>
-        <p class="loading">Loading…</p>
+        <LoadingState />
       </div>
     </div>
   </div>

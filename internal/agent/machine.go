@@ -274,6 +274,11 @@ func shellUsers(passwd, shadow string) []ShellUser {
 			out = append(out, ShellUser{f[0], h != "" && h[0] != '!' && h[0] != '*'})
 		}
 	}
+	// the one that the package made for this comes first, and the console offers it
+	if i := slices.IndexFunc(out, func(u ShellUser) bool { return u.Name == "loginuser" }); i > 0 {
+		u := out[i]
+		out = slices.Insert(slices.Delete(out, i, i+1), 0, u)
+	}
 	return out
 }
 

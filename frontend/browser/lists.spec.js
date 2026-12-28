@@ -28,33 +28,53 @@ test('the changelog, the access log and the backups come in pages, of the size t
   }
 })
 
-test('the list is used while a form is open, and what was typed is not lost by surprise', async ({ page }) => {
-  await page.goto('/definitions/networks')
+test('a form is a dialog over the list, and what was typed is not lost by surprise', async ({ page }) => {
+  await page.goto('/definitions/services')
+  await page.getByRole('link', { name: 'Network definitions' }).click()
   await page.getByLabel('Find').fill('Offices host 001')
   await action(page, line(page, 'Offices host 001'), 'Edit')
   const form = page.getByRole('dialog', { name: 'Edit Offices host 001' })
+  expect(await form.evaluate((e) => e.matches(':modal'))).toBe(true)
   await form.getByLabel('Comment').fill('typed')
-  await page.getByLabel('Find').fill('Servers host 000')
-  await expect(line(page, 'Servers host 000')).toBeVisible()
-  await expect(form.getByLabel('Comment')).toHaveValue('typed')
-  // another object
-  await action(page, line(page, 'Servers host 000'), 'Edit')
-  await question(page).getByRole('button', { name: 'Keep editing' }).click()
-  await expect(form.getByLabel('Comment')).toHaveValue('typed')
-  // another page
-  await page.getByRole('link', { name: 'Service definitions' }).click()
-  await expect(question(page)).toBeVisible()
-  await question(page).getByRole('button', { name: 'Keep editing' }).click()
-  await expect(page).toHaveURL(/definitions.networks/)
-  await expect(question(page)).toHaveCount(0)
-  await form.getByLabel('Comment').press('Escape')
+  for (const leave of [
+    () => form.getByLabel('Comment').press('Escape'),
+    () => form.getByRole('button', { name: 'Close' }).click(),
+    () => form.getByRole('button', { name: 'Cancel' }).click(),
+  ]) {
+    await leave()
+    await question(page).getByRole('button', { name: 'Keep editing' }).click()
+    await expect(question(page)).toHaveCount(0)
+    await expect(form.getByLabel('Comment')).toHaveValue('typed')
+  }
+  // another page, with the button of the browser
+  await page.evaluate(() => history.back())
   await question(page).getByRole('button', { name: 'Discard the changes' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+
   // without changes nothing is asked
-  await action(page, line(page, 'Servers host 000'), 'Edit')
-  await page.getByRole('link', { name: 'Service definitions' }).click()
-  await expect(page).toHaveURL(/definitions.services$/)
+  await page.goto('/definitions/networks')
+  await page.getByLabel('Find').fill('Offices host 001')
+  await action(page, line(page, 'Offices host 001'), 'Edit')
+  await form.getByLabel('Comment').press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('a form over another one is left alone, and the one under it keeps its question', async ({ page }) => {
+  await page.goto('/definitions/networks')
+  await page.getByRole('button', { name: 'New network definition…' }).click()
+  const under = page.getByRole('dialog').first()
+  await under.getByLabel('Type').selectOption({ label: 'Network group' })
+  await under.getByLabel('Name', { exact: true }).fill('under')
+  await under
+    .getByRole('button', { name: /^(New|Create)/ })
+    .first()
+    .click()
+  await expect(page.getByRole('dialog')).toHaveCount(2)
+  await page.keyboard.press('Escape') // nothing typed in it
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await question(page).getByRole('button', { name: 'Keep editing' }).click()
+  await expect(under.getByLabel('Name', { exact: true })).toHaveValue('under')
 })
 
 test('a refused field opens its section', async ({ page }) => {

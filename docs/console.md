@@ -43,8 +43,7 @@ kinds of VPN do not exist here.
 
 ## Lists and forms
 
-- A form opens between the menu and the list, which stays usable; on a window narrower than 1700 pixels it takes the place
-  of the menu. Leaving it with changes asks first. What is seldom needed is under **Advanced**.
+- A form that adds or edits opens in a dialog over the list, not beside it as in UTM. Leaving it with changes asks first. What is seldom needed is under **Advanced**.
 - The search, the type, the order and the page of a list are in its address: Back and a copied address bring them. The
   lines per page (10 to 250) are remembered by the browser. Rules are always in their order.
 - The **i** of a line opens its details: content, who uses it with a link and the place in the menu, what it uses, and
@@ -62,6 +61,9 @@ kinds of VPN do not exist here.
 - **Sign-in of root** starts as *As this machine has it*: go-astaro then writes nothing to the SSH server, except the
   authorized keys. Any other choice also makes the port and the two kinds of authentication those of the page. They go to
   `/etc/ssh/sshd_config.d/00-go-astaro.conf`, and the agent asks the server whether it follows them.
+- **loginuser** is made by the package for signing in without being root, as in UTM. It has no password until you give it
+  one, here, or a key, and no privilege: `su -` with the password of root, given here too, makes it root. With that, *Sign-in
+  of root* can be *Never*. It stays when the package is removed.
 - Authorized keys are in `/etc/ssh/go-astaro/`, besides `~/.ssh/authorized_keys`.
 - A change here is undone unless it is confirmed: try a new sign-in before that.
 - A password goes to the machine at once. It is not in the configuration, the backups, the changelog or the logs.

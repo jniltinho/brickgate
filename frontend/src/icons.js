@@ -10,6 +10,7 @@ const shapes = {
   service_group: 'services',
   interface: 'card',
 }
+export const drawn = (kind) => kind in shapes
 const family = (a) => (a?.mode ? a.mode : a)
 
 export function iconOf(o, find) {

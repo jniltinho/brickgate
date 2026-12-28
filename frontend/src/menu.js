@@ -149,6 +149,9 @@ const pages = {
   vpn: '/remote-access/settings',
 }
 
+// iconFor is the picture of the group of the menu that a kind is in
+export const iconFor = (kind) => placeOf(pages[kind])?.group.icon
+
 // linkTo gives the page of an object, where it is found by its name, and the way there in the menu
 export function linkTo(o) {
   const path =

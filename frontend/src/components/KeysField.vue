@@ -6,7 +6,8 @@ import { shell } from '../shell'
 
 defineProps({ inputId: String, invalid: Boolean })
 const model = defineModel()
-const add = () => (model.value = [...(model.value || []), { user: shell.users.find((u) => u.name !== 'root')?.name || 'root', key: '' }])
+const add = () =>
+  (model.value = [...(model.value || []), { user: shell.users.find((u) => u.name !== 'root')?.name || 'loginuser', key: '' }])
 </script>
 
 <template>

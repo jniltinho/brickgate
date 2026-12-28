@@ -257,9 +257,9 @@ func TestShell(t *testing.T) {
 	if err := a.setShellPassword("ana", "long enough 1"); err != nil || m.password != "ana long enough 1" {
 		t.Error(err)
 	}
-	got := shellUsers("root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1::/:/usr/sbin/nologin\nbackup:x:34:34::/:/bin/sh\nana:x:1000:1000::/home/ana:/bin/bash\nnobody:x:65534:65534::/:/bin/sh\n",
-		"root:*:1::::::\nana:$y$abc:1::::::\n")
-	if want := []ShellUser{{"root", false}, {"ana", true}}; !slices.Equal(got, want) {
+	got := shellUsers("root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1::/:/usr/sbin/nologin\nbackup:x:34:34::/:/bin/sh\nana:x:1000:1000::/home/ana:/bin/bash\nnobody:x:65534:65534::/:/bin/sh\nloginuser:x:1001:1001::/home/loginuser:/bin/bash\n",
+		"root:*:1::::::\nana:$y$abc:1::::::\nloginuser:!:1::::::\n")
+	if want := []ShellUser{{"loginuser", false}, {"root", false}, {"ana", true}}; !slices.Equal(got, want) {
 		t.Errorf("shell users: %v", got)
 	}
 }

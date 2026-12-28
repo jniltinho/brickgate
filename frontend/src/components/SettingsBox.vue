@@ -1,13 +1,13 @@
 <script setup>
 // Some fields of a settings object, which exists once: applied alone, so what was typed in another box stays there.
 import { computed, reactive, ref, useId, watch } from 'vue'
-import { Check } from 'lucide-vue-next'
 import { api, byId, canChange, loadConfig } from '../api'
 import { t } from '../i18n'
 import { clean, kinds, toForm } from '../kinds'
 import { loadShell, shell } from '../shell'
 import { toast } from '../toast'
 import { put } from '../assets'
+import BusyIcon from './BusyIcon.vue'
 import FormField from './FormField.vue'
 import ObjectList from './ObjectList.vue'
 
@@ -106,7 +106,7 @@ async function save() {
       </div>
       <p v-if="box.about" class="setabout">{{ t(box.about) }}</p>
       <footer v-if="canChange()" class="setfoot">
-        <button type="submit" class="btn btn-main btn-icon" :disabled="busy"><Check class="size-4" />{{ t('Apply') }}</button>
+        <button type="submit" class="btn btn-main btn-icon" :disabled="busy"><BusyIcon :busy="busy" />{{ t('Apply') }}</button>
       </footer>
     </form>
   </section>

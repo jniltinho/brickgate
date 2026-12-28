@@ -6,6 +6,7 @@ import { api, canChange } from '../api'
 import { t, when } from '../i18n'
 import { useList } from '../list'
 import { toast } from '../toast'
+import LoadingState from '../components/LoadingState.vue'
 import ListTools from '../components/ListTools.vue'
 import SortHead from '../components/SortHead.vue'
 import ActionsMenu from '../components/ActionsMenu.vue'
@@ -65,7 +66,7 @@ async function remove() {
       </template>
     </ListTools>
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
-    <p v-if="!loaded" class="loading">{{ t('Loading…') }}</p>
+    <LoadingState v-if="!loaded" />
     <div class="scroller">
       <table class="list">
         <thead>

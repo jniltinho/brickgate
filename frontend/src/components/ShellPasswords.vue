@@ -1,11 +1,11 @@
 <script setup>
 // The passwords of the users of the machine. They go to the machine and are kept nowhere else, so nothing shows them again.
 import { ref, useId } from 'vue'
-import { Check } from 'lucide-vue-next'
 import { api } from '../api'
 import { t } from '../i18n'
 import { loadShell, shell } from '../shell'
 import { toast } from '../toast'
+import BusyIcon from './BusyIcon.vue'
 import PasswordField from './PasswordField.vue'
 
 const uid = useId() + '-'
@@ -53,7 +53,7 @@ async function save() {
       </p>
       <footer class="setfoot">
         <button type="submit" class="btn btn-main btn-icon" :disabled="busy || !user || !password">
-          <Check class="size-4" />{{ t('Set the password') }}
+          <BusyIcon :busy="busy" />{{ t('Set the password') }}
         </button>
       </footer>
     </form>

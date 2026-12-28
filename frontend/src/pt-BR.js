@@ -44,8 +44,8 @@ export default {
     'Certificados, VPN e logs precisam do relógio certo. O firewall o acerta com estes servidores.',
   'Who reaches the SSH server of this machine. Name only the networks of administrators, or none.':
     'Quem alcança o servidor SSH desta máquina. Informe só as redes dos administradores, ou nenhuma.',
-  'Keys are safer than passwords. The change is undone unless you confirm it: try a new sign-in by SSH before that.':
-    'Chaves são mais seguras que senhas. A alteração é desfeita se você não a confirmar: antes disso, teste uma nova entrada por SSH.',
+  'Sign in as loginuser, and become root there with su. Keys are safer than passwords. The change is undone unless you confirm it: try a new sign-in by SSH before that.':
+    'Entre como loginuser e vire root lá dentro com su. Chaves são mais seguras que senhas. A alteração é desfeita se você não a confirmar: antes disso, teste uma nova entrada por SSH.',
   'The public key of each person, one a line. They count besides the keys that a user has in the own home.':
     'A chave pública de cada pessoa, uma por linha. Elas valem além das chaves que o usuário tem na própria pasta.',
   'Public key': 'Chave pública',

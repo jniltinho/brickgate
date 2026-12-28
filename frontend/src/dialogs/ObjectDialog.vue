@@ -1,17 +1,21 @@
 <script setup>
 // Creates or edits one object, with the fields of its kind. A refusal of the server stays on its field.
 import { computed, reactive, ref, useId, useTemplateRef } from 'vue'
-import { Check, ChevronRight } from 'lucide-vue-next'
+import { ChevronRight } from 'lucide-vue-next'
 import { api, byId, config, loadConfig } from '../api'
 import { t } from '../i18n'
 import { clean, kinds, labelOf, toForm } from '../kinds'
 import { put } from '../assets'
+import { drawn } from '../icons'
+import { iconFor } from '../menu'
 import { toast } from '../toast'
+import BusyIcon from '../components/BusyIcon.vue'
 import FormField from '../components/FormField.vue'
+import ObjectIcon from '../components/ObjectIcon.vue'
 import ObjectList from '../components/ObjectList.vue'
 import BaseDialog from './BaseDialog.vue'
 
-const props = defineProps({ object: Object, choices: Array, beside: Boolean })
+const props = defineProps({ object: Object, choices: Array })
 const emit = defineEmits(['close', 'saved'])
 const form = reactive({ kind: props.object.kind, name: props.object.name || '', comment: props.object.comment || '' })
 const data = reactive(JSON.parse(JSON.stringify(toForm(form.kind, props.object.data))))
@@ -92,13 +96,17 @@ async function save() {
   <BaseDialog
     ref="dialog"
     :title="title"
-    :size="browsing && listed ? 'w-[51rem]' : 'w-[36rem]'"
-    :beside="beside"
+    :subtitle="editing ? t(kinds[form.kind].label) : ''"
+    :size="browsing && listed ? 'w-[62rem]' : 'w-[44rem]'"
     :dirty="dirty"
     @close="emit('close')"
   >
+    <template #icon>
+      <ObjectIcon v-if="drawn(form.kind)" :kind="form.kind" />
+      <component :is="iconFor(form.kind)" v-else class="size-5" aria-hidden="true" />
+    </template>
     <div class="flex min-h-0 flex-1">
-      <div v-if="browsing && listed" class="relative w-[15rem] flex-none border-r border-line bg-surface-2">
+      <div v-if="browsing && listed" class="relative w-[18rem] flex-none border-r border-line bg-surface-2">
         <ObjectList
           class="absolute inset-0"
           :field="listed"
@@ -109,74 +117,80 @@ async function save() {
         />
       </div>
       <form
-        class="form grid min-h-[30rem] min-w-0 flex-1 content-start grid-cols-[10rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 p-4"
+        :id="uid + 'form'"
+        class="flex min-w-0 flex-1 flex-col"
+        :class="browsing && listed ? 'min-h-[32rem]' : 'min-h-[18rem]'"
         novalidate
         @submit.prevent="save"
       >
-        <template v-if="!kinds[form.kind].nameless">
-          <label :for="uid + 'name'" class="lbl">{{ t('Name') }}</label>
+        <div class="form grid grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-3.5 p-5">
+          <template v-if="!kinds[form.kind].nameless">
+            <label :for="uid + 'name'" class="lbl">{{ t('Name') }}</label>
+            <div>
+              <input :id="uid + 'name'" v-model="form.name" class="field w-full" maxlength="100" :aria-invalid="!!issue('name')" />
+              <p v-if="issue('name')" class="text-err">{{ issue('name') }}</p>
+            </div>
+          </template>
+          <template v-if="choices.length > 1">
+            <label :for="uid + 'kind'" class="lbl">{{ t('Type') }}</label>
+            <select :id="uid + 'kind'" v-model="form.kind" class="field" :disabled="editing" @change="kindChanged">
+              <option v-for="k in choices" :key="k" :value="k">{{ t(kinds[k].label) }}</option>
+            </select>
+          </template>
+          <template v-for="f in main" :key="form.kind + f.key">
+            <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
+            <FormField
+              v-model="data[f.key]"
+              :field="f"
+              :form="data"
+              :self="object.id"
+              :input-id="uid + f.key"
+              :issue="fieldIssue(f)"
+              :current="browsing && current === f.key"
+              @browse="browse(f)"
+              @current="browsing && (current = f.key)"
+            />
+          </template>
+          <label :for="uid + 'comment'" class="lbl">{{ t('Comment') }}</label>
           <div>
-            <input :id="uid + 'name'" v-model="form.name" class="field w-full" maxlength="100" :aria-invalid="!!issue('name')" />
-            <p v-if="issue('name')" class="text-err">{{ issue('name') }}</p>
+            <input :id="uid + 'comment'" v-model="form.comment" class="field w-full" :aria-invalid="!!issue('comment')" />
+            <p v-if="issue('comment')" class="text-err">{{ issue('comment') }}</p>
           </div>
-        </template>
-        <template v-if="choices.length > 1">
-          <label :for="uid + 'kind'" class="lbl">{{ t('Type') }}</label>
-          <select :id="uid + 'kind'" v-model="form.kind" class="field" :disabled="editing" @change="kindChanged">
-            <option v-for="k in choices" :key="k" :value="k">{{ t(kinds[k].label) }}</option>
-          </select>
-        </template>
-        <template v-for="f in main" :key="form.kind + f.key">
-          <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
-          <FormField
-            v-model="data[f.key]"
-            :field="f"
-            :form="data"
-            :self="object.id"
-            :input-id="uid + f.key"
-            :issue="fieldIssue(f)"
-            :current="browsing && current === f.key"
-            @browse="browse(f)"
-            @current="browsing && (current = f.key)"
-          />
-        </template>
-        <label :for="uid + 'comment'" class="lbl">{{ t('Comment') }}</label>
-        <div>
-          <input :id="uid + 'comment'" v-model="form.comment" class="field w-full" :aria-invalid="!!issue('comment')" />
-          <p v-if="issue('comment')" class="text-err">{{ issue('comment') }}</p>
-        </div>
-        <template v-for="name in sections" :key="name">
-          <button type="button" class="fold col-span-2" :aria-expanded="opened[name]" @click="opened[name] = !opened[name]">
-            <ChevronRight class="menu-arrow size-4" aria-hidden="true" />{{ t(name) }}
-          </button>
-          <template v-if="opened[name]">
-            <template v-for="f in inside(name)" :key="form.kind + f.key">
-              <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
-              <FormField
-                v-model="data[f.key]"
-                :field="f"
-                :form="data"
-                :self="object.id"
-                :input-id="uid + f.key"
-                :issue="fieldIssue(f)"
-                :current="browsing && current === f.key"
-                @browse="browse(f)"
-                @current="browsing && (current = f.key)"
-              />
+          <template v-for="name in sections" :key="name">
+            <button type="button" class="fold col-span-2" :aria-expanded="opened[name]" @click="opened[name] = !opened[name]">
+              <ChevronRight class="menu-arrow size-4" aria-hidden="true" />{{ t(name) }}
+            </button>
+            <template v-if="opened[name]">
+              <template v-for="f in inside(name)" :key="form.kind + f.key">
+                <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
+                <FormField
+                  v-model="data[f.key]"
+                  :field="f"
+                  :form="data"
+                  :self="object.id"
+                  :input-id="uid + f.key"
+                  :issue="fieldIssue(f)"
+                  :current="browsing && current === f.key"
+                  @browse="browse(f)"
+                  @current="browsing && (current = f.key)"
+                />
+              </template>
             </template>
           </template>
-        </template>
-        <div class="col-span-2" role="alert">
-          <p v-if="error" class="text-err">{{ error }}</p>
-          <p v-for="i in elsewhere" :key="i.object + i.field + i.message" class="text-err">
-            <b v-if="i.name">{{ i.name }}: </b>{{ i.message }}
-          </p>
-        </div>
-        <div class="form-foot col-span-2">
-          <button type="submit" class="btn btn-main btn-icon" :disabled="busy"><Check class="size-4" />{{ t('Save') }}</button>
-          <button type="button" class="btn" @click="dialog.leave()">{{ t('Cancel') }}</button>
+          <div class="col-span-2" role="alert">
+            <p v-if="error" class="text-err">{{ error }}</p>
+            <p v-for="i in elsewhere" :key="i.object + i.field + i.message" class="text-err">
+              <b v-if="i.name">{{ i.name }}: </b>{{ i.message }}
+            </p>
+          </div>
         </div>
       </form>
     </div>
+    <footer class="dialog-foot">
+      <button type="button" class="btn" @click="dialog.leave()">{{ t('Cancel') }}</button>
+      <button type="submit" :form="uid + 'form'" class="btn btn-main btn-icon" :disabled="busy">
+        <BusyIcon :busy="busy" />{{ t('Save') }}
+      </button>
+    </footer>
   </BaseDialog>
 </template>

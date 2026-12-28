@@ -1,18 +1,18 @@
 ## ADDED Requirements
 
-### Requirement: Form beside the list
+### Requirement: Forms in dialogs
 
-The system SHALL open the form of an object beside its list, which stays usable, and SHALL ask before leaving a form with
-changes.
+The system SHALL open every form that adds or edits something as a modal dialog over its list, and SHALL ask before
+leaving a form with changes.
 
-#### Scenario: Search while editing
+#### Scenario: Add and edit
 
-- **WHEN** a form is open and the user searches the list
-- **THEN** the list changes and the form keeps what was typed
+- **WHEN** the user adds or edits an object or an account
+- **THEN** its form opens in a dialog, and the list behind it keeps its search, order and page
 
 #### Scenario: Leave with changes
 
-- **WHEN** the user opens another object or page with changes not saved
+- **WHEN** the user closes the form, or goes to another page, with changes not saved
 - **THEN** the system asks before it discards them
 
 #### Scenario: Error in a closed section
@@ -99,6 +99,11 @@ theme and resolution.
 - **WHEN** an answer takes more than 300 milliseconds
 - **THEN** the place of the content shows that it is loading, and nothing jumps when it arrives
 
+#### Scenario: From page to page
+
+- **WHEN** the user goes to another page
+- **THEN** the old one fades and the new one comes in, in at most 300 milliseconds, and the menu stays still
+
 #### Scenario: Reduced motion
 
 - **WHEN** the system asks for reduced motion
@@ -153,6 +158,11 @@ of their own.
 The system SHALL let an administrator switch SSH on and off, choose its networks, the kinds of authentication and
 whether root may sign in, and manage the authorized keys and passwords of the shell users. Passwords SHALL never be shown,
 logged or kept in the configuration or its history.
+
+#### Scenario: Not as root
+
+- **WHEN** the package is installed
+- **THEN** the machine has the user loginuser, without privileges, who signs in only after being given a password or a key
 
 #### Scenario: Access by key only
 
