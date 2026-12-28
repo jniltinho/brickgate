@@ -996,7 +996,7 @@ export default {
   'The program that uses it is refused from now on.': 'O programa que o usa passa a ser recusado.',
   'Of the program that will use it': 'Do programa que vai usá-lo',
   'The token never may more than its account, and ends with it': 'O token nunca pode mais que a conta dele, e acaba junto com ela',
-  'Empty: from wherever the console is reached': 'Vazio: de onde quer que a console seja acessada',
+  'Empty: from wherever the console is reached': 'Vazio: de onde quer que o console seja acessado',
   'Empty: without an end': 'Vazio: sem fim',
   Connection: 'Conexão',
   'Gateway type': 'Tipo de gateway',

@@ -16,8 +16,8 @@ REPO = "https://github.com/jniltinho/brickgate"
 # directory, code of the language, its name
 LANGS = (("", "en", "English"), ("pt/", "pt-BR", "Português"), ("es/", "es", "Español"))
 TITLES = {
-    "index": ("BrickGate: a firewall for Debian with a web console", "Free and open source network firewall for Debian 13: rules, NAT, OpenVPN, WireGuard and IPsec in one web console. A change that locks you out undoes itself."),
-    "guide": ("BrickGate guide: install, rules, NAT, VPN, updates", "How to install the BrickGate firewall, let a network out, publish a server, connect a VPN, keep it up to date and recover it."),
+    "index": ("BrickGate: a firewall for Debian with a web console", "Free and open source network firewall for Debian 13: rules, NAT, OpenVPN, WireGuard and IPsec in one web console. A change that could cut off your access rolls back unless you confirm it."),
+    "guide": ("BrickGate guide: install, rules, NAT, VPN, updates", "Learn how to install BrickGate, allow Internet access, publish a server, configure VPNs, install updates and recover from problems."),
 }
 HEAD = """<!doctype html>
 <html lang="{{lang}}">
@@ -49,7 +49,7 @@ HEAD = """<!doctype html>
 <div id="top"></div>"""
 FOOT = """<footer><div class="wrap">
 <p>[[BrickGate, a network firewall for Debian. MIT license.]] <a href="{{repo}}">[[Code]]</a> <a href="{{repo}}/releases">[[All versions]]</a> <a href="{{repo}}/issues">[[Problems and questions]]</a></p>
-<p>[[Independent project, not affiliated with or endorsed by Sophos or the Debian project. Sophos, Debian, WireGuard, OpenVPN and ntopng are names of their owners.]]</p>
+<p>[[Independent project, not affiliated with or endorsed by Sophos or the Debian project. All trademarks belong to their respective owners.]]</p>
 </div></footer>
 </body>
 </html>"""

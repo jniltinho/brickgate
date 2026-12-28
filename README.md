@@ -1,7 +1,7 @@
 <h1 align="center"><img src="frontend/public/favicon.svg" alt="" width="64"><br>BrickGate</h1>
 
 <p align="center">
-  <b>A network firewall for Debian 13, at home for who comes from Sophos UTM 9.</b><br>
+  <b>A network firewall for Debian 13, familiar to anyone coming from Sophos UTM 9.</b><br>
   Reusable definitions, ordered rules, NAT, OpenVPN and IPsec in one web console.<br>
   One Go binary over nftables, IPv4 and IPv6.
 </p>

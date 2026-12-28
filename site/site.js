@@ -1,11 +1,11 @@
-// The wall of the first page: a rule can be changed, and goes back unless it is kept, as in the firewall.
+// The wall of the first page. As in the firewall, only the change that cuts the visitor off waits for a confirmation.
 const wall = document.querySelector('.wall')
 if (wall) {
   const box = document.querySelector('.keep')
   const say = box.querySelector('p')
   const keep = box.querySelector('button')
   const words = box.dataset
-  let undo
+  let waiting = false
   let timer
 
   const paint = (li, button) => {
@@ -15,7 +15,7 @@ if (wall) {
   }
   const end = (text) => {
     clearInterval(timer)
-    undo = null
+    waiting = false
     keep.hidden = true
     box.classList.remove('waiting')
     say.textContent = text
@@ -34,11 +34,13 @@ if (wall) {
     }
     paint(li, button)
     button.addEventListener('click', () => {
-      if (undo === turn) return turn(), end(words.start) // taken back by hand
-      undo?.() // one change waits at a time
-      clearInterval(timer)
       turn()
-      undo = turn
+      if (!li.classList.contains('own')) {
+        if (!waiting) say.textContent = words.kept
+        return
+      }
+      if (li.classList.contains('allow')) return end(words.kept) // access is back by hand
+      waiting = true
       let n = 8
       const count = () => (say.textContent = words.ask.replace('{n}', n))
       count()
