@@ -39,7 +39,9 @@ type machine struct {
 	leases       []Lease
 	idle         []string
 	links        []Link
-	asked        string // of the last capture
+	asked        string   // of the last capture
+	wireguard    []string // the configurations, "" without a device
+	ended        []netip.Prefix
 }
 
 var errBroken = errors.New("broken")
@@ -123,8 +125,19 @@ func (m *machine) PrepareUsage(string) error                  { return nil }
 func (m *machine) StartUsage() error                          { return nil }
 func (m *machine) Offload(string, []int, bool) ([]int, error) { return nil, nil }
 func (m *machine) ClientKey(string) (string, error)           { return "key", nil }
-func (m *machine) ForgetNetwork(netip.Prefix) error           { return nil }
-func (m *machine) Forget(n uint8) error                       { m.forgot = append(m.forgot, n); return nil }
+func (m *machine) ForgetNetwork(n netip.Prefix) error {
+	m.ended = append(m.ended, n)
+	return nil
+}
+func (m *machine) WireGuard(config string, _ []netip.Prefix) error {
+	if err := m.step("wireguard"); err != nil {
+		return err
+	}
+	m.wireguard = append(m.wireguard, config)
+	return nil
+}
+func (m *machine) Peers() (map[string]Peer, error) { return map[string]Peer{}, nil }
+func (m *machine) Forget(n uint8) error            { m.forgot = append(m.forgot, n); return nil }
 
 // document is a firewall whose console is open to one network.
 func document(t *testing.T, console string) *model.Document {

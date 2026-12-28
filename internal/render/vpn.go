@@ -1,31 +1,26 @@
+// What the kinds of VPN share. What only one of them needs is in the file of its name.
 package render
 
 import (
 	"fmt"
-	"math/bits"
-	"net"
+	"go-astaro/internal/model"
 	"net/netip"
 	"slices"
 	"strings"
-
-	"go-astaro/internal/model"
 )
 
-// VPNDevice is the network device of the VPN server.
-const VPNDevice = "tun-ga0"
-
-// firstSlot is the first place of a pool that an account gets: the first address is the server's.
+// firstSlot is the first place of a pool that a client gets: the first address is the server's.
 const firstSlot = 2
 
-// Slots is how many accounts fit in the pool.
-func Slots(x *model.VPN) uint32 { return 1<<(32-x.PoolIPv4.Bits()) - 1 - firstSlot }
+// Slots is how many clients fit in a pool.
+func Slots(p model.Pool) uint32 { return 1<<(32-p.PoolIPv4.Bits()) - 1 - firstSlot }
 
-// SlotAddresses are the fixed addresses of the place that an account has in the pools, from zero.
-func SlotAddresses(x *model.VPN, slot uint32) (v4, v6 netip.Addr) {
-	if slot >= Slots(x) {
+// SlotAddresses are the fixed addresses of the place that a client has in a pool, from zero.
+func SlotAddresses(p model.Pool, slot uint32) (v4, v6 netip.Addr) {
+	if slot >= Slots(p) {
 		return
 	}
-	return nth(x.PoolIPv4, slot+firstSlot), nth(x.PoolIPv6, slot+firstSlot)
+	return nth(p.PoolIPv4, slot+firstSlot), nth(p.PoolIPv6, slot+firstSlot)
 }
 
 func nth(p netip.Prefix, n uint32) netip.Addr {
@@ -39,125 +34,238 @@ func nth(p netip.Prefix, n uint32) netip.Addr {
 	return a
 }
 
-func mask(p netip.Prefix) string { return net.IP(net.CIDRMask(p.Bits(), 32)).String() }
-
-// VPNServer is the configuration of OpenVPN; empty when the server is off. The files of the authority and the socket
-// where the agent waits for it are in dir. It listens on every address: the packet filter opens only the chosen one.
-func VPNServer(d *model.Document, dir string) string {
-	x := d.Index()["vpn"].Data.(*model.VPN)
-	if !x.Enabled {
-		return ""
+// remotes are the enabled servers for the accounts.
+func remotes(d *model.Document) (out []model.RemoteAccess) {
+	for _, o := range d.Objects {
+		if x, ok := o.Data.(model.RemoteAccess); ok && x.On() {
+			out = append(out, x)
+		}
 	}
-	protocol := map[string]string{"udp": "udp6", "tcp": "tcp6-server"}[x.Protocol] // both families
-	lines := []string{
-		"dev " + VPNDevice, "dev-type tun", "mode server", "tls-server", "topology subnet",
-		"proto " + protocol, fmt.Sprintf("port %d", x.Port),
-		fmt.Sprintf("ifconfig %s %s", nth(x.PoolIPv4, 1), mask(x.PoolIPv4)),
-		fmt.Sprintf("ifconfig-ipv6 %s/64 %s", nth(x.PoolIPv6, 1), nth(x.PoolIPv6, 2)),
-		"ca " + dir + "/ca.crt", "cert " + dir + "/server.crt", "key " + dir + "/server.key", "dh none",
-		"tls-crypt-v2 " + dir + "/tls-crypt-v2.key", "remote-cert-tls client", "tls-version-min 1.2",
-		"data-ciphers " + ciphers, "allow-compression no", "disable-dco",
-		"keepalive 10 60",
-		"management " + dir + "/management unix", "management-client", "management-client-auth",
-		"user nobody", "group nogroup", "persist-key", "persist-tun", "suppress-timestamps", "verb 1",
-	}
-	if x.Protocol == "udp" {
-		lines = append(lines, "multihome") // answers leave from the address that was asked
-	}
-	return strings.Join(lines, "\n") + "\n"
+	return
 }
 
-const ciphers = "AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305"
-
-// VPNClient is what OpenVPN pushes to an account; false when no enabled profile lets it in.
-func VPNClient(d *model.Document, f Facts, account model.ID) (push []string, ok bool) {
-	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}}
-	x := r.index["vpn"].Data.(*model.VPN)
-	at := f.Accounts[account]
-	if !x.Enabled || len(at) != 2 {
-		return nil, false
+// deviceOf is the device behind which an address of an account is. Only the pools of the servers that are on are apart
+// from each other, so these come first.
+func (r *renderer) deviceOf(a netip.Addr) string {
+	if r.servers == nil {
+		for _, o := range r.index {
+			if x, ok := o.Data.(model.RemoteAccess); ok {
+				r.servers = append(r.servers, x)
+			}
+		}
+		slices.SortFunc(r.servers, func(x, y model.RemoteAccess) int {
+			if x.On() != y.On() {
+				return map[bool]int{true: -1, false: 1}[x.On()]
+			}
+			return strings.Compare(x.Link(), y.Link())
+		})
 	}
-	var networks []model.ID
+	for _, x := range r.servers {
+		if slices.ContainsFunc(x.Clients().Networks(), func(p netip.Prefix) bool { return p.Contains(a) }) {
+			return x.Link()
+		}
+	}
+	return ""
+}
+
+// tunnels are the enabled connections to other firewalls.
+func tunnels(d *model.Document) (out []model.Tunnel) {
+	for _, o := range d.Objects {
+		if x, ok := o.Data.(model.Tunnel); ok && x.On() {
+			out = append(out, x)
+		}
+	}
+	return
+}
+
+// networks of one family in a list of definitions, as few as possible and apart from each other.
+func (r *renderer) networks(v6 bool, ids ...model.ID) (out []netip.Prefix) {
+	for _, p := range r.places(ids...) {
+		if p.v6 == v6 {
+			for _, s := range p.spans {
+				out = append(out, prefixes(s)...)
+			}
+		}
+	}
+	return
+}
+
+// tunnel is what differs between the kinds of tunnel.
+type tunnel struct {
+	device func(*unit)             // sections that make the device
+	mtu    int                     // of the device, also for the size of TCP segments; 0: the program takes care of it
+	open   func(*renderer, *chain) // lets the other end in
+}
+
+// kind is the one list of the kinds of tunnel.
+func kind(x model.Tunnel) tunnel {
+	switch x := x.(type) {
+	case *model.Site:
+		return siteTunnel(x)
+	case *model.IPsec:
+		return ipsecTunnel(x)
+	}
+	panic(fmt.Sprintf("render: a tunnel of an unknown kind: %T", x)) // a mistake of the program, which every test of the kind finds
+}
+
+// tunnelNetwork gives the files of the device. The device and its routes stay while the tunnel is down: what goes to
+// the other end is then dropped, and never leaves by the Internet in clear.
+func (r *renderer) tunnelNetwork(x model.Tunnel, v6on bool, files map[string]string) {
+	var dev, u unit
+	link := []string{"RequiredForOnline=no"}
+	k := kind(x)
+	k.device(&dev)
+	if k.mtu != 0 {
+		link = append(link, fmt.Sprintf("MTUBytes=%d", k.mtu))
+	}
+	files[NetworkPrefix+x.Link()+".netdev"] = dev.String()
+	u.section("Match", "Name="+x.Link())
+	u.section("Link", link...)
+	u.section("Network", "DHCP=no", "IPv6AcceptRA=no", "LinkLocalAddressing=no", "LLMNR=no", "MulticastDNS=no", "ConfigureWithoutCarrier=yes")
+	_, remote := x.Ends()
+	for _, v6 := range []bool{false, true} {
+		if v6 && !v6on {
+			continue
+		}
+		for _, n := range r.networks(v6, remote...) {
+			u.section("Route", "Destination="+n.String(), "Scope="+map[bool]string{false: "link", true: "global"}[v6])
+		}
+	}
+	files[NetworkPrefix+x.Link()+".network"] = u.String()
+}
+
+// tunnelRules opens the ports, lets the networks of both ends reach each other, and drops what comes out of the tunnel
+// with a source that is not behind it.
+func (r *renderer) tunnelRules(x model.Tunnel, raw, away, input, forward *chain) {
+	near, far := x.Ends()
+	for _, v6 := range []bool{false, true} {
+		var list []string
+		for _, n := range r.networks(v6, far...) {
+			list = append(list, n.String())
+		}
+		what := "meta nfproto " + map[bool]string{false: "ipv4", true: "ipv6"}[v6]
+		if list != nil {
+			what = fmt.Sprintf("%s saddr != { %s }", ipWord[v6], strings.Join(list, ", "))
+		}
+		if list != nil {
+			// whatever route the network of an interface offers, these never leave in clear
+			away.add("oifname != %q %s daddr { %s } %s", x.Link(), ipWord[v6], strings.Join(list, ", "), r.sink("drop", "", false))
+		}
+		raw.add("iifname %q %s %s", x.Link(), what, r.sink("drop", "spoofed", true))
+	}
+	kind(x).open(r, input)
+	if !x.Automatic() {
+		return
+	}
+	local, remote := r.places(near...), r.places(far...)
+	for i := range remote {
+		remote[i].dev = x.Link()
+	}
+	foreign := func(p place) bool { return !p.own }
+	forward.all(r.combine(only(local, foreign), remote, []traffic{{}}), "accept")
+	forward.all(r.combine(remote, only(local, foreign), []traffic{{}}), "accept")
+	input.all(r.combine(remote, only(local, func(p place) bool { return p.own }), []traffic{{}}), "accept")
+}
+
+// vpnGuards opens the ports of the tunnels, and keeps what belongs in a VPN inside of it: what comes out of a device
+// with a foreign address is dropped, and what goes to an address behind it never leaves by another one, in clear. That
+// also holds while a program starts again, when its device and its route are gone.
+func (r *renderer) vpnGuards(d *model.Document, raw, away, input, forward *chain) {
+	for _, x := range tunnels(d) {
+		r.tunnelRules(x, raw, away, input, forward)
+	}
+	for _, x := range remotes(d) {
+		for _, pool := range x.Clients().Networks() {
+			away.add("oifname != %q %s daddr %s %s", x.Link(), ipWord[pool.Addr().Is6()], pool, r.sink("drop", "", false))
+		}
+	}
+}
+
+// remoteRules opens the ports of the servers for the accounts, and lets these reach the networks of their profiles.
+func (r *renderer) remoteRules(d *model.Document, input, forward *chain) {
+	servers := remotes(d)
+	for _, x := range servers {
+		protocol, port, address := x.Entrance()
+		to := r.places(model.Any)
+		if address != "" {
+			to = r.places(address)
+		}
+		input.all(r.combine(r.places(model.Any), to, []traffic{{protocol, fmt.Sprintf("%s dport %d", protocol, port)}}), "accept")
+	}
+	if servers == nil {
+		return
+	}
+	for _, o := range d.Objects {
+		if x, ok := o.Data.(*model.VPNProfile); ok && x.Enabled && x.AutoRule {
+			from, to := r.places(x.Accounts...), r.places(x.Networks...)
+			forward.all(r.combine(from, only(to, func(p place) bool { return !p.own }), []traffic{{}}), "accept")
+			input.all(r.combine(from, only(to, func(p place) bool { return p.own }), []traffic{{}}), "accept")
+		}
+	}
+}
+
+// segments limits TCP to what fits in the devices, in both directions: many networks lose the ICMP messages that would
+// tell so.
+func segments(d *model.Document) string {
+	var c chain
+	limit := func(device string, mtu int) {
+		if mtu == 0 {
+			return
+		}
+		for _, way := range []string{"iifname", "oifname"} {
+			for _, f := range []struct {
+				family  string
+				headers int
+			}{{"ipv4", 40}, {"ipv6", 60}} {
+				most := mtu - f.headers
+				c.add("%s %q meta nfproto %s tcp flags syn tcp option maxseg size > %d tcp option maxseg size set %d", way, device, f.family, most, most)
+			}
+		}
+	}
+	for _, x := range tunnels(d) {
+		limit(x.Link(), kind(x).mtu)
+	}
+	for _, x := range remotes(d) {
+		limit(x.Link(), x.MTU())
+	}
+	return c.String()
+}
+
+// profiled are the networks of the enabled profiles of an account; none when it may not connect.
+func profiled(d *model.Document, account model.ID) (ids []model.ID) {
 	for _, o := range d.Objects {
 		if p, is := o.Data.(*model.VPNProfile); is && p.Enabled && slices.Contains(p.Accounts, account) {
-			networks = append(networks, p.Networks...)
+			ids = append(ids, p.Networks...)
 		}
 	}
-	if networks == nil {
-		return nil, false
+	return ids
+}
+
+// Admitted tells whether an enabled profile lets an account in.
+func Admitted(d *model.Document, account model.ID) bool { return profiled(d, account) != nil }
+
+// reach is what the enabled profiles let an account reach, everything when all is set; not ok when none names it.
+func (r *renderer) reach(d *model.Document, account model.ID) (networks []netip.Prefix, all, ok bool) {
+	ids := profiled(d, account)
+	if ids == nil {
+		return nil, false, false
 	}
-	push = []string{
-		fmt.Sprintf("ifconfig-push %s %s", at[0], mask(x.PoolIPv4)),
-		fmt.Sprintf("ifconfig-ipv6-push %s/64 %s", at[1], nth(x.PoolIPv6, 1)),
-		`push "topology subnet"`,
-		fmt.Sprintf(`push "route-gateway %s"`, nth(x.PoolIPv4, 1)),
-	}
-	full := slices.ContainsFunc(r.index.Flatten(networks...), func(id model.ID) bool { return id == model.Any || id == model.Internet })
-	var routes []string
-	for _, p := range r.places(networks...) {
+	all = slices.ContainsFunc(r.index.Flatten(ids...), func(id model.ID) bool { return id == model.Any || id == model.Internet })
+	for _, p := range r.places(ids...) {
 		for _, s := range p.spans {
-			full = full || s == everything[p.v6]
-			for _, n := range prefixes(s) {
-				if n.Addr().Is4() {
-					routes = append(routes, fmt.Sprintf(`push "route %s %s"`, n.Addr(), mask(n)))
-				} else {
-					routes = append(routes, fmt.Sprintf(`push "route-ipv6 %s"`, n))
-				}
-			}
+			all = all || s == everything[p.v6]
+			networks = append(networks, prefixes(s)...)
 		}
 	}
-	if full { // both families, also when the firewall has no IPv6: nothing may leave beside the tunnel
-		routes = []string{`push "redirect-gateway def1 ipv6"`}
-	}
-	slices.Sort(routes)
-	push = append(push, slices.Compact(routes)...)
-	for _, a := range x.DNS {
-		push = append(push, fmt.Sprintf(`push "dhcp-option DNS %s"`, a))
-	}
-	if x.Domain != "" {
-		push = append(push, fmt.Sprintf(`push "dhcp-option DOMAIN %s"`, x.Domain))
-	}
-	return push, true
+	return networks, all, true
 }
 
-// VPNFile is the client file without its certificate and keys.
-func VPNFile(d *model.Document, server string) string {
-	x := d.Index()["vpn"].Data.(*model.VPN)
-	return strings.Join([]string{
-		"client", "dev tun", "proto " + x.Protocol, fmt.Sprintf("remote %s %d", x.PublicHost, x.Port), "resolv-retry infinite", "nobind",
-		"persist-key", "persist-tun", "remote-cert-tls server", `verify-x509-name "` + server + `" name`, "tls-version-min 1.2",
-		"data-ciphers " + ciphers, "auth-user-pass", "auth-nocache", "verb 3",
-	}, "\n") + "\n"
-}
-
-// prefixes covers a span with networks, as few as possible.
-func prefixes(s span) (out []netip.Prefix) {
-	for from := s.from; from.IsValid() && from.Compare(s.to) <= 0; {
-		size := from.BitLen()
-		b := from.AsSlice()
-		zeros := 0
-		for i := len(b) - 1; i >= 0; i-- {
-			zeros += bits.TrailingZeros8(b[i])
-			if b[i] != 0 {
-				break
-			}
-		}
-		n := netip.PrefixFrom(from, size-zeros)
-		for prefixSpan(n).to.Compare(s.to) > 0 {
-			n = netip.PrefixFrom(from, n.Bits()+1)
-		}
-		out = append(out, n)
-		from = prefixSpan(n).to.Next()
-	}
-	return out
-}
-
-// VPNEntrance is what the rules and translations of the user do with the port of the VPN server, for comparing two
-// configurations: they come before the server's own rule, and can close it to an administrator who is connected.
+// VPNEntrance is what the rules and translations of the user do with the ports of the VPN servers, for comparing two
+// configurations: they come before the own rules of the servers, and can close it to an administrator who is connected.
 func VPNEntrance(d *model.Document, f Facts) string {
 	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}, sets: map[string]string{}, sinks: map[string]bool{}, numbers: map[int]bool{}}
-	vpn := r.index["vpn"].Data.(*model.VPN)
-	if !vpn.Enabled {
+	servers := remotes(d)
+	if servers == nil {
 		return ""
 	}
 	for _, o := range d.Objects {
@@ -171,15 +279,18 @@ func VPNEntrance(d *model.Document, f Facts) string {
 	}
 	meets := func(ids ...model.ID) bool {
 		return slices.ContainsFunc(r.index.Flatten(ids...), func(id model.ID) bool {
-			s := r.index[id].Data.(*model.Service)
-			switch s.Protocol {
-			case "any":
-				return true
-			case "ip":
-				return s.Number == map[string]uint8{"tcp": 6, "udp": 17}[vpn.Protocol]
-			}
-			p := s.Destination
-			return strings.Contains(s.Protocol, vpn.Protocol) && (p.From == 0 || p.From <= vpn.Port && vpn.Port <= p.To)
+			return slices.ContainsFunc(servers, func(x model.RemoteAccess) bool {
+				protocol, port, _ := x.Entrance()
+				s := r.index[id].Data.(*model.Service)
+				switch s.Protocol {
+				case "any":
+					return true
+				case "ip":
+					return s.Number == map[string]uint8{"tcp": 6, "udp": 17}[protocol]
+				}
+				p := s.Destination
+				return strings.Contains(s.Protocol, protocol) && (p.From == 0 || p.From <= port && port <= p.To)
+			})
 		})
 	}
 	// a rule that only names other machines does not close the port

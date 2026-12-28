@@ -72,12 +72,15 @@ func office(t *testing.T) (*model.Document, Facts) {
 		Advertise:  true, AdvertiseDNS: []netip.Addr{addr("fd00:20:1::53")}})
 	add("backup", "interface", "Backup", &model.Interface{Device: "eth3", Enabled: true, IPv6: model.Addressing{Mode: model.ModeDHCP}})
 	add("m1", "masquerading", "", &model.Masquerading{Network: "lan:network", Interface: "wan", IPv4: true, Enabled: true})
+	wg := d.Index()["wireguard"].Data.(*model.WireGuard)
+	wg.Enabled, wg.PublicHost, wg.PoolIPv6 = true, "vpn.example", prefix("fd00:51::/64")
+	add("p1", "vpn_profile", "Phones", &model.VPNProfile{Accounts: ids("account:1"), Networks: ids("lan:network"), AutoRule: true, Enabled: true})
 	d.Index()["console"].Data.(*model.Console).Networks = ids("lan:network")
 	d.Index()["advanced"].Data.(*model.Advanced).FTPHelper = true
 	if err := d.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	return d, Facts{Counter: 1, Now: time.Date(2026, 12, 28, 12, 0, 0, 0, time.FixedZone("-03", -3*3600)),
+	return d, Facts{Counter: 1, Accounts: map[model.ID][]netip.Addr{"account:1": {addr("10.242.3.2"), addr("fd00:51::2")}}, Now: time.Date(2026, 12, 28, 12, 0, 0, 0, time.FixedZone("-03", -3*3600)),
 		Addresses: map[string][]netip.Prefix{"eth1": {prefix("198.51.100.7/24"), prefix("2001:db8:5::7/64"), prefix("fe80::1/64")}},
 		Names:     map[string][]netip.Addr{"known.example": {addr("192.0.2.1"), addr("192.0.2.3"), addr("2001:db8:7::1")}}}
 }

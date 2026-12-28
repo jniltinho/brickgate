@@ -91,6 +91,8 @@ export const pages = [
   '/remote-access/profiles',
   '/remote-access/connections',
   '/remote-access/settings',
+  '/remote-access/wireguard',
+  '/remote-access/wireguard-settings',
   '/logs/firewall/live',
   '/logs/firewall/search',
   '/reporting/usage',

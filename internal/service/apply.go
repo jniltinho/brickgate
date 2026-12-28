@@ -34,6 +34,7 @@ type Agent interface {
 	CaptureFile(from, to int64) (io.ReadCloser, int64, error)
 	SetMembers(agent.Members) error
 	VPN(seen uint64) (agent.VPNStatus, error)
+	WireGuard() (agent.WireGuardStatus, error)
 	EndConnection(id uint64) error
 	Sites() ([]agent.SiteStatus, error)
 	Usage() (agent.UsageStatus, error)
@@ -262,7 +263,7 @@ func (s *Service) AllowedBy(d *model.Document, a netip.Addr) (bool, error) {
 		return true, nil
 	}
 	networks := d.Index()["console"].Data.(*model.Console).Networks
-	accounts, err := s.vpnAddresses(d)
+	accounts, err := s.accessAddresses(d)
 	if err != nil {
 		return false, err
 	}
@@ -272,10 +273,15 @@ func (s *Service) AllowedBy(d *model.Document, a netip.Addr) (bool, error) {
 	if s.Agent == nil || !slices.ContainsFunc(networks, func(id model.ID) bool { _, _, _, own := id.Own(); return own }) {
 		return false, nil
 	}
-	links, err := s.Agent.Links() // the network of an interface may come from a lease
+	f, err := s.linkFacts() // the network of an interface may come from a lease
+	return err == nil && render.Within(d, f, a, networks...), err
+}
+
+func (s *Service) linkFacts() (render.Facts, error) {
+	links, err := s.Agent.Links()
 	f := render.Facts{Addresses: map[string][]netip.Prefix{}}
 	for _, l := range links {
 		f.Addresses[l.Name] = l.Addresses
 	}
-	return err == nil && render.Within(d, f, a, networks...), err
+	return f, err
 }

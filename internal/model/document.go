@@ -39,7 +39,13 @@ func (d *Document) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	if d.index("console") >= 0 {
-		for _, o := range later() {
+		clients := Pool{}
+		if i := d.index("vpn"); i >= 0 {
+			if x, ok := d.Objects[i].Data.(*VPN); ok {
+				clients = x.Pool
+			}
+		}
+		for _, o := range later(clients) {
 			if d.index(o.ID) < 0 {
 				d.Objects = append(d.Objects, o)
 			}

@@ -36,7 +36,7 @@
 | **Definitions** | hosts, networks, ranges, DNS names, groups, services, time periods, users |
 | **Network** | interfaces, additional addresses, VLANs, static routes, DNS, DHCP and NTP |
 | **Protection** | ordered firewall rules, ICMP, masquerading, SNAT, DNAT, full and 1:1 NAT, automatic rules, spoof protection |
-| **VPN** | remote access with OpenVPN; site to site with OpenVPN and IPsec (key or certificate) |
+| **VPN** | remote access with OpenVPN and WireGuard; site to site with OpenVPN and IPsec (key or certificate) |
 | **See** | dashboard, live and searchable log, packet capture, who uses the network with [ntopng](docs/network-usage.md) (optional) |
 | **Care** | backup and restore, list of changes, administrators and auditors, SSH access, commands for when the network is gone |
 | **Console** | English and Portuguese, 22 themes, from Full HD to 4K |
@@ -87,7 +87,7 @@ Four of the themes; the data is invented.
 | [Moving from UTM 9](docs/import-from-utm.md) | import the backup of an Astaro / UTM 9 |
 | [The console for who knows UTM 9](docs/console.md) | see what is equal and what is different |
 | [API](docs/api.md) | read and change the firewall with a program |
-| [Connecting a computer to the VPN](docs/vpn-client.md) | use the client file, on Ubuntu and others |
+| [Connecting to the VPN](docs/vpn-client.md) | OpenVPN and WireGuard, on a computer or telephone |
 | [Recovery](docs/recovery.md) | get back in, restore, start again |
 | [Network usage](docs/network-usage.md) | see who uses the network, with ntopng |
 | [Architecture](docs/architecture.md) · [Lab](docs/lab.md) | understand how it works and how it is tested |
@@ -115,9 +115,8 @@ export GO_ASTARO_DATA_DIR=data
 Each feature is specified in [openspec/changes](openspec/changes) before it is written. Proposed and not begun:
 [second uplink](openspec/changes/add-uplink-failover/proposal.md),
 [address lists](openspec/changes/add-address-lists/proposal.md),
-[alerts by mail](openspec/changes/add-mail-alerts/proposal.md),
-[second factor for the VPN](openspec/changes/add-second-factor/proposal.md) (the console has it) and
-[WireGuard](openspec/changes/add-wireguard/proposal.md).
+[alerts by mail](openspec/changes/add-mail-alerts/proposal.md) and
+[second factor for the VPN](openspec/changes/add-second-factor/proposal.md) (the console has it).
 
 ---
 

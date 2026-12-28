@@ -56,6 +56,7 @@ var kinds = map[Kind]struct {
 	"advanced":         {classSettings, "Advanced", func() any { return &Advanced{} }},
 	"system":           {classSettings, "System", func() any { return &System{} }},
 	"vpn":              {classSettings, "VPN server", func() any { return &VPN{} }},
+	"wireguard":        {classSettings, "WireGuard", func() any { return &WireGuard{} }},
 	"dns_route":        {classOther, "Request route", func() any { return &DNSRoute{} }},
 	"dhcp_server":      {classDHCP, "DHCP server", func() any { return &DHCPServer{} }},
 	"dns":              {classSettings, "DNS", func() any { return &DNS{} }},
@@ -358,6 +359,39 @@ func (x *IPsec) Automatic() bool            { return x.AutoRule }
 func (x *IPsec) On() bool                   { return x.Enabled }
 func (x *IPsec) slot() *uint8               { return &x.Slot }
 
+// Pool are the addresses that a server gives to its clients.
+type Pool struct {
+	PoolIPv4 netip.Prefix `json:"pool_ipv4"`
+	PoolIPv6 netip.Prefix `json:"pool_ipv6"`
+}
+
+// Clients is the pool of a server.
+func (p Pool) Clients() Pool { return p }
+
+// Networks are those of both families.
+func (p Pool) Networks() []netip.Prefix { return []netip.Prefix{p.PoolIPv4, p.PoolIPv6} }
+
+// RemoteAccess is a server for the accounts, of any kind.
+type RemoteAccess interface {
+	Link() string // the name of its device
+	On() bool
+	Clients() Pool
+	Entrance() (protocol string, port uint16, address ID) // where clients reach it; every address when empty
+	MTU() int                                             // of its device, for the size of TCP segments; 0: the program takes care of it
+}
+
+// Link is the name of its device.
+func (x *VPN) Link() string                   { return "tun-ga0" }
+func (x *VPN) On() bool                       { return x.Enabled }
+func (x *VPN) MTU() int                       { return 0 }
+func (x *VPN) Entrance() (string, uint16, ID) { return x.Protocol, x.Port, x.Address }
+
+// Link is the name of its device.
+func (x *WireGuard) Link() string                   { return "wg-ga0" }
+func (x *WireGuard) On() bool                       { return x.Enabled }
+func (x *WireGuard) MTU() int                       { return 1420 }
+func (x *WireGuard) Entrance() (string, uint16, ID) { return "udp", x.Port, "" }
+
 // DevicePrefix begins the name of the devices that belong to go-astaro.
 const DevicePrefix = "ga-"
 
@@ -451,14 +485,21 @@ type (
 	}
 	// VPN is the remote access server.
 	VPN struct {
-		Enabled    bool         `json:"enabled"`
-		Address    ID           `json:"address,omitempty" ref:"network"` // every address when empty
-		Protocol   string       `json:"protocol"`                        // udp, tcp
-		Port       uint16       `json:"port"`
-		PublicHost string       `json:"public_host"`
-		PoolIPv4   netip.Prefix `json:"pool_ipv4"`
-		PoolIPv6   netip.Prefix `json:"pool_ipv6"`
-		DNS        []netip.Addr `json:"dns,omitempty"`
-		Domain     string       `json:"domain,omitempty"`
+		Enabled    bool   `json:"enabled"`
+		Address    ID     `json:"address,omitempty" ref:"network"` // every address when empty
+		Protocol   string `json:"protocol"`                        // udp, tcp
+		Port       uint16 `json:"port"`
+		PublicHost string `json:"public_host"`
+		Pool
+		DNS    []netip.Addr `json:"dns,omitempty"`
+		Domain string       `json:"domain,omitempty"`
+	}
+	// WireGuard is the remote access server for devices that are known by their key.
+	WireGuard struct {
+		Enabled    bool   `json:"enabled"`
+		Port       uint16 `json:"port"`
+		PublicHost string `json:"public_host"`
+		Pool
+		DNS []netip.Addr `json:"dns,omitempty"`
 	}
 )

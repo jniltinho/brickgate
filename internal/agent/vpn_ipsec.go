@@ -130,21 +130,15 @@ func (s *ipsec) use(d *model.Document, f render.Facts) {
 	}
 	s.mu.Lock()
 	s.doc, s.facts, s.want = d, f, want
-	stop := s.stop
+	var stop func()
 	switch {
 	case len(want) == 0:
-		s.stop = nil
-	case stop == nil:
-		ctx, cancel := context.WithCancel(context.Background())
-		done := make(chan struct{})
-		s.stop = func() { cancel(); <-done }
-		go func() {
-			defer close(done)
-			s.run(ctx)
-		}()
+		stop, s.stop = s.stop, nil
+	case s.stop == nil:
+		s.stop = keep(3*time.Second, s.run)
 	}
 	s.mu.Unlock()
-	if len(want) == 0 && stop != nil {
+	if stop != nil {
 		stop()
 	}
 	s.again()
@@ -158,20 +152,14 @@ func (s *ipsec) again() {
 }
 
 func (s *ipsec) run(ctx context.Context) {
-	for ctx.Err() == nil {
-		err := s.serve(ctx)
-		s.mu.Lock()
-		s.have = map[model.ID]*ike{}
-		if err != nil && ctx.Err() == nil {
-			slog.Error("strongSwan", "err", err)
-			for id := range s.want {
-				s.have[id] = &ike{SiteStatus: SiteStatus{ID: id, State: "down", Problem: err.Error()}}
-			}
-		}
-		s.mu.Unlock()
-		select {
-		case <-ctx.Done():
-		case <-time.After(3 * time.Second):
+	err := s.serve(ctx)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.have = map[model.ID]*ike{}
+	if err != nil && ctx.Err() == nil {
+		slog.Error("strongSwan", "err", err)
+		for id := range s.want {
+			s.have[id] = &ike{SiteStatus: SiteStatus{ID: id, State: "down", Problem: err.Error()}}
 		}
 	}
 }

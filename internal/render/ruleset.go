@@ -43,7 +43,8 @@ type renderer struct {
 	head    strings.Builder // sets and chains that the others use
 	sets    map[string]string
 	sinks   map[string]bool
-	numbers map[int]bool // of the translations, in use
+	numbers map[int]bool         // of the translations, in use
+	servers []model.RemoteAccess // on or not, for deviceOf
 }
 
 // chain is the text of a chain under construction.
@@ -93,7 +94,6 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 		icmp     = r.index["icmp"].Data.(*model.ICMP)
 		advanced = r.index["advanced"].Data.(*model.Advanced)
 		system   = r.index["system"].Data.(*model.System)
-		vpn      = r.index["vpn"].Data.(*model.VPN)
 
 		raw, input, forward, dstnat, srcnat, auto chain
 		external, advertised, dhcp4, dhcp6        []string
@@ -122,14 +122,7 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 
 	// prerouting, before connection tracking
 	var away, siteInput, siteForward chain
-	for _, x := range tunnels(d) {
-		r.tunnelRules(x, &raw, &away, &siteInput, &siteForward)
-	}
-	if vpn.Enabled { // while OpenVPN starts again its device and its route are gone
-		for _, pool := range []netip.Prefix{vpn.PoolIPv4, vpn.PoolIPv6} {
-			away.add("oifname != %q %s daddr %s %s", VPNDevice, ipWord[pool.Addr().Is6()], pool, r.sink("drop", "", false))
-		}
-	}
+	r.vpnGuards(d, &raw, &away, &siteInput, &siteForward)
 	if advanced.AntiSpoofing {
 		raw.add(`iifname "lo" accept`)
 		raw.add("ip saddr 0.0.0.0 accept")
@@ -237,20 +230,7 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 		}
 		input.WriteString(siteInput.String())
 		forward.WriteString(siteForward.String())
-		if vpn.Enabled {
-			to := anywhere
-			if vpn.Address != "" {
-				to = r.places(vpn.Address)
-			}
-			input.all(r.combine(anywhere, to, []traffic{{vpn.Protocol, fmt.Sprintf("%s dport %d", vpn.Protocol, vpn.Port)}}), "accept")
-			for _, o := range d.Objects {
-				if x, ok := o.Data.(*model.VPNProfile); ok && x.Enabled && x.AutoRule {
-					from, to := r.places(x.Accounts...), r.places(x.Networks...)
-					forward.all(r.combine(from, only(to, func(p place) bool { return !p.own }), []traffic{{}}), "accept")
-					input.all(r.combine(from, only(to, func(p place) bool { return p.own }), []traffic{{}}), "accept")
-				}
-			}
-		}
+		r.remoteRules(d, &input, &forward)
 	}
 	if !advanced.LogBroadcasts {
 		input.add("fib daddr type { broadcast, multicast } drop")

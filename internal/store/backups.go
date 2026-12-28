@@ -37,6 +37,7 @@ type before struct {
 	Accounts    []Full
 	Certificate Certificate
 	Tokens      map[string]Token // by the hash
+	Devices     []Device
 }
 
 // Full is an account with what no answer of the API has.
@@ -159,7 +160,7 @@ func notHeld(tx *gorm.DB) error {
 // RestoreBackup writes a configuration as a pending revision and, in the same transaction, replaces the accounts and
 // the certificate, which return if the revision is undone. Everybody is signed out, and the tokens of the API, whose
 // accounts are gone, return only with the undo.
-func (s *Store) RestoreBackup(author, source string, d *model.Document, accounts []Account, c Certificate) (Revision, error) {
+func (s *Store) RestoreBackup(author, source string, d *model.Document, accounts []Account, devices []Device, c Certificate) (Revision, error) {
 	edit := func(to *model.Document) error { *to = *d.Clone(); return nil }
 	return s.change(author, source, edit, func(tx *gorm.DB, number uint64) error {
 		if err := grown(tx); err != nil {
@@ -178,11 +179,14 @@ func (s *Store) RestoreBackup(author, source string, d *model.Document, accounts
 		if old.Tokens, err = dropTokens(tx); err != nil {
 			return err
 		}
+		if err := tx.Order("id").Find(&old.Devices).Error; err != nil {
+			return err
+		}
 		b, err := json.Marshal(old)
 		if err != nil {
 			return err
 		}
-		if err := replaceAccess(tx, accounts, c); err != nil {
+		if err := replaceAccess(tx, accounts, devices, c); err != nil {
 			return err
 		}
 		if err := keepAdmin(tx); err != nil {
@@ -192,13 +196,18 @@ func (s *Store) RestoreBackup(author, source string, d *model.Document, accounts
 	})
 }
 
-func replaceAccess(tx *gorm.DB, accounts []Account, c Certificate) error {
+func replaceAccess(tx *gorm.DB, accounts []Account, devices []Device, c Certificate) error {
 	all := tx.Session(&gorm.Session{AllowGlobalUpdate: true})
-	if err := errors.Join(all.Delete(&Session{}).Error, all.Delete(&Account{}).Error); err != nil {
+	if err := errors.Join(all.Delete(&Session{}).Error, all.Delete(&Account{}).Error, all.Delete(&Device{}).Error); err != nil {
 		return err
 	}
 	if len(accounts) > 0 {
 		if err := tx.Create(&accounts).Error; err != nil {
+			return err
+		}
+	}
+	if len(devices) > 0 {
+		if err := tx.Create(&devices).Error; err != nil {
 			return err
 		}
 	}
@@ -218,5 +227,5 @@ func release(tx *gorm.DB, number uint64, state string) error {
 	if err := json.Unmarshal(h[0].Before, &old); err != nil {
 		return err
 	}
-	return errors.Join(grown(tx), replaceAccess(tx, Accounts(old.Accounts), old.Certificate), returnTokens(tx, old.Tokens))
+	return errors.Join(grown(tx), replaceAccess(tx, Accounts(old.Accounts), old.Devices, old.Certificate), returnTokens(tx, old.Tokens))
 }

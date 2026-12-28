@@ -6,12 +6,12 @@ version: ${DEB_VERSION}
 maintainer: jniltinho <jniltinho@users.noreply.github.com>
 description: |
   Network firewall with a web console
-  Packet filter, address translation, interfaces and remote access with OpenVPN for IPv4 and IPv6, over nftables and
+  Packet filter, address translation, interfaces and remote access with OpenVPN and WireGuard for IPv4 and IPv6, over nftables and
   systemd-networkd. Installing it changes nothing: go-astaro setup does.
 homepage: https://github.com/jniltinho/go-astaro
 section: net
 priority: optional
-depends: [charon-systemd, chrony, "default-dbus-system-bus | dbus-system-bus", nftables, conntrack, dns-root-data, iproute2, kea-dhcp4-server, kmod, "openvpn (>= 2.6)", passwd, procps, tcpdump, "systemd (>= 257)", unbound]
+depends: [charon-systemd, chrony, "default-dbus-system-bus | dbus-system-bus", nftables, conntrack, dns-root-data, iproute2, kea-dhcp4-server, kmod, "openvpn (>= 2.6)", passwd, procps, tcpdump, "systemd (>= 257)", unbound, wireguard-tools]
 # the corrections of Debian reach the firewall by themselves
 recommends: [unattended-upgrades, openssh-server]
 # go-astaro capture shows the packets in it

@@ -89,7 +89,7 @@ DHCP is not known while the agent is off.
 
 ## A new machine
 
-Make a complete backup beforehand, and keep it somewhere else. It has the keys of the VPN, so the client files that
+Make a complete backup beforehand, and keep it somewhere else. It has the keys of the VPN, that of WireGuard too, so the client files that
 were delivered go on working:
 
 ```bash

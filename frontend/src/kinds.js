@@ -903,6 +903,28 @@ export const kinds = {
       { key: 'domain', label: 'Domain of the clients', type: 'text', example: 'example.com' },
     ],
   },
+  wireguard: {
+    label: 'WireGuard',
+    fields: [
+      { key: 'enabled', label: 'Server on', type: 'checkbox' },
+      {
+        key: 'public_host',
+        label: 'Public address',
+        type: 'text',
+        example: 'vpn.example.com',
+        hint: 'The name or address that the clients connect to',
+      },
+      {
+        key: 'port',
+        label: 'Port',
+        type: 'number',
+        hint: 'UDP. The files of the devices name it: after a change each one needs a new file',
+      },
+      { key: 'pool_ipv4', label: 'IPv4 addresses of the clients', type: 'text', example: '10.242.3.0/24' },
+      { key: 'pool_ipv6', label: 'IPv6 addresses of the clients', type: 'text', example: 'fd00:1234:0:1::/64' },
+      { key: 'dns', label: 'Name servers of the clients', type: 'list' },
+    ],
+  },
   usage: {
     label: 'Network usage',
     fields: [

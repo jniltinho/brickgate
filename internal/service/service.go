@@ -236,7 +236,7 @@ func (s *Service) SaveAccount(id uint, in AccountInput, source string) (*store.A
 		}
 		a.PasswordHash = string(h)
 	}
-	err = s.Store.SaveAccount(a, end, render.Slots(d.Index()["vpn"].Data.(*model.VPN)))
+	err = s.Store.SaveAccount(a, end, render.Slots(d.Index()["vpn"].Data.(*model.VPN).Pool))
 	if errors.Is(err, store.ErrPoolFull) {
 		return nil, model.Issues{{Field: "vpn", Message: err.Error()}}
 	}

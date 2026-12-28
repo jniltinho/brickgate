@@ -164,7 +164,7 @@ func WriteKeys(state string, files map[string][]byte) error {
 	return nil
 }
 
-var keyFiles = []string{"ca.key", "ca.crt", "server.key", "server.crt", "tls-crypt-v2.key"}
+var keyFiles = []string{"ca.key", "ca.crt", "server.key", "server.crt", "tls-crypt-v2.key", wireguardKey}
 
 func (a *authority) path(name string) string { return filepath.Join(a.dir, name) }
 

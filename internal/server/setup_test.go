@@ -327,7 +327,7 @@ time_zone = "UTC"
 		t.Fatal(err)
 	}
 	for _, o := range want.Objects {
-		if o.ID == "vpn" { // its IPv6 network is drawn at random
+		if o.ID == "vpn" || o.ID == "wireguard" { // their IPv6 networks are drawn at random
 			continue
 		}
 		if o.ID == service.InternalID {

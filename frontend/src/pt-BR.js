@@ -956,6 +956,35 @@ export default {
   'No automatic firewall rule': 'Sem regra automática de firewall',
   'The key is asked for after saving; the certificate of this end is downloaded in the list':
     'A chave é pedida depois de salvar; o certificado desta ponta é baixado na lista',
+  WireGuard: 'WireGuard',
+  Devices: 'Dispositivos',
+  Device: 'Dispositivo',
+  'New device': 'Novo dispositivo',
+  'New file': 'Novo arquivo',
+  'New file for {name}': 'Novo arquivo para {name}',
+  'Last heard': 'Último contato',
+  Telephone: 'Telefone',
+  'No device yet.': 'Nenhum dispositivo ainda.',
+  'Silent for more than 90 days': 'Sem contato há mais de 90 dias',
+  'Its user is off': 'O usuário dele está desligado',
+  'Its user has no VPN profile': 'O usuário dele não tem perfil de VPN',
+  'WireGuard asks for no password: who has the device is in. Delete a lost one at once.':
+    'O WireGuard não pede senha: quem tem o dispositivo entra. Exclua logo um que foi perdido.',
+  'What a device reaches is in the VPN profiles of its user.': 'O que um dispositivo alcança está nos perfis de VPN do usuário dele.',
+  'Its connections end at once, and its file never works again.':
+    'As conexões dele são encerradas na hora, e o arquivo dele nunca mais funciona.',
+  'Read the code with the WireGuard application of the telephone, or download the file for a computer.':
+    'Leia o código com o aplicativo WireGuard do telefone, ou baixe o arquivo para um computador.',
+  'Code for the telephone': 'Código para o telefone',
+  'The file is too long for a code: download it and take it to the device.':
+    'O arquivo é longo demais para um código: baixe e leve até o dispositivo.',
+  'It is shown only now: the firewall keeps no copy. Who has it is in, so delete the file after use.':
+    'Só aparece agora: o firewall não guarda cópia. Quem o tem entra, por isso apague o arquivo depois de usar.',
+  'The device gets a new key. The file it has now stops working at once.':
+    'O dispositivo ganha uma chave nova. O arquivo que ele tem agora para de funcionar na hora.',
+  'Make the file': 'Gerar o arquivo',
+  'UDP. The files of the devices name it: after a change each one needs a new file':
+    'UDP. Os arquivos dos dispositivos a trazem: depois de uma mudança, cada um precisa de um arquivo novo',
   'The codes were copied': 'Os códigos foram copiados',
   'The second factor is on. Keep these recovery codes:': 'O segundo fator está ligado. Guarde estes códigos de recuperação:',
   'Each one is good for one sign-in without the telephone. They are shown only now.':
@@ -1467,6 +1496,18 @@ export const server = {
   'this is not a day': 'isto não é um dia',
   'choose an account with access to the console': 'escolha uma conta com acesso à console',
   'this account changes nothing, so its token cannot either': 'esta conta não altera nada, então o token dela também não pode',
+  WireGuard: 'WireGuard',
+  'WireGuard is not running: {a}': 'o WireGuard não está em execução: {a}',
+  'the address pool of WireGuard is full: choose a larger one or remove a device':
+    'a faixa de endereços do WireGuard está cheia: escolha uma maior ou remova um dispositivo',
+  'the pool is too small for the devices that have an address': 'a faixa é pequena demais para os dispositivos que já têm endereço',
+  'a name of one line and at most 60 bytes is needed': 'é preciso um nome de uma linha e no máximo 60 bytes',
+  'no enabled VPN profile has this account: it would reach nothing': 'nenhum perfil de VPN ligado tem esta conta: ela não alcançaria nada',
+  'this account already has a device with this name': 'esta conta já tem um dispositivo com este nome',
+  'the pool overlaps the one of {a}': 'a faixa se sobrepõe à de {a}',
+  'port {a} belongs to {b}': 'a porta {a} pertence a {b}',
+  'the key of the WireGuard server is damaged': 'a chave do servidor WireGuard está danificada',
+  'not a key of WireGuard': 'não é uma chave do WireGuard',
   'the code of the second factor is needed': 'é preciso o código do segundo fator',
   'this code is not valid, or was used before': 'este código não é válido ou já foi usado',
   'the second factor is already on': 'o segundo fator já está ligado',

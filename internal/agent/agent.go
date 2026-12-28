@@ -54,10 +54,12 @@ type System interface {
 	Shell() (ShellStatus, error)                  // the SSH server now, and who may use it
 	SetShellPassword(user, password string) error // of a user of the machine
 
-	OpenVPN(ctx context.Context, config string) error // runs the server until it ends or the context does
-	IPsec(ctx context.Context, config string) error   // runs strongSwan until it ends or the context does
-	Usage() (UsageService, error)                     // ntopng: its package, and whether its service runs
-	PrepareUsage(options string) error                // stops it and forgets all it knew; with options its Redis starts again, empty
+	WireGuard(config string, addresses []netip.Prefix) error // makes its device, or changes it; without a configuration takes it away
+	Peers() (map[string]Peer, error)                         // the devices that WireGuard knows, by key
+	OpenVPN(ctx context.Context, config string) error        // runs the server until it ends or the context does
+	IPsec(ctx context.Context, config string) error          // runs strongSwan until it ends or the context does
+	Usage() (UsageService, error)                            // ntopng: its package, and whether its service runs
+	PrepareUsage(options string) error                       // stops it and forgets all it knew; with options its Redis starts again, empty
 	StartUsage() error
 	// Offload turns on or off what joins packets of a device (0, 1, 2: TSO, GSO, GRO), and gives those that it changed
 	Offload(device string, which []int, on bool) ([]int, error)
@@ -84,21 +86,24 @@ type Status struct {
 
 // Agent applies one configuration at a time.
 type Agent struct {
-	sys      System
-	dir      string
-	window   time.Duration
-	vpn      *vpn
-	names    *names
-	sites    *sites
-	ipsec    *ipsec
-	usage    *usage
-	captures *captures
-	counts   counts
-	now      func() time.Time
-	adrift   atomic.Bool
-	idle     atomic.Pointer[[]string]
-	served   render.Services // what the programs were given last
-	Log      *fwlog.Writer   // set before Serve; nil: no firewall log
+	sys       System
+	dir       string
+	window    time.Duration
+	accounts  *accounts // of the VPN
+	vpns      []vpn     // all the kinds; those below are the ones that something asks by name
+	openvpn   *openvpn
+	wireguard *wireguard
+	names     *names
+	sites     *sites
+	ipsec     *ipsec
+	usage     *usage
+	captures  *captures
+	counts    counts
+	now       func() time.Time
+	adrift    atomic.Bool
+	idle      atomic.Pointer[[]string]
+	served    render.Services // what the programs were given last
+	Log       *fwlog.Writer   // set before Serve; nil: no firewall log
 
 	mu      sync.Mutex
 	good    *saved // the last confirmed one, also on disk
@@ -113,11 +118,12 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	v, err := newVPN(sys, dir)
+	list, err := openAccounts(sys, dir)
 	if err != nil {
 		return nil, err
 	}
-	a := &Agent{sys: sys, dir: dir, window: window, vpn: v, names: newNames(dir), sites: &sites{sys: sys, dir: filepath.Join(dir, "sites"), open: map[model.ID]*tunnel{}}, ipsec: newIPsec(sys, dir), usage: newUsage(sys), captures: newCaptures(sys, dir), now: time.Now}
+	a := &Agent{sys: sys, dir: dir, window: window, accounts: list, openvpn: newOpenVPN(sys, dir, list), wireguard: newWireGuard(sys, dir, list), names: newNames(dir), sites: newSites(sys, dir), ipsec: newIPsec(sys, dir), usage: newUsage(sys), captures: newCaptures(sys, dir), now: time.Now}
+	a.vpns = []vpn{a.openvpn, a.wireguard, a.sites, a.ipsec}
 	b, err := os.ReadFile(a.file())
 	if errors.Is(err, os.ErrNotExist) {
 		// a new firewall: the first configuration comes from the server. One that waited when the agent stopped is gone
@@ -241,7 +247,7 @@ func (a *Agent) risky(d *model.Document, f render.Facts) bool {
 	vpn := func(d *model.Document) (out []any) {
 		for _, o := range d.Objects {
 			switch o.Data.(type) {
-			case *model.VPN, *model.VPNProfile, *model.Shell:
+			case model.RemoteAccess, *model.VPNProfile, *model.Shell:
 				out = append(out, o.ID, o.Data)
 			}
 		}
@@ -308,7 +314,7 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 // facts are what the machine and the list of VPN accounts add to a configuration.
 func (a *Agent) facts(d *model.Document) (render.Facts, error) {
 	f, err := a.sys.Addresses()
-	f.Accounts, f.Names = a.vpn.accounts(d), a.names.addresses()
+	f.Accounts, f.Names = a.accounts.all().Addresses(d), a.names.addresses()
 	if d.HasPeriods() {
 		zone, bad := clock.Zone(d.Index()["system"].Data.(*model.System).TimeZone)
 		if bad != nil {
@@ -321,17 +327,22 @@ func (a *Agent) facts(d *model.Document) (render.Facts, error) {
 
 // SetMembers replaces the VPN accounts, and renders the rules that name them.
 func (a *Agent) SetMembers(in Members) error {
-	if err := a.vpn.replaceMembers(in); err != nil {
+	if err := a.accounts.replace(in); err != nil {
 		return err
+	}
+	for _, v := range a.vpns {
+		if x, ok := v.(remoteAccess); ok {
+			x.review()
+		}
 	}
 	return a.Refresh()
 }
 
 // Close stops the VPN; the packet filter stays.
 func (a *Agent) Close() {
-	a.vpn.close()
-	a.sites.use(nil)
-	a.ipsec.use(nil, render.Facts{})
+	for _, v := range a.vpns {
+		v.use(nil, render.Facts{})
+	}
 	a.usage.close()
 }
 
@@ -345,13 +356,14 @@ func (a *Agent) load(s *saved) error {
 	} else if n != s.Counter {
 		return errors.New("the ruleset in the kernel is not the one that was loaded")
 	}
-	a.vpn.use(s.Document)
-	a.sites.use(s.Document)
+	a.accounts.use(s.Document)
 	facts, err := a.facts(s.Document)
 	if err != nil {
 		slog.Warn("the addresses for the IPsec connections and the network usage", "err", err)
 	}
-	a.ipsec.use(s.Document, facts)
+	for _, v := range a.vpns {
+		v.use(s.Document, facts)
+	}
 	a.usage.use(s.Document, facts)
 	return nil
 }
@@ -411,6 +423,7 @@ func (a *Agent) Watch(ctx context.Context) {
 		}
 		if n%5 == 4 {
 			a.askServices()
+			a.wireguard.again()
 		}
 		select {
 		case <-ctx.Done():

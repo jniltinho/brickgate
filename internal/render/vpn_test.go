@@ -44,17 +44,17 @@ func TestVPN(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := Facts{Counter: 1, Accounts: map[model.ID][]netip.Addr{}}
-	for i := range Slots(x) {
-		v4, v6 := SlotAddresses(x, i)
+	for i := range Slots(x.Pool) {
+		v4, v6 := SlotAddresses(x.Pool, i)
 		f.Accounts[model.Account(uint(i+1))] = []netip.Addr{v4, v6}
 	}
-	if n := Slots(x); n != 5 { // .2 to .6 of a /29
+	if n := Slots(x.Pool); n != 5 { // .2 to .6 of a /29
 		t.Errorf("%d places", n)
 	}
-	if v4, _ := SlotAddresses(x, 4); v4.String() != "10.9.0.6" {
+	if v4, _ := SlotAddresses(x.Pool, 4); v4.String() != "10.9.0.6" {
 		t.Errorf("last address: %s", v4)
 	}
-	if v4, _ := SlotAddresses(x, 5); v4.IsValid() {
+	if v4, _ := SlotAddresses(x.Pool, 5); v4.IsValid() {
 		t.Error("an address outside the pool")
 	}
 	text := func(id model.ID) string {

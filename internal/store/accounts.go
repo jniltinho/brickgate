@@ -107,18 +107,15 @@ func (s *Store) SaveAccount(a *Account, endSessions bool, slots uint32) error {
 		switch {
 		case !a.VPN:
 			a.VPNSlot, a.VPNSerial, a.VPNExpires = nil, "", 0
+			if err := tx.Where("account_id = ?", a.ID).Delete(&Device{}).Error; err != nil {
+				return err
+			}
 		case a.VPNSlot == nil:
 			var taken []uint32
 			if err := tx.Model(&Account{}).Where("vpn_slot IS NOT NULL").Order("vpn_slot").Pluck("vpn_slot", &taken).Error; err != nil {
 				return err
 			}
-			free := uint32(0)
-			for _, n := range taken {
-				if n != free {
-					break
-				}
-				free++
-			}
+			free := freeSlot(taken)
 			if free >= slots {
 				return ErrPoolFull
 			}
@@ -139,7 +136,7 @@ func (s *Store) SaveAccount(a *Account, endSessions bool, slots uint32) error {
 // DeleteAccount removes an account and its sessions.
 func (s *Store) DeleteAccount(id uint) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
-		if err := errors.Join(tx.Where("account_id = ?", id).Delete(&Session{}).Error, tx.Where("account_id = ?", id).Delete(&Token{}).Error); err != nil {
+		if err := errors.Join(tx.Where("account_id = ?", id).Delete(&Session{}).Error, tx.Where("account_id = ?", id).Delete(&Token{}).Error, tx.Where("account_id = ?", id).Delete(&Device{}).Error); err != nil {
 			return err
 		}
 		if err := grown(tx); err != nil {

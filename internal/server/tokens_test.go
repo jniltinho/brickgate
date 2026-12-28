@@ -119,7 +119,7 @@ func TestTokenLimits(t *testing.T) {
 	c.signIn("ana", password, 200)
 	_, secret := c.token(`{"name":"all","account_id":1,"change":true,"enabled":true}`)
 	w := c.with(secret)
-	forbidden := []string{"/second-factor", "/api/accounts", "/api/tokens", "/api/capture", "/api/backups", "/api/restore", "/api/import", "/api/certificate", "/file", "/key", "/password"}
+	forbidden := []string{"/api/wireguard/devices", "/second-factor", "/api/accounts", "/api/tokens", "/api/capture", "/api/backups", "/api/restore", "/api/import", "/api/certificate", "/file", "/key", "/password"}
 	for _, r := range (&api{c.s}).routes() {
 		if r.access == open {
 			continue

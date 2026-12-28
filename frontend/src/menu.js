@@ -137,6 +137,14 @@ export const menu = [
           ['Settings', '/remote-access/settings'],
         ],
       ],
+      [
+        'WireGuard',
+        '/remote-access/wireguard',
+        [
+          ['Devices', '/remote-access/wireguard'],
+          ['Settings', '/remote-access/wireguard-settings'],
+        ],
+      ],
     ],
   },
   {
@@ -197,6 +205,7 @@ const pages = {
   icmp: '/protection/firewall/icmp',
   advanced: '/protection/firewall/advanced',
   vpn: '/remote-access/settings',
+  wireguard: '/remote-access/wireguard-settings',
   usage: '/reporting/usage-settings',
   dns: '/services/dns',
   dns_route: '/services/dns-routes',
@@ -213,6 +222,6 @@ export function linkTo(o) {
     pages[o.kind] || (o.id.startsWith('account:') || !o.id.startsWith('svc:') ? '/definitions/networks' : '/definitions/services')
   const p = placeOf(path)
   const place = [p.group.label, p.entry[0], p.tab?.[0]].filter((x, i, all) => x && x !== all[i - 1])
-  const settings = path.startsWith('/management') || ['icmp', 'advanced', 'vpn', 'usage', 'dns', 'ntp'].includes(o.kind)
+  const settings = path.startsWith('/management') || ['icmp', 'advanced', 'vpn', 'wireguard', 'usage', 'dns', 'ntp'].includes(o.kind)
   return { to: { path, query: settings ? {} : { find: o.name || o.id } }, place }
 }
