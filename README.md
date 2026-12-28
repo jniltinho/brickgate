@@ -86,6 +86,7 @@ Four of the themes; the data is invented.
 | [Installer image](docs/iso.md) | make the image and install from a stick |
 | [Moving from UTM 9](docs/import-from-utm.md) | import the backup of an Astaro / UTM 9 |
 | [The console for who knows UTM 9](docs/console.md) | see what is equal and what is different |
+| [Connecting a computer to the VPN](docs/vpn-client.md) | use the client file, on Ubuntu and others |
 | [Recovery](docs/recovery.md) | get back in, restore, start again |
 | [Network usage](docs/network-usage.md) | see who uses the network, with ntopng |
 | [Architecture](docs/architecture.md) · [Lab](docs/lab.md) | understand how it works and how it is tested |
@@ -111,6 +112,7 @@ export GO_ASTARO_DATA_DIR=data
 | `make screenshots` | the pictures of this page |
 
 Each feature is specified in [openspec/changes](openspec/changes) before it is written. Proposed and not begun:
+[setup wizard in the browser](openspec/changes/add-setup-wizard/proposal.md),
 [second uplink](openspec/changes/add-uplink-failover/proposal.md),
 [address lists](openspec/changes/add-address-lists/proposal.md),
 [alerts by mail](openspec/changes/add-mail-alerts/proposal.md),

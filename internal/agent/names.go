@@ -201,7 +201,7 @@ func lookup(ctx context.Context, servers []netip.Addr, port uint16, name string,
 				continue
 			}
 			failed[i] = true
-			problem = errors.Join(problem, fmt.Errorf("%s: %w", s, err))
+			problem = errors.Join(problem, fmt.Errorf("name server %s: %w", s, err))
 		}
 	}
 	return nil, 0, problem

@@ -8,6 +8,8 @@ StartLimitIntervalSec=0
 [Service]
 # without --config: the settings of the console may have the password of a database
 ExecStart=/usr/bin/go-astaro agent
+# Debian starts the one of its package when that is installed, and it would answer in place of ours; see its go-astaro.conf
+ExecStartPre=-/usr/bin/systemctl stop strongswan.service
 Restart=on-failure
 RestartSec=2
 RuntimeDirectory=go-astaro

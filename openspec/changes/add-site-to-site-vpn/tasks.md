@@ -20,4 +20,5 @@
 
 - [x] 2.1 Certificates: a key pair for each connection, the certificate of the other end, and lab tests with a certificate of the remote access VPN that is refused
 - [ ] 2.2 Test with a UTM 9 made from the user's own ISO in a virtual machine: IKEv1 with a key, in both directions; the settings that worked go to `docs/`
+- [x] 2.4 Two machines with the package, joined with OpenVPN and with IPsec (IKEv2, IKEv1, certificates) without a restart after the installation: `TestTunnels`
 - [x] 2.3 Browser tests: create a tunnel, set and replace its key, every state

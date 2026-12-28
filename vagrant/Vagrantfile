@@ -2,6 +2,8 @@
 #
 #   fw   the firewall, with systemd, agent and console:  https://127.0.0.1:4445
 #   gate, lan, wan   a firewall between two hosts, set up again at each "make lab"
+#   branch           a second firewall, for the tunnels between two; the host behind it is wan, with another card
+#   ubuntu           a computer of somebody away, for the remote access VPN
 #   lab  where the packet tests run (starts only when asked for)
 #
 # The only way in is the NAT of VirtualBox, on the loopback of this computer: no network is made on it.
@@ -34,10 +36,11 @@ Vagrant.configure("2") do |config|
   end
 
   # the lab: the networks between them exist only inside VirtualBox
-  { "gate" => %w[lan wan], "lan" => %w[lan], "wan" => %w[wan] }.each do |name, networks|
+  consoles = { "gate" => 4446, "branch" => 4448 }
+  { "gate" => %w[lan wan], "lan" => %w[lan], "wan" => %w[wan branch], "branch" => %w[branch wan] }.each do |name, networks|
     config.vm.define name, autostart: false do |m|
       m.vm.hostname = name
-      m.vm.network "forwarded_port", guest: 4444, host: 4446, host_ip: "127.0.0.1" if name == "gate"
+      m.vm.network "forwarded_port", guest: 4444, host: consoles[name], host_ip: "127.0.0.1" if consoles[name]
       m.vm.provider "virtualbox" do |vb|
         vb.name = "go-astaro-#{name}"
         vb.cpus = 2
@@ -48,15 +51,28 @@ Vagrant.configure("2") do |config|
                         "--nicpromisc#{n}", "allow-vms"] # a host may have more than one MAC address
         end
       end
-      if name == "gate" # what the package needs, so that the lab itself needs no Internet
+      if consoles[name] # what the package needs, so that the lab itself needs no Internet
         # by the card of VirtualBox: the Internet of the lab leads nowhere
         away = "for half in 0.0.0.0/1 128.0.0.0/1; do ip route replace $half via 10.0.2.2 dev eth0; done; "
         m.vm.provision "shell", inline: away + tools + "charon-systemd nftables conntrack openvpn procps kmod dbus unbound dns-root-data kea-dhcp4-server chrony tcpdump; e=$?; ip route del 0.0.0.0/1; ip route del 128.0.0.0/1; exit $e"
         m.vm.provision "ntopng", type: "shell", path: "ntopng.sh", run: "never" # from another repository: only when asked for
       else
-        m.vm.provision "shell", inline: tools + "curl openvpn python3 hping3 iproute2 sshpass udhcpc bind9-host chrony"
+        m.vm.provision "shell", inline: tools + "curl openvpn python3 hping3 iproute2 sshpass udhcpc bind9-host chrony tcpdump"
       end
     end
+  end
+
+  config.vm.define "ubuntu", autostart: false do |m|
+    m.vm.box = "bento/ubuntu-26.04"
+    m.vm.hostname = "ubuntu"
+    m.vm.provider "virtualbox" do |vb|
+      vb.name = "go-astaro-ubuntu"
+      vb.cpus = 2
+      vb.memory = 2048
+      vb.customize ["modifyvm", :id, "--nic2", "intnet", "--intnet2", "go-astaro-lab-wan", "--nictype2", "82540EM", "--cableconnected2", "on"]
+    end
+    # the second is what the settings of the desktop use
+    m.vm.provision "shell", inline: tools + "curl openvpn network-manager-openvpn"
   end
 
   # a machine of its own for what installs, sets up and removes: make vm-deb

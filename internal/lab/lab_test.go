@@ -36,6 +36,82 @@ type lab struct {
 	*testing.T
 	ssh, password string
 	http          *http.Client
+	port          int // of the console, on this computer
+}
+
+// of is the same laboratory for a part of the test.
+func (l *lab) of(t *testing.T) *lab {
+	x := *l
+	x.T = t
+	return &x
+}
+
+func newLab(t *testing.T, port int, machines ...string) *lab {
+	jar, _ := cookiejar.New(nil)
+	l := &lab{T: t, port: port, ssh: filepath.Join(t.TempDir(), "ssh"), password: rand.Text(), http: &http.Client{Jar: jar, Timeout: 90 * time.Second,
+		Transport: &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}} // a machine of a minute, on the loopback
+	c := exec.Command("vagrant", append([]string{"ssh-config"}, machines...)...)
+	c.Dir = "../../vagrant"
+	out, err := c.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(l.ssh, out, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+// purge takes away the package of before.
+func (l *lab) purge(machine string) {
+	l.Helper()
+	l.run(machine, "systemctl unmask -q go-astaro-agent.service; rm -f /var/lib/full /var/lib/full2; dpkg --purge go-astaro 2>&1 || true; userdel -r loginuser 2>/dev/null || true; systemctl daemon-reload; systemctl start strongswan; systemctl is-active ssh") // as apt leaves it
+}
+
+// install puts the package on a machine, with a configuration that arrives as the backup of another one.
+func (l *lab) install(machine string, d *model.Document) {
+	l.Helper()
+	st, err := store.Open(config.Config{DBDriver: "sqlite", DataDir: l.TempDir()})
+	if err != nil {
+		l.Fatal(err)
+	}
+	defer st.Close()
+	s := service.New(st, time.Hour)
+	for _, in := range []service.AccountInput{{Username: "ana", Role: store.Admin}, {Username: "bia", Role: store.NoRole, VPN: true}} {
+		in.Enabled, in.Password = true, l.password
+		if _, err := s.SaveAccount(0, in, ""); err != nil {
+			l.Fatal(err)
+		}
+	}
+	if _, err := s.Change("lab", "", func(now *model.Document) error { now.Objects = d.Objects; return nil }); err != nil {
+		l.Fatal(err)
+	}
+	content, err := s.BackupContent("lab", "")
+	if err != nil {
+		l.Fatal(err)
+	}
+	packed, err := backup.Pack(content)
+	if err != nil {
+		l.Fatal(err)
+	}
+	file, err := backup.Seal(packed, l.password)
+	if err != nil {
+		l.Fatal(err)
+	}
+	deb, err := os.ReadFile("../../dist/go-astaro_amd64.deb")
+	if err != nil {
+		l.Fatal(err)
+	}
+	for name, b := range map[string][]byte{"go-astaro.deb": deb, "lab.backup": file} {
+		c := exec.Command("ssh", "-q", "-F", l.ssh, machine, "cat >/tmp/"+name)
+		c.Stdin = bytes.NewReader(b)
+		if out, err := c.CombinedOutput(); err != nil {
+			l.Fatalf("%v: %s", err, out)
+		}
+	}
+	start := time.Now()
+	l.Log(l.run(machine, "dpkg -i /tmp/go-astaro.deb >/dev/null && echo '"+l.password+"' | go-astaro restore /tmp/lab.backup --card lan0=eth1 --card wan0=eth2; e=$?; rm -f /tmp/lab.backup; exit $e"))
+	l.Logf("%s restored in %v", machine, time.Since(start).Round(time.Second))
 }
 
 // try runs a script as root on a machine.
@@ -67,7 +143,7 @@ func (l *lab) until(what string, limit time.Duration, ok func() bool) {
 
 func (l *lab) call(method, path string, body any) ([]byte, int) {
 	b, _ := json.Marshal(body)
-	r, err := http.NewRequest(method, "https://127.0.0.1:4446"+path, bytes.NewReader(b))
+	r, err := http.NewRequest(method, fmt.Sprintf("https://127.0.0.1:%d%s", l.port, path), bytes.NewReader(b))
 	if err != nil {
 		l.Fatal(err)
 	}
@@ -209,54 +285,12 @@ func document() *model.Document {
 }
 
 func TestLab(t *testing.T) {
-	dir := t.TempDir()
-	jar, _ := cookiejar.New(nil)
-	l := &lab{T: t, ssh: filepath.Join(dir, "ssh"), password: rand.Text(), http: &http.Client{Jar: jar, Timeout: 90 * time.Second,
-		Transport: &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}} // a machine of a minute, on the loopback
-	c := exec.Command("vagrant", "ssh-config", "gate", "lan", "wan")
-	c.Dir = "../../vagrant"
-	out, err := c.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(l.ssh, out, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	// the configuration arrives as the backup of another machine
-	st, err := store.Open(config.Config{DBDriver: "sqlite", DataDir: dir})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	s := service.New(st, time.Hour)
-	for _, in := range []service.AccountInput{{Username: "ana", Role: store.Admin}, {Username: "bia", Role: store.NoRole, VPN: true}} {
-		in.Enabled, in.Password = true, l.password
-		if _, err := s.SaveAccount(0, in, ""); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := s.Change("lab", "", func(d *model.Document) error { d.Objects = document().Objects; return nil }); err != nil {
-		t.Fatal(err)
-	}
-	content, err := s.BackupContent("lab", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	packed, err := backup.Pack(content)
-	if err != nil {
-		t.Fatal(err)
-	}
-	file, err := backup.Seal(packed, l.password)
-	if err != nil {
-		t.Fatal(err)
-	}
-
+	l := newLab(t, 4446, "gate", "lan", "wan")
 	var wait sync.WaitGroup
 	wait.Go(func() { l.host("lan", lan4, lan6, "10.0.0.1", "fd00:1::1") })
 	wait.Go(func() { l.host("wan", wan4, wan6, gate4, gate6) })
 	// the package of before leaves the machine as it was, and this one starts from nothing
-	l.run("gate", "systemctl unmask -q go-astaro-agent.service; rm -f /var/lib/full /var/lib/full2; dpkg --purge go-astaro 2>&1 || true; userdel -r loginuser 2>/dev/null || true; systemctl is-active ssh")
+	l.purge("gate")
 	if out := l.run("gate", "getent passwd go-astaro go-astaro-usage; ls -d /var/lib/go-astaro* /usr/lib/systemd/system/*astaro* /etc/unbound/*astaro* /etc/kea/*astaro* /etc/chrony/*astaro* /etc/systemd/system/*/*astaro* /usr/lib/systemd/system/ntopng.service.d/* 2>/dev/null; pgrep -a 'ntopng|redis'; true"); out != "" {
 		t.Error("the package of before left: ", out)
 	}
@@ -264,20 +298,7 @@ func TestLab(t *testing.T) {
 		t.Error("the clock of the machine without the package: ", out)
 	}
 
-	deb, err := os.ReadFile("../../dist/go-astaro_amd64.deb")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, b := range map[string][]byte{"go-astaro.deb": deb, "lab.backup": file} {
-		c := exec.Command("ssh", "-q", "-F", l.ssh, "gate", "cat >/tmp/"+name)
-		c.Stdin = bytes.NewReader(b)
-		if out, err := c.CombinedOutput(); err != nil {
-			t.Fatalf("%v: %s", err, out)
-		}
-	}
-	start := time.Now()
-	t.Log(l.run("gate", "dpkg -i /tmp/go-astaro.deb >/dev/null && echo '"+l.password+"' | go-astaro restore /tmp/lab.backup --card lan0=eth1 --card wan0=eth2; e=$?; rm -f /tmp/lab.backup; exit $e"))
-	t.Logf("restored in %v", time.Since(start).Round(time.Second))
+	l.install("gate", document())
 	wait.Wait()
 	l.signIn()
 	// the addresses of the tentative period of IPv6
@@ -285,7 +306,7 @@ func TestLab(t *testing.T) {
 	l.reach("after the setup")
 
 	t.Run("vpn", func(t *testing.T) {
-		l := &lab{t, l.ssh, l.password, l.http}
+		l := l.of(t)
 		client := string(l.want("POST", "/api/accounts/2/vpn-file", struct{}{}))
 		l.run("wan", "umask 077; cat >/tmp/client.ovpn <<'EOF'\n"+client+"\nEOF\nprintf 'bia\\n"+l.password+"\\n' >/tmp/client.pass\n"+
 			"systemd-run -q --unit lab-vpn openvpn --config /tmp/client.ovpn --auth-user-pass /tmp/client.pass")
@@ -301,7 +322,7 @@ func TestLab(t *testing.T) {
 	})
 
 	t.Run("killed", func(t *testing.T) {
-		l := &lab{t, l.ssh, l.password, l.http}
+		l := l.of(t)
 		l.run("gate", "systemctl kill -s KILL go-astaro.service go-astaro-agent.service; systemctl stop go-astaro.service go-astaro-agent.service")
 		l.reach("with both processes dead")
 		l.run("gate", "systemctl start go-astaro.service")
@@ -313,7 +334,7 @@ func TestLab(t *testing.T) {
 	})
 
 	t.Run("pending", func(t *testing.T) {
-		l := &lab{t, l.ssh, l.password, l.http}
+		l := l.of(t)
 		var config struct{ Objects []model.Object }
 		if err := json.Unmarshal(l.want("GET", "/api/config", nil), &config); err != nil {
 			t.Fatal(err)
@@ -341,7 +362,7 @@ func TestLab(t *testing.T) {
 
 	// how people sign in by SSH: the LAN is let in, and each option is tried by who it is for
 	t.Run("shell", func(t *testing.T) {
-		l := &lab{t, l.ssh, l.password, l.http}
+		l := l.of(t)
 		put := func(id string, change func(any)) ([]byte, int) {
 			t.Helper()
 			var config struct{ Objects []model.Object }
@@ -464,7 +485,7 @@ func TestLab(t *testing.T) {
 
 	// names, addresses and time for the LAN, from the programs of Debian under systemd and AppArmor
 	t.Run("services", func(t *testing.T) {
-		l := &lab{t, l.ssh, l.password, l.http}
+		l := l.of(t)
 		l.run("wan", `printf 'local stratum 5\nallow all\ncmdport 0\nbindcmdaddress /\npidfile /run/chrony/lab.pid\n' >/etc/chrony/lab.conf
 systemctl stop chrony lab-time 2>/dev/null; mkdir -p /run/chrony; systemctl reset-failed lab-time 2>/dev/null; systemd-run -q --unit lab-time chronyd -x -d -u root -f /etc/chrony/lab.conf`)
 		object := func(id, kind, name string, data any) model.Object {
@@ -576,7 +597,7 @@ ip netns del c`)
 
 	// a capture runs without privileges and does not outlive the agent
 	t.Run("capture", func(t *testing.T) {
-		l := &lab{t, l.ssh, l.password, l.http}
+		l := l.of(t)
 		body := map[string]any{"device": "eth1", "minutes": 5, "hosts": []string{lan4}, "protocol": "tcp", "port": 80}
 		l.want("POST", "/api/capture", body)
 		seen := func() string {
@@ -603,7 +624,7 @@ ip netns del c`)
 	})
 
 	t.Run("unusable", func(t *testing.T) {
-		l := &lab{t, l.ssh, l.password, l.http}
+		l := l.of(t)
 		spoil := `sed -i -E 's/"ruleset": ?"/&unusable /' /var/lib/go-astaro-agent/last-good.json && grep -q '"unusable ' /var/lib/go-astaro-agent/last-good.json && sync`
 		l.run("gate", spoil+" && systemctl mask -q go-astaro-agent.service && sync")
 		l.reboot()
@@ -630,7 +651,7 @@ ip netns del c`)
 
 	// who uses the network, with ntopng itself: vagrant provision gate --provision-with ntopng
 	t.Run("usage", func(t *testing.T) {
-		l := &lab{t, l.ssh, l.password, l.http}
+		l := l.of(t)
 		state := func() (x struct{ State, Problem string }) {
 			b, _ := l.call("GET", "/api/usage", nil)
 			_ = json.Unmarshal(b, &x)
@@ -754,7 +775,7 @@ ip netns del c`)
 	})
 
 	t.Run("disk", func(t *testing.T) {
-		l := &lab{t, l.ssh, l.password, l.http}
+		l := l.of(t)
 		l.run("gate", "dd if=/dev/zero of=/var/lib/full bs=1M 2>/dev/null; dd if=/dev/zero of=/var/lib/full2 bs=1k 2>/dev/null; true")
 		defer l.run("gate", "rm -f /var/lib/full /var/lib/full2")
 		if out := l.run("gate", "df --output=avail / | tail -1"); strings.TrimSpace(out) != "0" {
@@ -780,7 +801,7 @@ ip netns del c`)
 	})
 
 	t.Run("flood", func(t *testing.T) {
-		l := &lab{t, l.ssh, l.password, l.http}
+		l := l.of(t)
 		size := func() (n int) {
 			fmt.Sscan(l.run("gate", "du -sk /var/log/go-astaro | cut -f1"), &n)
 			return
@@ -801,7 +822,7 @@ ip netns del c`)
 	})
 	// as docs/import-from-utm.md says; the pages themselves are tested in internal/browser
 	t.Run("import", func(t *testing.T) {
-		l := &lab{t, l.ssh, l.password, l.http}
+		l := l.of(t)
 		file, err := os.ReadFile("../utmimport/testdata/invented.abf.bin")
 		if err != nil {
 			t.Fatal(err)

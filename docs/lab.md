@@ -32,13 +32,18 @@ VLANs, IPv4 and IPv6. Then it checks who reaches whom, in both directions and bo
 - with a full disk;
 - during a flood of packets.
 
-One part alone, on machines that are on:
+Two more machines are for the VPN: `branch`, a second firewall, and `ubuntu`, a computer of somebody away. The two firewalls are
+joined with OpenVPN, and with IPsec by IKEv2, IKEv1 and certificates. Each time both networks reach each other over IPv4 and
+IPv6 with their own addresses, a capture between them sees nothing in clear, and nothing passes after the connection is deleted. Ubuntu
+connects with `openvpn` and with NetworkManager.
+
+One part alone, on machines that are on (`TestLab/...` and `TestTunnels/...`):
 
 ```bash
 go test -tags=lab -count=1 -v -run TestLab/vpn ./internal/lab
 ```
 
-The firewall of the lab answers at `https://127.0.0.1:4446`; the password changes at each run and is not shown. If a test
+The firewalls of the lab answer at `https://127.0.0.1:4446` and, `branch`, at `4448`; the password changes at each run and is not shown. If a test
 stops half way and the machine answers nobody, go to its window in VirtualBox, sign in as `vagrant` (password
 `vagrant`) and run `sudo systemctl unmask --now go-astaro-agent`.
 
@@ -52,7 +57,7 @@ cd vagrant && vagrant up gate && vagrant provision gate --provision-with ntopng
 To turn the machines off:
 
 ```bash
-cd vagrant && vagrant halt gate lan wan
+cd vagrant && vagrant halt gate lan wan branch ubuntu
 ```
 
 ## A UTM 9 to compare with
