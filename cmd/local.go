@@ -143,7 +143,7 @@ func init() {
 		r, err := s.Change("root", "command line", func(d *model.Document) error {
 			for name, p := range networks {
 				id := model.ID("reset-" + name)
-				o := definition(id, "Access reset ("+name+")", p)
+				o := service.Definition(id, "Access reset ("+name+")", p)
 				if old := d.Index()[id]; old != nil {
 					o.Version = old.Version
 				}

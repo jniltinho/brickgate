@@ -39,10 +39,12 @@ var openapi []byte
 type access int
 
 const (
-	open     access = iota // no session: sign-in only
-	entering               // any signed-in account, also before it has the second factor that is demanded
-	reader                 // any signed-in account
-	changer                // administrators
+	open      access = iota // no session: sign-in only
+	entering                // any signed-in account, also before it has the second factor that is demanded
+	reader                  // any signed-in account
+	changer                 // administrators
+	setupCode               // nobody yet: whoever has the code on the screen of a new machine
+	setupOnly               // who gave it
 )
 
 // Whether a token may call a route: none may take secrets away, or give access that outlives it. A new route has to say it.
@@ -67,6 +69,11 @@ type api struct {
 
 func (a *api) routes() []route {
 	return []route{
+		{"POST", "/api/setup/session", setupCode, browser, a.openSetup},
+		{"GET", "/api/setup", setupOnly, browser, a.setup},
+		{"POST", "/api/setup/check", setupOnly, browser, a.checkSetup},
+		{"POST", "/api/setup/apply", setupOnly, browser, a.applySetup},
+		{"POST", "/api/setup/confirm", setupOnly, browser, a.confirmSetup},
 		{"POST", "/api/session", open, browser, a.signIn},
 		{"GET", "/api/session", entering, program, a.session},
 		{"DELETE", "/api/session", entering, browser, a.signOut},
@@ -142,7 +149,18 @@ func (a *api) guard(r route) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		req := c.Request()
 		c.Response().Header().Set("Cache-Control", "no-store")
-		if h := req.Header.Get("Authorization"); h != "" && r.access != open {
+		setup, err := a.s.SettingUp()
+		if err != nil {
+			return err
+		}
+		ofSetup := r.access == setupCode || r.access == setupOnly
+		if ofSetup && setup == nil {
+			return echo.ErrNotFound
+		}
+		if !ofSetup && setup != nil {
+			return service.ErrSetup
+		}
+		if h := req.Header.Get("Authorization"); h != "" && r.access != open && !ofSetup {
 			return a.program(c, r, h)
 		}
 		if req.Method != "GET" {
@@ -156,7 +174,15 @@ func (a *api) guard(r route) echo.HandlerFunc {
 				}
 			}
 		}
-		if r.access == open {
+		if r.access == open || r.access == setupCode {
+			return r.handler(c)
+		}
+		if r.access == setupOnly {
+			k, err := c.Cookie(setupCookie)
+			if err != nil || !setup.Opened(k.Value) {
+				return service.ErrNoSession
+			}
+			c.Set("setup", setup)
 			return r.handler(c)
 		}
 		account, err := a.s.Session(token(c), req.Header.Get("X-Background") == "")
@@ -311,7 +337,7 @@ type problem struct {
 	Status int          `json:"status"`
 	Detail string       `json:"detail,omitempty"`
 	Issues model.Issues `json:"issues,omitempty"`
-	Need   string       `json:"need,omitempty"` // "code": the password is right
+	Need   string       `json:"need,omitempty"` // "code": the password is right; "setup": of this machine; "lease": or a confirmation without it
 }
 
 func errorHandler(c *echo.Context, err error) {
@@ -331,7 +357,11 @@ func errorHandler(c *echo.Context, err error) {
 		p.Status, p.Detail = rf.status, rf.text
 	case errors.Is(err, service.ErrCodeNeeded), errors.Is(err, service.ErrCode):
 		p.Status, p.Detail, p.Need = 401, err.Error(), "code"
-	case errors.Is(err, service.ErrSignIn), errors.Is(err, service.ErrNoSession), errors.Is(err, service.ErrToken):
+	case errors.Is(err, service.ErrSetup):
+		p.Status, p.Detail, p.Need = 401, err.Error(), "setup"
+	case errors.Is(err, service.ErrNoLease):
+		p.Status, p.Detail, p.Need = 409, err.Error(), "lease"
+	case errors.Is(err, service.ErrSetupCode), errors.Is(err, service.ErrSignIn), errors.Is(err, service.ErrNoSession), errors.Is(err, service.ErrToken):
 		p.Status, p.Detail = 401, err.Error()
 	case errors.Is(err, service.ErrThrottled):
 		p.Status, p.Detail = 429, err.Error()
@@ -692,12 +722,17 @@ func (a *api) confirm(c *echo.Context) error {
 	if err := a.ofToken(c, n); err != nil {
 		return err
 	}
-	accepted, _ := c.Request().Context().Value(acceptedKey{}).(time.Time)
-	if err := a.s.Confirm(n, accepted); err != nil {
+	if err := a.s.Confirm(n, acceptedAt(c)); err != nil {
 		return err
 	}
 	a.record(c, "confirm revision "+c.Param("number"), "accepted")
 	return c.NoContent(204)
+}
+
+// acceptedAt is when the connection of the request was made.
+func acceptedAt(c *echo.Context) time.Time {
+	at, _ := c.Request().Context().Value(acceptedKey{}).(time.Time)
+	return at
 }
 
 func (a *api) undo(c *echo.Context) error {

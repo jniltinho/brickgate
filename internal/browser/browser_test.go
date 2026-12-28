@@ -6,6 +6,7 @@ package browser
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"fmt"
@@ -44,6 +45,7 @@ type machine struct {
 	start  time.Time
 
 	settings render.Machine
+	outside  string // address of wan0; "-" for none
 }
 
 func (m *machine) Addresses() (render.Facts, error) { return render.Facts{}, nil }
@@ -86,7 +88,13 @@ func (m *machine) Links() ([]agent.Link, error) {
 	link := func(name, mac, address string) agent.Link {
 		return agent.Link{Name: name, MAC: mac, Up: true, Carrier: true, Addresses: []netip.Prefix{netip.MustParsePrefix(address)}, Received: n * 900, Sent: n * 200}
 	}
-	wan := link("wan0", "02:00:00:00:00:02", "203.0.113.1/24")
+	m.mu.Lock()
+	outside := m.outside
+	m.mu.Unlock()
+	wan := link("wan0", "02:00:00:00:00:02", cmp.Or(strings.TrimPrefix(outside, "-"), "203.0.113.1/24"))
+	if outside == "-" {
+		wan.Addresses = nil
+	}
 	wan.Gateways = []netip.Addr{netip.MustParseAddr("203.0.113.2")}
 	return []agent.Link{link("lan0", "02:00:00:00:00:01", "10.0.0.1/24"), wan, {Name: "spare0", MAC: "02:00:00:00:00:03", Addresses: []netip.Prefix{}}}, nil
 }
@@ -218,7 +226,7 @@ func ntopng(t *testing.T) string {
 	return s.Listener.Addr().String()
 }
 
-// console serves a configuration and returns its address.
+// console serves a configuration, or without one a new machine that waits for its setup, and returns its address.
 func console(t *testing.T, d *model.Document) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -252,6 +260,9 @@ func console(t *testing.T, d *model.Document) string {
 	s := service.New(st, 30*time.Minute)
 	s.UsageAddress = ntopng(t)
 	s.Agent, s.Machine.DataDir, s.Machine.LogDir, s.Machine.Version = measured{client, st}, dir, logs, "test"
+	if d == nil {
+		return newMachine(t, s, m)
+	}
 	for _, in := range []service.AccountInput{{Username: "ana", FullName: "Ana Example", Role: store.Admin}, {Username: "aldo", FullName: "Aldo Example", Role: store.Auditor},
 		{Username: "bia", FullName: "Bia Example", Role: store.NoRole, VPN: true}} {
 		in.Enabled, in.Password = true, password
@@ -294,6 +305,10 @@ func console(t *testing.T, d *model.Document) string {
 			time.Sleep(300 * time.Millisecond)
 		}
 	}()
+	return serve(t, s)
+}
+
+func serve(t *testing.T, s *service.Service) string {
 	srv := httptest.NewUnstartedServer(server.New(s))
 	if err := server.NoteAccepted(srv.Config); err != nil {
 		t.Fatal(err)
@@ -302,6 +317,41 @@ func console(t *testing.T, d *model.Document) string {
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 	return srv.URL
+}
+
+// newMachine serves the wizard, and beside it what the test does at the machine: a new code, and the cable outside.
+func newMachine(t *testing.T, s *service.Service, m *machine) string {
+	t.Helper()
+	edit, err := service.Provisional("lo", "10.0.0.1/24", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Store.StartSetup(""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Change("setup", "", func(d *model.Document) error {
+		err := edit(d)
+		d.Index()[service.InternalID].Data.(*model.Interface).Device = "lan0"
+		d.Index()["system"].Data.(*model.System).Hostname = "firewall"
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	at := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if address := r.FormValue("outside"); address != "" {
+			m.mu.Lock()
+			m.outside = address
+			m.mu.Unlock()
+			return
+		}
+		code, err := s.NewSetupCode()
+		if err != nil {
+			w.WriteHeader(500)
+		}
+		fmt.Fprint(w, code)
+	}))
+	t.Cleanup(at.Close)
+	return serve(t, s) + " " + at.URL
 }
 
 func TestBrowser(t *testing.T) {
@@ -318,7 +368,7 @@ func TestBrowser(t *testing.T) {
 	run := func(t *testing.T, part, one, other string) {
 		c := exec.Command("npx", append([]string{"playwright", "test"}, strings.Fields(os.Getenv("ARGS"))...)...)
 		c.Dir = "../../frontend"
-		c.Env = append(os.Environ(), "PART="+part, "RESULTS=browser-results/"+part, "CONSOLE="+one, "BIG_CONSOLE="+other, "PASSWORD="+password)
+		c.Env = append(os.Environ(), "PART="+part, "RESULTS=browser-results/"+part, "CONSOLE="+one, "BIG_CONSOLE="+other, "MACHINE="+other, "PASSWORD="+password)
 		out, err := c.CombinedOutput()
 		t.Logf("%s", out)
 		if err != nil {
@@ -333,10 +383,14 @@ func TestBrowser(t *testing.T) {
 				continue
 			}
 			// made one after the other: an agent changes the umask of the whole process while it opens its socket
-			one := console(t, sample.Document())
+			d := sample.Document()
+			if part == "setup" {
+				d = nil
+			}
+			one, machine, _ := strings.Cut(console(t, d), " ")
 			t.Run(part, func(t *testing.T) {
 				t.Parallel()
-				run(t, part, one, "")
+				run(t, part, one, machine)
 			})
 		}
 	})

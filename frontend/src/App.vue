@@ -15,6 +15,7 @@ import ConfirmDialog from './dialogs/ConfirmDialog.vue'
 import FactorDialog from './dialogs/FactorDialog.vue'
 import FactorSetUp from './components/FactorSetUp.vue'
 import ToastStack from './components/ToastStack.vue'
+import SetupPage from './pages/SetupPage.vue'
 import SignInPage from './pages/SignInPage.vue'
 
 const route = useRoute()
@@ -57,6 +58,7 @@ async function signOut() {
 
 <template>
   <LoadingState v-if="!session.ready" />
+  <SetupPage v-else-if="session.setup" />
   <SignInPage v-else-if="!session.account" />
   <main v-else-if="session.account.must_set_up" class="h-screen overflow-auto" style="background: var(--paint-page)">
     <section class="section mx-auto mt-[10vh] w-[42rem]">

@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/netip"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
@@ -22,29 +21,15 @@ import (
 	"go-astaro/internal/store"
 )
 
-// answers are what the setup needs to know; a file has the same names.
+// answers are those of the setup, asked at a terminal.
 type answers struct {
-	User        string `toml:"user"`
-	Allow       string `toml:"allow"`
-	SSH         string `toml:"ssh"`
-	Internal    string `toml:"internal"`
-	Address     string `toml:"address"`
-	KeepNetwork bool   `toml:"keep_network"`
-
-	External        string `toml:"external"`         // card; empty: as it is now
-	ExternalAddress string `toml:"external_address"` // dhcp, or an address with the length of its network
-	Gateway         string `toml:"gateway"`
-	NameServers     string `toml:"name_servers"` // separated by commas; empty: those of the machine
-	Rules           string `toml:"rules"`        // web, all, none; empty: no rule and no masquerading
-
+	service.Answers
 	first bool // on the screen of a new machine
 }
 
-const (
-	externalID   = "card-external"
-	internalID   = "card-internal"
-	firstAddress = "192.168.100.1/24"
-)
+const firstAddress = "192.168.100.1/24"
+
+var errNoCard = errors.New("this machine has no network card that Debian knows: a firewall needs one. If it has, its driver or firmware is missing")
 
 func init() {
 	var in answers
@@ -58,8 +43,8 @@ reach the console and SSH, and creates the administrator. The result is shown be
 terminal, is undone after 60 seconds unless it is confirmed there.
 
 What is not given is asked. Without a terminal nothing is asked: give the answers as options or with --from FILE, a
-TOML file with the keys user, allow, ssh, internal, address, external, external_address, gateway, name_servers, rules
-and keep_network. The password is asked, or read from the
+TOML file with the keys user, allow, ssh, internal, address, external, external_address, gateway, name_servers, rules,
+dhcp, dns, hostname, time_zone and keep_network. The password is asked, or read from the
 first line of the standard input; it is never an argument.`,
 		RunE: func(c *cobra.Command, _ []string) (failed error) {
 			if err := asRoot(); err != nil && !storeOnly {
@@ -86,7 +71,7 @@ first line of the standard input; it is never an argument.`,
 				if err != nil {
 					return err
 				}
-				if err := toml.NewDecoder(bytes.NewReader(b)).DisallowUnknownFields().Decode(&in); err != nil {
+				if err := toml.NewDecoder(bytes.NewReader(b)).DisallowUnknownFields().Decode(&in.Answers); err != nil {
 					return fmt.Errorf("%s: %w", from, err)
 				}
 			}
@@ -95,18 +80,42 @@ first line of the standard input; it is never an argument.`,
 				return err
 			}
 			defer s.Store.Close()
+			over := continuing(s, state)
+			if over { // of the browser, or of a text over it; the power may have been cut right after its confirmation
+				unlock, err := lockSetup()
+				if err != nil {
+					return err
+				}
+				err = settle(s)
+				unlock()
+				if err != nil {
+					return err
+				}
+			}
 			if a, err := s.Store.Accounts(); err != nil {
 				return err
 			} else if len(a) > 0 {
 				if in.first {
-					return finish() // the power was cut at the end of it
+					return errors.Join(finish(), leaseNames(s))
 				}
 				return errors.New("the setup was already done")
+			}
+			if in.first {
+				if there, err := question("Go on in the browser of another computer (browser), or here (text)", "browser"); err != nil {
+					return err
+				} else if !strings.HasPrefix(strings.ToLower(there), "t") {
+					return inBrowser(s, cfg, state)
+				}
+			}
+			if !over { // of a browser setup only the beginning may be there
+				if err := s.Store.DropSetup(); err != nil {
+					return err
+				}
 			}
 			if storeOnly {
 				in.KeepNetwork = true
 			}
-			if taken := agent.NotTaken(state); taken != nil && !storeOnly {
+			if taken := agent.NotTaken(state); taken != nil && !storeOnly && !over {
 				unlock, err := lockSetup()
 				if err != nil {
 					return err
@@ -126,7 +135,7 @@ first line of the standard input; it is never an argument.`,
 				return finish()
 			}
 			var cards []model.Object
-			if !in.KeepNetwork {
+			if !in.KeepNetwork && !over { // what is there now is only provisional
 				if cards, err = detect(); err != nil {
 					return err
 				}
@@ -137,7 +146,7 @@ first line of the standard input; it is never an argument.`,
 					return err
 				}
 			}
-			edit, err := in.configuration(cards)
+			edit, err := in.Configuration(cards)
 			if err != nil {
 				return err
 			}
@@ -167,20 +176,20 @@ first line of the standard input; it is never an argument.`,
 			}
 			f := first{s: s, state: state, keepNetwork: in.KeepNetwork, done: create,
 				apply: func() (store.Revision, error) { return s.ChangeHeld("setup", "command line", edit) }}
+			if over {
+				f.done = func() error { return nil } // the confirmation makes the administrator
+				f.apply = func() (store.Revision, error) {
+					if err := s.Store.StartSetup(""); err != nil {
+						return store.Revision{}, err
+					}
+					return s.ApplySetup("", in.Answers, account.Password, "command line")
+				}
+			}
 			if err := f.run(); err != nil {
 				return err
 			}
-			if in.External != "" && in.ExternalAddress == "dhcp" && len(try.Index()["system"].Data.(*model.System).NameServers) == 0 {
-				fmt.Println("Waiting for the name servers of DHCP...")
-				list := leaseServers(in.External)
-				if len(list) == 0 {
-					fmt.Println("DHCP gave none yet: set them in the console, or names are not found.")
-				} else if _, err := s.Change("setup", "command line", func(d *model.Document) error {
-					d.Index()["system"].Data.(*model.System).NameServers = list
-					return nil
-				}); err != nil {
-					fmt.Println("The name servers of DHCP were not taken: " + err.Error())
-				}
+			if err := leaseNames(s); err != nil {
+				return err
 			}
 			fmt.Printf("Done. The console answers at port %s of this machine, for %s.\n", cfg.Addr[strings.LastIndex(cfg.Addr, ":")+1:], in.Allow)
 			return nil
@@ -195,6 +204,8 @@ first line of the standard input; it is never an argument.`,
 	c.Flags().StringVar(&in.ExternalAddress, "external-address", "dhcp", "address of the firewall there: dhcp, or fixed as 203.0.113.2/24")
 	c.Flags().StringVar(&in.Gateway, "gateway", "", "gateway of a fixed address outside")
 	c.Flags().StringVar(&in.NameServers, "name-servers", "", "addresses of the name servers, separated by commas; without it, those that the machine has now")
+	c.Flags().StringVar(&in.DHCP, "dhcp", "", "addresses for the computers of the internal network, such as 192.0.2.100-192.0.2.199; without it the firewall gives none")
+	c.Flags().BoolVar(&in.DNS, "dns", false, "answer the questions of the internal network for names")
 	c.Flags().StringVar(&in.Rules, "rules", "", "what the internal network may do outside, translated to the address of the firewall: web (web and DNS), all, none")
 	c.Flags().BoolVar(&in.first, "first", false, "the first start of a machine of the installer image: also cards without an address")
 	_ = c.Flags().MarkHidden("first")
@@ -259,7 +270,7 @@ func (in *answers) ask(cards []model.Object) error {
 			if !in.first {
 				break
 			}
-			if err := in.wrong(); err != nil {
+			if err := in.Check(true); err != nil {
 				fmt.Println("  " + err.Error())
 				*to = ""
 			}
@@ -323,7 +334,7 @@ func (in *answers) askCards(put func(to *string, text, usual string) error) erro
 		return err
 	}
 	if len(cards) == 0 {
-		return errors.New("this machine has no network card that Debian knows: a firewall needs one. If it has, its driver or firmware is missing")
+		return errNoCard
 	}
 	fmt.Println("Network cards:")
 	for _, c := range cards {
@@ -345,6 +356,9 @@ func (in *answers) askCards(put func(to *string, text, usual string) error) erro
 		usual = cards[1].name
 	}
 	if err := errors.Join(put(&in.Internal, "Card of the internal network", usual), put(&in.Address, "Address of the firewall there", firstAddress)); err != nil {
+		return err
+	}
+	if err := in.askServices(put); err != nil {
 		return err
 	}
 	if len(cards) == 1 {
@@ -371,207 +385,26 @@ func (in *answers) askCards(put func(to *string, text, usual string) error) erro
 		put(&in.Rules, "What the internal network may do outside: web (web and DNS), all, none", "web"))
 }
 
-// wrong tells what cannot be among the answers of the network that were given.
-func (in *answers) wrong() error {
-	card := func(what, name string) error {
-		if _, err := os.Stat("/sys/class/net/" + name); err != nil || strings.Contains(name, "/") {
-			return fmt.Errorf("%s: this machine has no card %q", what, name)
-		}
+// askServices offers what the computers of the internal network need, unless another machine gives it.
+func (in *answers) askServices(put func(to *string, text, usual string) error) error {
+	p, err := netip.ParsePrefix(in.Address)
+	if err != nil || service.UsualPool(p) == "" {
 		return nil
 	}
-	fixed := func(what, text string) (netip.Prefix, error) {
-		p, err := netip.ParsePrefix(text)
-		if err != nil {
-			return p, fmt.Errorf("%s: %q is not an address with its network, such as 192.0.2.1/24", what, text)
-		}
-		return p, nil
+	usual := service.UsualPool(p)
+	if other, err := otherServer(in.Internal); err != nil {
+		fmt.Printf("It cannot be told whether another one gives addresses there: %v\n", err)
+		usual = "-"
+	} else if other.IsValid() {
+		fmt.Printf("%s gives addresses there already: two would disturb each other.\n", other)
+		usual = "-"
 	}
-	var inside, outside netip.Prefix
-	if in.Internal != "" {
-		if in.KeepNetwork {
-			return errors.New("internal: the network is kept as it is")
-		}
-		if err := card("internal", in.Internal); err != nil {
-			return err
-		}
-		if in.Address != "" || !in.first {
-			var err error
-			if inside, err = fixed("address", in.Address); err != nil {
-				return err
-			}
-		}
-	}
-	if in.External != "" && in.External != "-" {
-		if in.KeepNetwork {
-			return errors.New("external: the network is kept as it is")
-		}
-		if err := card("external", in.External); err != nil {
-			return err
-		}
-		if in.External == in.Internal {
-			return errors.New("external: the card of the internal network cannot also be the one outside")
-		}
-		if in.ExternalAddress != "" && in.ExternalAddress != "dhcp" {
-			var err error
-			if outside, err = fixed("external address", in.ExternalAddress); err != nil {
-				return err
-			}
-			if inside.IsValid() && outside.Overlaps(inside) {
-				return fmt.Errorf("external address: %s overlaps the internal network %s", outside.Masked(), inside.Masked())
-			}
-		}
-	}
-	if in.Gateway != "" {
-		g, err := netip.ParseAddr(in.Gateway)
-		if err != nil || !outside.IsValid() || !outside.Masked().Contains(g) || g == outside.Addr() {
-			return fmt.Errorf("gateway: %q is not another address of the network outside", in.Gateway)
-		}
-	}
-	if _, err := in.servers(); err != nil {
+	if err := put(&in.DHCP, "Addresses for the computers of that network, first-last (- for none)", usual); err != nil {
 		return err
 	}
-	switch in.Rules {
-	case "", "none":
-	case "web", "all":
-		if in.Internal == "" || in.External == "" || in.External == "-" {
-			return errors.New("rules: they need the internal card and the one outside")
-		}
-	default:
-		return fmt.Errorf("rules: %q is not web, all or none", in.Rules)
-	}
-	for _, x := range [][2]string{{"allow", in.Allow}, {"ssh", in.SSH}} {
-		if _, err := netip.ParsePrefix(x[1]); err != nil && (x[0] == "allow" && x[1] != "" || x[0] == "ssh" && x[1] != "" && x[1] != "-") {
-			return fmt.Errorf("%s: %q is not a network such as 192.0.2.0/24", x[0], x[1])
-		}
-	}
-	return nil
-}
-
-func (in *answers) servers() (out []netip.Addr, _ error) {
-	if in.NameServers == "" || in.NameServers == "-" {
-		return nil, nil
-	}
-	for text := range strings.SplitSeq(in.NameServers, ",") {
-		a, err := netip.ParseAddr(strings.TrimSpace(text))
-		if err != nil {
-			return nil, fmt.Errorf("name servers: %q is not an address", strings.TrimSpace(text))
-		}
-		out = append(out, a)
-	}
-	return out, nil
-}
-
-// configuration gives the change that the answers mean.
-func (in *answers) configuration(cards []model.Object) (func(*model.Document) error, error) {
-	if err := in.wrong(); err != nil {
-		return nil, err
-	}
-	if in.SSH == "-" {
-		in.SSH = ""
-	}
-	if in.External == "-" {
-		in.External = ""
-	}
-	network, err := netip.ParsePrefix(in.Allow)
-	if err != nil {
-		return nil, fmt.Errorf("allow: %q is not a network such as 192.0.2.0/24", in.Allow)
-	}
-	shell, _ := netip.ParsePrefix(in.SSH)
-	// a chosen card may already have a configuration, which this one replaces
-	take := func(id model.ID, name string, x *model.Interface) {
-		cards = slices.DeleteFunc(slices.Clone(cards), func(o model.Object) bool { return o.Data.(*model.Interface).Device == x.Device })
-		for i, o := range cards {
-			if o.Name == name {
-				cards[i].Name = o.Data.(*model.Interface).Device
-			}
-		}
-		cards = append([]model.Object{{ID: id, Kind: "interface", Name: name, Data: x}}, cards...)
-	}
-	put := func(x *model.Interface, p netip.Prefix, gateway netip.Addr) {
-		a := model.Addressing{Mode: model.ModeStatic, Address: p, Gateway: gateway}
-		if p.Addr().Is4() {
-			x.IPv4 = a
-		} else {
-			x.IPv6 = a
-		}
-	}
-	if in.External != "" {
-		// IPv6 only as the router outside announces it
-		auto := model.Addressing{Mode: model.ModeAuto, DefaultRoute: true}
-		x := &model.Interface{Device: in.External, Enabled: true, IPv4: model.Addressing{Mode: model.ModeDHCP, DefaultRoute: true}, IPv6: auto}
-		if p, err := netip.ParsePrefix(in.ExternalAddress); err == nil {
-			g, _ := netip.ParseAddr(in.Gateway)
-			if x.IPv4 = (model.Addressing{}); p.Addr().Is4() {
-				x.IPv6 = auto
-			}
-			put(x, p, g)
-		}
-		take(externalID, "External", x)
-	}
-	if in.Internal != "" {
-		x := &model.Interface{Device: in.Internal, Enabled: true}
-		put(x, netip.MustParsePrefix(in.Address), netip.Addr{})
-		take(internalID, "Internal", x)
-	}
-	names, _ := in.servers()
-	if names == nil && in.NameServers == "" {
-		names = agent.SystemNameServers()
-	}
-	return func(d *model.Document) error {
-		if len(d.Index()["console"].Data.(*model.Console).Networks) > 0 {
-			return nil // of a setup that stopped before the account
-		}
-		if name, err := os.Hostname(); err == nil {
-			d.Index()["system"].Data.(*model.System).Hostname = name
-		}
-		d.Index()["system"].Data.(*model.System).NameServers = names
-		for _, o := range cards {
-			if err := d.Put(o); err != nil {
-				return err
-			}
-		}
-		if err := in.basicRules(d); err != nil {
-			return err
-		}
-		if err := d.Put(definition("administration", "Administration", network)); err != nil {
-			return err
-		}
-		d.Index()["console"].Data.(*model.Console).Networks = []model.ID{"administration"}
-		if in.SSH == "" {
-			return nil
-		}
-		id := model.ID("administration")
-		if shell != network {
-			id = "administration-ssh"
-			if err := d.Put(definition(id, "Administration (SSH)", shell)); err != nil {
-				return err
-			}
-		}
-		d.Index()["shell"].Data.(*model.Shell).Networks = []model.ID{id}
-		return nil
-	}, nil
-}
-
-// basicRules gives the internal network what was chosen, as ordinary objects that the console changes and deletes.
-func (in *answers) basicRules(d *model.Document) error {
-	if in.Rules == "" || in.External == "" || in.Internal == "" {
-		return nil
-	}
-	const origin = "Made by the first setup"
-	inside := model.ID(internalID + ":network")
-	if err := d.Put(model.Object{ID: "first-masquerading", Kind: "masquerading", Comment: origin,
-		Data: &model.Masquerading{Network: inside, Interface: externalID, IPv4: true, Enabled: true}}); err != nil {
-		return err
-	}
-	services := []model.ID{"svc:web", "svc:dns"}
-	switch in.Rules {
-	case "none":
-		return nil
-	case "all":
-		services = []model.ID{model.AnyService}
-	}
-	return d.Put(model.Object{ID: "first-rule", Kind: "rule", Comment: origin,
-		Data: &model.Rule{Sources: []model.ID{inside}, Services: services, Destinations: []model.ID{model.Internet}, Action: "allow", Enabled: true}})
+	text, err := question("Answer their questions for names (DNS)", "yes")
+	in.DNS = strings.HasPrefix(strings.ToLower(text), "y")
+	return err
 }
 
 func describe(o model.Object) string {
@@ -618,18 +451,12 @@ func (in *answers) summary(d *model.Document) string {
 	} else {
 		fmt.Fprintln(&b, "Everything else is dropped until there are rules.")
 	}
-	if in.first {
+	if from := strings.TrimPrefix(in.DHCP, "-"); from != "" {
+		fmt.Fprintf(&b, "The computers of the internal network get the addresses %s.\n", in.DHCP)
+	} else if in.first {
 		fmt.Fprintln(&b, "The computers of the internal network get no address from this firewall yet: make a DHCP server in the console, under Network Services, or give them one by hand.")
 	}
 	return b.String()
-}
-
-func definition(id model.ID, name string, p netip.Prefix) model.Object {
-	n := &model.Network{IPv4: p}
-	if p.Addr().Is6() {
-		n = &model.Network{IPv6: p}
-	}
-	return model.Object{ID: id, Kind: "network", Name: name, Data: n}
 }
 
 // readSecret asks, twice for a new one, or reads the first line of the standard input.

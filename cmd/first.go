@@ -32,6 +32,7 @@ type first struct {
 	keepNetwork bool // the cards stay with whoever configures them now
 	apply       func() (store.Revision, error)
 	done        func() error // after the confirmation
+	provisional bool         // nobody is asked, and the setup goes on after it; the caller has the lock
 }
 
 const confirmTime = time.Minute
@@ -46,14 +47,22 @@ func (f first) run() error {
 	if !ok {
 		return errors.New("the settings name no agent_socket: this machine cannot be configured")
 	}
-	asked := term.IsTerminal(int(os.Stdin.Fd()))
+	asked := term.IsTerminal(int(os.Stdin.Fd())) && !f.provisional
+	over := continuing(f.s, f.state)
 	signal.Ignore(syscall.SIGHUP, syscall.SIGPIPE) // the connection may be lost now; the undo must still happen
 	// two terminals may ask at once: the second one must not touch what the first is trying
-	unlock, err := lockSetup()
-	if err != nil {
-		return err
+	if !f.provisional {
+		unlock, err := lockSetup()
+		if err != nil {
+			return err
+		}
+		defer unlock()
 	}
-	defer unlock()
+	if over {
+		if err := settle(f.s); err != nil {
+			return err
+		}
+	}
 	if a, err := f.s.Store.Accounts(); err != nil {
 		return err
 	} else if len(a) > 0 {
@@ -71,13 +80,16 @@ func (f first) run() error {
 		if r.State == store.Pending {
 			err = f.s.Undo(r.Number)
 		}
+		if over {
+			return err // to the provisional configuration
+		}
 		return errors.Join(err, systemctl("stop", "go-astaro-agent.service"), agent.GiveBack(agent.Linux{}, f.state), systemctl("disable", "go-astaro-boot.service"))
 	}
 	// a power cut before the confirmation: the boot returns the network
 	if err := systemctl("enable", "go-astaro-boot.service"); err != nil {
 		return errors.Join(err, undo(store.Revision{}))
 	}
-	if !f.keepNetwork {
+	if !f.keepNetwork && !over {
 		if err := agent.TakeNetwork(agent.Linux{}, f.state); err != nil {
 			return errors.Join(err, undo(store.Revision{}))
 		}
@@ -111,7 +123,7 @@ func (f first) run() error {
 			return errors.Join(err, undo(r))
 		}
 	}
-	if err := f.done(); err != nil {
+	if err := f.done(); err != nil || f.provisional {
 		return err
 	}
 	return finish()
@@ -138,6 +150,9 @@ func lockSetup() (unlock func(), _ error) {
 // unfinished tells whether a setup was confirmed and the power was cut before it made the administrator: only that is
 // left to do.
 func unfinished(s *service.Service, state string) (bool, error) {
+	if x, err := s.Store.Setup(); err != nil || x != nil {
+		return false, err // what was confirmed is only provisional
+	}
 	if _, err := os.Stat(filepath.Join(state, "last-good.json")); err != nil {
 		return false, nil // nothing was confirmed
 	}
@@ -173,7 +188,7 @@ func finish() error {
 
 // startAgent starts it, or again: it reads the keys of the VPN when it starts.
 func (f first) startAgent(client *agent.Client) error {
-	if err := agent.NotTaken(f.state); err != nil {
+	if err := agent.NotTaken(f.state); err != nil && !continuing(f.s, f.state) {
 		return err
 	}
 	if err := systemctl("restart", "go-astaro-agent.service"); err != nil {

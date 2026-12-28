@@ -19,7 +19,7 @@ import (
 
 func TestAnswers(t *testing.T) {
 	cards := []model.Object{{ID: "card-lo", Kind: "interface", Name: "External", Data: &model.Interface{Device: "lo", Enabled: true, IPv4: model.Addressing{Mode: model.ModeDHCP, DefaultRoute: true}}}}
-	for want, in := range map[string]answers{
+	for want, in := range map[string]service.Answers{
 		"allow:":         {},
 		"ssh:":           {Allow: "192.0.2.0/24", SSH: "x"},
 		"no card":        {Allow: "192.0.2.0/24", Internal: "none0", Address: "192.0.2.1/24"},
@@ -27,14 +27,14 @@ func TestAnswers(t *testing.T) {
 		"kept as it is":  {Allow: "192.0.2.0/24", Internal: "lo", Address: "192.0.2.1/24", KeepNetwork: true},
 		"has no card \"": {Allow: "192.0.2.0/24", Internal: "../net/lo", Address: "192.0.2.1/24"},
 	} {
-		if _, err := in.configuration(cards); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := in.Configuration(cards); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v", want, err)
 		}
 	}
 
 	// the internal card replaces what was found on it, and SSH stays closed without an answer
-	in := answers{User: "admin", Allow: "192.0.2.0/24", SSH: "-", Internal: "lo", Address: "192.0.2.1/24"}
-	edit, err := in.configuration(cards)
+	in := answers{Answers: service.Answers{User: "admin", Allow: "192.0.2.0/24", SSH: "-", Internal: "lo", Address: "192.0.2.1/24"}}
+	edit, err := in.Configuration(cards)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestAnswersOfTwoCards(t *testing.T) {
 		t.Skip("needs two network devices")
 	}
 	// any two devices do: nothing is applied
-	good := answers{User: "admin", Allow: "192.0.2.0/24", Internal: cards[0].Name(), Address: "192.0.2.1/24", External: cards[1].Name(), ExternalAddress: "dhcp", Rules: "web"}
+	good := answers{Answers: service.Answers{User: "admin", Allow: "192.0.2.0/24", Internal: cards[0].Name(), Address: "192.0.2.1/24", External: cards[1].Name(), ExternalAddress: "dhcp", Rules: "web"}}
 	with := func(edit func(*answers)) answers {
 		x := good
 		edit(&x)
@@ -70,15 +70,15 @@ func TestAnswersOfTwoCards(t *testing.T) {
 		"cannot also be":     with(func(x *answers) { x.External = x.Internal }),
 		"no card":            with(func(x *answers) { x.External = "none0" }),
 		"overlaps":           with(func(x *answers) { x.ExternalAddress = "192.0.2.130/25" }),
-		"external address:":  with(func(x *answers) { x.ExternalAddress = "203.0.113.2" }),
+		"external_address:":  with(func(x *answers) { x.ExternalAddress = "203.0.113.2" }),
 		"another address of": with(func(x *answers) { x.ExternalAddress, x.Gateway = "203.0.113.2/24", "203.0.112.1" }),
 		"\"203.0.113.2\"":    with(func(x *answers) { x.ExternalAddress, x.Gateway = "203.0.113.2/24", "203.0.113.2" }),
 		"\"203.0.113.1\"":    with(func(x *answers) { x.Gateway = "203.0.113.1" }), // DHCP gives it
-		"name servers:":      with(func(x *answers) { x.NameServers = "192.0.2.5, x" }),
+		"name_servers:":      with(func(x *answers) { x.NameServers = "192.0.2.5, x" }),
 		"is not web":         with(func(x *answers) { x.Rules = "some" }),
 		"they need":          with(func(x *answers) { x.External = "" }),
 	} {
-		if _, err := in.configuration(nil); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := in.Configuration(nil); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v", want, err)
 		}
 	}
@@ -86,7 +86,7 @@ func TestAnswersOfTwoCards(t *testing.T) {
 	facts := render.Facts{Addresses: map[string][]netip.Prefix{good.External: {netip.MustParsePrefix("203.0.113.2/24"), netip.MustParsePrefix("2001:db8::2/64")}}}
 	for rules, want := range map[string][]string{"web": {"rule", "masquerading"}, "all": {"rule", "masquerading"}, "none": {"masquerading"}, "": nil} {
 		in := with(func(x *answers) { x.Rules = rules })
-		edit, err := in.configuration(nil)
+		edit, err := in.Configuration(nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -124,7 +124,7 @@ func TestAnswersOfTwoCards(t *testing.T) {
 	in := with(func(x *answers) {
 		x.ExternalAddress, x.Gateway, x.NameServers = "203.0.113.2/24", "203.0.113.1", "203.0.113.53, 2001:db8::53"
 	})
-	edit, err := in.configuration([]model.Object{{ID: "card-x", Kind: "interface", Name: "External", Data: &model.Interface{Device: "other0"}}})
+	edit, err := in.Configuration([]model.Object{{ID: "card-x", Kind: "interface", Name: "External", Data: &model.Interface{Device: "other0"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestAnswersOfTwoCards(t *testing.T) {
 	if err := errors.Join(edit(d), d.Validate()); err != nil {
 		t.Fatal(err)
 	}
-	x := d.Index()[externalID].Data.(*model.Interface)
+	x := d.Index()[service.ExternalID].Data.(*model.Interface)
 	if x.IPv4.Gateway.String() != "203.0.113.1" || x.IPv6.Mode != model.ModeAuto || len(d.Index()["system"].Data.(*model.System).NameServers) != 2 {
 		t.Errorf("%+v", x)
 	}

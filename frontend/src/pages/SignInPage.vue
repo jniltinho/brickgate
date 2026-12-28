@@ -2,6 +2,7 @@
 import { nextTick, ref, useTemplateRef } from 'vue'
 import { CircleAlert, Eye, EyeOff, Lock, ShieldCheck, User } from 'lucide-vue-next'
 import { api, checkSession } from '../api'
+import BrickWall from '../components/BrickWall.vue'
 import PreferenceMenus from '../components/PreferenceMenus.vue'
 import { t } from '../i18n'
 
@@ -44,8 +45,7 @@ async function signIn() {
 
 <template>
   <main class="relative h-screen overflow-auto" style="background: var(--paint-page)">
-    <!-- the wall behind the form; it turns to the error colour when a sign-in is refused -->
-    <div class="wall" :class="{ refused: error }" aria-hidden="true" />
+    <BrickWall :refused="!!error" />
     <form class="card" @submit.prevent="signIn">
       <div class="absolute top-2.5 right-2.5 flex gap-0.5"><PreferenceMenus /></div>
       <img src="/favicon.svg" alt="" class="mx-auto size-16" />
@@ -121,38 +121,6 @@ async function signIn() {
 </template>
 
 <style scoped>
-.wall {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  /* the colour of the light: never dark, as the action colour of a light theme is, or it would cast a shadow */
-  color: oklch(from var(--color-action) max(l, 0.78) c h);
-  background: color-mix(in srgb, currentColor 13%, transparent);
-  mask:
-    url('/wall.svg') center / 8.25rem 5.5rem,
-    radial-gradient(50% 65% at 50% 35%, #000 25%, transparent);
-  mask-composite: intersect;
-  transition: color 0.4s;
-}
-/* a light that drifts along the wall; only its transform moves, so nothing is laid out again */
-.wall::before {
-  content: '';
-  position: absolute;
-  inset: 0 25%;
-  background: radial-gradient(closest-side, color-mix(in srgb, currentColor 32%, transparent), transparent);
-  animation: drift 16s ease-in-out infinite alternate;
-}
-.wall.refused {
-  color: oklch(from var(--color-err) max(l, 0.65) c h);
-}
-@keyframes drift {
-  from {
-    transform: translate(-60%, -20%);
-  }
-  to {
-    transform: translate(60%, 10%);
-  }
-}
 .card {
   position: relative;
   width: 25.5rem;
@@ -175,14 +143,6 @@ async function signIn() {
   color: var(--color-fg-muted);
   background: var(--color-surface-2);
   border-top: 1px solid var(--color-line);
-}
-@media (prefers-reduced-motion: reduce) {
-  .wall {
-    transition: none;
-  }
-  .wall::before {
-    animation: none;
-  }
 }
 .entry {
   display: flex;

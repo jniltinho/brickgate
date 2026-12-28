@@ -41,19 +41,24 @@ passes through it.
 
 1. Start from the stick and choose *Install*. The installer asks for the language, the keyboard, the time zone, the
    password of `root`, and the disk. **The chosen disk is erased after you confirm it**, never before.
-2. The machine starts again and shows the network cards with their addresses and cables. Say which one is inside and which
-   one outside, who administers the console, and what the internal network may do outside: web and DNS, everything, or
-   nothing.
-3. Read the summary and apply it. It is undone after 60 seconds unless you confirm it there.
-4. Open the address on the screen from the internal network. Compare the fingerprint of the certificate with the one on the
-   screen when the browser warns about it.
+2. The machine starts again. Press Enter to go on in the browser, and say which card is the internal one and which address
+   the firewall has there; Enter takes what is offered.
+3. Connect a computer to that card. It gets its address from the firewall, unless something else on the cable gives
+   addresses already: the screen then says so, and which network the computer needs an address of.
+4. Open the address that the screen shows. The browser warns about the certificate: compare its fingerprint with the one on
+   the screen. Type the setup code.
+5. Answer the steps: administrator, Internet, internal network, access. Nothing changes before the last one. The change is
+   undone after three minutes when the page cannot confirm it, and you may correct the answers.
 
-Until step 3 the machine has no address and no port open, and SSH does not run. If the power fails before, the setup is
-offered again. With a serial port, add `console=ttyS0,115200n8` to the end of the line of the kernel at the menu: the
+![The wizard, at the step of the internal network](screenshots/setup.png)
+
+Until step 2 the machine has no address and no port open. Until step 5 only the internal card answers, and only to the code;
+nothing is forwarded and SSH does not run. The code is good once and for an hour: Enter at the screen makes a new one, and
+ends the session of whoever used the last. If the power fails, the setup is offered again.
+
+**Without a second computer** answer `text` in step 2. The same questions follow at the screen, and the result is undone after 60 seconds
+unless you confirm it there. With a serial port, add `console=ttyS0,115200n8` to the end of the line of the kernel at the menu: the
 setup is asked there too.
-
-The internal machines get no address until the console has a DHCP server for their network (Network Services). Give the
-first one a fixed address, with the firewall as its gateway.
 
 ## Another machine from a backup
 
@@ -72,8 +77,8 @@ rm /var/lib/go-astaro-first-start && systemctl start ssh
 make test-iso     # needs VirtualBox and Vagrant
 ```
 
-It installs the newest image of `dist/` in new machines with BIOS, UEFI and Secure Boot, answers the setup wrongly, not at all and
-rightly, sends packets through the firewall from both sides, and starts it again. Another machine starts the image and nobody
+It installs the newest image of `dist/` in new machines with BIOS, UEFI and Secure Boot, answers the setup in text and in the
+browser, wrongly, not at all and rightly, sends packets through the firewall from both sides, and starts it again. Another machine starts the image and nobody
 answers: its disk must not change. The machines are removed at the end, unless something failed.
 
 ## Before the image is given to others

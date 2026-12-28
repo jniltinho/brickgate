@@ -76,16 +76,20 @@ the answers still in the page.
 ### 6. What only the cable knows
 
 - *Uplink by DHCP.* Its network is known only when the lease arrives. The confirmation waits for it, and is refused if it overlaps the
-  internal network: the server says so, and the agent, which sees the card, is who compares. Without a lease within the three minutes the page offers
+  internal network: the agent, which sees the card, gives its addresses, and the server compares them each second and undoes the change at once, because the browser may already be cut off. Without a lease within the three minutes the page offers
   to confirm anyway. An overlap that comes later is a warning on the dashboard.
 - *Another address server inside.* What the screen found goes with the stage: DHCP is then off in the wizard, and turning it on
   explains what it does to that network.
 
 ### 7. How it looks
 
-One column of about 640 px in the middle of the wall of the sign-in page, with the progress as a line of steps above and *Back* and *Next*
-always in the same place. Beside it, from Full HD, the **network drawn as it is being answered**: Internet, the firewall with both
-cards, and the internal network, each filled with its address when it is known, and the path between them drawn when a rule opens it. It is SVG with the colours of the theme.
+One box in the middle of the wall of the sign-in page, of one size, so that nothing moves from step to step. On top is the **front of
+the machine**, as a rack would show it: its lights (setup, working, refused, ready), a display with the name and the step, and its real
+network ports, which light up as LAN and WAN when they are given their part. Before the code it shows two blank ports, because
+nothing is told of the cards yet. Below it are the steps, the questions with *Back* and *Next* always in the same place, and, from 1600
+pixels, the **network drawn as it is being answered**: Internet, the firewall with both cards, and the internal network, each with its
+address when it is known, and the path between them when a rule opens it. The drawing has the colours of the theme; the machine is
+the same in every theme.
 
 - One subject for each step, one sentence that says what it decides, the usual answer already chosen.
 - Errors beside their field, in words, when the step is left; never a page of errors at the end.
@@ -110,7 +114,7 @@ PPPoE and uplinks with a VLAN are not offered while the firewall does not have t
 ## Risks / Trade-offs
 
 - [Somebody on the internal cable guesses the code] → 40 bits, a limiter, one hour, used once; and what they reach is a machine that forwards nothing.
-- [The address server disturbs a network that exists] → it asks first whether another one answers, and the lease lasts five minutes.
+- [The address server disturbs a network that exists] → it asks first whether another one answers, and the lease lasts ten minutes, the shortest that the DHCP server of the firewall has.
 - [Two ways to set up drift apart] → the checks and the configuration that comes out are one function, and a test compares both.
 - [Restoring needs the setup first] → about five minutes more. Restoring inside the wizard would replace accounts, cards and the address under the feet of the browser; the console does it with an administrator.
 - [No second computer at hand] → the text setup, complete.
@@ -119,6 +123,7 @@ PPPoE and uplinks with a VLAN are not offered while the firewall does not have t
 
 Nothing for machines that exist: they have an administrator, and the setup mode cannot start. An image made before keeps its text setup.
 
-## Open Questions
+## Settled
 
-- Whether the text setup or the browser is the one that Enter chooses at the screen. Proposed: the browser.
+- Enter chooses the browser at the screen.
+- The name servers of a DHCP uplink become those of the firewall after the confirmation: the process at the screen, which is root, adopts them.

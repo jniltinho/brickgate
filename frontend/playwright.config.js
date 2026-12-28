@@ -23,7 +23,10 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'sign-in', testMatch: 'sign-in.js', use: { storageState: { cookies: [], origins: [] } } },
-    { name: 'console', testMatch: `${process.env.PART}.spec.js`, dependencies: ['sign-in'] },
+    // a new machine has no account
+    ...(process.env.PART === 'setup'
+      ? []
+      : [{ name: 'sign-in', testMatch: 'sign-in.js', use: { storageState: { cookies: [], origins: [] } } }]),
+    { name: 'console', testMatch: `${process.env.PART}.spec.js`, dependencies: process.env.PART === 'setup' ? [] : ['sign-in'] },
   ],
 })

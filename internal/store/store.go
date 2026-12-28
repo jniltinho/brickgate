@@ -86,7 +86,7 @@ func Open(cfg config.Config) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("database: %w", err)
 	}
-	if err := db.AutoMigrate(&Revision{}, &Account{}, &Session{}, &Token{}, &Event{}, &VPNState{}, &Sample{}, &Backup{}, &Certificate{}, &Held{}, &Usage{}); err != nil {
+	if err := db.AutoMigrate(&Revision{}, &Account{}, &Session{}, &Token{}, &Event{}, &VPNState{}, &Sample{}, &Backup{}, &Certificate{}, &Held{}, &Usage{}, &Setup{}); err != nil {
 		return nil, fmt.Errorf("database: %w", err)
 	}
 	return &Store{db}, nil
@@ -242,7 +242,7 @@ func (s *Store) Finish(number uint64, state string) error {
 		if res.Error == nil && res.RowsAffected == 0 {
 			return ErrNotFound
 		}
-		return errors.Join(res.Error, release(tx, number, state))
+		return errors.Join(res.Error, release(tx, number, state), releaseSetup(tx, number, state))
 	})
 }
 

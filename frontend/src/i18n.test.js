@@ -43,6 +43,8 @@ test('every message of the server is translated', () => {
     'server/capture.go',
     'pcap/pcap.go',
     'service/service.go',
+    'service/answers.go',
+    'service/setup.go',
     'service/tokens.go',
     'store/store.go',
     'store/accounts.go',

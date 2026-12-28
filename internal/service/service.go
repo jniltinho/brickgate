@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -56,6 +57,7 @@ type Service struct {
 
 	failures throttle.Throttle
 	factors  factors
+	setUp    atomic.Bool // see SettingUp
 }
 
 // New builds the service.

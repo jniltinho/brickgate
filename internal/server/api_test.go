@@ -234,6 +234,12 @@ func TestRoles(t *testing.T) {
 	param := regexp.MustCompile(`:\w+`)
 	for _, r := range (&api{c.s}).routes() {
 		path := param.ReplaceAllString(r.path, "999")
+		if r.access == setupCode || r.access == setupOnly {
+			if code := c.do(r.method, path, "").Code; code != 404 {
+				t.Errorf("%s %s on a machine that is set up: %d", r.method, r.path, code)
+			}
+			continue
+		}
 		c.cookie = ""
 		if code := c.do(r.method, path, "").Code; (code == 401) != (r.access != open) {
 			t.Errorf("%s %s without a session: %d", r.method, r.path, code)

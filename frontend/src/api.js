@@ -2,8 +2,8 @@
 import { reactive } from 'vue'
 import { serverText } from './i18n'
 
-// session.account is null when signed out; ready turns true after the first check.
-export const session = reactive({ account: null, ready: false })
+// session.account is null when signed out; ready turns true after the first check. setup: this machine is a new one.
+export const session = reactive({ account: null, ready: false, setup: false })
 export const canChange = () => session.account?.role === 'admin'
 
 // what the server wants to be sure of before it saves; App.vue asks, and answers with true or false
@@ -36,6 +36,7 @@ export async function api(method, path, body, background = false) {
   const data = (r.headers.get('Content-Type') || '').includes('json') ? await r.json() : null
   if (r.ok) return data ?? r.blob() // a file
   if (r.status === 401) session.account = null // ended: back to sign-in
+  if (data?.need === 'setup') session.setup = true
   if (r.status === 428) {
     const text = serverText(data.detail)
     const go = await new Promise((answer) => Object.assign(question, { text, answer }))
