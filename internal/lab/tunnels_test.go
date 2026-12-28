@@ -105,6 +105,19 @@ func (l *lab) remove(id string) {
 	l.change("DELETE", fmt.Sprintf("/api/objects/%s?version=%d", id, l.version(id)), nil)
 }
 
+// behindBranch makes the host of the other office, in a namespace of the machine wan with a card of its own.
+func (l *lab) behindBranch() {
+	l.Helper()
+	l.run("wan", `systemctl stop lab-branch lab-pc 2>/dev/null
+ip -n pc link set eth2 netns 1 2>/dev/null # a connection that never ended keeps the namespace, and the card in it, for minutes
+ip netns del pc 2>/dev/null; for i in 1 2 3 4 5 6 7 8 9; do ip link show eth2 >/dev/null 2>&1 && break; sleep 1; done; set -e
+ip netns add pc; ip link set eth2 netns pc
+in="ip netns exec pc"
+$in ip link set lo up; $in ip link set eth2 up
+$in ip addr add 10.9.0.2/24 dev eth2; $in ip addr add fd00:9::2/64 dev eth2 nodad
+$in ip route add default via 10.9.0.1; $in ip -6 route add default via fd00:9::1`)
+}
+
 // TestTunnels joins two machines with the package, as two offices do, and lets a computer with Ubuntu in.
 func TestTunnels(t *testing.T) {
 	gate := newLab(t, 4446, "gate", "lan", "wan", "branch", "ubuntu")
@@ -116,13 +129,8 @@ func TestTunnels(t *testing.T) {
 	})
 	wait.Go(func() { // the host behind the second firewall; the first card of the machine is not used here
 		gate.host("wan", wan4, wan6, gate4, gate6)
-		gate.run("wan", `systemctl stop lab-branch 2>/dev/null; ip netns del pc 2>/dev/null; for i in 1 2 3 4 5 6 7 8 9; do ip link show eth2 >/dev/null 2>&1 && break; sleep 1; done; set -e
-ip netns add pc; ip link set eth2 netns pc
-in="ip netns exec pc"
-$in ip link set lo up; $in ip link set eth2 up
-$in ip addr add 10.9.0.2/24 dev eth2; $in ip addr add fd00:9::2/64 dev eth2 nodad
-$in ip route add default via 10.9.0.1; $in ip -6 route add default via fd00:9::1
-systemctl reset-failed lab-branch 2>/dev/null || true
+		gate.behindBranch()
+		gate.run("wan", `systemctl reset-failed lab-branch 2>/dev/null || true
 systemd-run -q --unit lab-branch ip netns exec pc python3 /tmp/web.py branch`)
 	})
 	wait.Go(func() {
@@ -136,6 +144,10 @@ systemd-run -q --unit lab-branch ip netns exec pc python3 /tmp/web.py branch`)
 	wait.Wait()
 	gate.signIn()
 	branch.signIn()
+	// a host whose gateway was away leaves by the card of VirtualBox for up to a minute, unless it hears from it
+	for host, ping := range map[string]string{"lan": "ping -c 1 -W 1 fd00:1::1", "wan": "ip netns exec pc ping -c 1 -W 1 fd00:9::1"} {
+		gate.until(host+" and its firewall", 30*time.Second, func() bool { _, err := gate.try(host, ping); return err == nil })
+	}
 
 	// both directions and families; the web servers say who asked, so a translated address is seen
 	const both = "curl -s -m 2 http://%s/ || echo none; echo; curl -gs -m 2 http://[%s]/ || echo none"

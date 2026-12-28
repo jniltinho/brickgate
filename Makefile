@@ -79,5 +79,5 @@ vm-test: ## the packet tests inside a virtual machine; vm-test T=pattern for som
 	vagrant ssh lab -c 'cd /src && sudo docker build -q -t $(NETLAB) docker/netlab && sudo docker/netlab/run.sh "$(T)"'
 
 lab: deb ## the package between a host of the LAN and one of the Internet, and what may go wrong; tunnels between two of them
-	cd vagrant && vagrant up gate lan wan branch ubuntu
+	cd vagrant && vagrant up gate lan wan branch ubuntu server
 	go test -tags=lab -count=1 -v -timeout 20m ./internal/lab

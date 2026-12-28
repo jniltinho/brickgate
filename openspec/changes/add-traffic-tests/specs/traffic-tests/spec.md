@@ -67,6 +67,40 @@ A machine of the LAN SHALL browse by name over HTTP and HTTPS, over IPv4 with th
 - **WHEN** the real Internet was asked for and there is no IPv6
 - **THEN** the report says that this part was not checked
 
+### Requirement: Ports published to a machine behind NAT
+
+The lab SHALL try published ports from the Internet, over TCP and UDP and both families, on the main and on an additional address, and SHALL show with a capture at the target what stays closed.
+
+#### Scenario: Published port
+
+- **WHEN** `wan` asks a public address of the firewall for a port that is published and that a rule opens
+- **THEN** the machine of the LAN answers, it saw the address of `wan`, and the answer comes from the address and port that were asked
+
+#### Scenario: No rule
+
+- **WHEN** a port is published and no rule opens it, or the rule names another source
+- **THEN** no packet arrives at the machine of the LAN
+
+#### Scenario: Automatic rule
+
+- **WHEN** a port is published with its automatic rule and `wan` asks for the private address
+- **THEN** no packet arrives at the machine of the LAN
+
+#### Scenario: Turned off and on
+
+- **WHEN** the translation is turned off, and later on again
+- **THEN** new connections are closed, and later open
+
+#### Scenario: From inside
+
+- **WHEN** a machine of the LAN asks for the public address and the translation is of the type full
+- **THEN** the machine that is published answers
+
+#### Scenario: Behind two translations
+
+- **WHEN** a router with NAT in front of a firewall publishes a port to it, and the firewall publishes that port
+- **THEN** the machine behind both answers, and saw the address of `wan`
+
 ### Requirement: Machines behind the firewall through the VPN
 
 Each kind of VPN SHALL reach the private and the public machine behind the firewall, and nothing that its profile or its rule does not allow.

@@ -65,7 +65,7 @@ func newLab(t *testing.T, port int, machines ...string) *lab {
 // purge takes away the package of before.
 func (l *lab) purge(machine string) {
 	l.Helper()
-	l.run(machine, "systemctl unmask -q go-astaro-agent.service; rm -f /var/lib/full /var/lib/full2; dpkg --purge go-astaro 2>&1 || true; userdel -r loginuser 2>/dev/null || true; systemctl daemon-reload; systemctl start strongswan; systemctl is-active ssh") // as apt leaves it
+	l.run(machine, "systemctl unmask -q go-astaro-agent.service; rm -f /var/lib/full /var/lib/full2; dpkg --purge go-astaro 2>&1 || true; userdel -r loginuser 2>/dev/null || true; systemctl daemon-reload; systemctl start strongswan; for c in eth1 eth2 eth3; do ip link set $c mtu 1500 2>/dev/null; done; systemctl is-active ssh") // as apt leaves it
 }
 
 // install puts the package on a machine, with a configuration that arrives as the backup of another one.
@@ -77,7 +77,7 @@ func (l *lab) install(machine string, d *model.Document) {
 	}
 	defer st.Close()
 	s := service.New(st, time.Hour)
-	for _, in := range []service.AccountInput{{Username: "ana", Role: store.Admin}, {Username: "bia", Role: store.NoRole, VPN: true}} {
+	for _, in := range []service.AccountInput{{Username: "ana", Role: store.Admin}, {Username: "bia", Role: store.NoRole, VPN: true}, {Username: "caio", Role: store.NoRole, VPN: true}} {
 		in.Enabled, in.Password = true, l.password
 		if _, err := s.SaveAccount(0, in, ""); err != nil {
 			l.Fatal(err)
@@ -98,7 +98,11 @@ func (l *lab) install(machine string, d *model.Document) {
 	if err != nil {
 		l.Fatal(err)
 	}
-	deb, err := os.ReadFile("../../dist/go-astaro_amd64.deb")
+	path := os.Getenv("LAB_DEB") // another package than the one of make deb
+	if path == "" {
+		path = "../../dist/go-astaro_amd64.deb"
+	}
+	deb, err := os.ReadFile(path)
 	if err != nil {
 		l.Fatal(err)
 	}
@@ -253,8 +257,8 @@ ip addr add %s/24 dev eth1; ip addr add %s/64 dev eth1 nodad
 for net in 203.0.113.0/24 10.242.2.0/24 10.0.0.0/24; do ip route add $net via %s dev eth1 2>/dev/null || true; done # not its own
 ip -6 route replace default via %s dev eth1 metric 1
 cat >/tmp/web.py <<'EOF'%sEOF
-systemctl stop lab-web lab-vpn 2>/dev/null || true
-systemctl reset-failed lab-web lab-vpn 2>/dev/null || true
+systemctl stop 'lab-*' 2>/dev/null || true
+systemctl reset-failed 'lab-*' 2>/dev/null || true
 systemd-run -q --unit lab-web python3 /tmp/web.py %s`, v4, v6, gateway4, gateway6, web, name))
 }
 
@@ -515,7 +519,7 @@ systemctl stop chrony lab-time 2>/dev/null; mkdir -p /run/chrony; systemctl rese
 		var made struct{ ID model.ID }
 		_ = json.Unmarshal(l.want("POST", "/api/objects", map[string]any{"kind": "dhcp_server", "name": "Lab", "data": &model.DHCPServer{Interface: "lan",
 			From: netip.MustParseAddr("10.0.0.100"), To: netip.MustParseAddr("10.0.0.120"), Lease: 3600, Enabled: true}}), &made)
-		l.want("POST", "/api/objects", map[string]any{"kind": "host", "name": "Printer", "data": &model.Host{IPv4: netip.MustParseAddr("10.0.0.110"),
+		l.want("POST", "/api/objects", map[string]any{"kind": "host", "name": "Reserved", "data": &model.Host{IPv4: netip.MustParseAddr("10.0.0.110"),
 			DHCP: made.ID, MACs: []string{"02:00:00:00:00:77"}, Names: []string{"printer.lab.example"}, Reverse: true}})
 
 		// a machine of its own at the wire of the LAN, that knows nothing

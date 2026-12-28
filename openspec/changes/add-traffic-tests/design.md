@@ -24,6 +24,21 @@ All of these are of the blocks for documentation or private. No address, name or
 source that the server must see. It is written by hand from what the rules are meant to do, never derived from the code that
 renders them: that would only prove that the code agrees with itself. The document of the test has one rule for each kind of line.
 
+**Published ports have a test of their own.** One group of lines says, for `wan` to the public addresses of `gate`, which service of `lan` answers:
+
+| public address | port | target | seen by the target |
+| --- | --- | --- | --- |
+| additional | TCP 8443 | 443 | the address of `wan` |
+| additional | TCP 8080 | 80 | the address of `wan` |
+| main | TCP 3389 | the same | the address of `wan` |
+| main | UDP 3000 | the same | the address of `wan` |
+
+The group is tried with no rule (all closed), with a rule for one source, with one for the Internet, and with the automatic rule. A rule
+names where the port leads to, so it also opens the private address for who has a route to it; the automatic rule only lets in what
+was translated, and then the private address has to stay closed. Two things are written down as they are: a connection that is open goes on
+when its forward is turned off, and from inside the LAN `dnat` alone does not work, because the target answers its neighbour directly; `full` does.
+Behind two translations: the router on `ubuntu` publishes a port to `branch`, which publishes it to its own network.
+
 **Everything else is closed.** For each pair the test also tries, over both families and TCP and UDP, a fixed list of ports: those opened to somebody else,
 the usual ones (22, 25, 53, 80, 443, 445, 3306, 3389, 8080) and those of the firewall (4444, 1194, 1195, 500, 4500, 3000),
 and the port before and after each one that is open. An answer that no line announces is an error. The table says from whom the
@@ -74,6 +89,17 @@ three kinds: OpenVPN between offices, IPsec, and the clients of remote access.
 - **It takes long.** Refusals wait for a timeout: they go in parallel, with one second each and one repetition when a line fails.
 - **A capture that is not running looks like silence.** The test sends one packet that must be seen before each closed half. This happened with `TestUTM`.
 - **A third card on `gate`** needs the machine off once. `make lab` says so when the card is missing.
+
+## Found
+
+- The port of an OpenVPN server between offices is open to every zone on every address of the firewall, also to `server`, to the clients of the
+  VPN and to the other office. Remote access has an address for this, and IPsec only listens to its gateway. Seen on `gate` with port 1195, in
+  the counter after the filter: `eth3 . 198.51.100.1 . udp . 1195`, `tun-ga0 . 10.0.0.1 . udp . 1195`. The table of the test has it as it is.
+- With 1400 as MTU of the LAN of `gate`, a datagram of 1450 bytes that the other office sends through the tunnel is lost over IPv4, and
+  uploads stop. The device of a tunnel has no address, so the kernel answers with one of another card (`ga-o1 Out IP 10.0.2.15 > 10.9.0.2:
+  ICMP 10.0.0.2 unreachable - need to frag (mtu 1400)`), and `branch` drops that as spoofed. IPv6 answers with an address of the LAN, and works.
+- An MTU that is taken out of the configuration of an interface stays on the card: 1400 after it was cleared, and also after the package was purged.
+- After a start IPv6 answers some two seconds later than IPv4, while the addresses are checked for duplicates. It is closed until then, not open.
 
 ## Left out
 

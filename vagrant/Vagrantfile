@@ -3,6 +3,7 @@
 #   fw   the firewall, with systemd, agent and console:  https://127.0.0.1:4445
 #   gate, lan, wan   a firewall between two hosts, set up again at each "make lab"
 #   branch           a second firewall, for the tunnels between two; the host behind it is wan, with another card
+#   server           a server of the office with public addresses, on the third card of gate
 #   ubuntu           a computer of somebody away, for the remote access VPN
 #   lab  where the packet tests run (starts only when asked for)
 #
@@ -37,7 +38,7 @@ Vagrant.configure("2") do |config|
 
   # the lab: the networks between them exist only inside VirtualBox
   consoles = { "gate" => 4446, "branch" => 4448 }
-  { "gate" => %w[lan wan], "lan" => %w[lan], "wan" => %w[wan branch], "branch" => %w[branch wan] }.each do |name, networks|
+  { "gate" => %w[lan wan server], "server" => %w[server], "lan" => %w[lan], "wan" => %w[wan branch], "branch" => %w[branch wan] }.each do |name, networks|
     config.vm.define name, autostart: false do |m|
       m.vm.hostname = name
       m.vm.network "forwarded_port", guest: 4444, host: consoles[name], host_ip: "127.0.0.1" if consoles[name]

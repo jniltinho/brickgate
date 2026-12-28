@@ -37,6 +37,37 @@ joined with OpenVPN, and with IPsec by IKEv2, IKEv1 and certificates. Each time 
 IPv6 with their own addresses, a capture between them sees nothing in clear, and nothing passes after the connection is deleted. Ubuntu
 connects with `openvpn` and with NetworkManager.
 
+### Who reaches whom
+
+`TestTraffic`, `TestForward` and `TestTrafficTunnels` send real packets and compare each answer with a table written by hand in
+the test: from, to, family, port, and the address that the other side saw. `server` has public addresses on a third card of `gate`.
+Every other port of a list has to stay closed, over TCP and UDP and both families, with a capture at the target that first shows
+that it sees. A rule that is wider than the table is tried first, and has to be found.
+
+- `TestTraffic`: the LAN with NAT, the server without, a server that attacks, forged addresses, ping, browsing by name, and the
+  whole table again after a power cut during which `wan` never stops sending. With `LAB_INTERNET=1` also a page of the real Internet, which
+  leaves this computer.
+- `TestForward`: ports published to a machine behind NAT: TCP and UDP, the same port and another one, on the main address and on an
+  additional one; closed until a rule opens them, for one source or for all; off and on again; from inside the LAN; after a power cut.
+- `TestTrafficTunnels`: the same through OpenVPN and IPsec, with the other office and two clients behind a home router; 40 MB each way, a
+  datagram that does not fit, a port published behind two translations, and only IPv6 between the ends. The tunnels are
+  stopped with connections open: nothing may leave in clear, and without the rules of the guard the same packets are seen.
+
+What it showed about published ports: a connection that is open goes on when its forward is turned off; and from inside the LAN a forward
+only works with the type *full*, because with *DNAT* alone the target answers its neighbour directly.
+
+Not proved: IPv6 of the real Internet when VirtualBox has none, ports outside of the list, speed, and the two offices with
+another maker's firewall, which is `TestUTM`. The table through a tunnel with no NAT in front is not repeated: `TestTunnels` only asks for pages there.
+Fragments and a second IPv6 address of a host are in the namespaces (`internal/render/lab_fragment_test.go`).
+
+If `gate` was made before it had the third card, the test says so. Give it the card once:
+
+```bash
+cd vagrant && vagrant halt gate && vagrant up gate server
+```
+
+`LAB_DEB` names another package than the one of `make deb`.
+
 One part alone, on machines that are on (`TestLab/...` and `TestTunnels/...`):
 
 ```bash
@@ -57,7 +88,7 @@ cd vagrant && vagrant up gate && vagrant provision gate --provision-with ntopng
 To turn the machines off:
 
 ```bash
-cd vagrant && vagrant halt gate lan wan branch ubuntu
+cd vagrant && vagrant halt gate lan wan branch ubuntu server
 ```
 
 ## A UTM 9 to compare with
