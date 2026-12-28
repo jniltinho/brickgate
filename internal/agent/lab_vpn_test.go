@@ -255,13 +255,15 @@ func TestLabVPN(t *testing.T) {
 
 	// davi sends everything through the tunnel: on his own card only the tunnel itself is seen
 	wan(`nft add table inet leak; nft add chain inet leak out '{ type filter hook output priority 0; }'
+		nft add set inet leak seen '{ typeof meta nfproto . meta l4proto . @th,0,16; flags dynamic; size 64; }'
 		nft add rule inet leak out oifname eth0 ip daddr 203.0.113.1 icmp type destination-unreachable counter accept comment answer-to-the-server
+		nft add rule inet leak out oifname eth0 meta l4proto != udp update @seen '{ meta nfproto . meta l4proto . @th,0,16 }'
 		nft add rule inet leak out oifname eth0 meta l4proto != '{ udp, ipv6-icmp }' counter
 		nft add rule inet leak out oifname eth0 udp dport != 1194 counter
 		nft add rule inet leak out oifname eth0 icmpv6 type echo-request counter`)
 	want("davi", files["davi"], "davi", vpnPassword, "up")
 	wan("ping -n -c1 -W1 198.51.100.9 || true; ping -n -c1 -W1 2001:db8:77::9 || true; echo x | timeout 1 openssl s_client -connect '[2001:db8:77::9]:443' >/dev/null 2>&1 || true")
-	// the first rule: the port of the client before is closed, and the server still sent something to it
+	// apart: the answer to what the server still sent to the closed port of the client before
 	out := wan("nft list table inet leak")
 	t.Log(out)
 	if _, rest, _ := strings.Cut(out, "answer-to-the-server"); strings.Count(rest, "packets 0") != 3 {
