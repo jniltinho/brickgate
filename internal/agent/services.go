@@ -66,10 +66,11 @@ func (l Linux) Services(s render.Services) error {
 	if !own {
 		online = ""
 	}
-	reload, err := file(onlineFile, online)
+	waits, err := file(onlineFile, online)
 	if err != nil {
 		return err
 	}
+	reload := waits
 	for _, p := range programs {
 		text := ""
 		if own {
@@ -83,6 +84,11 @@ func (l Linux) Services(s render.Services) error {
 	}
 	if reload {
 		if _, err := l.run("", "systemctl", "daemon-reload"); err != nil {
+			return err
+		}
+	}
+	if waits && own { // it may wait since the package was installed, or have failed: once more, in our way
+		if _, err := l.run("", "systemctl", "restart", "--no-block", "systemd-networkd-wait-online.service"); err != nil {
 			return err
 		}
 	}
