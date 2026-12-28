@@ -148,10 +148,18 @@ func (l Linux) Network(files map[string]string, want []render.Link) error {
 	for _, x := range live {
 		_, ours := have[render.NetworkPrefix+x.Name+".netdev"]
 		_, stays := files[render.NetworkPrefix+x.Name+".netdev"]
+		// networkd leaves an MTU that is no longer asked for on the device
+		name, mtu := render.NetworkPrefix+x.Name+".network", "\nMTUBytes="
+		usual := strings.Contains(have[name], mtu) && !strings.Contains(files[name], mtu)
+		if usual && !ours {
+			if _, err := l.run("", "ip", "link", "set", x.Name, "mtu", "1500"); err != nil {
+				return err
+			}
+		}
 		wrong := slices.ContainsFunc(want, func(w render.Link) bool {
 			return w.Tag != 0 && w.Name == x.Name && (w.Tag != x.Tag || w.Card != x.Card)
 		})
-		if ours && !stays || wrong {
+		if ours && (!stays || usual) || wrong { // a new VLAN takes the MTU of its card
 			if _, err := l.run("", "ip", "link", "delete", x.Name); err != nil {
 				return err
 			}

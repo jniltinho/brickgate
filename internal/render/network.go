@@ -63,7 +63,7 @@ func Network(d *model.Document, f Facts) map[string]string {
 		files[NetworkPrefix+card+".network"] = network(n, vlans[card], routes[card], v6on)
 	}
 	for _, x := range tunnels(d) {
-		r.tunnelNetwork(x, v6on, files)
+		r.tunnelNetwork(x, Links(d), v6on, files)
 	}
 	if to := routes["lo"]; to != "" {
 		var u unit

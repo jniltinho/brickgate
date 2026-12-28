@@ -189,6 +189,22 @@ systemd-run -q --unit lab-wire tcpdump -Z root -Uni eth1 -w /tmp/w; sleep 1`)
 		}
 		l.Logf("up after %v", time.Since(start).Round(time.Second/10))
 	}
+	// a card of the LAN with a small MTU behind the tunnel: the other office has to hear of it. Taken back, the card has its usual one
+	small := func(l *lab) {
+		l.Helper()
+		mtu := func(n uint16, want string) {
+			l.Helper()
+			l.edit("lan", func(x any) { x.(*model.Interface).MTU = n })
+			if got := l.run("gate", "cat /sys/class/net/eth1/mtu"); got != want {
+				l.Errorf("MTU %s, want %s", got, want)
+			}
+		}
+		mtu(1300, "1300")
+		if out, err := l.try("wan", "ip netns exec pc ping -c 5 -i .3 -W 1 -M want -s 1322 "+lan4+" | grep ' bytes from "+lan4+"'"); err != nil {
+			l.Error("a datagram larger than the MTU of the LAN is lost: ", out)
+		}
+		mtu(0, "1500")
+	}
 	lan, far := []model.ID{"lan:network"}, []model.ID{"far"}
 	reach(gate, "without a tunnel", false)
 
@@ -201,6 +217,7 @@ systemd-run -q --unit lab-wire tcpdump -Z root -Uni eth1 -w /tmp/w; sleep 1`)
 		up(g, x, y)
 		reach(g, "OpenVPN", true)
 		wire(g, "udp port 1195")
+		small(g)
 		g.remove(x)
 		b.remove(y)
 		reach(g, "OpenVPN deleted", false)
@@ -235,6 +252,9 @@ systemd-run -q --unit lab-wire tcpdump -Z root -Uni eth1 -w /tmp/w; sleep 1`)
 			up(g, x, y)
 			reach(g, "IPsec", true)
 			wire(g, "esp or udp port 4500")
+			if !byCertificate {
+				small(g)
+			}
 			g.remove(x)
 			b.remove(y)
 			reach(g, "IPsec deleted", false)

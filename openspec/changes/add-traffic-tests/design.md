@@ -98,7 +98,9 @@ three kinds: OpenVPN between offices, IPsec, and the clients of remote access.
 - With 1400 as MTU of the LAN of `gate`, a datagram of 1450 bytes that the other office sends through the tunnel is lost over IPv4, and
   uploads stop. The device of a tunnel has no address, so the kernel answers with one of another card (`ga-o1 Out IP 10.0.2.15 > 10.9.0.2:
   ICMP 10.0.0.2 unreachable - need to frag (mtu 1400)`), and `branch` drops that as spoofed. IPv6 answers with an address of the LAN, and works.
+  Corrected: the routes of a tunnel name the address of the firewall in the local network; `TestTunnels` has it.
 - An MTU that is taken out of the configuration of an interface stays on the card: 1400 after it was cleared, and also after the package was purged.
+  Corrected for the configuration: the card goes back to 1500. A purge leaves it until the next start.
 - After a start IPv6 answers some two seconds later than IPv4, while the addresses are checked for duplicates. It is closed until then, not open.
 
 ## Left out

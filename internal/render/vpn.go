@@ -110,7 +110,7 @@ func kind(x model.Tunnel) tunnel {
 
 // tunnelNetwork gives the files of the device. The device and its routes stay while the tunnel is down: what goes to
 // the other end is then dropped, and never leaves by the Internet in clear.
-func (r *renderer) tunnelNetwork(x model.Tunnel, v6on bool, files map[string]string) {
+func (r *renderer) tunnelNetwork(x model.Tunnel, links []Link, v6on bool, files map[string]string) {
 	var dev, u unit
 	link := []string{"RequiredForOnline=no"}
 	k := kind(x)
@@ -122,16 +122,35 @@ func (r *renderer) tunnelNetwork(x model.Tunnel, v6on bool, files map[string]str
 	u.section("Match", "Name="+x.Link())
 	u.section("Link", link...)
 	u.section("Network", "DHCP=no", "IPv6AcceptRA=no", "LinkLocalAddressing=no", "LLMNR=no", "MulticastDNS=no", "ConfigureWithoutCarrier=yes")
-	_, remote := x.Ends()
+	local, remote := x.Ends()
+	// The device has no address: without one of the local network the kernel would answer with that of any card, also
+	// when a packet is too big, and the other end drops that as spoofed. IPv6 chooses well by itself.
+	own := inside(links, r.networks(false, local...))
 	for _, v6 := range []bool{false, true} {
 		if v6 && !v6on {
 			continue
 		}
 		for _, n := range r.networks(v6, remote...) {
-			u.section("Route", "Destination="+n.String(), "Scope="+map[bool]string{false: "link", true: "global"}[v6])
+			route := []string{"Destination=" + n.String(), "Scope=" + map[bool]string{false: "link", true: "global"}[v6]}
+			if !v6 && own.IsValid() {
+				route = append(route, "PreferredSource="+own.String())
+			}
+			u.section("Route", route...)
 		}
 	}
 	files[NetworkPrefix+x.Link()+".network"] = u.String()
+}
+
+// inside gives a fixed address of the firewall in one of these networks, if it has one.
+func inside(links []Link, networks []netip.Prefix) (own netip.Addr) {
+	for _, l := range links {
+		for _, a := range l.Addresses {
+			if slices.ContainsFunc(networks, func(n netip.Prefix) bool { return n.Contains(a.Addr()) }) {
+				return a.Addr()
+			}
+		}
+	}
+	return
 }
 
 // tunnelRules opens the ports, lets the networks of both ends reach each other, and drops what comes out of the tunnel

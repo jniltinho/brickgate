@@ -190,6 +190,7 @@ ConfigureWithoutCarrier=yes
 [Route]
 Destination=10.30.0.0/16
 Scope=link
+PreferredSource=10.0.0.1
 
 # 10-go-astaro-ga-s2.netdev
 [NetDev]
@@ -219,6 +220,7 @@ ConfigureWithoutCarrier=yes
 [Route]
 Destination=10.40.0.0/16
 Scope=link
+PreferredSource=10.0.0.1
 
 [Route]
 Destination=fd00:40::/48
