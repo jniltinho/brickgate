@@ -444,6 +444,35 @@ func (l *lab) count(name string) (n int) {
 	return
 }
 
+// watch counts, after the whole of our ruleset, only the packets that the tests forge: the counters of the table see
+// everything that passes, such as what an earlier connection still sends.
+func (l *lab) watch() {
+	l.Helper()
+	if out, failed := netlab.Run(netlab.FW, `table inet watch
+delete table inet watch
+table inet watch {
+	counter forged {}
+	chain forward {
+		type filter hook forward priority 20;
+		ip saddr 10.0.0.77 counter name forged
+		ip6 saddr fd00:1::77 counter name forged
+		tcp sport 40000 tcp flags rst counter name forged
+	}
+}
+`, "nft", "-f", "-"); failed {
+		l.Fatal(out)
+	}
+}
+
+func (l *lab) forged() bool {
+	l.Helper()
+	out, failed := netlab.Run(netlab.FW, "", "nft", "list", "counter", "inet", "watch", "forged")
+	if failed || !strings.Contains(out, "packets ") {
+		l.Fatal(out)
+	}
+	return !strings.Contains(out, "packets 0 ")
+}
+
 func TestLabICMP(t *testing.T) {
 	l := newLab(t)
 	const lan, wan = netlab.LAN, netlab.WAN
@@ -503,13 +532,10 @@ func TestLabAdvanced(t *testing.T) {
 	for _, on := range []bool{true, false} {
 		advanced.AntiSpoofing = on
 		for _, a := range [][2]string{{"10.0.0.77", netlab.LAN4}, {"fd00:1::77", netlab.LAN6}} {
-			passed := on
-			for try := 0; passed == on && try < 3; try++ { // the end of an earlier connection may be counted, but not each time
-				l.load()
-				netlab.Run(wan, "", "ping", "-n", "-c1", "-W1", "-I", a[0], a[1])
-				passed = l.count("allowed") > 0
-			}
-			if passed == on || on && l.count("written") == 0 {
+			l.load()
+			l.watch()
+			netlab.Run(wan, "", "ping", "-n", "-c1", "-W1", "-I", a[0], a[1])
+			if passed := l.forged(); passed == on || on && l.count("written") == 0 {
 				t.Errorf("anti-spoofing %v, %s: passed %v, %d in the log", on, a[0], passed, l.count("written"))
 			}
 		}
@@ -534,13 +560,10 @@ func TestLabAdvanced(t *testing.T) {
 			`s = socket.socket(socket.AF_INET, socket.SOCK_RAW, 6); s.sendto(tcp("` + netlab.LAN4 + `", "` + netlab.WAN4 + `", 80, 4), ("` + netlab.WAN4 + `", 0))`,
 			`s = socket.socket(socket.AF_INET6, socket.SOCK_RAW, 6); s.sendto(tcp("` + netlab.LAN6 + `", "` + netlab.WAN6 + `", 80, 4, True), ("` + netlab.WAN6 + `", 0))`,
 		} {
-			passed := on
-			for try := 0; passed == on && try < 3; try++ { // as above
-				l.load()
-				l.python(lan, send)
-				passed = l.count("allowed") > 0
-			}
-			if passed == on {
+			l.load()
+			l.watch()
+			l.python(lan, send)
+			if passed := l.forged(); passed == on {
 				t.Errorf("block invalid %v: passed %v", on, passed)
 			}
 		}
