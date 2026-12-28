@@ -33,13 +33,14 @@ type request struct {
 }
 
 type answer struct {
-	Status  Status       `json:"status"`
-	Error   string       `json:"error,omitempty"`
-	Issues  model.Issues `json:"issues,omitempty"`
-	Links   []Link       `json:"links,omitempty"`
-	VPN     *VPNStatus   `json:"vpn,omitempty"`
-	Traffic *Traffic     `json:"traffic,omitempty"`
-	File    *ClientFile  `json:"file,omitempty"`
+	Status  Status          `json:"status"`
+	Error   string          `json:"error,omitempty"`
+	Issues  model.Issues    `json:"issues,omitempty"`
+	Links   []Link          `json:"links,omitempty"`
+	VPN     *VPNStatus      `json:"vpn,omitempty"`
+	Traffic *Traffic        `json:"traffic,omitempty"`
+	Names   map[string]Name `json:"names,omitempty"`
+	File    *ClientFile     `json:"file,omitempty"`
 }
 
 // refusals are answers, not failures: the client gives them back as they are.
@@ -94,6 +95,10 @@ func (a *Agent) Handler() http.Handler {
 	reply("GET /traffic", func(_ request, out *answer) error {
 		t := a.Traffic()
 		out.Traffic = &t
+		return nil
+	})
+	reply("GET /names", func(_ request, out *answer) error {
+		out.Names = a.Names()
 		return nil
 	})
 	reply("POST /vpn/end", func(in request, _ *answer) error { return a.vpn.end(in.ID) })
@@ -298,6 +303,12 @@ func (c *Client) Traffic() (Traffic, error) {
 		return Traffic{}, err
 	}
 	return *out.Traffic, nil
+}
+
+// Names asks what is known of the names that definitions use.
+func (c *Client) Names() (map[string]Name, error) {
+	out, err := c.send("GET", "names", request{})
+	return out.Names, err
 }
 
 // SetMembers sends the VPN accounts.

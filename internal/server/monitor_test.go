@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"go-astaro/internal/agent"
 	"go-astaro/internal/fwlog"
+	"go-astaro/internal/model"
 	"go-astaro/internal/service"
 )
 
@@ -88,5 +90,24 @@ func TestLogRoutes(t *testing.T) {
 	}
 	for _, query := range []string{"port=x", "address=x", "from=x", "before=../x:1"} {
 		c.want(400, "GET", "/api/log?"+query, "")
+	}
+}
+
+// A name without an address is told on the definition, on the rules that use it, also through a group, and on the dashboard.
+func TestNameWarnings(t *testing.T) {
+	d := model.NewDocument()
+	d.Objects = append(d.Objects,
+		model.Object{ID: "site", Kind: "dns_host", Name: "Site", Data: &model.DNSHost{Hostname: "www.example.com"}},
+		model.Object{ID: "g", Kind: "network_group", Name: "Group", Data: &model.NetworkGroup{Members: []model.ID{"site"}}},
+		model.Object{ID: "r1", Kind: "rule", Data: &model.Rule{Sources: []model.ID{model.Any}, Services: []model.ID{model.Any}, Destinations: []model.ID{"g"}, Action: "drop", Enabled: true}})
+	x := &double{names: map[string]agent.Name{"www.example.com": {Problem: "no answer"}}}
+	s := &service.Service{Agent: x}
+	list := s.Warnings(d)
+	if len(list) != 2 || list[0].Object != "site" || list[1].Object != "r1" {
+		t.Errorf("%+v", list)
+	}
+	x.names["www.example.com"] = agent.Name{Problem: "no answer", Addresses: []netip.Addr{netip.MustParseAddr("192.0.2.1")}}
+	if list = s.Warnings(d); len(list) != 1 || list[0].Object != "site" {
+		t.Errorf("%+v", list)
 	}
 }

@@ -259,7 +259,7 @@ func (a *api) config(c *echo.Context) error {
 		return err
 	}
 	return c.JSON(200, map[string]any{"revision": r, "waiting": waiting, "objects": d.Objects, "automatic": append(d.Automatics(), accounts...), "predefined": model.Predefined(),
-		"warnings": d.Warnings(), "applied": a.s.Agent != nil})
+		"warnings": a.s.Warnings(d), "applied": a.s.Agent != nil})
 }
 
 func (a *api) links(c *echo.Context) error {

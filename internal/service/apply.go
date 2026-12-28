@@ -24,6 +24,7 @@ type Agent interface {
 	Undo(revision uint64) (agent.Status, error)
 	Links() ([]agent.Link, error)
 	Traffic() (agent.Traffic, error)
+	Names() (map[string]agent.Name, error)
 	SetMembers(agent.Members) error
 	VPN(seen uint64) (agent.VPNStatus, error)
 	EndConnection(id uint64) error

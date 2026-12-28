@@ -1,9 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Copy, Link2, Pencil, Trash2 } from 'lucide-vue-next'
+import { Copy, Link2, Pencil, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { canChange, config } from '../api'
-import { t } from '../i18n'
+import { serverText, t } from '../i18n'
 import { classes, kinds } from '../kinds'
 import DeleteDialog from '../dialogs/DeleteDialog.vue'
 import ObjectDialog from '../dialogs/ObjectDialog.vue'
@@ -29,7 +29,11 @@ const all = computed(() =>
     ...config.objects.filter((o) => classes[props.of].includes(o.kind)),
     ...(props.of === 'service' ? config.predefined : config.automatic).map((o) => ({ ...o, fixed: true })),
   ]
-    .map((o) => ({ ...o, summary: o.data ? kinds[o.kind].summary(o.data).filter(Boolean).join(', ') : '' }))
+    .map((o) => ({
+      ...o,
+      summary: o.data ? kinds[o.kind].summary(o.data).filter(Boolean).join(', ') : '',
+      warnings: config.warnings.filter((w) => w.object === o.id).map((w) => serverText(w.message)),
+    }))
     .sort((a, b) => a.name.localeCompare(b.name)),
 )
 const rows = computed(() => {
@@ -85,7 +89,12 @@ const actions = (o) => [
           </td>
           <td>{{ o.kind ? t(kinds[o.kind].label) : t('Automatic') }}</td>
           <td>{{ o.summary }}</td>
-          <td class="text-fg-muted">{{ o.comment }}</td>
+          <td class="text-fg-muted">
+            {{ o.comment }}
+            <div v-for="w in o.warnings" :key="w" class="flex gap-1 text-warn">
+              <TriangleAlert class="mt-0.5 size-4 flex-none" />{{ w }}
+            </div>
+          </td>
         </tr>
       </tbody>
     </table>

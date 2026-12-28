@@ -238,6 +238,17 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 		l.Links = append(l.Links, r)
 	}
 	l.Clients = len(vpn.Connections)
+	names, err := s.Agent.Names()
+	if err != nil {
+		return err
+	}
+	if d != nil {
+		for _, w := range nameWarnings(d, names) {
+			if o := d.Index()[w.Object]; o != nil && w.Field == "hostname" {
+				l.Warnings = append(l.Warnings, Warning{o.Name + ": " + w.Message, "/definitions/networks"})
+			}
+		}
+	}
 
 	l.Features = append(l.Features, Feature{Name: "Packet filter", State: "active"})
 	log := Feature{Name: "Firewall log", State: "active", Problem: traffic.LogProblem}
@@ -256,6 +267,42 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 	}
 	l.Features = append(l.Features, server)
 	return nil
+}
+
+// Warnings are those of the configuration, and of the names that the name servers do not answer.
+func (s *Service) Warnings(d *model.Document) model.Issues {
+	out := d.Warnings()
+	if s.Agent != nil {
+		if names, err := s.Agent.Names(); err == nil { // without the agent the dashboard says so
+			out = append(out, nameWarnings(d, names)...)
+		}
+	}
+	return out
+}
+
+func nameWarnings(d *model.Document, names map[string]agent.Name) (out model.Issues) {
+	for _, o := range d.Objects {
+		name := ""
+		switch x := o.Data.(type) {
+		case *model.DNSHost:
+			name = x.Hostname
+		case *model.DNSGroup:
+			name = x.Hostname
+		}
+		n := names[name]
+		if n.Problem == "" { // also one that was not asked yet
+			continue
+		}
+		if len(n.Addresses) > 0 {
+			out = append(out, model.Issue{Object: o.ID, Field: "hostname", Message: "the last addresses are in use, for the name is not answered: " + n.Problem})
+			continue
+		}
+		out = append(out, model.Issue{Object: o.ID, Field: "hostname", Message: "no rule matches through this name, it was never resolved: " + n.Problem})
+		for _, u := range d.Reach(o.ID) {
+			out = append(out, model.Issue{Object: u.ID, Message: fmt.Sprintf("it does not match through %s, whose name was never resolved", o.Name)})
+		}
+	}
+	return out
 }
 
 func (s *Service) warnCertificates(now time.Time, warn func(page, format string, args ...any)) {

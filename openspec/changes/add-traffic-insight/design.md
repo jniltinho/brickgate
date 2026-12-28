@@ -34,8 +34,8 @@ conntrack (no applications). The second stays as the way out if the first task s
 
 ### 2. Installed by the administrator, configured by the agent
 
-The package of ntop comes from its own repository, and the licence of that build is not stated in the pages read, while
-the source is GPLv3. So it is not redistributed: the console shows whether it is installed, and `docs/` how to do it.
+The package comes from the repository of ntop, always the stable one, never the nightly builds. The licence of that
+build is stated neither in the pages read nor in the index of the repository, while the source is GPLv3. So it is not redistributed: the console shows whether it is installed, and `docs/` how to do it.
 When the feature is enabled the agent writes its configuration and starts it; when disabled, stops it.
 
 ### 3. Capture on the internal cards

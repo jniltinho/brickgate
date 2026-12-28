@@ -20,8 +20,8 @@
 - [x] 3.1 Add the unix-socket server with peer check and the fixed operations; tests cover another user refused, unknown operation and invalid document
 - [x] 3.2 Add apply with check, load, verification and return to `last-good`, with atomic files; a test injects a failure at each step and compares the final state with the initial one, and another sends blocked traffic while an interface changes VLAN
 - [ ] 3.3 Add the confirmation timer; integration tests cover confirm, expiry, web process killed, agent restarted while waiting, a confirmation over an old connection, a risky change through a group, a connection admitted by an undone change, an apply counter still in use, and a drop rule on the VPN port saved from the VPN
-- [ ] 3.4 Add the address watcher and the DNS resolver of definitions with the stored last answer; tests cover change, failure, never resolved and TTL limits
-- [ ] 3.5 Add reconciliation between database and agent; tests stop the server between each pair of steps of an apply and of an account or certificate change, and send an old account list after a newer one
+- [x] 3.4 Add the address watcher and the DNS resolver of definitions with the stored last answer; tests cover change, failure, never resolved and TTL limits
+- [x] 3.5 Add reconciliation between database and agent; tests stop the server between each pair of steps of an apply and of an account or certificate change, and send an old account list after a newer one
 
 ## 4. Packet filter and translation
 
@@ -57,7 +57,7 @@
 
 - [x] 8.1 Add the NFLOG reader, daily files, rate limit, retention by age and size; tests cover the suppressed notice and the oldest day removed first
 - [x] 8.2 Add log search and the live stream; tests cover filters, exclusion, and nothing lost or repeated over several files
-- [ ] 8.3 Add the dashboard data, the minute samples with seven days of history, and warnings; tests cover a stopped service, a stopped agent, an unresolved name, a database out of reach and samples kept after a restart
+- [x] 8.3 Add the dashboard data, the minute samples with seven days of history, and warnings; tests cover a stopped service, a stopped agent, an unresolved name, a database out of reach and samples kept after a restart
 
 ## 9. Console
 

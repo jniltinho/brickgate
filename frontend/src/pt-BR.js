@@ -564,6 +564,15 @@ export const server = {
   'the protocol cannot change: both services need the same one': 'o protocolo não pode mudar: os dois serviços precisam do mesmo',
   'the protocol is udp or tcp': 'o protocolo é udp ou tcp',
   'the request comes from another site': 'a requisição veio de outro site',
+  'the last addresses are in use, for the name is not answered: {problem}':
+    'os últimos endereços continuam em uso, pois o nome não é respondido: {problem}',
+  'no rule matches through this name, it was never resolved: {problem}':
+    'nenhuma regra casa por este nome, que nunca foi resolvido: {problem}',
+  '{object}: the last addresses are in use, for the name is not answered: {problem}':
+    '{object}: os últimos endereços continuam em uso, pois o nome não é respondido: {problem}',
+  '{object}: no rule matches through this name, it was never resolved: {problem}':
+    '{object}: nenhuma regra casa por este nome, que nunca foi resolvido: {problem}',
+  'it does not match through {name}, whose name was never resolved': 'não casa por {name}, cujo nome nunca foi resolvido',
   'the rule can never match: sources and destinations have no address family in common':
     'a regra nunca vai valer: origens e destinos não têm família de endereços em comum',
   'the server did not answer': 'o servidor não respondeu',

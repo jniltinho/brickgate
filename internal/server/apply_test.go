@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ import (
 // double is an agent that does what the test says.
 type double struct {
 	traffic agent.Traffic
+	names   map[string]agent.Name
 	st      agent.Status
 	risky   bool
 	err     error
@@ -69,9 +71,10 @@ func (d *double) ApplyHeld(revision uint64, x *model.Document) (agent.Status, er
 	defer func() { d.risky = was }()
 	return d.Apply(revision, x)
 }
-func (d *double) Confirm(uint64) (agent.Status, error) { d.st.Waiting = false; return d.st, d.err }
-func (d *double) Traffic() (agent.Traffic, error)      { return d.traffic, d.err }
-func (d *double) Links() ([]agent.Link, error)         { return []agent.Link{{Name: "eth0", Up: true}}, d.err }
+func (d *double) Confirm(uint64) (agent.Status, error)  { d.st.Waiting = false; return d.st, d.err }
+func (d *double) Traffic() (agent.Traffic, error)       { return d.traffic, d.err }
+func (d *double) Names() (map[string]agent.Name, error) { return d.names, d.err }
+func (d *double) Links() ([]agent.Link, error)          { return []agent.Link{{Name: "eth0", Up: true}}, d.err }
 func (d *double) Undo(uint64) (agent.Status, error) {
 	d.st = agent.Status{Revision: 1}
 	return d.st, d.err
@@ -194,5 +197,63 @@ func TestOldConnection(t *testing.T) {
 		if code := post("/api/revisions/"+number+"/confirm", ""); code != 204 {
 			t.Errorf("HTTP/2 %v, over a new connection: %d", h2, code)
 		}
+	}
+}
+
+// The server stops between two steps of a change. What the agent has in use decides, after a start.
+func TestStopped(t *testing.T) {
+	c := console(t)
+	d := &double{}
+	c.s.Agent = d
+	start := func() {
+		t.Helper()
+		if err := c.s.Start(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start()
+	written := func(name string) uint64 { // the first step alone
+		t.Helper()
+		r, err := c.s.Store.Change("ana", "test", func(x *model.Document) error {
+			return x.Put(model.Object{ID: model.ID(name), Kind: "host", Name: name, Data: &model.Host{IPv4: netip.MustParseAddr("198.51.100.1")}})
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Number
+	}
+	now := func(what string, number uint64, state string) {
+		t.Helper()
+		if _, r, _, err := c.s.Current(); err != nil || r.Number != number || r.State != state {
+			t.Errorf("%s: %+v, %v", what, r, err)
+		}
+	}
+	good := d.st.Revision
+	written("a")
+	start()
+	now("the agent was not told", good, store.Active)
+
+	n := written("b")
+	d.st = agent.Status{Revision: n}
+	start()
+	now("in use, and not recorded", n, store.Active)
+
+	n = written("c")
+	d.st = agent.Status{Revision: n, Waiting: true, Since: time.Now(), Remaining: 40}
+	start()
+	now("still waiting", n, store.Pending)
+	d.st.Waiting = false
+	start()
+	now("confirmed, and not recorded", n, store.Active)
+
+	// an account saved and not sent
+	c.signIn("ana", password, 200)
+	c.s.Agent = nil
+	c.want(200, "POST", "/api/accounts", `{"username":"remote","role":"none","enabled":true,"vpn":true,"password":"a long password"}`)
+	c.s.Agent = d
+	before := d.list.Version
+	start()
+	if len(d.list.List) != 1 || d.list.List[0].Username != "remote" || d.list.Version <= before {
+		t.Errorf("%+v", d.list)
 	}
 }

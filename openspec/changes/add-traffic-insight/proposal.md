@@ -32,7 +32,8 @@ None.
 
 - ntopng is not a package of Debian 13: it was removed from Debian. The administrator adds the repository of ntop; the
   package of go-astaro neither contains nor installs it, and works the same without it.
-- ntopng needs Redis. The guide of ntop asks for 2 cores and 2 GB of memory for small networks, 4 and 4 GB up to 1 Gbps.
+- The stable repository of ntop (`packages.ntop.org/apt-stable`) has ntopng 7.0 for Debian 13. It brings
+  `redis-server`, `pfring`, `ndpi` and `ntop-license`. The guide of ntop asks for 2 cores and 2 GB of memory for small networks, 4 and 4 GB up to 1 Gbps.
 - The Community edition suggests at most 256 active local hosts, 128 thousand flows and 8 interfaces.
 - New kind `usage` in the document, one table in the database, new API routes and pages.
 - What people access is personal data: retention is limited and each look at one host is recorded.

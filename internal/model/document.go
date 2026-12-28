@@ -242,6 +242,26 @@ func (d *Document) AccountUses() map[ID][]Use {
 	return uses
 }
 
+// Reach lists what uses an object, also through groups; the groups are left out.
+func (d *Document) Reach(id ID) (out []Object) {
+	from := map[ID]bool{id: true}
+	for grew := true; grew; {
+		grew = false
+		for _, o := range d.Objects {
+			if from[o.ID] || !slices.ContainsFunc(refs(o), func(r ref) bool { return from[r.to] }) {
+				continue
+			}
+			from[o.ID] = true
+			if o.Kind == "network_group" {
+				grew = true
+			} else {
+				out = append(out, o)
+			}
+		}
+	}
+	return out
+}
+
 type ref struct {
 	field string
 	class class

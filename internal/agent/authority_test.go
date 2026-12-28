@@ -3,6 +3,7 @@ package agent
 import (
 	"bytes"
 	"crypto/x509"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -54,5 +55,15 @@ func TestAuthority(t *testing.T) {
 	os.Remove(filepath.Join(dir, "ca.key"))
 	if _, err := openAuthority(dir); err == nil {
 		t.Error("an authority without its key was accepted")
+	}
+}
+
+func TestOldAccounts(t *testing.T) {
+	a := start(t, &machine{}, t.TempDir())
+	if err := a.SetMembers(Members{Version: 5, List: []Member{{ID: "account:1", Username: "ana"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetMembers(Members{Version: 4}); !errors.Is(err, ErrOldAccounts) || len(a.vpn.members.List) != 1 {
+		t.Errorf("an old list replaced a newer one: %v", err)
 	}
 }

@@ -42,6 +42,7 @@ func init() {
 			defer stop()
 			defer a.Close()
 			go a.Watch(ctx)
+			go a.Resolve(ctx)
 			a.Log = &fwlog.Writer{Dir: logDir, Group: gid, Days: logDays, Size: logSize << 20}
 			go func() {
 				for ctx.Err() == nil {

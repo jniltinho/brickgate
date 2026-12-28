@@ -68,6 +68,7 @@ type Agent struct {
 	dir    string
 	window time.Duration
 	vpn    *vpn
+	names  *names
 	counts counts
 	Log    *fwlog.Writer // set before Serve; nil: no firewall log
 
@@ -88,7 +89,7 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Agent{sys: sys, dir: dir, window: window, vpn: v}
+	a := &Agent{sys: sys, dir: dir, window: window, vpn: v, names: newNames(dir)}
 	b, err := os.ReadFile(a.file())
 	if errors.Is(err, os.ErrNotExist) {
 		// a new firewall: the first configuration comes from the server. One that waited when the agent stopped is gone
@@ -258,7 +259,7 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 // facts are what the machine and the list of VPN accounts add to a configuration.
 func (a *Agent) facts(d *model.Document) (render.Facts, error) {
 	f, err := a.sys.Addresses()
-	f.Accounts = a.vpn.accounts(d)
+	f.Accounts, f.Names = a.vpn.accounts(d), a.names.addresses()
 	return f, err
 }
 
@@ -324,7 +325,10 @@ func (a *Agent) Refresh() error {
 		return err
 	}
 	slog.Info("the addresses changed: rendering again", "revision", now.Revision)
-	return a.enter(now, facts, false)
+	if err := a.enter(now, facts, false); err != nil || now != a.good {
+		return err
+	}
+	return a.save(now) // for the next boot
 }
 
 // Watch refreshes until the context ends.
