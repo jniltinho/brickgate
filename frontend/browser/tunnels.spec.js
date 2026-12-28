@@ -1,0 +1,52 @@
+import { action, dialog, expect, put, row, save, test, toast } from './console.js'
+
+test.describe.configure({ mode: 'serial' })
+
+test('a tunnel is made, gets its key, and another one', async ({ page }) => {
+  await page.goto('/site-to-site/ipsec')
+  await page.getByRole('button', { name: 'New connection' }).click()
+  await dialog(page).getByLabel('Name', { exact: true }).fill('Branch')
+  await put(page, 'Local interface', 'LAN')
+  await put(page, 'Local networks', 'LAN (Network)')
+  await dialog(page).getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog(page).locator('[aria-invalid="true"]').first()).toBeVisible() // no remote network yet
+  await put(page, 'Remote networks', 'Cameras (Network)')
+  await dialog(page).getByLabel('Remote identity').fill('branch.example.com')
+  await save(page)
+
+  const line = row(page, 'Branch')
+  await expect(line).toContainText('Waits for the file or key')
+  const typed = []
+  for (const key of ['first-invented-key-of-a-test', 'second-invented-key-of-a-test']) {
+    await action(page, line, 'Set the key')
+    await expect(dialog(page).getByLabel('Key', { exact: true })).toHaveValue('') // nothing shows the one in use
+    await dialog(page).getByLabel('Key', { exact: true }).fill(key)
+    await dialog(page).getByRole('button', { name: 'Save', exact: true }).click()
+    await toast(page, 'The key of Branch was changed')
+    await expect(dialog(page)).toHaveCount(0)
+    await expect(line).not.toContainText('Waits for the file or key')
+    typed.push(key)
+  }
+  const said = await page.evaluate(async () => (await (await fetch('/api/config')).text()) + (await (await fetch('/api/sites')).text()))
+  for (const key of typed) expect(said).not.toContain(key)
+})
+
+test('every state of a tunnel says what it means', async ({ page }) => {
+  let now = {}
+  await page.route('**/api/sites', async (route) => {
+    const list = await (await route.fetch()).json()
+    await route.fulfill({ json: list.map((s) => ({ id: s.id, ...now })) })
+  })
+  const up = { peer: '198.51.100.7', since: '2026-01-02T03:04:05Z', received: 2048, sent: 4096 }
+  for (const [state, ...texts] of [
+    [{ state: 'up', ...up }, 'Up', '198.51.100.7'],
+    [{ state: 'partial', ...up, missing: ['10.0.0.0/24 = 10.9.0.0/24'] }, 'Partly up', 'Not up: 10.0.0.0/24 = 10.9.0.0/24'],
+    [{ state: 'down', problem: 'the other end does not answer' }, 'Down', 'the other end does not answer'],
+    [{ state: 'missing' }, 'Waits for the file or key'],
+    [{ state: 'off' }, 'Off'],
+  ]) {
+    now = state
+    await page.goto('/site-to-site/ipsec')
+    for (const text of texts) await expect(row(page, 'Branch')).toContainText(text)
+  }
+})

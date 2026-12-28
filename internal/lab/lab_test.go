@@ -647,7 +647,13 @@ ip netns del c`)
 		}
 		is("active", time.Minute)
 		time.Sleep(5 * time.Second) // it begins to capture
-		l.run("lan", "curl -s -o /dev/null http://"+wan4+"/large")
+		l.run("lan", "curl -s --limit-rate 20M -o /dev/null http://"+wan4+"/large")
+		said := []byte{}
+		defer func() {
+			if t.Failed() {
+				t.Logf("the last answer: %.1000s", said)
+			}
+		}()
 		l.until("the download is seen", 15*time.Second, func() bool {
 			var now struct {
 				List []struct {
@@ -655,12 +661,32 @@ ip netns del c`)
 					Received uint64
 				}
 			}
-			_ = json.Unmarshal(l.want("GET", "/api/usage/lan/now", nil), &now)
+			said = l.want("GET", "/api/usage/lan/now", nil)
+			_ = json.Unmarshal(said, &now)
 			return slices.ContainsFunc(now.List, func(h struct {
 				Address  string
 				Received uint64
 			}) bool {
 				return h.Address == lan4 && h.Received > 38e6
+			})
+		})
+		// at a gigabit it may not see every packet, and says so
+		l.run("lan", "curl -s -o /dev/null http://"+wan4+"/large")
+		l.until("the second one is seen, or how much of it was lost", 20*time.Second, func() bool {
+			var now struct {
+				Dropped uint64
+				List    []struct {
+					Address  string
+					Received uint64
+				}
+			}
+			said = l.want("GET", "/api/usage/lan/now", nil)
+			_ = json.Unmarshal(said, &now)
+			return now.Dropped > 0 || slices.ContainsFunc(now.List, func(h struct {
+				Address  string
+				Received uint64
+			}) bool {
+				return h.Address == lan4 && h.Received > 76e6
 			})
 		})
 
@@ -679,7 +705,7 @@ ip netns del c`)
 		}
 		for _, o := range config.Objects {
 			if o.Comment == "everything" {
-				l.want("DELETE", "/api/objects/"+string(o.ID), nil)
+				l.want("DELETE", fmt.Sprintf("/api/objects/%s?version=%d", o.ID, o.Version), nil)
 			}
 		}
 

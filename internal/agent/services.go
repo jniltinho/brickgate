@@ -116,8 +116,11 @@ func (l Linux) runs(p program, text string, again, own bool) error {
 	switch on := l.active(p.unit); {
 	case text != "" && (changed || again || !on), text == "" && again && !own: // or as Debian runs it, when nothing is ours
 		_, err = l.run("", "systemctl", "restart", p.unit+".service")
-	case text == "" && own && on:
-		_, err = l.run("", "systemctl", "stop", p.unit+".service")
+	case text == "" && own: // also one that failed as Debian started it, or is about to be tried again
+		if _, err = l.run("", "systemctl", "stop", p.unit+".service"); !on {
+			err = nil
+		}
+		_, _ = l.run("", "systemctl", "reset-failed", p.unit+".service")
 	}
 	return err
 }
