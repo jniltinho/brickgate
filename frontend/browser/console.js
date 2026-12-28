@@ -72,6 +72,7 @@ export const pages = [
   '/management/backups',
   '/management/import',
   '/management/certificate',
+  '/management/api',
   '/definitions',
   '/definitions/users',
   '/definitions/networks',

@@ -3,9 +3,11 @@ info:
   title: go-astaro
   version: "1"
   description: >
-    JSON over HTTPS with the session cookie. Requests that change something carry the X-Requested-With header.
+    JSON over HTTPS with the session cookie, or for programs with an API token in `Authorization: Bearer`. Requests
+    with the cookie that change something carry the X-Requested-With header. A token changes only if it may, and never gets to
+    accounts, tokens, certificates, keys, client files, passwords, the shell, backups, restore, import and packet capture.
     A refusal is an RFC 9457 body; `issues` ties each problem to an object and a field.
-security: [{ session: [] }]
+security: [{ session: [] }, { token: [] }]
 paths:
   /api/session:
     get:
@@ -160,6 +162,24 @@ paths:
       responses: { "200": { description: Done, content: { application/x-openvpn-profile: { schema: { type: string } } } }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
     delete:
       summary: "Revoke the client file of an account"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/tokens:
+    get:
+      summary: "API tokens, without their secrets"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    post:
+      summary: "Make an API token; `secret` is only in this answer"
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Token" } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/tokens/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: "Edit an API token; its secret stays"
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Token" } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    delete:
+      summary: "Delete an API token"
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/vpn:
     get:
@@ -319,6 +339,7 @@ paths:
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: go-astaro }
+    token: { type: http, scheme: bearer, description: An API token }
   schemas:
     SignIn:
       type: object
@@ -348,6 +369,16 @@ components:
         enabled: { type: boolean }
         vpn: { type: boolean, description: May connect to the VPN }
         password: { type: string }
+    Token:
+      type: object
+      required: [name, account_id]
+      properties:
+        name: { type: string, maxLength: 40 }
+        account_id: { type: integer, description: The account that the token acts for; it never may more than the account }
+        change: { type: boolean, description: Without it the token only reads }
+        networks: { type: array, items: { type: string }, description: Where it may come from; empty for wherever the console is reached from }
+        until: { type: string, description: The last day, as 2027-12-28; empty without an end }
+        enabled: { type: boolean }
     Problem:
       type: object
       properties:

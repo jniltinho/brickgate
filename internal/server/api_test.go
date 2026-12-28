@@ -269,6 +269,9 @@ func TestDocumented(t *testing.T) {
 		}
 	}
 	for _, r := range (&api{}).routes() {
+		if r.caller == unsaid {
+			t.Errorf("%s %s does not say whether a token may call it", r.method, r.path)
+		}
 		served = append(served, r.method+" "+r.path)
 	}
 	slices.Sort(documented)

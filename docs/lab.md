@@ -102,3 +102,18 @@ and gateway `10.0.2.2`. After the restart its WebAdmin is at `https://127.0.0.1:
 licence is up to you.
 
 To compare a page, open both consoles at the same size of window; what differs, and why, is in [console.md](console.md).
+
+### A tunnel with it
+
+`TestUTM` joins `branch` to this UTM with IPsec, and asks for a page through the tunnel from each side. Set in the UTM, once:
+
+1. *Interfaces*: `External` on the second card, `203.0.113.1/24`; an *Ethernet VLAN* on the same card, tag 20, `10.20.0.1/24`.
+2. *Site-to-site VPN › IPsec › Policies*: the one of [console.md](console.md).
+3. *Remote Gateways*: initiate connection, host `203.0.113.9`, the key, remote network `10.9.0.0/24`.
+4. *Connections*: that gateway, `External`, that policy, the network of the VLAN, automatic firewall rules.
+
+The key is made by the first run, in a file outside the repository or in `data/`, which git ignores:
+
+```bash
+UTM_KEY=$PWD/data/utm-ipsec.key go test -tags=lab -count=1 -v -run TestUTM ./internal/lab
+```

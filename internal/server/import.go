@@ -63,6 +63,6 @@ func (a *api) importUTM(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), fmt.Sprintf("import a backup of UTM %s", plan.Version), "accepted")
+	a.record(c, fmt.Sprintf("import a backup of UTM %s", plan.Version), "accepted")
 	return c.JSON(200, map[string]any{"plan": plan, "revision": r})
 }

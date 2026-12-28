@@ -28,7 +28,7 @@ func (a *api) createBackup(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "create backup "+in.Comment, "accepted")
+	a.record(c, "create backup "+in.Comment, "accepted")
 	return c.JSON(200, b)
 }
 
@@ -40,7 +40,7 @@ func (a *api) deleteBackup(c *echo.Context) error {
 	if err := a.s.Store.DeleteBackup(uint(id)); err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "delete backup "+c.Param("id"), "accepted")
+	a.record(c, "delete backup "+c.Param("id"), "accepted")
 	return c.NoContent(204)
 }
 
@@ -60,7 +60,7 @@ func (a *api) backupFile(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "download backup "+c.Param("id"), "accepted")
+	a.record(c, "download backup "+c.Param("id"), "accepted")
 	c.Response().Header().Set("Content-Disposition", `attachment; filename="go-astaro-`+at.Format("20060102-1504")+`.backup"`)
 	return c.Blob(200, "application/octet-stream", file)
 }
@@ -133,7 +133,7 @@ func (a *api) putCertificate(c *echo.Context) error {
 	if err := a.s.PutCertificate(in); err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "upload the certificate of the console", "accepted")
+	a.record(c, "upload the certificate of the console", "accepted")
 	return c.NoContent(204)
 }
 
@@ -141,6 +141,6 @@ func (a *api) deleteCertificate(c *echo.Context) error {
 	if err := a.s.PutCertificate(store.Certificate{}); err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "delete the uploaded certificate of the console", "accepted")
+	a.record(c, "delete the uploaded certificate of the console", "accepted")
 	return c.NoContent(204)
 }

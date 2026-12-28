@@ -18,6 +18,7 @@ administrators, and groups of users.
 | Management › System Settings › Shell Access | Management › System settings › Shell access: networks and port |
 | Management › WebAdmin Settings › General | Management › Console settings › Console access |
 | Management › WebAdmin Settings › HTTPS Certificate | Management › Console settings › HTTPS certificate |
+| Management › WebAdmin Settings › RESTful API | Management › Console settings › API: tokens; the API itself is another one, see [api.md](api.md) |
 | Management › Backup/Restore | Management › Backup/Restore |
 | WebAdmin changelog | Management › Changelog, and Access log |
 | Definitions & Users › Network Definitions, Service Definitions, Time Period Definitions, Users & Groups | Definitions & Users, the same pages; no user groups |
@@ -67,8 +68,9 @@ kinds of VPN do not exist here.
 
 The policies that UTM brings use MD5, which is refused here. For a tunnel with a UTM 9 make a policy there that is equal
 to *Compatible*: AES 256, SHA2 256, group 14 and 28800 seconds for IKE; AES 256, SHA2 256 (not the one of 96 bit), group
-14 and 3600 seconds for IPsec. Here choose *IKEv1* and *Compatible*. This was
-read from the forms of both; such a tunnel was not made yet.
+14 and 3600 seconds for IPsec. Here choose *IKEv1* and *Compatible*, with the same key in both. *Strict policy* and
+*Compression* stay off there, and the VPN ID empty. Checked with a UTM 9.720 (`TestUTM`): IPv4 in both directions, made by
+either end. IPv6 inside such a tunnel was not tried.
 
 ## Lists and forms
 

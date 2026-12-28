@@ -70,7 +70,7 @@ func (a *api) startCapture(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "capture", strings.Join(strings.Fields(fmt.Sprintf("started on %s: %s %s port %d, whole packets %v",
+	a.record(c, "capture", strings.Join(strings.Fields(fmt.Sprintf("started on %s: %s %s port %d, whole packets %v",
 		in.Device, strings.Join(in.Hosts, " "), in.Protocol, in.Port, in.Whole)), " "))
 	return c.JSON(200, st)
 }
@@ -83,7 +83,7 @@ func (a *api) stopCapture(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "capture", "stopped")
+	a.record(c, "capture", "stopped")
 	return c.JSON(200, st)
 }
 
@@ -159,7 +159,7 @@ func (a *api) captureFile(c *echo.Context) error {
 		return err
 	}
 	defer r.Close()
-	a.s.Record(who(c), source(c), "capture", "downloaded that of "+st.Started.Format(time.DateTime)+" on "+st.Capture.Device)
+	a.record(c, "capture", "downloaded that of "+st.Started.Format(time.DateTime)+" on "+st.Capture.Device)
 	h := c.Response().Header()
 	h.Set("Content-Disposition", `attachment; filename="capture-`+st.Started.UTC().Format("20060102-150405")+`.pcap"`)
 	h.Set("Content-Length", strconv.FormatInt(size, 10))

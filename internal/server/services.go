@@ -26,6 +26,6 @@ func (a *api) forgetNames(c *echo.Context) error {
 	if err := a.s.Agent.ForgetNames(); err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "resolver", "cache emptied")
+	a.record(c, "resolver", "cache emptied")
 	return c.NoContent(204)
 }

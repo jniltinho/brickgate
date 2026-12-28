@@ -133,7 +133,7 @@ func (s *Store) SaveAccount(a *Account, endSessions bool, slots uint32) error {
 // DeleteAccount removes an account and its sessions.
 func (s *Store) DeleteAccount(id uint) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("account_id = ?", id).Delete(&Session{}).Error; err != nil {
+		if err := errors.Join(tx.Where("account_id = ?", id).Delete(&Session{}).Error, tx.Where("account_id = ?", id).Delete(&Token{}).Error); err != nil {
 			return err
 		}
 		if err := grown(tx); err != nil {

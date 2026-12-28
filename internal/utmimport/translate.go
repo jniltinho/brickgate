@@ -670,6 +670,9 @@ func (t *translator) describe(data any) string {
 		}
 		return s
 	case *model.TimePeriod:
+		if x.Type == model.PeriodSingle {
+			return strings.Replace(x.Start, "T", " ", 1) + " - " + strings.Replace(x.End, "T", " ", 1)
+		}
 		return strings.Join(x.Weekdays, " ") + " " + x.From + " - " + x.To
 	case *model.Interface:
 		out = append(out, x.Link())

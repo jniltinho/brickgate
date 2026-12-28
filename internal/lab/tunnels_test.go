@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/netip"
+	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -265,4 +267,89 @@ printf 'bia\n`+l.password+`\n' >/tmp/client.pass`)
 { printf 'vpn.secrets.password:'; tail -n 1 /tmp/client.pass; } >/tmp/client.nm; nmcli connection up office passwd-file /tmp/client.nm; e=$?; rm -f /tmp/client.nm; exit $e`)
 		arrives("NetworkManager")
 	})
+}
+
+// TestUTM joins a machine with the package to the UTM 9 of docs/lab.md, which is set by hand as docs/console.md says. The
+// first run makes the key, in the file that UTM_KEY names, for whoever types it there.
+func TestUTM(t *testing.T) {
+	file := os.Getenv("UTM_KEY")
+	if file == "" {
+		t.Skip("UTM_KEY is not set: it needs a UTM 9")
+	}
+	key, err := os.ReadFile(file)
+	if os.IsNotExist(err) {
+		key = []byte(rand.Text())
+		err = os.WriteFile(file, key, 0o600)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	plug := func(machine, card, network string) {
+		t.Helper()
+		if out, err := exec.Command("VBoxManage", "controlvm", "go-astaro-"+machine, card, "intnet", network).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	plug("branch", "nic3", "utm-reference")
+	plug("lan", "nic2", "utm-reference")
+	t.Cleanup(func() {
+		plug("branch", "nic3", "go-astaro-lab-wan")
+		plug("lan", "nic2", "go-astaro-lab-lan")
+	})
+	l := newLab(t, 4448, "branch", "lan", "wan")
+	// behind the UTM, in its VLAN 20; and behind the machine with the package
+	l.run("lan", `systemctl stop lab-hello 2>/dev/null; ip netns exec pc ip link del guests 2>/dev/null; ip netns del pc 2>/dev/null; set -e
+ip netns add pc; ip link set eth1 up; for i in 1 2 3 4 5 6 7 8 9; do ip link add link eth1 name guests type vlan id 20 && break; sleep 1; done # the one of before goes a little later
+ip link set guests netns pc
+in="ip netns exec pc"
+$in ip link set lo up; $in ip link set guests up; $in ip addr add 10.20.0.2/24 dev guests; $in ip route add default via 10.20.0.1`)
+	l.run("lan", "command -v tcpdump || apt-get -qq install -y tcpdump >/dev/null 2>&1; command -v tcpdump")
+	l.run("wan", `systemctl stop lab-branch lab-hello 2>/dev/null; ip netns del pc 2>/dev/null; for i in 1 2 3 4 5 6 7 8 9; do ip link show eth2 >/dev/null 2>&1 && break; sleep 1; done; set -e
+ip netns add pc; ip link set eth2 netns pc
+in="ip netns exec pc"
+$in ip link set lo up; $in ip link set eth2 up; $in ip addr add 10.9.0.2/24 dev eth2; $in ip route add default via 10.9.0.1`)
+	for _, m := range []string{"lan", "wan"} {
+		l.run(m, `systemctl reset-failed lab-hello 2>/dev/null; systemctl stop lab-hello 2>/dev/null; mkdir -p /tmp/hello; echo "`+m+`" >/tmp/hello/index.html
+systemd-run -q --unit lab-hello ip netns exec pc python3 -m http.server 80 -d /tmp/hello`)
+	}
+	l.purge("branch")
+	d := office("10.9.0.1/24", "fd00:9::1/64", "203.0.113.9/24", "2001:db8:1::9/64", "10.20.0.0/24", "fd00:20::/64", "203.0.113.1")
+	d.Index()["far"].Data.(*model.Network).IPv6 = netip.Prefix{} // that end of the UTM has none
+	l.install("branch", d)
+	l.signIn()
+	for from, gateway := range map[string]string{"lan": "10.20.0.1", "wan": "10.9.0.1"} { // the cards were just plugged
+		l.until(from+" reaches its firewall", time.Minute, func() bool {
+			_, err := l.try(from, "ip netns exec pc ping -c 1 -W 1 "+gateway)
+			return err == nil
+		})
+	}
+	x := &model.IPsec{Local: []model.ID{"lan:network"}, Remote: []model.ID{"far"}, AutoRule: true, Enabled: true, Gateway: "peer", Interface: "wan",
+		Initiate: true, IKE: "ikev1", Policy: model.PolicyCompatible}
+	id := l.add("ipsec_connection", "UTM", x)
+	l.want("PUT", "/api/sites/"+id+"/key", map[string]string{"key": strings.TrimSpace(string(key))})
+
+	check := func(what string) {
+		l.Helper()
+		l.until("the tunnel, "+what, 90*time.Second, func() bool { return l.site(id).State == "up" })
+		l.run("lan", `ip link set eth1 promisc on; rm -f /tmp/w; systemctl reset-failed lab-wire 2>/dev/null
+systemd-run -q --unit lab-wire tcpdump -Z root -Uni eth1 -w /tmp/w host 203.0.113.9; sleep 1`)
+		for from, to := range map[string]string{"wan": "10.20.0.2 lan", "lan": "10.9.0.2 wan"} {
+			address, answer, _ := strings.Cut(to, " ")
+			if out := l.run(from, "ip netns exec pc curl -s -m 5 http://"+address+"/ || echo none"); out != answer {
+				l.Errorf("%s, from %s: %q", what, from, out)
+			}
+		}
+		l.run("lan", "sleep 1; systemctl stop lab-wire")
+		sealed := l.run("lan", "tcpdump -nr /tmp/w 'esp or udp port 4500' 2>/dev/null | wc -l")
+		clear := l.run("lan", "tcpdump -nr /tmp/w 'tcp' 2>/dev/null | wc -l")
+		l.Logf("%s: %s packets of the tunnel, %s in clear; %s", what, sealed, clear, l.run("branch", "journalctl -b --no-pager -o cat | grep -oE '(initiating Main Mode|is initiating a Main Mode|selected proposal: (IKE|ESP).*|CHILD_SA .* established).*' | tail -4"))
+		if sealed == "0" || clear != "0" {
+			l.Errorf("%s: %s packets of the tunnel, %s in clear", what, sealed, clear)
+		}
+	}
+	check("made by this end")
+	x.Initiate = false
+	l.change("PUT", "/api/objects/"+id, map[string]any{"id": id, "version": l.version(id), "kind": "ipsec_connection", "name": "UTM", "data": x})
+	l.want("POST", "/api/sites/"+id+"/restart", struct{}{})
+	check("made by the UTM")
 }

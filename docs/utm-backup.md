@@ -26,7 +26,8 @@ Only from the description of the API that a UTM 9.720 gives of itself (`/api/def
 addresses of interfaces (`dynamic`), `itfparams` of IPv6. The names and values that are read are those of that description. A
 backup may still show others: then the object is reported as incomplete or unsupported, and never imported as something else.
 
-The description does not say how a date is written; `time/single` is read when it is `2026-12-28`.
+The API of a UTM 9.720 with one invented object of each of these kinds answered with these names and values, and they were brought in
+completely; a date is written `2026-12-28`. Its backup was not seen yet.
 
 Known, and not brought in: `mac_list/mac_list` (`address_list`, `host_list`), which a rule names in `source_mac_addresses`;
 `time/group`; `route/policy`; interfaces that are not Ethernet or VLAN.

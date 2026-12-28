@@ -36,6 +36,7 @@ type Held struct {
 type before struct {
 	Accounts    []Full
 	Certificate Certificate
+	Tokens      map[string]Token // by the hash
 }
 
 // Full is an account with what no answer of the API has.
@@ -154,7 +155,8 @@ func notHeld(tx *gorm.DB) error {
 }
 
 // RestoreBackup writes a configuration as a pending revision and, in the same transaction, replaces the accounts and
-// the certificate, which return if the revision is undone. Everybody is signed out.
+// the certificate, which return if the revision is undone. Everybody is signed out, and the tokens of the API, whose
+// accounts are gone, return only with the undo.
 func (s *Store) RestoreBackup(author, source string, d *model.Document, accounts []Account, c Certificate) (Revision, error) {
 	edit := func(to *model.Document) error { *to = *d.Clone(); return nil }
 	return s.change(author, source, edit, func(tx *gorm.DB, number uint64) error {
@@ -169,6 +171,9 @@ func (s *Store) RestoreBackup(author, source string, d *model.Document, accounts
 		old.Accounts = Fulls(list)
 		var err error
 		if old.Certificate, err = certificate(tx); err != nil {
+			return err
+		}
+		if old.Tokens, err = dropTokens(tx); err != nil {
 			return err
 		}
 		b, err := json.Marshal(old)
@@ -211,5 +216,5 @@ func release(tx *gorm.DB, number uint64, state string) error {
 	if err := json.Unmarshal(h[0].Before, &old); err != nil {
 		return err
 	}
-	return errors.Join(grown(tx), replaceAccess(tx, Accounts(old.Accounts), old.Certificate))
+	return errors.Join(grown(tx), replaceAccess(tx, Accounts(old.Accounts), old.Certificate), returnTokens(tx, old.Tokens))
 }

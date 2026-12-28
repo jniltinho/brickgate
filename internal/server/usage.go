@@ -101,6 +101,6 @@ func (a *api) forgetUsage(c *echo.Context) error {
 	if err := a.s.ForgetUsage(h.Unmap()); err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "delete the network usage of "+h.Unmap().String(), "accepted")
+	a.record(c, "delete the network usage of "+h.Unmap().String(), "accepted")
 	return c.NoContent(204)
 }

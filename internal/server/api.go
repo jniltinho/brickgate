@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -43,9 +44,19 @@ const (
 	changer               // administrators
 )
 
+// Whether a token may call a route: none may take secrets away, or give access that outlives it. A new route has to say it.
+type caller int
+
+const (
+	unsaid caller = iota
+	browser
+	program // and a browser
+)
+
 type route struct {
 	method, path string
 	access       access
+	caller       caller
 	handler      echo.HandlerFunc
 }
 
@@ -55,65 +66,69 @@ type api struct {
 
 func (a *api) routes() []route {
 	return []route{
-		{"POST", "/api/session", open, a.signIn},
-		{"GET", "/api/session", reader, a.session},
-		{"DELETE", "/api/session", reader, a.signOut},
-		{"GET", "/api/openapi.yaml", reader, func(c *echo.Context) error { return c.Blob(200, "application/yaml", openapi) }},
-		{"GET", "/api/config", reader, a.config},
-		{"GET", "/api/links", reader, a.links},
-		{"POST", "/api/objects", changer, a.putObject},
-		{"POST", "/api/objects/batch", changer, a.batch},
-		{"PUT", "/api/objects/:id", changer, a.putObject},
-		{"DELETE", "/api/objects/:id", changer, a.deleteObject},
-		{"POST", "/api/objects/:id/position", changer, a.moveObject},
-		{"GET", "/api/objects/:id/uses", reader, a.uses},
-		{"GET", "/api/revisions", reader, a.revisions},
-		{"GET", "/api/revisions/:number", reader, a.revision},
-		{"POST", "/api/revisions/:number/restore", changer, a.restore},
-		{"POST", "/api/revisions/:number/confirm", changer, a.confirm},
-		{"POST", "/api/revisions/:number/undo", changer, a.undo},
-		{"GET", "/api/accounts", reader, a.accounts},
-		{"POST", "/api/accounts", changer, a.saveAccount},
-		{"PUT", "/api/accounts/:id", changer, a.saveAccount},
-		{"DELETE", "/api/accounts/:id", changer, a.deleteAccount},
-		{"POST", "/api/accounts/:id/vpn-file", changer, a.issueFile},
-		{"DELETE", "/api/accounts/:id/vpn-file", changer, a.revokeFile},
-		{"GET", "/api/vpn", reader, a.vpn},
-		{"DELETE", "/api/vpn/connections/:id", changer, a.endConnection},
-		{"GET", "/api/sites", reader, a.sites},
-		{"POST", "/api/sites/:id/file", changer, a.issueSite},
-		{"PUT", "/api/sites/:id/file", changer, a.installSite},
-		{"PUT", "/api/sites/:id/key", changer, a.setSiteKey},
-		{"POST", "/api/sites/:id/restart", changer, a.restartSite},
-		{"GET", "/api/shell", reader, a.shell},
-		{"PUT", "/api/shell/users/:name/password", changer, a.setShellPassword},
-		{"GET", "/api/dhcp/leases", reader, a.leases},
-		{"GET", "/api/capture", changer, a.capture}, // it may have what others said: not for auditors
-		{"POST", "/api/capture", changer, a.startCapture},
-		{"DELETE", "/api/capture", changer, a.stopCapture},
-		{"GET", "/api/capture/packets", changer, a.packets},
-		{"GET", "/api/capture/file", changer, a.captureFile},
-		{"DELETE", "/api/dns/cache", changer, a.forgetNames},
-		{"GET", "/api/events", reader, a.events},
-		{"GET", "/api/backups", reader, a.backups},
-		{"POST", "/api/backups", changer, a.createBackup},
-		{"DELETE", "/api/backups/:id", changer, a.deleteBackup},
-		{"POST", "/api/backups/:id/file", changer, a.backupFile},
-		{"POST", "/api/restore", changer, a.restoreBackup},
-		{"POST", "/api/import", changer, a.importUTM},
-		{"GET", "/api/certificate", reader, a.certificate},
-		{"PUT", "/api/certificate", changer, a.putCertificate},
-		{"DELETE", "/api/certificate", changer, a.deleteCertificate},
-		{"GET", "/api/status", reader, a.status},
-		{"GET", "/api/charts/:period", reader, a.chart},
-		{"GET", "/api/usage", reader, a.usage},
-		{"GET", "/api/usage/:interface/now", reader, a.usageNow},
-		{"GET", "/api/usage/:interface/flows", reader, a.usageFlows},
-		{"GET", "/api/usage/:interface/hosts/:address", reader, a.usageOne},
-		{"GET", "/api/usage/:interface/history", reader, a.usageHistory},
-		{"DELETE", "/api/usage/hosts/:address", changer, a.forgetUsage},
-		{"GET", "/api/log", reader, a.searchLog},
-		{"GET", "/api/log/live", reader, a.followLog},
+		{"POST", "/api/session", open, browser, a.signIn},
+		{"GET", "/api/session", reader, program, a.session},
+		{"DELETE", "/api/session", reader, browser, a.signOut},
+		{"GET", "/api/openapi.yaml", reader, program, func(c *echo.Context) error { return c.Blob(200, "application/yaml", openapi) }},
+		{"GET", "/api/config", reader, program, a.config},
+		{"GET", "/api/links", reader, program, a.links},
+		{"POST", "/api/objects", changer, program, a.putObject},
+		{"POST", "/api/objects/batch", changer, program, a.batch},
+		{"PUT", "/api/objects/:id", changer, program, a.putObject},
+		{"DELETE", "/api/objects/:id", changer, program, a.deleteObject},
+		{"POST", "/api/objects/:id/position", changer, program, a.moveObject},
+		{"GET", "/api/objects/:id/uses", reader, program, a.uses},
+		{"GET", "/api/revisions", reader, program, a.revisions},
+		{"GET", "/api/revisions/:number", reader, program, a.revision},
+		{"POST", "/api/revisions/:number/restore", changer, program, a.restore},
+		{"POST", "/api/revisions/:number/confirm", changer, program, a.confirm},
+		{"POST", "/api/revisions/:number/undo", changer, program, a.undo},
+		{"GET", "/api/accounts", reader, browser, a.accounts},
+		{"POST", "/api/accounts", changer, browser, a.saveAccount},
+		{"PUT", "/api/accounts/:id", changer, browser, a.saveAccount},
+		{"DELETE", "/api/accounts/:id", changer, browser, a.deleteAccount},
+		{"POST", "/api/accounts/:id/vpn-file", changer, browser, a.issueFile},
+		{"DELETE", "/api/accounts/:id/vpn-file", changer, browser, a.revokeFile},
+		{"GET", "/api/tokens", reader, browser, a.tokens},
+		{"POST", "/api/tokens", changer, browser, a.saveToken},
+		{"PUT", "/api/tokens/:id", changer, browser, a.saveToken},
+		{"DELETE", "/api/tokens/:id", changer, browser, a.deleteToken},
+		{"GET", "/api/vpn", reader, program, a.vpn},
+		{"DELETE", "/api/vpn/connections/:id", changer, program, a.endConnection},
+		{"GET", "/api/sites", reader, program, a.sites},
+		{"POST", "/api/sites/:id/file", changer, browser, a.issueSite},
+		{"PUT", "/api/sites/:id/file", changer, browser, a.installSite},
+		{"PUT", "/api/sites/:id/key", changer, browser, a.setSiteKey},
+		{"POST", "/api/sites/:id/restart", changer, program, a.restartSite},
+		{"GET", "/api/shell", reader, program, a.shell},
+		{"PUT", "/api/shell/users/:name/password", changer, browser, a.setShellPassword},
+		{"GET", "/api/dhcp/leases", reader, program, a.leases},
+		{"GET", "/api/capture", changer, browser, a.capture}, // it may have what others said: not for auditors
+		{"POST", "/api/capture", changer, browser, a.startCapture},
+		{"DELETE", "/api/capture", changer, browser, a.stopCapture},
+		{"GET", "/api/capture/packets", changer, browser, a.packets},
+		{"GET", "/api/capture/file", changer, browser, a.captureFile},
+		{"DELETE", "/api/dns/cache", changer, program, a.forgetNames},
+		{"GET", "/api/events", reader, program, a.events},
+		{"GET", "/api/backups", reader, browser, a.backups},
+		{"POST", "/api/backups", changer, browser, a.createBackup},
+		{"DELETE", "/api/backups/:id", changer, browser, a.deleteBackup},
+		{"POST", "/api/backups/:id/file", changer, browser, a.backupFile},
+		{"POST", "/api/restore", changer, browser, a.restoreBackup},
+		{"POST", "/api/import", changer, browser, a.importUTM},
+		{"GET", "/api/certificate", reader, browser, a.certificate},
+		{"PUT", "/api/certificate", changer, browser, a.putCertificate},
+		{"DELETE", "/api/certificate", changer, browser, a.deleteCertificate},
+		{"GET", "/api/status", reader, program, a.status},
+		{"GET", "/api/charts/:period", reader, program, a.chart},
+		{"GET", "/api/usage", reader, program, a.usage},
+		{"GET", "/api/usage/:interface/now", reader, program, a.usageNow},
+		{"GET", "/api/usage/:interface/flows", reader, program, a.usageFlows},
+		{"GET", "/api/usage/:interface/hosts/:address", reader, program, a.usageOne},
+		{"GET", "/api/usage/:interface/history", reader, program, a.usageHistory},
+		{"DELETE", "/api/usage/hosts/:address", changer, program, a.forgetUsage},
+		{"GET", "/api/log", reader, program, a.searchLog},
+		{"GET", "/api/log/live", reader, program, a.followLog},
 	}
 }
 
@@ -122,6 +137,9 @@ func (a *api) guard(r route) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		req := c.Request()
 		c.Response().Header().Set("Cache-Control", "no-store")
+		if h := req.Header.Get("Authorization"); h != "" && r.access != open {
+			return a.program(c, r, h)
+		}
 		if req.Method != "GET" {
 			// a page of another site cannot add this header without a preflight, which this API never grants
 			if req.Header.Get("X-Requested-With") == "" {
@@ -149,6 +167,33 @@ func (a *api) guard(r route) echo.HandlerFunc {
 	}
 }
 
+// program judges a request with a token. Its cookie does not count, and no page of another site can send the header.
+func (a *api) program(c *echo.Context, r route, header string) error {
+	scheme, secret, _ := strings.Cut(header, " ")
+	if !strings.EqualFold(scheme, "Bearer") {
+		return service.ErrToken
+	}
+	x, account, err := a.s.UseToken(strings.TrimSpace(secret), source(c))
+	if err != nil {
+		return err
+	}
+	c.Set("account", account)
+	c.Set("token", x)
+	var why string
+	switch {
+	case r.caller != program:
+		why = "no token may do this"
+	case r.access == changer && account.Role != store.Admin:
+		why = "your role changes nothing"
+	case r.access == changer && !x.Change:
+		why = "this token only reads"
+	default:
+		return r.handler(c)
+	}
+	a.record(c, c.Request().Method+" "+c.Request().URL.Path, "refused: "+why)
+	return refusal{403, why}
+}
+
 func token(c *echo.Context) string {
 	if k, err := c.Cookie(cookieName); err == nil {
 		return k.Value
@@ -165,6 +210,73 @@ func source(c *echo.Context) string {
 }
 
 func who(c *echo.Context) string { return c.Get("account").(*store.Account).Username }
+
+// author is who made a change, for the changelog: with the name of the token that asked for it.
+func author(c *echo.Context) string {
+	if x, ok := c.Get("token").(*store.Token); ok {
+		return who(c) + " (token " + x.Name + ")"
+	}
+	return who(c)
+}
+
+// record writes to the access log what somebody did, or the token that acts for them.
+func (a *api) record(c *echo.Context, action, result string) {
+	if x, ok := c.Get("token").(*store.Token); ok {
+		result += ", with the token " + x.Name
+	}
+	a.s.Record(who(c), source(c), action, result)
+}
+
+// change edits the configuration, within the limits of a token.
+func (a *api) change(c *echo.Context, edit func(*model.Document) error) (store.Revision, error) {
+	return a.s.Change(author(c), source(c), func(d *model.Document) error {
+		before := d.Clone()
+		if err := edit(d); err != nil {
+			return err
+		}
+		return a.mayToken(c, before, d)
+	})
+}
+
+// mayToken keeps a token from what would let somebody in after its end: a key of the shell, or a certificate that a
+// tunnel trusts. The token is asked again: the request may have waited since it was judged.
+func (a *api) mayToken(c *echo.Context, before, after *model.Document) error {
+	x, ok := c.Get("token").(*store.Token)
+	if !ok {
+		return nil
+	}
+	if err := a.s.TokenChanges(x.ID, source(c)); err != nil {
+		return err
+	}
+	was := before.Index()
+	if !reflect.DeepEqual(was["shell"].Data, after.Index()["shell"].Data) {
+		return refusal{403, "no token may change the access to the shell"}
+	}
+	for _, o := range after.Objects {
+		if n, ok := o.Data.(*model.IPsec); ok && n.ByCertificate() {
+			old := &model.IPsec{}
+			if w := was[o.ID]; w != nil {
+				old, _ = w.Data.(*model.IPsec)
+			}
+			if old == nil || old.Auth != n.Auth || old.Certificate != n.Certificate {
+				return refusal{403, "no token may choose the certificate of a tunnel"}
+			}
+		}
+	}
+	return nil
+}
+
+// ofToken lets a token confirm and undo only what it changed itself: the change of a person may be about access.
+func (a *api) ofToken(c *echo.Context, number uint64) error {
+	if c.Get("token") == nil {
+		return nil
+	}
+	r, err := a.s.Store.Revisions(number+1, 1)
+	if err == nil && (len(r) == 0 || r[0].Number != number || r[0].Author != author(c)) {
+		err = refusal{403, "a token confirms and undoes only its own changes"}
+	}
+	return err
+}
 
 // refusal is an answer with its status.
 type refusal struct {
@@ -197,7 +309,7 @@ func errorHandler(c *echo.Context, err error) {
 		p.Status, p.Detail = 422, "the configuration is not valid"
 	case errors.As(err, &rf):
 		p.Status, p.Detail = rf.status, rf.text
-	case errors.Is(err, service.ErrSignIn), errors.Is(err, service.ErrNoSession):
+	case errors.Is(err, service.ErrSignIn), errors.Is(err, service.ErrNoSession), errors.Is(err, service.ErrToken):
 		p.Status, p.Detail = 401, err.Error()
 	case errors.Is(err, service.ErrThrottled):
 		p.Status, p.Detail = 429, err.Error()
@@ -320,7 +432,7 @@ func (a *api) putObject(c *echo.Context) error {
 	} else {
 		o.ID, o.Version = model.ID(strings.ToLower(rand.Text())), 0
 	}
-	r, err := a.s.Change(who(c), source(c), func(d *model.Document) error {
+	r, err := a.change(c, func(d *model.Document) error {
 		if edit && d.Index()[o.ID] == nil {
 			return model.ErrStale // deleted meanwhile: an edit never creates
 		}
@@ -371,7 +483,7 @@ func (a *api) batch(c *echo.Context) error {
 	if err := read(c, &in); err != nil {
 		return err
 	}
-	r, err := a.s.Change(who(c), source(c), func(d *model.Document) error {
+	r, err := a.change(c, func(d *model.Document) error {
 		before := render.Links(d)
 		var err error
 		switch in.Action {
@@ -398,7 +510,7 @@ func (a *api) deleteObject(c *echo.Context) error {
 	if err != nil {
 		return refusal{400, "the version of the object is missing"}
 	}
-	r, err := a.s.Change(who(c), source(c), func(d *model.Document) error { return d.Delete(model.ID(c.Param("id")), version) })
+	r, err := a.change(c, func(d *model.Document) error { return d.Delete(model.ID(c.Param("id")), version) })
 	if err != nil {
 		return err
 	}
@@ -412,7 +524,7 @@ func (a *api) moveObject(c *echo.Context) error {
 	if err := read(c, &in); err != nil {
 		return err
 	}
-	r, err := a.s.Change(who(c), source(c), func(d *model.Document) error { return d.Move(model.ID(c.Param("id")), in.Position) })
+	r, err := a.change(c, func(d *model.Document) error { return d.Move(model.ID(c.Param("id")), in.Position) })
 	if err != nil {
 		return err
 	}
@@ -469,7 +581,13 @@ func (a *api) restore(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	r, err := a.s.Restore(who(c), source(c), n)
+	r, err := a.change(c, func(d *model.Document) error {
+		old, err := a.s.Store.Document(n)
+		if err == nil {
+			*d = *old
+		}
+		return err
+	})
 	if err != nil {
 		return err
 	}
@@ -481,11 +599,14 @@ func (a *api) confirm(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := a.ofToken(c, n); err != nil {
+		return err
+	}
 	accepted, _ := c.Request().Context().Value(acceptedKey{}).(time.Time)
 	if err := a.s.Confirm(n, accepted); err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "confirm revision "+c.Param("number"), "accepted")
+	a.record(c, "confirm revision "+c.Param("number"), "accepted")
 	return c.NoContent(204)
 }
 
@@ -494,10 +615,13 @@ func (a *api) undo(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := a.ofToken(c, n); err != nil {
+		return err
+	}
 	if err := a.s.Undo(n); err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "undo revision "+c.Param("number"), "accepted")
+	a.record(c, "undo revision "+c.Param("number"), "accepted")
 	return c.NoContent(204)
 }
 
@@ -528,8 +652,58 @@ func (a *api) saveAccount(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "save account "+account.Username, "accepted")
+	a.record(c, "save account "+account.Username, "accepted")
 	return c.JSON(200, account)
+}
+
+func (a *api) tokens(c *echo.Context) error {
+	list, err := a.s.Store.Tokens()
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, list)
+}
+
+func (a *api) saveToken(c *echo.Context) error {
+	var in service.TokenInput
+	if err := read(c, &in); err != nil {
+		return err
+	}
+	var id uint64
+	if c.Param("id") != "" {
+		var err error
+		if id, err = number(c, "id"); err != nil {
+			return err
+		}
+		if id == 0 {
+			return store.ErrNotFound
+		}
+	}
+	x, secret, err := a.s.SaveToken(uint(id), in)
+	if err != nil {
+		return err
+	}
+	a.record(c, "save API token "+x.Name, "accepted")
+	return c.JSON(200, map[string]any{"id": x.ID, "secret": secret})
+}
+
+func (a *api) deleteToken(c *echo.Context) error {
+	id, err := number(c, "id")
+	if err != nil {
+		return err
+	}
+	x, err := a.s.Store.Token(uint(id))
+	if err != nil {
+		return err
+	}
+	if x == nil {
+		return store.ErrNotFound
+	}
+	if err := a.s.Store.DeleteToken(uint(id)); err != nil {
+		return err
+	}
+	a.record(c, "delete API token "+x.Name, "accepted")
+	return c.NoContent(204)
 }
 
 func (a *api) deleteAccount(c *echo.Context) error {
@@ -540,7 +714,7 @@ func (a *api) deleteAccount(c *echo.Context) error {
 	if err := a.s.DeleteAccount(uint(id), source(c)); err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "delete account "+c.Param("id"), "accepted")
+	a.record(c, "delete account "+c.Param("id"), "accepted")
 	return c.NoContent(204)
 }
 
@@ -554,7 +728,7 @@ func (a *api) issueFile(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "VPN client file of "+name, "issued")
+	a.record(c, "VPN client file of "+name, "issued")
 	c.Response().Header().Set("Content-Disposition", `attachment; filename="`+name+`.ovpn"`)
 	return c.Blob(200, "application/x-openvpn-profile", []byte(text))
 }
@@ -567,7 +741,7 @@ func (a *api) revokeFile(c *echo.Context) error {
 	if err := a.s.RevokeFile(uint(id)); err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "VPN client file of account "+c.Param("id"), "revoked")
+	a.record(c, "VPN client file of account "+c.Param("id"), "revoked")
 	return c.NoContent(204)
 }
 
@@ -585,7 +759,7 @@ func (a *api) issueSite(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "file of the site-to-site connection "+name, "issued")
+	a.record(c, "file of the site-to-site connection "+name, "issued")
 	c.Response().Header().Set("Content-Disposition", `attachment; filename="site-to-site.ovpn"`)
 	return c.Blob(200, "application/x-openvpn-profile", []byte(text))
 }
@@ -601,7 +775,7 @@ func (a *api) installSite(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "file of the site-to-site connection "+name, "accepted")
+	a.record(c, "file of the site-to-site connection "+name, "accepted")
 	return c.NoContent(204)
 }
 
@@ -616,7 +790,7 @@ func (a *api) setSiteKey(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "key of the site-to-site connection "+name, "changed")
+	a.record(c, "key of the site-to-site connection "+name, "changed")
 	return c.NoContent(204)
 }
 
@@ -625,7 +799,7 @@ func (a *api) restartSite(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "site-to-site connection "+name, "restarted")
+	a.record(c, "site-to-site connection "+name, "restarted")
 	return c.NoContent(204)
 }
 
@@ -651,7 +825,7 @@ func (a *api) setShellPassword(c *echo.Context) error {
 	if err := a.s.SetShellPassword(name, in.Password); err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "password of the shell user "+name, "changed")
+	a.record(c, "password of the shell user "+name, "changed")
 	return c.NoContent(204)
 }
 
@@ -672,7 +846,7 @@ func (a *api) endConnection(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	a.s.Record(who(c), source(c), "end the VPN connection of "+name, "accepted")
+	a.record(c, "end the VPN connection of "+name, "accepted")
 	return c.NoContent(204)
 }
 

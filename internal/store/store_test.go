@@ -238,8 +238,14 @@ func restore(t *testing.T, cfg config.Config) {
 			t.Fatal(err)
 		}
 	}
+	if err := s.SaveAccount(&Account{Username: "before", Role: Admin, Enabled: true}, false, 10); err != nil {
+		t.Fatal(err)
+	}
 	was, err := s.Accounts()
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveToken(&Token{Name: "job", Hash: "secret hash", AccountID: was[0].ID, Networks: "192.0.2.0/24", Change: true}); err != nil {
 		t.Fatal(err)
 	}
 	zero := uint32(0)
@@ -253,6 +259,9 @@ func restore(t *testing.T, cfg config.Config) {
 		if err := s.SaveAccount(&Account{Username: "late", Role: Admin, Enabled: true}, false, 10); !errors.Is(err, ErrPending) {
 			t.Errorf("an account while a restore waits: %v", err)
 		}
+		if err := s.SaveToken(&Token{Name: "late", AccountID: 70}); !errors.Is(err, ErrPending) {
+			t.Errorf("a token while a restore waits: %v", err)
+		}
 		if err := s.Finish(r.Number, state); err != nil {
 			t.Fatal(err)
 		}
@@ -262,6 +271,9 @@ func restore(t *testing.T, cfg config.Config) {
 	if c, _ := s.Certificate(); err != nil || !reflect.DeepEqual(now, was) || c.Chain != "" {
 		t.Errorf("after the undo: %+v, want %+v, %v", now, was, err)
 	}
+	if x, err := s.TokenByHash("secret hash"); err != nil || x == nil || x.Name != "job" || x.AccountID != was[0].ID || !x.Change {
+		t.Errorf("the token after the undo: %+v %v", x, err)
+	}
 	try(Active)
 	if r, err := s.Revisions(0, 1); err != nil || r[0].Changes == nil {
 		t.Errorf("a revision without changes is an empty list: %v", err)
@@ -269,6 +281,9 @@ func restore(t *testing.T, cfg config.Config) {
 	now, _ = s.Accounts()
 	if c, _ := s.Certificate(); !reflect.DeepEqual(now, in) || c.Key != "key" {
 		t.Errorf("after the confirmation: %+v", now)
+	}
+	if list, err := s.Tokens(); err != nil || len(list) != 0 {
+		t.Errorf("tokens of accounts that are gone: %+v %v", list, err)
 	}
 	if _, err := s.RestoreBackup("ana", "", d, nil, Certificate{}); !errors.Is(err, ErrLastAdmin) {
 		t.Errorf("a backup without an administrator: %v", err)

@@ -21,6 +21,7 @@ import LiveLogPage from './pages/LiveLogPage.vue'
 import OverviewPage from './pages/OverviewPage.vue'
 import SearchLogPage from './pages/SearchLogPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
+import TokensPage from './pages/TokensPage.vue'
 import UsageFlowsPage from './pages/UsageFlowsPage.vue'
 import UsageHistoryPage from './pages/UsageHistoryPage.vue'
 import UsageHostPage from './pages/UsageHostPage.vue'
@@ -35,6 +36,7 @@ const router = createRouter({
     { path: '/management/backups', component: BackupsPage },
     { path: '/management/import', component: ImportPage },
     { path: '/management/certificate', component: CertificatePage },
+    { path: '/management/api', component: TokensPage },
     { path: '/definitions/users', component: AccountsPage },
     { path: '/site-to-site/ipsec', component: ListPage, props: { kind: 'ipsec_connection' } },
     { path: '/site-to-site/openvpn', component: ListPage, props: { kind: 'vpn_site' } },

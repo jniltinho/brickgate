@@ -35,6 +35,7 @@ export const menu = [
         [
           ['Console access', '/management/console'],
           ['HTTPS certificate', '/management/certificate'],
+          ['API', '/management/api'],
         ],
       ],
       ['Backup/Restore', '/management/backups'],

@@ -923,6 +923,30 @@ export default {
   'Use these decisions': 'Usar estas decisões',
   Import: 'Importar',
   'All states': 'Todos os estados',
+  API: 'API',
+  'The token was copied': 'O token foi copiado',
+  'New API token': 'Novo token da API',
+  'The token of {name}': 'O token de {name}',
+  'It is shown only now: the firewall keeps no copy. Who has it uses the firewall as this account.':
+    'Ele só aparece agora: o firewall não guarda cópia. Quem tiver o token usa o firewall como esta conta.',
+  Account: 'Conta',
+  May: 'Pode',
+  'Only from': 'Somente de',
+  'Token on': 'Token ligado',
+  'Description of the API': 'Descrição da API',
+  'A program sends its token in the header Authorization: Bearer. No token gets to users, keys, certificates, backups or captures.':
+    'O programa envia o token no cabeçalho Authorization: Bearer. Nenhum token chega a usuários, chaves, certificados, backups ou capturas.',
+  'Last use': 'Último uso',
+  'Read and change': 'Ler e alterar',
+  Read: 'Ler',
+  Anywhere: 'Qualquer lugar',
+  'Without an end': 'Sem fim',
+  'No program uses the API.': 'Nenhum programa usa a API.',
+  'The program that uses it is refused from now on.': 'O programa que o usa passa a ser recusado.',
+  'Of the program that will use it': 'Do programa que vai usá-lo',
+  'The token never may more than its account, and ends with it': 'O token nunca pode mais que a conta dele, e acaba junto com ela',
+  'Empty: from wherever the console is reached': 'Vazio: de onde quer que a console seja acessada',
+  'Empty: without an end': 'Vazio: sem fim',
 }
 
 // Messages of the server, with a {placeholder} where it puts a value.
@@ -1305,4 +1329,17 @@ export const server = {
   'its member {a} was not imported completely': 'o membro {a} não foi importado por completo',
   '{a} was not imported completely': '{a} não foi importado por completo',
   'it is {a}': 'é {a}',
+  'this token is not valid': 'este token não é válido',
+  'no token may change the access to the shell': 'nenhum token pode alterar o acesso ao shell',
+  'no token may choose the certificate of a tunnel': 'nenhum token pode escolher o certificado de um túnel',
+  'a token confirms and undoes only its own changes': 'um token só confirma e desfaz as próprias alterações',
+  'no token may do this': 'nenhum token pode fazer isto',
+  'this token only reads': 'este token só lê',
+  'use 1 to 40 letters, digits, spaces, dots, dashes or underscores':
+    'use de 1 a 40 letras, números, espaços, pontos, hifens ou sublinhados',
+  'write networks as 192.0.2.0/24 or 2001:db8::/64': 'escreva as redes como 192.0.2.0/24 ou 2001:db8::/64',
+  'these are too many networks': 'são redes demais',
+  'this is not a day': 'isto não é um dia',
+  'choose an account with access to the console': 'escolha uma conta com acesso à console',
+  'this account changes nothing, so its token cannot either': 'esta conta não altera nada, então o token dela também não pode',
 }

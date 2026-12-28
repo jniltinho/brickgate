@@ -75,3 +75,18 @@ Accounts, tokens, certificates, keys, client files, passwords, backups, restore,
 
 - **WHEN** a token that changes brings back an earlier revision
 - **THEN** it is accepted, because a revision has no account and no secret
+
+#### Scenario: Certificate of a tunnel
+
+- **WHEN** a token makes, changes or restores an IPsec connection so that it trusts another certificate
+- **THEN** it is refused with 403
+
+#### Scenario: Change of a person
+
+- **WHEN** a token confirms or undoes a change that it did not make
+- **THEN** it is refused with 403
+
+#### Scenario: Request that waits
+
+- **WHEN** a token ends while its change waits to be made
+- **THEN** the change is not made

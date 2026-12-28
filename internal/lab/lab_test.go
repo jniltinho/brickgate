@@ -596,6 +596,71 @@ ip netns del c`)
 	})
 
 	// a capture runs without privileges and does not outlive the agent
+	// the examples of docs/api.md, as they are written there
+	t.Run("api", func(t *testing.T) {
+		l := l.of(t)
+		guide, err := os.ReadFile("../../docs/api.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var accounts []struct {
+			ID       uint
+			Username string
+		}
+		if err := json.Unmarshal(l.want("GET", "/api/accounts", nil), &accounts); err != nil {
+			t.Fatal(err)
+		}
+		at := slices.IndexFunc(accounts, func(a struct {
+			ID       uint
+			Username string
+		}) bool {
+			return a.Username == "ana"
+		})
+		var made struct{ Secret string }
+		if err := json.Unmarshal(l.want("POST", "/api/tokens", map[string]any{"name": "guide", "account_id": accounts[at].ID, "change": true, "enabled": true, "networks": []string{"10.0.0.0/24"}}), &made); err != nil {
+			t.Fatal(err)
+		}
+		script := "set -e -o pipefail; cd $(mktemp -d); export HOME=$PWD\n"
+		for _, block := range strings.Split(string(guide), "```bash\n")[1:] {
+			code, _, _ := strings.Cut(block, "```")
+			code = strings.Replace(code, `read -rsp "Token: " token`, "token="+made.Secret, 1)
+			script += strings.Replace(code, "192.0.2.1", "10.0.0.1", 1)
+		}
+		l.run("lan", "apt-get -qq install -y jq curl openssl >/dev/null 2>&1; command -v jq curl openssl")
+		out, err := l.try("lan", "bash <<'GUIDE'\n"+script+"\necho; echo all of it\nGUIDE")
+		if err != nil || !strings.Contains(out, "console\tConsole access") || !strings.HasSuffix(out, "all of it") || strings.Contains(out, `"status":4`) {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		// another key than the one that was compared is refused before the token is sent
+		if out := l.run("lan", "curl -sSk --pinnedpubkey sha256//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= https://10.0.0.1:4444/ 2>&1 || true"); !strings.Contains(out, "public key") {
+			t.Error("a wrong key: ", out)
+		}
+		if out := l.run("gate", "cat /sys/class/net/eth*/mtu; journalctl -b --no-pager | grep -c '"+made.Secret+"' || true"); !strings.Contains(out, "1400") || !strings.HasSuffix(out, "\n0") {
+			t.Error("the change that was confirmed, and the secret in the journal: ", out)
+		}
+		if list := string(l.want("GET", "/api/revisions", nil)); !strings.Contains(list, "ana (token guide)") {
+			t.Error("the changelog does not name the token")
+		}
+		// the card gets its size back
+		var config struct{ Objects []model.Object }
+		if err := json.Unmarshal(l.want("GET", "/api/config", nil), &config); err != nil {
+			t.Fatal(err)
+		}
+		for _, o := range config.Objects {
+			if n, ok := o.Data.(*model.Interface); ok && n.MTU == 1400 {
+				n.MTU = 0
+				var r struct{ Revision struct{ Number uint64 } }
+				if err := json.Unmarshal(l.want("PUT", "/api/objects/"+string(o.ID), o), &r); err != nil {
+					t.Fatal(err)
+				}
+				l.http.CloseIdleConnections()
+				l.want("POST", fmt.Sprintf("/api/revisions/%d/confirm", r.Revision.Number), nil)
+			}
+			if o.Name == "Printer" {
+				t.Error("the host is still there")
+			}
+		}
+	})
 	t.Run("capture", func(t *testing.T) {
 		l := l.of(t)
 		body := map[string]any{"device": "eth1", "minutes": 5, "hosts": []string{lan4}, "protocol": "tcp", "port": 80}

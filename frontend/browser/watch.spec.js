@@ -103,3 +103,41 @@ test('a user is created, turned off and deleted, and the access log has the sign
   await page.goto('/management/access-log')
   await expect(row(page, 'refused').first()).toBeVisible()
 })
+
+test('a program gets in with a token until it is turned off', async ({ page, playwright, baseURL }) => {
+  await page.goto('/management/api')
+  await page.getByRole('button', { name: 'New API token…' }).click()
+  const d = dialog(page)
+  await d.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(d).toContainText('use 1 to 40 letters')
+  await d.getByLabel('Name', { exact: true }).fill('monitoring')
+  await d.getByLabel('Only from').fill('127.0.0.0/8, ::1')
+  await d.getByRole('button', { name: 'Save', exact: true }).click()
+  const secret = await d.getByLabel('The token of monitoring').inputValue()
+  expect(secret).toMatch(/^ga_[a-z2-7]{52}$/)
+  await d.getByRole('button', { name: 'Close', exact: true }).last().click()
+  const line = row(page, 'monitoring')
+  await expect(line).toContainText('127.0.0.0/8, ::1/128')
+  await expect(line).toContainText('Never')
+
+  const program = await playwright.request.newContext({
+    baseURL,
+    ignoreHTTPSErrors: true,
+    extraHTTPHeaders: { Authorization: `Bearer ${secret}` },
+  })
+  expect((await program.get('/api/config')).status()).toBe(200)
+  expect((await program.post('/api/objects', { data: {} })).status()).toBe(403)
+  await line.getByRole('switch').click()
+  await expect(line.getByRole('switch')).toHaveAttribute('aria-checked', 'false')
+  await expect(line).toContainText('127.0.0.1')
+  expect((await program.get('/api/config')).status()).toBe(401)
+  await program.dispose()
+
+  await action(page, line, 'Edit')
+  await dialog(page).getByLabel('May', { exact: true }).selectOption('Read and change')
+  await save(page)
+  await expect(line).toContainText('Read and change')
+  await action(page, line, 'Delete')
+  await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByText('No program uses the API.')).toBeVisible()
+})
