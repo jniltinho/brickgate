@@ -217,20 +217,30 @@ func TestBrowser(t *testing.T) {
 	if err != nil || len(parts) == 0 {
 		t.Fatal(parts, err)
 	}
-	for _, path := range parts { // each part has a console of its own, so they run at the same time
-		part := strings.TrimSuffix(filepath.Base(path), ".spec.js")
-		// made one after the other: an agent changes the umask of the whole process while it opens its socket
-		one, other := console(t, sample.Document()), console(t, big)
-		t.Run(part, func(t *testing.T) {
-			t.Parallel()
-			c := exec.Command("npx", append([]string{"playwright", "test"}, strings.Fields(os.Getenv("ARGS"))...)...)
-			c.Dir = "../../frontend"
-			c.Env = append(os.Environ(), "PART="+part, "RESULTS=browser/results/"+part, "CONSOLE="+one, "BIG_CONSOLE="+other, "PASSWORD="+password)
-			out, err := c.CombinedOutput()
-			t.Logf("%s", out)
-			if err != nil {
-				t.Error(err)
-			}
-		})
+	run := func(t *testing.T, part, one, other string) {
+		c := exec.Command("npx", append([]string{"playwright", "test"}, strings.Fields(os.Getenv("ARGS"))...)...)
+		c.Dir = "../../frontend"
+		c.Env = append(os.Environ(), "PART="+part, "RESULTS=browser/results/"+part, "CONSOLE="+one, "BIG_CONSOLE="+other, "PASSWORD="+password)
+		out, err := c.CombinedOutput()
+		t.Logf("%s", out)
+		if err != nil {
+			t.Error(err)
+		}
 	}
+	const alone = "speed" // it measures time
+	t.Run("parts", func(t *testing.T) {
+		for _, path := range parts { // each part has a console of its own, so they run at the same time
+			part := strings.TrimSuffix(filepath.Base(path), ".spec.js")
+			if part == alone {
+				continue
+			}
+			// made one after the other: an agent changes the umask of the whole process while it opens its socket
+			one := console(t, sample.Document())
+			t.Run(part, func(t *testing.T) {
+				t.Parallel()
+				run(t, part, one, "")
+			})
+		}
+	})
+	t.Run(alone, func(t *testing.T) { run(t, alone, console(t, sample.Document()), console(t, big)) })
 }
