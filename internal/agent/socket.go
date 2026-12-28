@@ -29,6 +29,7 @@ type request struct {
 	Held     bool            `json:"held,omitempty"` // the change waits for a confirmation in any case
 	Members  *Members        `json:"members,omitempty"`
 	Account  model.ID        `json:"account,omitempty"` // to issue a client file for
+	Text     string          `json:"text,omitempty"`    // the file of the other end of a tunnel
 	ID       uint64          `json:"id,omitempty"`      // of a connection to end, or of the last event seen
 }
 
@@ -39,12 +40,13 @@ type answer struct {
 	Links   []Link          `json:"links,omitempty"`
 	VPN     *VPNStatus      `json:"vpn,omitempty"`
 	Traffic *Traffic        `json:"traffic,omitempty"`
+	Sites   []SiteStatus    `json:"sites,omitempty"`
 	Names   map[string]Name `json:"names,omitempty"`
 	File    *ClientFile     `json:"file,omitempty"`
 }
 
 // refusals are answers, not failures: the client gives them back as they are.
-var refusals = []error{ErrWaiting, ErrNotWaiting, ErrOldAccounts, ErrVPNOff, ErrNoConnection}
+var refusals = []error{ErrWaiting, ErrNotWaiting, ErrOldAccounts, ErrVPNOff, ErrNoConnection, ErrNoSite}
 
 // Handler is the fixed set of operations. None of them carries a command, a path or the content of a file.
 func (a *Agent) Handler() http.Handler {
@@ -101,6 +103,16 @@ func (a *Agent) Handler() http.Handler {
 		out.Names = a.Names()
 		return nil
 	})
+	reply("GET /sites", func(_ request, out *answer) error {
+		out.Sites = a.sites.status()
+		return nil
+	})
+	reply("POST /sites/issue", func(in request, out *answer) error {
+		text, err := a.sites.issue(in.Account)
+		out.File = &ClientFile{Text: text}
+		return err
+	})
+	reply("POST /sites/install", func(in request, _ *answer) error { return a.sites.install(in.Account, in.Text) })
 	reply("POST /vpn/end", func(in request, _ *answer) error { return a.vpn.end(in.ID) })
 	reply("POST /vpn/issue", func(in request, out *answer) (err error) {
 		out.File, err = a.vpn.issue(in.Account)
@@ -309,6 +321,27 @@ func (c *Client) Traffic() (Traffic, error) {
 func (c *Client) Names() (map[string]Name, error) {
 	out, err := c.send("GET", "names", request{})
 	return out.Names, err
+}
+
+// Sites asks for the state of the tunnels to other firewalls.
+func (c *Client) Sites() ([]SiteStatus, error) {
+	out, err := c.send("GET", "sites", request{})
+	return out.Sites, err
+}
+
+// IssueSite makes the file of the other end of a tunnel.
+func (c *Client) IssueSite(id model.ID) (string, error) {
+	out, err := c.send("POST", "sites/issue", request{Account: id})
+	if err != nil || out.File == nil {
+		return "", err
+	}
+	return out.File.Text, nil
+}
+
+// InstallSite puts the file that the other end made in use.
+func (c *Client) InstallSite(id model.ID, text string) error {
+	_, err := c.send("POST", "sites/install", request{Account: id, Text: text})
+	return err
 }
 
 // SetMembers sends the VPN accounts.

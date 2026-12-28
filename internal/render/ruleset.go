@@ -119,6 +119,10 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 	anywhere := r.places(model.Any)
 
 	// prerouting, before connection tracking
+	var siteInput, siteForward chain
+	for _, x := range sites(d) {
+		r.siteRules(x, &raw, &siteInput, &siteForward)
+	}
 	if advanced.AntiSpoofing {
 		raw.add(`iifname "lo" accept`)
 		raw.add("ip saddr 0.0.0.0 accept")
@@ -201,6 +205,8 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 			// to open a port of the firewall its address must be named; to close it is enough to include it
 			input.all(r.combine(from, only(to, func(p place) bool { return p.own || x.Action != "allow" && p.dev == "" }), services), verdict)
 		}
+		input.WriteString(siteInput.String())
+		forward.WriteString(siteForward.String())
 		if vpn.Enabled {
 			to := anywhere
 			if vpn.Address != "" {

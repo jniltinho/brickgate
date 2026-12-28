@@ -238,6 +238,28 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 		l.Links = append(l.Links, r)
 	}
 	l.Clients = len(vpn.Connections)
+	tunnels, err := s.Agent.Sites()
+	if err != nil {
+		return err
+	}
+	site := Feature{Name: "Site-to-site VPN", State: "off"}
+	for _, x := range tunnels {
+		if x.State == "off" || d == nil || d.Index()[x.ID] == nil {
+			continue
+		}
+		if site.State == "off" {
+			site.State = "active"
+		}
+		name := d.Index()[x.ID].Name
+		switch {
+		case x.State == "missing" && d.Index()[x.ID].Data.(*model.Site).Enabled:
+			site.State = "failed"
+			warn("/site-to-site/openvpn", "the tunnel %s waits for its file", name)
+		case x.State == "down":
+			site.State = "failed"
+			warn("/site-to-site/openvpn", "the tunnel %s is down", name)
+		}
+	}
 	names, err := s.Agent.Names()
 	if err != nil {
 		return err
@@ -265,7 +287,7 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 		server.State, server.Problem = "failed", vpn.Problem
 		warn("/remote-access/settings", "the VPN server is not running: %s", vpn.Problem)
 	}
-	l.Features = append(l.Features, server)
+	l.Features = append(l.Features, server, site)
 	return nil
 }
 

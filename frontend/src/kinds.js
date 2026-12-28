@@ -346,6 +346,58 @@ export const kinds = {
     ],
   },
 
+  vpn_site: {
+    label: 'Site-to-site connection',
+    create: 'New connection',
+    defaults: { role: 'server', protocol: 'udp', port: 1195, auto_rule: true },
+    fields: [
+      {
+        key: 'role',
+        label: 'This end is',
+        type: 'select',
+        options: [
+          ['server', 'Server'],
+          ['client', 'Client'],
+        ],
+        hint: 'The server waits for the other end, and makes the file that the client imports',
+      },
+      {
+        key: 'public_host',
+        label: 'Public address',
+        type: 'text',
+        example: 'fw.example.com',
+        hint: 'The name or address that the other end connects to',
+        when: (d) => d.role === 'server',
+      },
+      {
+        key: 'protocol',
+        label: 'Protocol',
+        type: 'select',
+        options: [
+          ['udp', 'UDP'],
+          ['tcp', 'TCP'],
+        ],
+        when: (d) => d.role === 'server',
+      },
+      { key: 'port', label: 'Port', type: 'number', hint: 'Each connection has its own', when: (d) => d.role === 'server' },
+      { key: 'local', label: 'Local networks', type: 'refs', of: 'network' },
+      { key: 'remote', label: 'Remote networks', type: 'refs', of: 'network', hint: 'Those behind the other end' },
+      {
+        key: 'auto_rule',
+        label: 'Automatic firewall rule',
+        type: 'checkbox',
+        hint: 'Off: only what the firewall rules allow goes through the tunnel',
+      },
+    ],
+    columns: [
+      { label: 'Tunnel', tunnel: true },
+      { label: 'This end is', show: (d) => [option('vpn_site', 'role', d.role), d.port && `${d.protocol.toUpperCase()} ${d.port}`] },
+      { label: 'Local networks', show: (d) => names(d.local) },
+      { label: 'Remote networks', show: (d) => names(d.remote) },
+      { label: 'Automatic firewall rule', show: (d) => [d.auto_rule ? t('On') : t('Off')] },
+    ],
+  },
+
   // A settings object: a page of its own (SettingsPage).
   vpn: {
     label: 'VPN server',

@@ -69,6 +69,7 @@ type Agent struct {
 	window time.Duration
 	vpn    *vpn
 	names  *names
+	sites  *sites
 	counts counts
 	Log    *fwlog.Writer // set before Serve; nil: no firewall log
 
@@ -89,7 +90,7 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Agent{sys: sys, dir: dir, window: window, vpn: v, names: newNames(dir)}
+	a := &Agent{sys: sys, dir: dir, window: window, vpn: v, names: newNames(dir), sites: &sites{sys: sys, dir: filepath.Join(dir, "sites"), open: map[model.ID]*tunnel{}}}
 	b, err := os.ReadFile(a.file())
 	if errors.Is(err, os.ErrNotExist) {
 		// a new firewall: the first configuration comes from the server. One that waited when the agent stopped is gone
@@ -271,8 +272,11 @@ func (a *Agent) SetMembers(in Members) error {
 	return a.Refresh()
 }
 
-// Close stops the VPN server; the packet filter stays.
-func (a *Agent) Close() { a.vpn.close() }
+// Close stops the VPN; the packet filter stays.
+func (a *Agent) Close() {
+	a.vpn.close()
+	a.sites.use(nil)
+}
 
 // load puts a ruleset in the kernel and reads it back.
 func (a *Agent) load(s *saved) error {
@@ -285,6 +289,7 @@ func (a *Agent) load(s *saved) error {
 		return errors.New("the ruleset in the kernel is not the one that was loaded")
 	}
 	a.vpn.use(s.Document)
+	a.sites.use(s.Document)
 	return nil
 }
 
@@ -425,7 +430,7 @@ func (a *Agent) empty() error {
 	if err != nil || len(files) > 0 {
 		err = errors.Join(err, a.sys.Network(map[string]string{}, nil))
 	}
-	a.vpn.close()
+	a.Close()
 	return errors.Join(err, a.swap(render.None))
 }
 
@@ -435,5 +440,9 @@ func (a *Agent) save(s *saved) error {
 	if err != nil {
 		return err
 	}
-	return replace(a.file(), b, 0o600)
+	if err := replace(a.file(), b, 0o600); err != nil {
+		return err
+	}
+	a.sites.forget(s.Document)
+	return nil
 }

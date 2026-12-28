@@ -14,6 +14,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"regexp"
 	"time"
 )
 
@@ -115,8 +116,22 @@ func ReadKeys(state string) (map[string][]byte, error) {
 		}
 		out[name] = b
 	}
+	list, _ := filepath.Glob(filepath.Join(state, "sites", "*", "*"))
+	for _, path := range list {
+		name, _ := filepath.Rel(state, path)
+		if siteFile.MatchString(name) {
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return nil, err
+			}
+			out[name] = b
+		}
+	}
 	return out, nil
 }
+
+// siteFile is a file of a tunnel to another firewall, as a backup names it.
+var siteFile = regexp.MustCompile(`^sites/[a-z0-9][a-z0-9_-]{0,63}/(self\.crt|self\.key|tls-crypt\.key|peer|remote\.json)$`)
 
 // WriteKeys puts them on a machine that has no authority yet.
 func WriteKeys(state string, files map[string][]byte) error {
@@ -132,6 +147,18 @@ func WriteKeys(state string, files map[string][]byte) error {
 			if err := replace(filepath.Join(dir, name), b, 0o600); err != nil {
 				return err
 			}
+		}
+	}
+	for name, b := range files {
+		if !siteFile.MatchString(name) {
+			continue
+		}
+		path := filepath.Join(state, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return err
+		}
+		if err := replace(path, b, 0o600); err != nil {
+			return err
 		}
 	}
 	return nil

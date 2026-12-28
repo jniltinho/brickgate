@@ -28,6 +28,9 @@ type Agent interface {
 	SetMembers(agent.Members) error
 	VPN(seen uint64) (agent.VPNStatus, error)
 	EndConnection(id uint64) error
+	Sites() ([]agent.SiteStatus, error)
+	IssueSite(id model.ID) (string, error)
+	InstallSite(id model.ID, text string) error
 	IssueClientFile(account model.ID) (*agent.ClientFile, error)
 }
 

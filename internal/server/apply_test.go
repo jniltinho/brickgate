@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,8 @@ import (
 // double is an agent that does what the test says.
 type double struct {
 	traffic agent.Traffic
+	sites   []agent.SiteStatus
+	file    string
 	names   map[string]agent.Name
 	st      agent.Status
 	risky   bool
@@ -71,10 +74,13 @@ func (d *double) ApplyHeld(revision uint64, x *model.Document) (agent.Status, er
 	defer func() { d.risky = was }()
 	return d.Apply(revision, x)
 }
-func (d *double) Confirm(uint64) (agent.Status, error)  { d.st.Waiting = false; return d.st, d.err }
-func (d *double) Traffic() (agent.Traffic, error)       { return d.traffic, d.err }
-func (d *double) Names() (map[string]agent.Name, error) { return d.names, d.err }
-func (d *double) Links() ([]agent.Link, error)          { return []agent.Link{{Name: "eth0", Up: true}}, d.err }
+func (d *double) Confirm(uint64) (agent.Status, error)       { d.st.Waiting = false; return d.st, d.err }
+func (d *double) Traffic() (agent.Traffic, error)            { return d.traffic, d.err }
+func (d *double) Names() (map[string]agent.Name, error)      { return d.names, d.err }
+func (d *double) Sites() ([]agent.SiteStatus, error)         { return d.sites, d.err }
+func (d *double) IssueSite(id model.ID) (string, error)      { return "file for " + string(id), d.err }
+func (d *double) InstallSite(id model.ID, text string) error { d.file = text; return d.err }
+func (d *double) Links() ([]agent.Link, error)               { return []agent.Link{{Name: "eth0", Up: true}}, d.err }
 func (d *double) Undo(uint64) (agent.Status, error) {
 	d.st = agent.Status{Revision: 1}
 	return d.st, d.err
@@ -255,5 +261,38 @@ func TestStopped(t *testing.T) {
 	start()
 	if len(d.list.List) != 1 || d.list.List[0].Username != "remote" || d.list.Version <= before {
 		t.Errorf("%+v", d.list)
+	}
+}
+
+func TestSiteFile(t *testing.T) {
+	c := console(t)
+	d := &double{}
+	c.s.Agent = d
+	c.signIn("ana", password, 200)
+	add := func(kind, name, data string) string {
+		var o struct{ ID string }
+		w := c.want(201, "POST", "/api/objects", `{"kind":"`+kind+`","name":"`+name+`","data":`+data+`}`)
+		if err := json.Unmarshal(w.Body.Bytes(), &o); err != nil {
+			t.Fatal(err)
+		}
+		return o.ID
+	}
+	n := add("network", "Plant network", `{"ipv4":"10.77.0.0/24"}`)
+	h := add("network", "Here", `{"ipv4":"10.78.0.0/24"}`)
+	id := add("vpn_site", "Plant", `{"role":"server","local":["`+h+`"],"remote":["`+n+`"],"protocol":"udp","port":1195,"public_host":"fw.example.com"}`)
+	if w := c.want(200, "POST", "/api/sites/"+id+"/file", ""); w.Body.String() != "file for "+id {
+		t.Error(w.Body)
+	}
+	c.want(204, "PUT", "/api/sites/"+id+"/file", `{"text":"the key"}`)
+	c.want(404, "POST", "/api/sites/"+h+"/file", "")
+	if d.file != "the key" {
+		t.Error(d.file)
+	}
+	events, err := c.s.Store.Events(50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := fmt.Sprint(events); !strings.Contains(text, "connection Plant") || strings.Contains(text, "the key") {
+		t.Error(text)
 	}
 }

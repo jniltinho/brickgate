@@ -71,6 +71,21 @@ in both versions, which also works with devices that accept only one.
 - A packet that arrives by a tunnel with a source outside its remote networks is dropped.
 - IKE and ESP to the gateway itself never enter a tunnel, even one whose remote network is Any.
 
+### 7. OpenVPN between firewalls
+
+- One process and one device `ga-o<slot>` for each tunnel, in TLS mode between two points and without addresses of its
+  own. A change of one tunnel does not touch the others, and the kernel alone decides the routes.
+- systemd-networkd makes the device, with the routes to the remote networks. Both stay while the tunnel is down, so the
+  traffic is dropped there instead of leaving in clear.
+- Each end knows the fingerprint of the certificate of the other; there is no authority. The server makes both
+  certificates and a `tls-crypt` key, keeps its own and gives the rest in one file, once. A new file replaces the old one.
+- The file is a valid `.ovpn` for any OpenVPN from 2.6 on. When it is imported only the address, the protocol, the
+  fingerprint, the certificate and the keys are taken from it, and checked: OpenVPN has options that run programs, and
+  the file comes from another organization.
+- The keys are in the state directory of the agent, root only, in the complete backup of root, and deleted when a
+  confirmed configuration no longer has the connection.
+- The file of UTM 9 (`.apc`) is another format and is not read.
+
 ## Risks / Trade-offs
 
 - [The console is reached through the tunnel that a change breaks] → the change waits for confirmation, as one of

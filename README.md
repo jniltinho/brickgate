@@ -48,7 +48,7 @@ The changes, in order:
 2. [add-network-services](openspec/changes/add-network-services/proposal.md) — DNS, DHCP and NTP
 3. [refine-console-parity](openspec/changes/refine-console-parity/proposal.md) — the way of working of UTM 9 and the
    finish of the console
-4. [add-ipsec-vpn](openspec/changes/add-ipsec-vpn/proposal.md) — site-to-site tunnels
+4. [add-site-to-site-vpn](openspec/changes/add-site-to-site-vpn/proposal.md) — site-to-site tunnels
 5. [add-utm-import](openspec/changes/add-utm-import/proposal.md) — import of an Astaro / UTM 9 backup (`.abf`)
 6. [add-traffic-insight](openspec/changes/add-traffic-insight/proposal.md) — who uses the network and for what, with
    ntopng

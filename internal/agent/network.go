@@ -167,7 +167,8 @@ func (l Linux) Network(files map[string]string, want []render.Link) error {
 		name := render.NetworkPrefix + x.Name + ".network"
 		_, ours := have[name]
 		_, stays := files[name]
-		if ours && !stays && x.Tag == 0 && x.Name != "lo" {
+		_, made := have[render.NetworkPrefix+x.Name+".netdev"] // deleted above
+		if ours && !stays && !made && x.Tag == 0 && x.Name != "lo" {
 			if _, err := l.run("", "ip", "link", "set", x.Name, "down"); err != nil {
 				return err
 			}

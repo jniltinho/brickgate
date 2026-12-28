@@ -3,23 +3,28 @@
 // their handle or by typing the position.
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Copy, GripVertical, Link2, Pencil, Trash2, TriangleAlert } from 'lucide-vue-next'
+import { Copy, FileDown, FileUp, GripVertical, Link2, Pencil, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { api, byId, canChange, config, loadConfig, nameOf } from '../api'
 import { serverText, t } from '../i18n'
 import { kinds, labelOf } from '../kinds'
 import { linkOf, links, useLinks } from '../links'
+import { useSites } from '../sites'
 import { toast, toastError } from '../toast'
 import DeleteDialog from '../dialogs/DeleteDialog.vue'
 import ObjectDialog from '../dialogs/ObjectDialog.vue'
 import ActionsMenu from '../components/ActionsMenu.vue'
 import FlowCell from '../components/FlowCell.vue'
 import LinkState from '../components/LinkState.vue'
+import SiteState from '../components/SiteState.vue'
+import SiteFileDialog from '../dialogs/SiteFileDialog.vue'
 import ToggleSwitch from '../components/ToggleSwitch.vue'
 import UsesDialog from '../dialogs/UsesDialog.vue'
 
 const props = defineProps({ kind: String })
 const it = computed(() => kinds[props.kind])
 if (props.kind === 'interface') useLinks()
+if (props.kind === 'vpn_site') useSites()
+const filing = ref(null)
 const search = ref(useRoute().query.find || '') // an object that another page points at
 const group = ref('')
 const editing = ref(null)
@@ -110,6 +115,13 @@ const actions = (o) => [
     ? [
         { label: t('Edit'), icon: Pencil, run: () => (editing.value = o) },
         { label: t('Clone'), icon: Copy, run: () => clone(o) },
+        ...(o.kind !== 'vpn_site'
+          ? []
+          : [
+              o.data.role === 'server'
+                ? { label: t('File for the other end'), icon: FileDown, run: () => (filing.value = o) }
+                : { label: t('Import the file'), icon: FileUp, run: () => (filing.value = o) },
+            ]),
       ]
     : []),
   ...(it.value.nameless ? [] : [{ label: t('Uses'), icon: Link2, run: () => (using.value = o) }]),
@@ -183,6 +195,7 @@ const actions = (o) => [
           <td v-for="(c, i) in it.columns" :key="c.label">
             <FlowCell v-if="c.flow" v-bind="c.flow(r.o.data)" />
             <template v-else-if="c.state"><LinkState v-if="links.known" :link="linkOf(r.o.data)" :enabled="r.o.data.enabled" /></template>
+            <SiteState v-else-if="c.tunnel" :id="r.o.id" />
             <template v-else>
               <div v-for="(line, j) in r.cells[i]" :key="j">{{ line }}</div>
             </template>
@@ -204,5 +217,6 @@ const actions = (o) => [
     <ObjectDialog v-if="editing" :object="editing" :choices="[kind]" @close="editing = null" />
     <DeleteDialog v-if="deleting" :object="deleting" @close="deleting = null" />
     <UsesDialog v-if="using" :object="using" @close="using = null" />
+    <SiteFileDialog v-if="filing" :site="filing" @close="filing = null" />
   </section>
 </template>

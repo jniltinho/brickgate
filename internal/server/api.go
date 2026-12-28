@@ -75,6 +75,9 @@ func (a *api) routes() []route {
 		{"DELETE", "/api/accounts/:id/vpn-file", changer, a.revokeFile},
 		{"GET", "/api/vpn", reader, a.vpn},
 		{"DELETE", "/api/vpn/connections/:id", changer, a.endConnection},
+		{"GET", "/api/sites", reader, a.sites},
+		{"POST", "/api/sites/:id/file", changer, a.issueSite},
+		{"PUT", "/api/sites/:id/file", changer, a.installSite},
 		{"GET", "/api/events", reader, a.events},
 		{"GET", "/api/backups", reader, a.backups},
 		{"POST", "/api/backups", changer, a.createBackup},
@@ -178,7 +181,7 @@ func errorHandler(c *echo.Context, err error) {
 		p.Status, p.Detail = 404, err.Error()
 	case errors.Is(err, model.ErrStale), errors.Is(err, model.ErrFixed), errors.Is(err, store.ErrConflict),
 		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin), errors.Is(err, agent.ErrWaiting), errors.Is(err, agent.ErrNotWaiting),
-		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent),
+		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent),
 		errors.Is(err, service.ErrCertificateFile):
 		p.Status, p.Detail = 409, err.Error()
 	case errors.Is(err, backup.ErrNewer), errors.Is(err, backup.ErrFormat), errors.Is(err, backup.ErrPassphrase):
@@ -464,6 +467,40 @@ func (a *api) revokeFile(c *echo.Context) error {
 		return err
 	}
 	a.s.Record(who(c), source(c), "VPN client file of account "+c.Param("id"), "revoked")
+	return c.NoContent(204)
+}
+
+func (a *api) sites(c *echo.Context) error {
+	list, err := a.s.Sites()
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, list)
+}
+
+// issueSite gives the file of the other end once: it has a key.
+func (a *api) issueSite(c *echo.Context) error {
+	name, text, err := a.s.IssueSite(model.ID(c.Param("id")))
+	if err != nil {
+		return err
+	}
+	a.s.Record(who(c), source(c), "file of the site-to-site connection "+name, "issued")
+	c.Response().Header().Set("Content-Disposition", `attachment; filename="site-to-site.ovpn"`)
+	return c.Blob(200, "application/x-openvpn-profile", []byte(text))
+}
+
+func (a *api) installSite(c *echo.Context) error {
+	var in struct {
+		Text string `json:"text"`
+	}
+	if err := read(c, &in); err != nil {
+		return err
+	}
+	name, err := a.s.InstallSite(model.ID(c.Param("id")), in.Text)
+	if err != nil {
+		return err
+	}
+	a.s.Record(who(c), source(c), "file of the site-to-site connection "+name, "accepted")
 	return c.NoContent(204)
 }
 

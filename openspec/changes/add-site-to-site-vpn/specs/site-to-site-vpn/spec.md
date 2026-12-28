@@ -1,9 +1,39 @@
 ## Purpose
 
-Joins the internal networks of this firewall to those of other gateways through encrypted IPsec tunnels, with the same
+Joins the internal networks of this firewall to those of other gateways through encrypted OpenVPN or IPsec tunnels, with the same
 rules and definitions as the rest of the network.
 
 ## ADDED Requirements
+
+### Requirement: OpenVPN between firewalls
+
+The system SHALL join two firewalls by an OpenVPN tunnel of which one end is the server. The server SHALL make one file
+with all that the client needs, and the client SHALL import it.
+
+#### Scenario: Two firewalls joined
+
+- **WHEN** the server makes the file and the client imports it
+- **THEN** the tunnel is up and the networks of both ends reach each other, over IPv4 and IPv6
+
+#### Scenario: New file
+
+- **WHEN** another file is made for the same connection
+- **THEN** the one before no longer connects
+
+#### Scenario: File with other options
+
+- **WHEN** an imported file has options that run a program or change the system
+- **THEN** they have no effect
+
+#### Scenario: Damaged file
+
+- **WHEN** the file lacks a part, or its certificate and key do not belong together
+- **THEN** it is refused and the one in use stays
+
+#### Scenario: Port in use
+
+- **WHEN** the port of a server is that of the console, the shell, the VPN server or another connection
+- **THEN** the change is refused with the name of the other
 
 ### Requirement: Remote gateway
 
@@ -94,8 +124,7 @@ and disabled, with an optional automatic firewall rule.
 
 ### Requirement: Rules
 
-The system SHALL apply the firewall rules to the traffic of tunnels, and SHALL create for each connection a definition
-of its remote networks.
+The system SHALL apply the firewall rules to the traffic of tunnels.
 
 #### Scenario: Automatic rule on
 

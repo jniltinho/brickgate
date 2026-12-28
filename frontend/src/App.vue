@@ -65,6 +65,7 @@ const menu = [
   {
     label: 'Remote access',
     icon: UserRoundKey,
+    Waypoints,
     items: [
       [
         'OpenVPN',
@@ -76,6 +77,11 @@ const menu = [
         ],
       ],
     ],
+  },
+  {
+    label: 'Site-to-site VPN',
+    icon: Waypoints,
+    items: [['OpenVPN', '/site-to-site/openvpn']],
   },
   {
     label: 'Logging and reporting',
@@ -186,7 +192,7 @@ async function signOut() {
         <p v-if="error" class="mb-3 border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
         <template v-if="config.loaded">
           <h1
-            v-if="page && route.path.match(/^.(interfaces|protection|remote-access|logs)/)"
+            v-if="page && route.path.match(/^.(interfaces|protection|remote-access|site-to-site|logs)/)"
             class="mb-2 text-lg font-semibold text-fg-strong"
           >
             {{ t(page[0]) }}

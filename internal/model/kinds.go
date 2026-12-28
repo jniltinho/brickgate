@@ -42,6 +42,7 @@ var kinds = map[Kind]struct {
 	"nat":           {classOther, "NAT rule", func() any { return &NAT{} }},
 	"masquerading":  {classOther, "Masquerading rule", func() any { return &Masquerading{} }},
 	"vpn_profile":   {classOther, "VPN profile", func() any { return &VPNProfile{} }},
+	"vpn_site":      {classOther, "Site-to-site connection", func() any { return &Site{} }},
 	"console":       {classSettings, "Console access", func() any { return &Console{} }},
 	"shell":         {classSettings, "Shell access", func() any { return &Shell{} }},
 	"icmp":          {classSettings, "ICMP", func() any { return &ICMP{} }},
@@ -222,6 +223,32 @@ type (
 		Enabled  bool `json:"enabled"`
 	}
 )
+
+// Ends of a tunnel to another firewall. The server gives the file that the client needs.
+const (
+	SiteServer = "server"
+	SiteClient = "client"
+)
+
+// Site joins networks of this firewall to those of another one, by an OpenVPN tunnel.
+type Site struct {
+	Role     string `json:"role"`
+	Slot     uint8  `json:"slot"` // number of its device, given by the server
+	Local    []ID   `json:"local" ref:"network"`
+	Remote   []ID   `json:"remote" ref:"network"`
+	AutoRule bool   `json:"auto_rule,omitempty"`
+	Enabled  bool   `json:"enabled"`
+	// of the server end
+	Protocol   string `json:"protocol,omitempty"`
+	Port       uint16 `json:"port,omitempty"`
+	PublicHost string `json:"public_host,omitempty"`
+}
+
+// Link is the name of its device.
+func (x *Site) Link() string { return fmt.Sprintf("%so%d", DevicePrefix, x.Slot) }
+
+// DevicePrefix begins the name of the devices that belong to go-astaro.
+const DevicePrefix = "ga-"
 
 // Link is the name of the device in the system: the card itself, or the one that is made for its VLAN.
 func (n *Interface) Link() string {

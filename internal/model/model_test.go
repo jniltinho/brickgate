@@ -52,6 +52,7 @@ func office(t *testing.T) *Document {
 		obj("n1", "nat", "", &NAT{Type: "dnat", Source: Any, Service: "svc:https", Destination: "wan:address:web", NewDestination: "srv", NewService: "alt1", AutoRule: true, Enabled: true}),
 		obj("n2", "nat", "", &NAT{Type: "map_source", Source: "branch", Service: AnyService, Destination: Any, MapTo: "mapped", Enabled: true}),
 		obj("m1", "masquerading", "", &Masquerading{Network: "lan:network", Interface: "wan", IPv4: true, Enabled: true}),
+		obj("s1", "vpn_site", "Plant", &Site{Role: SiteServer, Local: []ID{"lan:network"}, Remote: []ID{"small"}, Protocol: "udp", Port: 1195, PublicHost: "fw.example.com", Enabled: true}),
 		obj("p1", "vpn_profile", "", &VPNProfile{Accounts: []ID{"account:1"}, Networks: []ID{"srv"}, Enabled: true}),
 	} {
 		if err := d.Put(o); err != nil {
@@ -139,6 +140,15 @@ func TestRefusals(t *testing.T) {
 		{"pool over a route", func(d *Document) { get[VPN](d, "vpn").PoolIPv4 = prefix("10.9.0.0/24") }, "vpn", "pool_ipv4", "Branch"},
 		{"port of the console", func(d *Document) { v := get[VPN](d, "vpn"); v.Protocol, v.Port = "tcp", 4444 }, "vpn", "port", "Console"},
 		{"profile without accounts", func(d *Document) { get[VPNProfile](d, "p1").Accounts = nil }, "p1", "accounts", "at least one"},
+		{"tunnel to a network of its own", func(d *Document) { get[Site](d, "s1").Remote = []ID{"dmz:network"} }, "s1", "remote", "DMZ"},
+		{"tunnel to any", func(d *Document) { get[Site](d, "s1").Remote = []ID{Any} }, "s1", "remote", "not a host or network"},
+		{"tunnel to a connected host", func(d *Document) { get[Site](d, "s1").Remote = []ID{"router"} }, "s1", "remote", "Internal"},
+		{"tunnel over a route", func(d *Document) { get[Site](d, "s1").Remote = []ID{"branch"} }, "s1", "remote", "Route 1"},
+		{"tunnel over the pool", func(d *Document) { get[VPN](d, "vpn").PoolIPv4 = prefix("10.7.0.0/24") }, "s1", "remote", "of VPN server"},
+		{"port of the VPN server", func(d *Document) { get[Site](d, "s1").Port = 1194 }, "s1", "port", "1194"},
+		{"port of the console on a tunnel", func(d *Document) { x := get[Site](d, "s1"); x.Protocol, x.Port = "tcp", 4444 }, "s1", "port", "Console"},
+		{"option in the public address", func(d *Document) { get[Site](d, "s1").PublicHost = "x\nup /bin/sh" }, "s1", "public_host", "needed"},
+		{"card with the name of a tunnel", func(d *Document) { get[Interface](d, "dmz").Device = "ga-o1" }, "dmz", "device", "tunnel"},
 		{"settings missing", func(d *Document) { d.Objects = d.Objects[1:] }, "console", "", "missing"},
 	} {
 		d := office(t)

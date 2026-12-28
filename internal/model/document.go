@@ -128,6 +128,9 @@ func (d *Document) index(id ID) int {
 // Put adds an object, or replaces the one with its ID when its version is still the current one.
 func (d *Document) Put(o Object) error {
 	i := d.index(o.ID)
+	if x, ok := o.Data.(*Site); ok {
+		d.slot(x, i)
+	}
 	switch {
 	case i < 0 && o.Version != 0:
 		return ErrStale // deleted meanwhile
@@ -143,6 +146,19 @@ func (d *Document) Put(o Object) error {
 		d.Objects[i] = o
 	}
 	return nil
+}
+
+// slot gives a tunnel the number of its device: the one it had, or the first that is free.
+func (d *Document) slot(x *Site, old int) {
+	if old >= 0 {
+		if was, ok := d.Objects[old].Data.(*Site); ok {
+			x.Slot = was.Slot
+			return
+		}
+	}
+	for x.Slot = 1; x.Slot < 255 && slices.ContainsFunc(d.Objects, func(o Object) bool { s, ok := o.Data.(*Site); return ok && s.Slot == x.Slot }); {
+		x.Slot++
+	}
 }
 
 // Delete removes an object that nothing uses.

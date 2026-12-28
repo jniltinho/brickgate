@@ -30,7 +30,7 @@ the workflow administrators already know, on the current Debian stable.
   production firewall.
 - DNS, DHCP and NTP servers are in the change `add-network-services`, to be done after this one.
 - Import from an Astaro / UTM 9 backup file is in the change `add-utm-import`, also after this one.
-- Out of scope, each a candidate for a later change: site-to-site VPN and IPsec (see `add-ipsec-vpn`), WireGuard, intrusion prevention,
+- Out of scope, each a candidate for a later change: site-to-site VPN and IPsec (see `add-site-to-site-vpn`), WireGuard, intrusion prevention,
   country blocking, QoS, uplink balancing and policy routes, PPPoE, bridges and link aggregation, OSPF and BGP, DHCPv6
   prefix delegation, time periods, MAC lists, availability groups, one-time passwords and external authentication,
   high availability, an installer ISO.

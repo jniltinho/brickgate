@@ -78,6 +78,8 @@ func (d *Document) Validate() error {
 			v.addresses(o, "name_servers", x.NameServers)
 		case *VPN:
 			v.vpn(o, x)
+		case *Site:
+			v.site(o, x)
 		}
 	}
 	if v.issues != nil {
@@ -360,6 +362,7 @@ func (v *validator) interfaces() {
 			continue
 		}
 		v.check(devicePattern.MatchString(x.Device) && x.Device != "lo", o, "device", "not a valid network card")
+		v.check(!strings.HasPrefix(x.Device, DevicePrefix), o, "device", "this device belongs to a tunnel")
 		v.check(x.VLAN <= 4094, o, "vlan", "a VLAN tag goes from 1 to 4094")
 		if other, was := tags[x.Link()]; was {
 			v.fail(o, "vlan", "the card is already used with this tag by %s", other)
@@ -672,8 +675,7 @@ func (v *validator) vpn(o Object, x *VPN) {
 		v.check(l.own && l.single && !strings.HasSuffix(string(x.Address), suffixBroadcast), o, "address", "the server listens on an address of the firewall")
 	}
 	if x.PublicHost != "" || x.Enabled {
-		_, err := netip.ParseAddr(x.PublicHost)
-		v.check(err == nil || hostname(x.PublicHost), o, "public_host", "the name or address that clients use is needed")
+		v.check(PublicHost(x.PublicHost), o, "public_host", "the name or address that clients use is needed")
 	}
 	if !x.Enabled {
 		return
@@ -709,6 +711,103 @@ func (v *validator) vpn(o Object, x *VPN) {
 		}
 		if x.Protocol == "tcp" && port == x.Port {
 			v.fail(o, "port", "TCP port %d belongs to %s", port, s.Name)
+		}
+	}
+}
+
+// PublicHost tells whether a text is the name or the address of a host, and nothing else.
+func PublicHost(s string) bool {
+	a, err := netip.ParseAddr(s)
+	return err == nil && a.Zone() == "" || hostname(s)
+}
+
+func (v *validator) site(o Object, x *Site) {
+	v.name(o, "name", o.Name)
+	v.check(x.Role == SiteServer || x.Role == SiteClient, o, "role", "one end is the server and the other the client")
+	v.check(x.Slot != 0, o, "slot", "there are too many connections")
+	if x.Enabled {
+		v.notEmpty(o, "local", x.Local)
+		v.notEmpty(o, "remote", x.Remote)
+	} else {
+		v.check(len(x.Local) > 0, o, "local", "at least one is needed")
+		v.check(len(x.Remote) > 0, o, "remote", "at least one is needed")
+	}
+	var remote []netip.Prefix
+	for _, l := range v.leaves(x.Remote...) {
+		if l.own || l.all || l.dns || l.bound || !l.p4.IsValid() && !l.p6.IsValid() {
+			v.fail(o, "remote", "%s is not a host or network with a fixed address", l.name)
+			continue
+		}
+		for _, p := range []netip.Prefix{l.p4, l.p6} {
+			if p.IsValid() {
+				remote = append(remote, p)
+			}
+		}
+	}
+	if x.Role == SiteServer {
+		v.check(x.Protocol == "udp" || x.Protocol == "tcp", o, "protocol", "the protocol is udp or tcp")
+		v.check(x.Port != 0, o, "port", "a port is needed")
+		v.check(PublicHost(x.PublicHost), o, "public_host", "the name or address that the other end uses is needed")
+	}
+	overlaps := func(p netip.Prefix) (netip.Prefix, bool) {
+		i := slices.IndexFunc(remote, func(r netip.Prefix) bool { return p.IsValid() && r.Overlaps(p) })
+		if i < 0 {
+			return p, false
+		}
+		return remote[i], true
+	}
+	for _, other := range v.d.Objects {
+		y, ok := other.Data.(*Site)
+		if !ok || other.ID == o.ID {
+			continue
+		}
+		if y.Slot == x.Slot {
+			v.fail(o, "slot", "%s has the same device", other.Name)
+		}
+	}
+	if !x.Enabled {
+		return
+	}
+	conflict := func(name string, networks ...netip.Prefix) {
+		for _, p := range networks {
+			if r, bad := overlaps(p); bad {
+				v.fail(o, "remote", "%s overlaps %s of %s", r, p.Masked(), name)
+			}
+		}
+	}
+	for _, c := range v.connected() {
+		conflict(c.object.Name, c.prefix)
+	}
+	for _, other := range v.d.Objects {
+		port, protocol := uint16(0), "tcp"
+		switch y := other.Data.(type) {
+		case *Route:
+			if y.Enabled {
+				for _, l := range v.leaves(y.Network) {
+					conflict(v.d.Label(other), l.p4, l.p6)
+				}
+			}
+		case *VPN:
+			if y.Enabled {
+				conflict(other.Name, y.PoolIPv4, y.PoolIPv6)
+				port, protocol = y.Port, y.Protocol
+			}
+		case *Site:
+			if y.Enabled && other.ID != o.ID {
+				for _, l := range v.leaves(y.Remote...) {
+					conflict(other.Name, l.p4, l.p6)
+				}
+				if y.Role == SiteServer {
+					port, protocol = y.Port, y.Protocol
+				}
+			}
+		case *Console:
+			port = y.Port
+		case *Shell:
+			port = y.Port
+		}
+		if x.Role == SiteServer && port == x.Port && protocol == x.Protocol {
+			v.fail(o, "port", "port %d belongs to %s", port, other.Name)
 		}
 	}
 }

@@ -1,8 +1,15 @@
 # Tasks
 
+## 0. OpenVPN
+
+- [x] 0.1 Add the kind `vpn_site` with its checks, the files of both ends, their storage and the strict reader; tests cover each refusal, file modes, the complete backup and a deleted connection
+- [x] 0.2 Render the device, routes and rules; golden files
+- [x] 0.3 Lab with two ends over UDP and TCP: IPv4 and IPv6 in both directions, nothing in clear without a file, up and down, a forged source, an end that returns, a replaced file, no automatic rule, deleted
+- [x] 0.4 Add the page with the state, and the dialogs that make and import the file
+
 ## 1. Document and API
 
-- [ ] 1.1 Add the three kinds, the predefined policies and the automatic definitions to the document; tests cover each refusal of the spec
+- [ ] 1.1 Add the three kinds, and the predefined policies to the document; tests cover each refusal of the spec
 - [ ] 1.2 Add the routes of keys and status and `openapi.yaml`; a test searches every answer, revision and log for the key
 
 ## 2. Agent

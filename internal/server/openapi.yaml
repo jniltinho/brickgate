@@ -159,6 +159,20 @@ paths:
     delete:
       summary: "End a connection of the VPN"
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/sites:
+    get:
+      summary: "Site-to-site tunnels with their state: off, missing (its file), down or up"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/sites/{id}/file:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: "Make the file for the other end of a tunnel whose server is here; it has a key, and the one before stops working"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    put:
+      summary: "Put the file that the server end made in use"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { text: { type: string } } } } } }
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/events:
     get:
       summary: "Access log, last 200 lines"
