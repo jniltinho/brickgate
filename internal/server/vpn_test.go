@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"go-astaro/internal/service"
 	"net/netip"
 	"strings"
 	"testing"
@@ -126,5 +127,31 @@ func TestVPNWatch(t *testing.T) {
 	}
 	if err != nil || n != 1 || d.list.Version == 0 {
 		t.Errorf("%d events, %+v, %v", n, d.list, err)
+	}
+}
+
+// Saving an account that was read before a revocation does not bring the certificate back.
+func TestRevokedMeanwhile(t *testing.T) {
+	c := console(t)
+	a, err := c.s.SaveAccount(0, service.AccountInput{Username: "bia", Role: "none", VPN: true, Enabled: true, Password: "her password"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.s.Store.SetCertificate(a.ID, "77", 1); err != nil {
+		t.Fatal(err)
+	}
+	read, err := c.s.Store.Account(a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.s.Store.SetCertificate(a.ID, "", 0); err != nil {
+		t.Fatal(err)
+	}
+	read.FullName = "Bia"
+	if err := c.s.Store.SaveAccount(read, false, 10); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := c.s.Store.Account(a.ID); now.VPNSerial != "" || now.VPNSlot == nil || now.FullName != "Bia" {
+		t.Errorf("%+v", now)
 	}
 }

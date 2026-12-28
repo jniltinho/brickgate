@@ -79,8 +79,13 @@ func hashToken(token string) string {
 // SignIn checks the credentials and opens a session.
 func (s *Service) SignIn(username, password, source string) (token string, a *store.Account, err error) {
 	username = strings.ToLower(strings.TrimSpace(username))
-	if s.failures.Blocked(username, source, s.Now()) {
-		s.Record(username, source, "sign-in", "refused: too many failures")
+	if !usernamePattern.MatchString(username) {
+		username = "?" // no account has this name, and what was sent may be of any size
+	}
+	if ok, report := s.failures.Try(username, source, s.Now()); !ok {
+		if report {
+			s.Record(username, source, "sign-in", "refused: too many failures")
+		}
 		return "", nil, ErrThrottled
 	}
 	a, err = s.Store.AccountByName(username)
@@ -92,10 +97,10 @@ func (s *Service) SignIn(username, password, source string) (token string, a *st
 		hash = []byte(a.PasswordHash)
 	}
 	if bcrypt.CompareHashAndPassword(hash, []byte(password)) != nil || a == nil || !a.Enabled || a.Role == store.NoRole {
-		s.failures.Failed(username, source, s.Now())
 		s.Record(username, source, "sign-in", "refused")
 		return "", nil, ErrSignIn
 	}
+	s.failures.Passed(username, source)
 	token = rand.Text()
 	now := s.Now()
 	if err := s.Store.AddSession(store.Session{TokenHash: hashToken(token), AccountID: a.ID, ActiveAt: now.UnixMilli()}, now.Add(-s.Idle).UnixMilli()); err != nil {

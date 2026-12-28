@@ -40,7 +40,7 @@ test-mariadb:
 	trap 'docker stop -t 1 $$id >/dev/null' EXIT; \
 	port=$$(docker port $$id 3306 | cut -d: -f2); \
 	for i in $$(seq 60); do docker exec $$id healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && break; sleep 0.5; done; \
-	GO_ASTARO_TEST_MARIADB="root:test@tcp(127.0.0.1:$$port)/test" go test -v -count=1 -run MariaDB ./internal/store
+	GO_ASTARO_TEST_MARIADB="root:test@tcp(127.0.0.1:$$port)/test" go test -v -count=1 -run MariaDB ./internal/store ./internal/server
 
 # 0.1.0 of a tag; 0.1.0+12.gc2ebe14 after it
 DEB_VERSION = $(shell echo "$(VERSION)" | sed -E 's/^v//; s/-([0-9]+)-g/+\1.g/; s/-dirty$$/.dirty/')

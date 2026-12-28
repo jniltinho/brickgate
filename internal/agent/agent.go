@@ -205,7 +205,8 @@ func (a *Agent) apply(revision uint64, d *model.Document, held bool) (Status, er
 }
 
 // risky tells whether a change could cut the administrator off. The closed ruleset is what reaches the console and
-// nothing else, so it differs exactly when access, anti-spoofing or an address that they use does.
+// nothing else, so it differs exactly when access, anti-spoofing or an address that they use does. Who comes through the
+// VPN also needs its port.
 func (a *Agent) risky(d *model.Document, f render.Facts) bool {
 	vpn := func(d *model.Document) (out []any) {
 		for _, o := range d.Objects {
@@ -217,6 +218,7 @@ func (a *Agent) risky(d *model.Document, f render.Facts) bool {
 		return
 	}
 	return render.Ruleset(d, f, true) != render.Ruleset(a.good.Document, f, true) ||
+		render.VPNEntrance(d, f) != render.VPNEntrance(a.good.Document, f) ||
 		!maps.Equal(render.Network(d, f), render.Network(a.good.Document, f)) ||
 		!reflect.DeepEqual(vpn(d), vpn(a.good.Document))
 }

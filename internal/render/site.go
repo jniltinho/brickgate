@@ -66,7 +66,7 @@ func (r *renderer) tunnelNetwork(x model.Tunnel, v6on bool, files map[string]str
 
 // tunnelRules opens the ports, lets the networks of both ends reach each other, and drops what comes out of the tunnel
 // with a source that is not behind it.
-func (r *renderer) tunnelRules(x model.Tunnel, raw, input, forward *chain) {
+func (r *renderer) tunnelRules(x model.Tunnel, raw, away, input, forward *chain) {
 	near, far := x.Ends()
 	for _, v6 := range []bool{false, true} {
 		var list []string
@@ -76,6 +76,10 @@ func (r *renderer) tunnelRules(x model.Tunnel, raw, input, forward *chain) {
 		what := "meta nfproto " + map[bool]string{false: "ipv4", true: "ipv6"}[v6]
 		if list != nil {
 			what = fmt.Sprintf("%s saddr != { %s }", ipWord[v6], strings.Join(list, ", "))
+		}
+		if list != nil {
+			// whatever route the network of an interface offers, these never leave in clear
+			away.add("oifname != %q %s daddr { %s } %s", x.Link(), ipWord[v6], strings.Join(list, ", "), r.sink("drop", "", false))
 		}
 		raw.add("iifname %q %s %s", x.Link(), what, r.sink("drop", "spoofed", true))
 	}

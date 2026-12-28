@@ -129,6 +129,7 @@ UseRoutes=yes
 UseDNS=no
 UseDomains=no
 UseGateway=yes
+UseRoutePrefix=no
 DHCPv6Client=no
 
 [Route]
@@ -162,6 +163,7 @@ UseDelegatedPrefix=no
 UseDNS=no
 UseDomains=no
 UseGateway=no
+UseRoutePrefix=no
 DHCPv6Client=always
 UseAutonomousPrefix=no
 

@@ -1,5 +1,5 @@
 // What the forms and lists know of each kind of object. The server validates; this only describes.
-import { config, nameOf } from './api'
+import { byId, config, nameOf } from './api'
 import { t } from './i18n'
 import { cards, linkOf } from './links'
 
@@ -39,6 +39,10 @@ const groups = [
   ['modp1536', '5 (MODP-1536)'],
   ['modp1024', '2 (MODP-1024)'],
 ]
+// the acknowledgement is asked when a chosen definition, or a member of it, is everybody
+const everybody = (id) => ['net:any', 'net:internet'].includes(id) || !!byId(id)?.data?.members?.some(everybody)
+const open = (d) => !!d.allow_any || !!d.networks?.some(everybody)
+const everyone = 'I know that the whole Internet can try passwords here'
 const custom = (d) => d.policy === 'custom'
 const toDestination = (d) => ['dnat', 'full'].includes(d.type)
 
@@ -519,6 +523,62 @@ export const kinds = {
   },
 
   // A settings object: a page of its own (SettingsPage).
+  console: {
+    label: 'Console access',
+    fields: [
+      { key: 'networks', label: 'Allowed networks', type: 'refs', of: 'network', hint: 'Only they reach this console' },
+      { key: 'allow_any', label: 'Open to everyone', type: 'checkbox', hint: everyone, when: open },
+    ],
+  },
+  shell: {
+    label: 'Shell access',
+    fields: [
+      { key: 'networks', label: 'Allowed networks', type: 'refs', of: 'network', hint: 'Empty: SSH is closed to every network' },
+      { key: 'port', label: 'Port', type: 'number', hint: 'The one that the SSH server of this machine listens on' },
+      { key: 'allow_any', label: 'Open to everyone', type: 'checkbox', hint: everyone, when: open },
+    ],
+  },
+  icmp: {
+    label: 'ICMP',
+    fields: [
+      { key: 'answer_ping', label: 'Answer ping', type: 'checkbox', hint: 'The firewall answers from every network' },
+      { key: 'forward_ping', label: 'Forward ping', type: 'checkbox', hint: 'From the internal networks to everywhere' },
+      {
+        key: 'forward_other',
+        label: 'Forward other ICMP',
+        type: 'checkbox',
+        hint: 'Error messages of allowed connections always pass, also when this is off',
+      },
+    ],
+  },
+  advanced: {
+    label: 'Advanced',
+    fields: [
+      {
+        key: 'anti_spoofing',
+        label: 'Anti-spoofing',
+        type: 'checkbox',
+        hint: 'Drops what enters through an interface that its source is not reached through',
+      },
+      { key: 'block_invalid', label: 'Block invalid packets', type: 'checkbox', hint: 'Those that belong to no connection and start none' },
+      { key: 'log_broadcasts', label: 'Log dropped broadcasts', type: 'checkbox', hint: 'They are many, and rarely say anything' },
+      { key: 'ftp_helper', label: 'FTP helper', type: 'checkbox', hint: 'Lets the data connections of an allowed FTP connection pass' },
+      { key: 'tftp_helper', label: 'TFTP helper', type: 'checkbox', hint: 'Lets the answers of an allowed TFTP server pass' },
+    ],
+  },
+  system: {
+    label: 'System',
+    fields: [
+      { key: 'hostname', label: 'Host name', type: 'text', example: 'fw.example.com', hint: 'The name that the dashboard shows' },
+      {
+        key: 'name_servers',
+        label: 'Name servers',
+        type: 'list',
+        hint: 'Of the firewall itself, for its DNS definitions. Empty: those that the interfaces receive',
+      },
+      { key: 'ipv6', label: 'IPv6', type: 'checkbox', hint: 'Off: every IPv6 packet is dropped' },
+    ],
+  },
   vpn: {
     label: 'VPN server',
     fields: [

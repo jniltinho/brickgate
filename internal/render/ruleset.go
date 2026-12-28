@@ -119,9 +119,9 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 	anywhere := r.places(model.Any)
 
 	// prerouting, before connection tracking
-	var siteInput, siteForward chain
+	var away, siteInput, siteForward chain
 	for _, x := range tunnels(d) {
-		r.tunnelRules(x, &raw, &siteInput, &siteForward)
+		r.tunnelRules(x, &raw, &away, &siteInput, &siteForward)
 	}
 	if advanced.AntiSpoofing {
 		raw.add(`iifname "lo" accept`)
@@ -261,7 +261,7 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 	if closed {
 		hook("forward", "filter", "forward", "filter", "drop") // not even what is established: its way may be another one
 	} else {
-		hook("forward", "filter", "forward", "filter", "drop", first.String(), forward.String(), "\t\t"+last+"\n")
+		hook("forward", "filter", "forward", "filter", "drop", away.String(), first.String(), forward.String(), "\t\t"+last+"\n")
 	}
 	// what gets here was accepted before
 	hook("allowed_in", "filter", "input", "10", "accept", "\t\tiifname != \"lo\" counter name \"allowed\"\n")

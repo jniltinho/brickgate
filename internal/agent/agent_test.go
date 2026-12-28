@@ -301,6 +301,68 @@ func TestConfirmation(t *testing.T) {
 	})
 }
 
+// The administrator may be connected through the VPN: what can close its port waits, and nothing else does.
+func TestVPNEntrance(t *testing.T) {
+	a := start(t, &machine{}, t.TempDir())
+	base := document(t, "192.0.2.0/24")
+	vpn := base.Index()["vpn"].Data.(*model.VPN)
+	vpn.Enabled, vpn.PublicHost, vpn.Protocol, vpn.Port = true, "vpn.example", "udp", 1194
+	base.Objects = append(base.Objects, card("wan", "eth0"),
+		model.Object{ID: "inside", Kind: "host", Name: "Inside", Data: &model.Host{IPv4: netip.MustParseAddr("10.0.0.9")}},
+		model.Object{ID: "u1194", Kind: "service", Name: "u1194", Data: &model.Service{Protocol: "udp", Destination: model.Ports{From: 1000, To: 2000}}},
+		model.Object{ID: "t1194", Kind: "service", Name: "t1194", Data: &model.Service{Protocol: "tcp", Destination: model.Ports{From: 1194, To: 1194}}},
+		model.Object{ID: "blocked", Kind: "network_group", Name: "Blocked", Data: &model.NetworkGroup{Members: []model.ID{"inside"}}},
+		model.Object{ID: "r0", Kind: "rule", Data: &model.Rule{Sources: []model.ID{"blocked"}, Services: []model.ID{model.AnyService}, Destinations: []model.ID{model.Any}, Action: "drop", Enabled: true}})
+	m := a.sys.(*machine)
+	m.addresses = map[string][]netip.Prefix{"eth0": {netip.MustParsePrefix("198.51.100.7/24")}}
+	if _, err := a.Apply(1, base); err != nil {
+		t.Fatal(err)
+	}
+	rule := func(action string, service, to model.ID) func(*model.Document) {
+		return func(d *model.Document) {
+			d.Objects = append(d.Objects, model.Object{ID: "r1", Kind: "rule", Data: &model.Rule{
+				Sources: []model.ID{model.Any}, Services: []model.ID{service}, Destinations: []model.ID{to}, Action: action, Enabled: true}})
+		}
+	}
+	nat := func(service model.ID) func(*model.Document) {
+		return func(d *model.Document) {
+			d.Objects = append(d.Objects, model.Object{ID: "n1", Kind: "nat", Data: &model.NAT{Type: "dnat", Source: model.Any,
+				Service: service, Destination: "wan:address", NewDestination: "inside", Enabled: true}})
+		}
+	}
+	for _, x := range []struct {
+		what  string
+		edit  func(*model.Document)
+		waits bool
+	}{
+		{"drop everything", rule("drop", model.AnyService, model.Any), true},
+		{"reject its port", rule("reject", "u1194", "wan:address"), true},
+		{"drop the port of the other protocol", rule("drop", "t1194", model.Any), false},
+		{"drop what goes to a host inside", rule("drop", model.AnyService, "inside"), false},
+		{"allow", rule("allow", model.AnyService, model.Any), false},
+		{"its port translated away", nat("u1194"), true},
+		{"another port translated", nat("t1194"), false},
+		{"a group of a rule that drops", func(d *model.Document) {
+			d.Index()["blocked"].Data.(*model.NetworkGroup).Members = []model.ID{model.Any}
+		}, true},
+	} {
+		d := base.Clone()
+		x.edit(d)
+		st, err := a.Apply(2, d)
+		if err != nil || st.Waiting != x.waits {
+			t.Errorf("%s: %+v, %v", x.what, st, err)
+		}
+		if st.Waiting {
+			_, err = a.Undo(2)
+		} else {
+			_, err = a.Apply(1, base)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestCounter(t *testing.T) {
 	m := &machine{inUse: []uint8{2, 3}}
 	a := start(t, m, t.TempDir())

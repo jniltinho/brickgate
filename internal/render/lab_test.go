@@ -4,9 +4,11 @@ package render
 
 import (
 	"fmt"
+	"net"
 	"net/netip"
 	"strings"
 	"testing"
+	"time"
 
 	"go-astaro/internal/model"
 	"go-astaro/internal/netlab"
@@ -401,5 +403,222 @@ func TestLabNAT(t *testing.T) {
 	for _, a := range both {
 		l.see("everything translated", wan, a.fwWAN, "80", "lan "+a.wan)
 		l.see("but the console", wan, a.fwWAN, "4444", "fw "+a.wan)
+	}
+}
+
+// python sends the odd packets that no ordinary program sends; eth(raw) puts a whole frame on the wire.
+func (l *lab) python(ns, script string) {
+	l.Helper()
+	if out, failed := netlab.Run(ns, `import socket, struct
+def eth(device, frame):
+    s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW); s.bind((device, 0)); s.send(frame)
+def sum16(b):
+    b += b"\0" * (len(b) % 2); n = sum(struct.unpack("!%dH" % (len(b) // 2), b))
+    while n >> 16: n = (n & 0xffff) + (n >> 16)
+    return ~n & 0xffff
+def ip4(src, dst, proto, body):
+    a, b = socket.inet_aton(src), socket.inet_aton(dst)
+    h = struct.pack("!BBHHHBBH4s4s", 0x45, 0, 20 + len(body), 1, 0, 64, proto, 0, a, b)
+    return h[:10] + struct.pack("!H", sum16(h)) + h[12:] + body
+def tcp(src, dst, port, flags, v6=False):
+    f = socket.AF_INET6 if v6 else socket.AF_INET
+    h = struct.pack("!HHIIBBHHH", 40000, port, 1, 1, 0x50, flags, 1000, 0, 0)
+    n = sum16(socket.inet_pton(f, src) + socket.inet_pton(f, dst) + struct.pack("!II" if v6 else "!HH", *((20, 6) if v6 else (6, 20))) + h)
+    return h[:16] + struct.pack("!H", n) + h[18:]
+`+script, "python3", "-"); failed {
+		l.Fatal(out)
+	}
+}
+
+// count reads a counter of the table, which begins at zero with each load.
+func (l *lab) count(name string) (n int) {
+	l.Helper()
+	out, failed := netlab.Run(netlab.FW, "", "nft", "list", "counter", "inet", Table, name)
+	if _, rest, ok := strings.Cut(out, "packets "); !failed && ok {
+		if _, err := fmt.Sscan(rest, &n); err == nil {
+			return n
+		}
+	}
+	l.Fatal(out)
+	return
+}
+
+func TestLabICMP(t *testing.T) {
+	l := newLab(t)
+	const lan, wan = netlab.LAN, netlab.WAN
+	// behind the WAN host there is a link with a smaller MTU, and that host says so
+	if out, failed := netlab.Run(wan, "", "sh", "-ec", `ip link add small mtu 1280 type dummy; ip addr add 192.0.2.1/24 dev small; ip addr add 2001:db8:9::1/64 dev small nodad
+		ip link set small up; echo 1 > /proc/sys/net/ipv4/ip_forward; echo 1 > /proc/sys/net/ipv6/conf/all/forwarding`); failed {
+		t.Fatal(out)
+	}
+	if out, failed := netlab.Run(netlab.FW, "", "sh", "-ec", `ip route replace default via `+netlab.WAN4+`; ip -6 route replace default via `+netlab.WAN6); failed {
+		t.Fatal(out)
+	}
+	icmp := l.settings("icmp").(*model.ICMP)
+	icmp.AnswerPing, icmp.ForwardPing, icmp.ForwardOther = false, false, false
+	l.rule("allow", "lanhost", model.AnyService, model.Any)
+	l.load()
+	for _, addr := range []string{"192.0.2.9", "2001:db8:9::9"} {
+		out, _ := netlab.Run(lan, "", "ping", "-n", "-c1", "-W2", "-M", "do", "-s", "1380", addr)
+		if !strings.Contains(out, "mtu") {
+			t.Errorf("the sender does not learn that the packet to %s is too big:\n%s", addr, out)
+		}
+	}
+
+	// neighbours are found again with everything about ICMP off
+	for _, ns := range []string{lan, netlab.FW} {
+		if out, failed := netlab.Run(ns, "", "ip", "-6", "neigh", "flush", "all"); failed {
+			t.Fatal(out)
+		}
+	}
+	l.see("neighbour discovery", lan, fwLAN6, "4444", "fw "+netlab.LAN6)
+
+	// the other messages have a setting of their own
+	other := func(want bool) {
+		t.Helper()
+		l.clear()
+		l.load()
+		l.python(lan, `h = struct.pack("!BBHHH", 13, 0, 0, 1, 1) + bytes(12); h = h[:2] + struct.pack("!H", sum16(h)) + h[4:]
+s = socket.socket(socket.AF_INET, socket.SOCK_RAW, 1); s.sendto(h, ("`+netlab.WAN4+`", 0))`)
+		if got := l.count("allowed") > 0; got != want {
+			t.Errorf("forwarded a timestamp request: %v, want %v", got, want)
+		}
+	}
+	other(false)
+	icmp.ForwardOther = true
+	other(true)
+}
+
+func TestLabAdvanced(t *testing.T) {
+	l := newLab(t)
+	const lan, wan = netlab.LAN, netlab.WAN
+	advanced := l.settings("advanced").(*model.Advanced)
+
+	// a LAN source that enters through the WAN, in both families: the rule would allow it
+	l.rule("allow", model.Any, model.AnyService, model.Any)
+	if out, failed := netlab.Run(wan, "", "sh", "-ec", "ip addr add 10.0.0.77/32 dev lo; ip -6 addr add fd00:1::77/128 dev lo"); failed {
+		t.Fatal(out)
+	}
+	for _, on := range []bool{true, false} {
+		advanced.AntiSpoofing = on
+		for _, a := range [][2]string{{"10.0.0.77", netlab.LAN4}, {"fd00:1::77", netlab.LAN6}} {
+			l.load()
+			netlab.Run(wan, "", "ping", "-n", "-c1", "-W1", "-I", a[0], a[1])
+			if passed := l.count("allowed") > 0; passed == on || on && l.count("written") == 0 {
+				t.Errorf("anti-spoofing %v, %s: passed %v, %d in the log", on, a[0], passed, l.count("written"))
+			}
+		}
+	}
+
+	// what has no route back is not spoofed: a DHCP request, and neighbour discovery
+	advanced.AntiSpoofing = true
+	l.load()
+	l.python(lan, `eth("eth0", b"\xff" * 6 + bytes([2, 0, 0, 0, 0, 1]) + b"\x08\x00" + ip4("0.0.0.0", "255.255.255.255", 17, struct.pack("!HHHH", 68, 67, 8, 0)))`)
+	if out, failed := netlab.Run(lan, "", "ip", "-6", "neigh", "flush", "all"); failed {
+		t.Fatal(out)
+	}
+	l.see("neighbour discovery with anti-spoofing", lan, fwLAN6, "4444", "fw "+netlab.LAN6)
+	if n := l.count("logged"); n != 0 {
+		t.Errorf("%d packets taken as spoofed", n)
+	}
+
+	// a reset of a connection that never was
+	for _, on := range []bool{true, false} {
+		advanced.BlockInvalid = on
+		for _, send := range []string{
+			`s = socket.socket(socket.AF_INET, socket.SOCK_RAW, 6); s.sendto(tcp("` + netlab.LAN4 + `", "` + netlab.WAN4 + `", 80, 4), ("` + netlab.WAN4 + `", 0))`,
+			`s = socket.socket(socket.AF_INET6, socket.SOCK_RAW, 6); s.sendto(tcp("` + netlab.LAN6 + `", "` + netlab.WAN6 + `", 80, 4, True), ("` + netlab.WAN6 + `", 0))`,
+		} {
+			l.load()
+			l.python(lan, send)
+			if passed := l.count("allowed") > 0; passed == on {
+				t.Errorf("block invalid %v: passed %v", on, passed)
+			}
+		}
+	}
+	advanced.BlockInvalid = true
+
+	// dropped broadcasts are in the log only if chosen
+	l.clear()
+	for _, on := range []bool{false, true} {
+		advanced.LogBroadcasts = on
+		l.load()
+		l.python(lan, `s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1); s.sendto(b"x", ("10.0.0.255", 5000))
+s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM); s.sendto(b"x", ("ff02::1%eth0", 5000))`)
+		if logged := l.count("logged"); on && logged < 2 || !on && logged != 0 {
+			t.Errorf("log of broadcasts %v: %d entries", on, logged)
+		}
+	}
+
+	// IPv6 extension headers before TCP: the rule sees the real port
+	l.rule("allow", "lanhost", "p80", "wanhost")
+	l.load()
+	for port, want := range map[string]string{"80": "open", "81": "closed"} {
+		l.python(lan, `s = socket.socket(socket.AF_INET6, socket.SOCK_STREAM); s.settimeout(1)
+s.setsockopt(socket.IPPROTO_IPV6, 59, bytes([0, 0, 1, 4, 0, 0, 0, 0]))
+try: s.connect(("`+netlab.WAN6+`", `+port+`)); got = "open"
+except OSError: got = "closed"
+assert got == "`+want+`", "port `+port+` behind an extension header: " + got`)
+	}
+}
+
+// What belongs to the other end of a tunnel never leaves in clear, whatever route there is to it and however it began.
+func TestLabLeak(t *testing.T) {
+	l := newLab(t)
+	l.rule("allow", model.Any, model.AnyService, model.Any)
+	l.load()
+	l.see("no tunnel yet", netlab.LAN, netlab.WAN4, "80", "wan "+netlab.LAN4)
+	server := netlab.Listener(t, netlab.WAN, ":8000")
+	open := netlab.Conn(t, netlab.LAN, func() (net.Conn, error) { return net.DialTimeout("tcp", netlab.WAN4+":8000", 2*time.Second) })
+	far, err := server.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer far.Close()
+
+	// the validator refuses this network, which is on an interface: here it stands for a route that a machine there offers
+	l.add("behind", "network", &model.Network{IPv4: netip.MustParsePrefix(netlab.WAN4 + "/32"), IPv6: netip.MustParsePrefix(netlab.WAN6 + "/128")})
+	l.add("branch", "vpn_site", &model.Site{Slot: 1, Role: model.SiteServer, Local: []model.ID{"lan:network"}, Remote: []model.ID{"behind"}, AutoRule: true, Enabled: true, Protocol: "udp", Port: 1195, PublicHost: "fw.example"})
+	if out, failed := netlab.Run(netlab.FW, Ruleset(l.doc, Facts{Counter: 8}, false), "nft", "-f", "-"); failed {
+		t.Fatal(out)
+	}
+	l.see("a new connection", netlab.LAN, netlab.WAN4, "80", "")
+	l.see("a new connection", netlab.LAN, netlab.WAN6, "80", "")
+	_, _ = open.Write([]byte("x"))
+	_ = far.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+	if n, _ := far.Read(make([]byte, 1)); n != 0 {
+		t.Error("an open connection goes on in clear")
+	}
+}
+
+// A TFTP server answers from another port than the one that was asked.
+func TestLabTFTP(t *testing.T) {
+	l := newLab(t)
+	l.rule("allow", "lanhost", "svc:tftp", "wanhost")
+	udp := func(ns, addr string) net.Conn {
+		return netlab.Conn(t, ns, func() (net.Conn, error) {
+			return net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.MustParseAddrPort(addr)))
+		})
+	}
+	server := udp(netlab.WAN, netlab.WAN4+":69").(*net.UDPConn)
+	for _, on := range []bool{false, true} {
+		l.settings("advanced").(*model.Advanced).TFTPHelper = on
+		l.load()
+		client, data := udp(netlab.LAN, netlab.LAN4+":0").(*net.UDPConn), udp(netlab.WAN, netlab.WAN4+":0").(*net.UDPConn)
+		if _, err := client.WriteToUDPAddrPort([]byte("\x00\x01file\x00octet\x00"), netip.MustParseAddrPort(netlab.WAN4+":69")); err != nil {
+			t.Fatal(err)
+		}
+		_ = server.SetDeadline(time.Now().Add(2 * time.Second))
+		_, from, err := server.ReadFromUDPAddrPort(make([]byte, 100))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := data.WriteToUDPAddrPort([]byte("\x00\x03\x00\x01data"), from); err != nil {
+			t.Fatal(err)
+		}
+		_ = client.SetDeadline(time.Now().Add(500 * time.Millisecond))
+		if _, err := client.Read(make([]byte, 100)); (err == nil) != on {
+			t.Errorf("helper %v: %v", on, err)
+		}
 	}
 }

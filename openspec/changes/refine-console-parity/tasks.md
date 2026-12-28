@@ -17,4 +17,6 @@
 
 - [ ] 3.1 Rename and order the menu and tabs; a table in `docs/console.md` has each entry of UTM and where it is here
 - [ ] 3.2 Move every page to the components: definitions, users, interfaces, firewall, NAT, remote access, changelog, dashboard, sign-in; browser tests of each still pass
+- [ ] 3.4 Make the header lower, and fit the dashboard on one screen without a scroll bar at the three resolutions; checked with warnings shown and with ten interfaces
+- [ ] 3.5 Add an icon to the password of a user, new or edited, that generates a strong one, shows it and copies it; a test covers length and the source of chance
 - [ ] 3.3 Compare each page with the reference machine at the three resolutions, fix or explain each difference

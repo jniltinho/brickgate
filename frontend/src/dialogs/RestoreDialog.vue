@@ -102,6 +102,11 @@ onMounted(() => props.backup && send(false))
         <li v-if="!plan.same_certificate" class="flex gap-2">
           <TriangleAlert class="mt-0.5 size-4 flex-none" />{{ t('The certificate of the console changes: the browser may ask about it.') }}
         </li>
+        <li v-if="!plan.new_files" class="flex gap-2">
+          <TriangleAlert class="mt-0.5 size-4 flex-none" />{{
+            t('Passwords and VPN client files of the backup are valid again, also those changed or revoked since.')
+          }}
+        </li>
         <li v-if="plan.new_files" class="flex gap-2">
           <TriangleAlert class="mt-0.5 size-4 flex-none" />{{
             t('The backup is of another VPN authority: every VPN user needs a new client file.')

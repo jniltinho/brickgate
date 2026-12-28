@@ -151,3 +151,61 @@ func prefixes(s span) (out []netip.Prefix) {
 	}
 	return out
 }
+
+// VPNEntrance is what the rules and translations of the user do with the port of the VPN server, for comparing two
+// configurations: they come before the server's own rule, and can close it to an administrator who is connected.
+func VPNEntrance(d *model.Document, f Facts) string {
+	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}, sets: map[string]string{}, sinks: map[string]bool{}, numbers: map[int]bool{}}
+	vpn := r.index["vpn"].Data.(*model.VPN)
+	if !vpn.Enabled {
+		return ""
+	}
+	for _, o := range d.Objects {
+		if n, ok := o.Data.(*model.Interface); ok && n.Enabled {
+			for _, v6 := range []bool{false, true} {
+				if n.Leads(v6) {
+					r.gateway[v6] = n.Link()
+				}
+			}
+		}
+	}
+	meets := func(ids ...model.ID) bool {
+		return slices.ContainsFunc(r.index.Flatten(ids...), func(id model.ID) bool {
+			s := r.index[id].Data.(*model.Service)
+			switch s.Protocol {
+			case "any":
+				return true
+			case "ip":
+				return s.Number == map[string]uint8{"tcp": 6, "udp": 17}[vpn.Protocol]
+			}
+			p := s.Destination
+			return strings.Contains(s.Protocol, vpn.Protocol) && (p.From == 0 || p.From <= vpn.Port && vpn.Port <= p.To)
+		})
+	}
+	// a rule that only names other machines does not close the port
+	mine := func(p place) bool {
+		for _, list := range f.Addresses {
+			for _, a := range list {
+				if slices.ContainsFunc(p.spans, func(s span) bool { return s.from.Compare(a.Addr()) <= 0 && a.Addr().Compare(s.to) <= 0 }) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	var out, other chain
+	for _, o := range d.Objects {
+		switch x := o.Data.(type) {
+		case *model.Rule:
+			if x.Enabled && meets(x.Services...) {
+				to := only(r.places(x.Destinations...), func(p place) bool { return p.own || x.Action != "allow" && p.dev == "" && mine(p) })
+				out.all(r.combine(r.places(x.Sources...), to, r.services(x.Services...)), x.Action)
+			}
+		case *model.NAT:
+			if x.Enabled && meets(x.Service) {
+				r.nat(o.ID, x, r.number(o.ID), &out, &other, &other, &other, &other)
+			}
+		}
+	}
+	return r.head.String() + out.String()
+}

@@ -89,6 +89,15 @@ func (s *Store) SaveAccount(a *Account, endSessions bool, slots uint32) error {
 		if err := grown(tx); err != nil { // first: it is the lock that keeps two changes from taking one place
 			return err
 		}
+		if a.ID != 0 { // a certificate may have been issued or revoked since the account was read
+			var now Account
+			if err := tx.Take(&now, a.ID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrNotFound
+			} else if err != nil {
+				return err
+			}
+			a.VPNSlot, a.VPNSerial, a.VPNExpires = now.VPNSlot, now.VPNSerial, now.VPNExpires
+		}
 		switch {
 		case !a.VPN:
 			a.VPNSlot, a.VPNSerial, a.VPNExpires = nil, "", 0
@@ -213,8 +222,15 @@ func (s *Store) DeleteSession(hash string) error {
 	return s.db.Where("token_hash = ?", hash).Delete(&Session{}).Error
 }
 
-// AddEvent writes a line of the access log.
-func (s *Store) AddEvent(e Event) error { return s.db.Create(&e).Error }
+const keepEvents = 100_000
+
+// AddEvent writes a line of the access log, and removes the oldest over the limit.
+func (s *Store) AddEvent(e Event) error {
+	if err := s.db.Create(&e).Error; err != nil || e.ID <= keepEvents {
+		return err
+	}
+	return s.db.Where("id <= ?", e.ID-keepEvents).Delete(&Event{}).Error
+}
 
 // Events lists the access log, newest first.
 func (s *Store) Events(limit int) ([]Event, error) {

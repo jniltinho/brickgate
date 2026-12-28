@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"syscall"
 	"time"
 
 	"github.com/libtnb/sqlite" // GORM dialect over modernc.org/sqlite: pure Go, no C compiler
@@ -71,13 +72,14 @@ func Open(cfg config.Config) (*Store, error) {
 		if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
 			return nil, err
 		}
-		// created here so that it is never readable by others, not even for an instant
-		f, err := os.OpenFile(file, os.O_CREATE|os.O_RDWR, 0o600)
+		// created here so that it is never readable by others, not even for an instant. The directory belongs to the web
+		// process: a link in it must not make a command of root create a file somewhere else
+		f, err := os.OpenFile(file, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
 		if err != nil {
 			return nil, err
 		}
 		f.Close()
-		dialect = sqlite.Open("file:" + file + "?_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)&_txlock=immediate")
+		dialect = sqlite.Open("file:" + file + "?mode=rw&_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)&_txlock=immediate")
 	}
 	db, err := gorm.Open(dialect, &gorm.Config{Logger: logger.Default.LogMode(logger.Silent), TranslateError: true})
 	if err != nil {

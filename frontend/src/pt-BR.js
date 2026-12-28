@@ -1,5 +1,45 @@
 // Brazilian Portuguese. i18n.test.js fails when a text of the console or a message of the server is missing here.
 export default {
+  'Passwords and VPN client files of the backup are valid again, also those changed or revoked since.':
+    'As senhas e os arquivos de cliente VPN do backup voltam a valer, inclusive os trocados ou revogados depois.',
+  'System settings': 'Configurações do sistema',
+  'Console access': 'Acesso ao console',
+  'Shell access': 'Acesso ao shell',
+  System: 'Sistema',
+  Advanced: 'Avançado',
+  'Allowed networks': 'Redes permitidas',
+  'Only they reach this console': 'Só elas chegam a este console',
+  'Open to everyone': 'Aberto a todos',
+  'I know that the whole Internet can try passwords here': 'Sei que a Internet inteira pode tentar senhas aqui',
+  'Empty: SSH is closed to every network': 'Vazio: o SSH fica fechado para todas as redes',
+  'The one that the SSH server of this machine listens on': 'A que o servidor SSH desta máquina usa',
+  'Answer ping': 'Responder ao ping',
+  'The firewall answers from every network': 'O firewall responde a todas as redes',
+  'Forward ping': 'Encaminhar ping',
+  'From the internal networks to everywhere': 'Das redes internas para qualquer lugar',
+  'Forward other ICMP': 'Encaminhar outros ICMP',
+  'Error messages of allowed connections always pass, also when this is off':
+    'As mensagens de erro de conexões permitidas sempre passam, mesmo com isto desligado',
+  'Anti-spoofing': 'Antifalsificação de origem',
+  'Drops what enters through an interface that its source is not reached through':
+    'Descarta o que entra por uma interface que não leva à origem do pacote',
+  'Block invalid packets': 'Bloquear pacotes inválidos',
+  'Those that belong to no connection and start none': 'Os que não pertencem a uma conexão nem iniciam uma',
+  'Log dropped broadcasts': 'Registrar broadcasts descartados',
+  'They are many, and rarely say anything': 'São muitos e raramente dizem algo',
+  'FTP helper': 'Auxiliar de FTP',
+  'Lets the data connections of an allowed FTP connection pass': 'Deixa passar as conexões de dados de um FTP permitido',
+  'TFTP helper': 'Auxiliar de TFTP',
+  'Lets the answers of an allowed TFTP server pass': 'Deixa passar as respostas de um servidor TFTP permitido',
+  'The name that the dashboard shows': 'O nome que o painel mostra',
+  'Name servers': 'Servidores de nomes',
+  'Of the firewall itself, for its DNS definitions. Empty: those that the interfaces receive':
+    'Do próprio firewall, para as definições DNS. Vazio: os que as interfaces recebem',
+  'Off: every IPv6 packet is dropped': 'Desligado: todo pacote IPv6 é descartado',
+  'This may cut you off': 'Isto pode cortar o seu acesso',
+  'Save anyway': 'Salvar mesmo assim',
+  'The change is undone in a minute unless somebody who still reaches the console confirms it.':
+    'A alteração é desfeita em um minuto, a menos que alguém que ainda alcance o console confirme.',
   'A host or a DNS host. Empty: the other end has no fixed address, and this one only answers':
     'Um host ou host DNS. Vazio: a outra ponta não tem endereço fixo, e esta só responde',
   'At least 20 characters, the same at both ends. Copy it now: it is not shown again.':
@@ -512,6 +552,7 @@ export default {
 
 // Messages of the server, with a {placeholder} where it puts a value.
 export const server = {
+  'your address {a} would no longer reach the console': 'o seu endereço {a} não alcançaria mais o console',
   'a gateway without a fixed address needs an identity': 'um gateway sem endereço fixo precisa de uma identidade',
   'an identity is an address, a host name or an e-mail address': 'uma identidade é um endereço, um nome de host ou um endereço de e-mail',
   'an interface is needed': 'é preciso uma interface',

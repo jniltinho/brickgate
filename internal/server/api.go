@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -290,7 +291,19 @@ func (a *api) putObject(c *echo.Context) error {
 		if edit && d.Index()[o.ID] == nil {
 			return model.ErrStale // deleted meanwhile: an edit never creates
 		}
-		return d.Put(o)
+		if err := d.Put(o); err != nil || c.QueryParam("leave") != "" {
+			return err
+		}
+		if err := d.Validate(); err != nil {
+			return err
+		}
+		if from, err := netip.ParseAddr(source(c)); err == nil {
+			if ok, err := a.s.AllowedBy(d, from); err == nil && !ok {
+				address := from.String()
+				return refusal{428, "your address " + address + " would no longer reach the console"}
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return err

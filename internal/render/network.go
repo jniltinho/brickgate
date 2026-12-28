@@ -115,7 +115,7 @@ func network(n *model.Interface, vlans []string, routes string, v6on bool) strin
 		u.section("DHCPv6", "UseDNS=no", "UseNTP=no", "UseHostname=no", "UseDomains=no", "UseDelegatedPrefix=no")
 	}
 	if advertised {
-		ra := []string{"UseDNS=no", "UseDomains=no", "UseGateway=" + yes(v6.DefaultRoute)}
+		ra := []string{"UseDNS=no", "UseDomains=no", "UseGateway=" + yes(v6.DefaultRoute), "UseRoutePrefix=no"}
 		if v6.Mode == model.ModeDHCP {
 			ra = append(ra, "DHCPv6Client=always", "UseAutonomousPrefix=no")
 		} else {

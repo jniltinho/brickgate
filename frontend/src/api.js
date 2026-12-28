@@ -6,6 +6,9 @@ import { serverText } from './i18n'
 export const session = reactive({ account: null, ready: false })
 export const canChange = () => session.account?.role === 'admin'
 
+// what the server wants to be sure of before it saves; App.vue asks, and answers with true or false
+export const question = reactive({ text: '', answer: null })
+
 export class ApiError extends Error {
   constructor(message, status, issues = []) {
     super(message)
@@ -33,6 +36,12 @@ export async function api(method, path, body, background = false) {
   const data = (r.headers.get('Content-Type') || '').includes('json') ? await r.json() : null
   if (r.ok) return data ?? r.blob() // a file
   if (r.status === 401) session.account = null // ended: back to sign-in
+  if (r.status === 428) {
+    const text = serverText(data.detail)
+    const go = await new Promise((answer) => Object.assign(question, { text, answer }))
+    if (go) return api(method, `${path}${path.includes('?') ? '&' : '?'}leave=true`, body, background)
+    throw new ApiError(text, 428)
+  }
   const issues = (data?.issues || []).map((i) => ({ ...i, message: serverText(i.message) }))
   throw new ApiError(serverText(data?.detail || data?.title || r.statusText), r.status, issues)
 }

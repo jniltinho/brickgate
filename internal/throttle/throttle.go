@@ -2,6 +2,7 @@
 package throttle
 
 import (
+	"net/netip"
 	"sync"
 	"time"
 )
@@ -13,46 +14,82 @@ const (
 	byAddress = 20
 )
 
+type record struct {
+	fails []time.Time
+	told  time.Time // of the last refusal that was reported
+}
+
 // Throttle counts recent failures.
 type Throttle struct {
 	mu    sync.Mutex
-	fails map[string][]time.Time
+	seen  map[string]*record
+	swept time.Time
 }
 
+// keys of an attempt. Whoever has an IPv6 address has the whole /64 to choose others from.
 func keys(account, address string) [2]string {
+	if a, err := netip.ParseAddr(address); err == nil {
+		if a = a.Unmap().WithZone(""); a.Is6() {
+			p, _ := a.Prefix(64)
+			address = p.String()
+		}
+	}
 	return [2]string{account + " " + address, " " + address}
 }
 
-// Blocked tells whether an attempt has to be refused without looking at it.
-func (t *Throttle) Blocked(account, address string, now time.Time) bool {
+// Try counts an attempt as a failure until Passed takes it back: of many at the same time, no more than the limit are
+// looked at. An attempt over the limit has to be refused; only one in each window has to be reported.
+func (t *Throttle) Try(account, address string, now time.Time) (ok, report bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	blocked := false
-	for i, k := range keys(account, address) {
-		recent := t.fails[k][:0]
-		for _, at := range t.fails[k] {
-			if now.Sub(at) < window {
-				recent = append(recent, at)
+	if t.seen == nil {
+		t.seen = map[string]*record{}
+	}
+	if now.Sub(t.swept) > window {
+		t.swept = now
+		for k, r := range t.seen {
+			if now.Sub(r.fails[len(r.fails)-1]) >= window {
+				delete(t.seen, k)
 			}
 		}
-		if len(recent) == 0 {
-			delete(t.fails, k)
+	}
+	ks := keys(account, address)
+	for i, k := range ks {
+		r := t.seen[k]
+		if r == nil {
 			continue
 		}
-		t.fails[k] = recent
-		blocked = blocked || len(recent) >= [2]int{byAccount, byAddress}[i]
+		for len(r.fails) > 0 && now.Sub(r.fails[0]) >= window {
+			r.fails = r.fails[1:]
+		}
+		if len(r.fails) == 0 {
+			delete(t.seen, k)
+		} else if len(r.fails) >= [2]int{byAccount, byAddress}[i] {
+			report = now.Sub(r.told) >= window
+			if report {
+				r.told = now
+			}
+			return false, report
+		}
 	}
-	return blocked
+	for _, k := range ks {
+		if t.seen[k] == nil {
+			t.seen[k] = &record{}
+		}
+		t.seen[k].fails = append(t.seen[k].fails, now)
+	}
+	return true, false
 }
 
-// Failed counts a failure.
-func (t *Throttle) Failed(account, address string, now time.Time) {
+// Passed takes back an attempt that was no guess.
+func (t *Throttle) Passed(account, address string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.fails == nil {
-		t.fails = map[string][]time.Time{}
-	}
 	for _, k := range keys(account, address) {
-		t.fails[k] = append(t.fails[k], now)
+		if r := t.seen[k]; r != nil {
+			if r.fails = r.fails[:len(r.fails)-1]; len(r.fails) == 0 {
+				delete(t.seen, k)
+			}
+		}
 	}
 }

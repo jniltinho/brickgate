@@ -82,6 +82,10 @@ func (s *sites) conf(id model.ID, x *model.Site) string {
 	if (err == nil) != (x.Role == model.SiteClient) || err == nil && json.Unmarshal(b, &to) != nil {
 		return ""
 	}
+	// the files may come from a backup, which is not to be trusted with the configuration of a program of root
+	if !fingerprintPattern.Match(peer) || err == nil && (!model.PublicHost(to.Host) || to.Port == 0 || to.Protocol != "udp" && to.Protocol != "tcp") {
+		return ""
+	}
 	// new files are a new configuration
 	return "# " + hex.EncodeToString(h.Sum(nil)) + "\n" + render.SiteTunnel(x, dir, string(peer), to)
 }

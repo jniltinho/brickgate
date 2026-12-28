@@ -108,3 +108,22 @@ theme and resolution.
 
 - **WHEN** the page of components is opened in each theme at the three resolutions
 - **THEN** no text overlaps, is cut or loses the required contrast
+
+### Requirement: Dashboard on one screen
+
+The system SHALL show the whole dashboard without a scroll bar on the supported resolutions, with a header that takes
+no more height than its icons need.
+
+#### Scenario: Full HD
+
+- **WHEN** the dashboard opens at 1920x1080 in a browser with its own bars
+- **THEN** facts, interfaces, features and the four charts are visible at the same time
+
+### Requirement: Generated password
+
+The system SHALL offer to generate a strong password in the form of a user.
+
+#### Scenario: New user
+
+- **WHEN** the administrator uses the icon beside the password
+- **THEN** the field has a random password that meets the rules, is readable and can be copied

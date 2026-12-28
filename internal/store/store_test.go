@@ -26,6 +26,21 @@ func TestSQLite(t *testing.T) {
 	}
 }
 
+// A link in the directory of the web process does not make root create a file somewhere else.
+func TestLinkedDatabase(t *testing.T) {
+	dir, target := t.TempDir(), filepath.Join(t.TempDir(), "nologin")
+	if err := os.Symlink(target, filepath.Join(dir, "go-astaro.db")); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := Open(config.Config{DBDriver: "sqlite", DataDir: dir}); err == nil {
+		s.Close()
+		t.Error("opened")
+	}
+	if _, err := os.Stat(target); err == nil {
+		t.Error("the target exists")
+	}
+}
+
 func TestMariaDB(t *testing.T) {
 	dsn := os.Getenv("GO_ASTARO_TEST_MARIADB")
 	if dsn == "" {

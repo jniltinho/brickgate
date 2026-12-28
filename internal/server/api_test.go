@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -32,7 +33,12 @@ type client struct {
 // console is a console after its setup, with the administrator "ana" and the auditor "aldo".
 func console(t *testing.T) *client {
 	t.Helper()
-	st, err := store.Open(config.Config{DBDriver: "sqlite", DataDir: t.TempDir()})
+	return consoleOn(t, config.Config{DBDriver: "sqlite", DataDir: t.TempDir()})
+}
+
+func consoleOn(t *testing.T, cfg config.Config) *client {
+	t.Helper()
+	st, err := store.Open(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,6 +130,26 @@ func TestAllowedNetworks(t *testing.T) {
 			t.Errorf("from %s: %d, want %d", from, w.Code, code)
 		}
 	}
+}
+
+// Who would shut themselves out is told before the change, whatever object does it.
+func TestLeave(t *testing.T) {
+	c := console(t)
+	c.signIn("ana", password, 200)
+	c.want(200, "POST", "/api/objects", `{"kind":"network","name":"Office","data":{"ipv4":"192.0.2.0/24"}}`)
+	d, _, err := c.s.Store.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	office, version := d.Objects[len(d.Objects)-1].ID, d.Index()["console"].Version
+	c.want(200, "PUT", "/api/objects/console", `{"kind":"console","name":"Console access","version":`+fmt.Sprint(version)+`,"data":{"port":4444,"networks":["`+string(office)+`"]}}`)
+	smaller := `{"kind":"network","name":"Office","version":` + fmt.Sprint(d.Index()[office].Version) + `,"data":{"ipv4":"192.0.2.0/29"}}`
+	if body := c.want(428, "PUT", "/api/objects/"+string(office), smaller).Body.String(); !strings.Contains(body, "192.0.2.9 would no longer reach") {
+		t.Error(body)
+	}
+	c.want(200, "GET", "/api/config", "")
+	c.want(200, "PUT", "/api/objects/"+string(office)+"?leave=true", smaller)
+	c.want(403, "GET", "/api/config", "")
 }
 
 func TestAccess(t *testing.T) {

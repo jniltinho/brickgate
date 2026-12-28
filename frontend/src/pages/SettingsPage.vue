@@ -28,12 +28,14 @@ async function save() {
   error.value = ''
   try {
     const o = byId(props.kind)
+    const rest = { ...o.data } // what the form does not show stays
+    for (const f of kinds[props.kind].fields) delete rest[f.key]
     await api('PUT', `/objects/${o.id}`, {
       kind: o.kind,
       name: o.name,
       comment: o.comment,
       version: o.version,
-      data: clean(props.kind, data),
+      data: { ...rest, ...clean(props.kind, data) },
     })
     await loadConfig()
     read()

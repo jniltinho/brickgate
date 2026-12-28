@@ -2,6 +2,7 @@ package server
 
 import (
 	"crypto/tls"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -183,6 +184,65 @@ func TestBackup(t *testing.T) {
 	if len(d.list.List) != 1 || d.list.List[0].Serial != "" {
 		t.Errorf("the agent has the accounts of the backup: %+v", d.list)
 	}
+}
+
+// A firewall moves to the other database, and back, with a backup.
+func TestMariaDBMove(t *testing.T) {
+	dsn := os.Getenv("GO_ASTARO_TEST_MARIADB")
+	if dsn == "" {
+		t.Skip("GO_ASTARO_TEST_MARIADB is not set")
+	}
+	// a database of its own: the tests of the store use the other one
+	db, err := sql.Open("mysql", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec("CREATE OR REPLACE DATABASE move"); err != nil {
+		t.Fatal(err)
+	}
+	sqlite := func() config.Config { return config.Config{DBDriver: "sqlite", DataDir: t.TempDir()} }
+	from := consoleOn(t, sqlite())
+	from.signIn("ana", password, 200)
+	from.want(200, "POST", "/api/objects", `{"kind":"host","name":"Año ✓ 東京","comment":"kept","data":{"ipv4":"198.51.100.1","ipv6":"2001:db8::1"}}`)
+	from.want(200, "POST", "/api/accounts", `{"username":"bia","role":"none","enabled":true,"vpn":true,"password":"her password"}`)
+	cert := pemPair(t, "moved.example")
+	from.want(204, "PUT", "/api/certificate", text(t, cert))
+	const phrase = "a long passphrase"
+	for _, cfg := range []config.Config{{DBDriver: "mariadb", DBDSN: dsn[:strings.LastIndex(dsn, "/")] + "/move"}, sqlite()} {
+		from.want(200, "POST", "/api/backups", `{"comment":"move"}`)
+		file := from.want(200, "POST", "/api/backups/1/file", `{"passphrase":"`+phrase+`"}`).Body.Bytes()
+		want, _, err := from.s.Store.Current()
+		if err != nil {
+			t.Fatal(err)
+		}
+		accounts, _ := from.s.Store.Accounts()
+		to := consoleOn(t, cfg)
+		to.signIn("ana", password, 200)
+		to.want(200, "POST", "/api/objects", `{"kind":"host","name":"gone","data":{"ipv4":"198.51.100.9"}}`)
+		to.want(200, "POST", "/api/restore", fmt.Sprintf(`{"file":%q,"passphrase":%q,"apply":true}`, base64.StdEncoding.EncodeToString(file), phrase))
+		to.signIn("ana", password, 200)
+		got, _, err := to.s.Store.Current()
+		if err != nil || configured(t, got) != configured(t, want) {
+			t.Errorf("%s: %v\n%s\nwant\n%s", cfg.DBDriver, err, configured(t, got), configured(t, want))
+		}
+		if now, _ := to.s.Store.Accounts(); text(t, store.Fulls(now)) != text(t, store.Fulls(accounts)) {
+			t.Errorf("%s: %s, want %s", cfg.DBDriver, text(t, store.Fulls(now)), text(t, store.Fulls(accounts)))
+		}
+		if c, _ := to.s.Store.Certificate(); c.Key == "" || c.Chain != cert.Chain {
+			t.Errorf("%s: another certificate", cfg.DBDriver)
+		}
+		from = to
+	}
+}
+
+// configured is a document without the versions of its objects, which belong to each database.
+func configured(t *testing.T, d *model.Document) string {
+	d = d.Clone()
+	for i := range d.Objects {
+		d.Objects[i].Version = 0
+	}
+	return text(t, d)
 }
 
 func TestDailyBackup(t *testing.T) {

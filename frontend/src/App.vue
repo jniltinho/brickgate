@@ -13,10 +13,11 @@ import {
   UserRoundKey,
   Waypoints,
 } from 'lucide-vue-next'
-import { api, checkSession, config, loadConfig, session } from './api'
+import { api, checkSession, config, loadConfig, question, session } from './api'
 import { t } from './i18n'
 import PreferenceMenus from './components/PreferenceMenus.vue'
 import PendingBar from './components/PendingBar.vue'
+import ConfirmDialog from './dialogs/ConfirmDialog.vue'
 import ToastStack from './components/ToastStack.vue'
 import SignInPage from './pages/SignInPage.vue'
 
@@ -27,6 +28,15 @@ const menu = [
     label: 'Management',
     icon: Settings,
     items: [
+      [
+        'System settings',
+        '/management/system',
+        [
+          ['System', '/management/system'],
+          ['Console access', '/management/console'],
+          ['Shell access', '/management/shell'],
+        ],
+      ],
       ['Changelog', '/management/changelog'],
       ['Access log', '/management/access-log'],
       ['Backup and restore', '/management/backups'],
@@ -62,7 +72,15 @@ const menu = [
     label: 'Network protection',
     icon: ShieldCheck,
     items: [
-      ['Firewall', '/protection/firewall/rules', [['Rules', '/protection/firewall/rules']]],
+      [
+        'Firewall',
+        '/protection/firewall/rules',
+        [
+          ['Rules', '/protection/firewall/rules'],
+          ['ICMP', '/protection/firewall/icmp'],
+          ['Advanced', '/protection/firewall/advanced'],
+        ],
+      ],
       [
         'NAT',
         '/protection/nat/masquerading',
@@ -205,7 +223,7 @@ async function signOut() {
         <p v-if="error" class="mb-3 border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
         <template v-if="config.loaded">
           <h1
-            v-if="page && route.path.match(/^.(interfaces|protection|remote-access|site-to-site|logs)/)"
+            v-if="page && route.path.match(/^.(management.(system|console|shell)|interfaces|protection|remote-access|site-to-site|logs)/)"
             class="mb-2 text-lg font-semibold text-fg-strong"
           >
             {{ t(page[0]) }}
@@ -218,5 +236,16 @@ async function signOut() {
       </main>
     </div>
     <ToastStack />
+    <ConfirmDialog
+      v-if="question.answer"
+      :title="t('This may cut you off')"
+      :confirm="t('Save anyway')"
+      danger
+      :action="async () => question.answer(true)"
+      @close="(question.answer(false), (question.answer = null))"
+    >
+      <p>{{ question.text }}</p>
+      <p>{{ t('The change is undone in a minute unless somebody who still reaches the console confirms it.') }}</p>
+    </ConfirmDialog>
   </div>
 </template>

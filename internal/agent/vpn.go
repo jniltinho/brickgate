@@ -385,7 +385,7 @@ func (v *vpn) client(kind string, id, key uint64, env map[string]string) {
 // judge decides who connects: the certificate, the password and a profile have to belong to the same account.
 func (v *vpn) judge(env map[string]string, source string) (m *Member, push []string, reason string) {
 	username := strings.ToLower(env["username"])
-	if v.failures.Blocked(username, source, time.Now()) {
+	if ok, _ := v.failures.Try(username, source, time.Now()); !ok {
 		return nil, nil, "too many failures"
 	}
 	reason = func() string {
@@ -406,9 +406,9 @@ func (v *vpn) judge(env map[string]string, source string) (m *Member, push []str
 		return ""
 	}()
 	if reason != "" {
-		v.failures.Failed(username, source, time.Now())
 		return nil, nil, reason
 	}
+	v.failures.Passed(username, source)
 	if !m.Enabled {
 		return nil, nil, "the account is disabled"
 	}

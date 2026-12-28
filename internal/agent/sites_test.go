@@ -82,6 +82,27 @@ func TestSiteFile(t *testing.T) {
 		}
 	}
 
+	// nor does what a crafted backup put in the files that the agent wrote itself
+	remote, fingerprint := filepath.Join(client.sites.of("s1"), "remote.json"), filepath.Join(client.sites.of("s1"), "peer")
+	for path, bad := range map[string]string{remote: `{"host":"x\nup /bin/evil","port":1,"protocol":"udp"}`, fingerprint: "\nup /bin/evil"} {
+		good, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if path == fingerprint {
+			bad = string(good) + bad
+		}
+		if err := os.WriteFile(path, []byte(bad), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if conf := client.sites.conf("s1", client.good.Document.Index()["s1"].Data.(*model.Site)); conf != "" {
+			t.Errorf("%s: %s", path, conf)
+		}
+		if err := os.WriteFile(path, good, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	// root only, in a complete backup, and gone with the connection
 	if st, err := os.Stat(filepath.Join(dir, "sites", "s1", "self.key")); err != nil || st.Mode().Perm() != 0o600 {
 		t.Error(st, err)

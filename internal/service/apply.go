@@ -243,6 +243,14 @@ func (s *Service) Allowed(a netip.Addr) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	return s.AllowedBy(d, a)
+}
+
+// AllowedBy says it for a configuration that may not be in use yet.
+func (s *Service) AllowedBy(d *model.Document, a netip.Addr) (bool, error) {
+	if a = a.Unmap(); a.IsLoopback() {
+		return true, nil
+	}
 	networks := d.Index()["console"].Data.(*model.Console).Networks
 	accounts, err := s.vpnAddresses(d)
 	if err != nil {
