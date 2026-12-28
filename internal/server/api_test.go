@@ -323,7 +323,9 @@ func TestPosition(t *testing.T) {
 		return `{"kind":"rule","comment":"` + comment + `","data":{"enabled":true,"action":"drop","sources":["net:any"],"services":["svc:any"],"destinations":["net:any"]}}`
 	}
 	order := func() (all []string) {
-		var d struct{ Objects []struct{ Kind, Comment string } }
+		var d struct {
+			Objects []struct{ Kind, Comment string }
+		}
 		if err := json.Unmarshal(c.want(200, "GET", "/api/config", "").Body.Bytes(), &d); err != nil {
 			t.Fatal(err)
 		}
