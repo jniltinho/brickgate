@@ -118,6 +118,16 @@ filters by host, application and direction. It SHALL NOT add interfaces together
 - **WHEN** an address belongs to a definition
 - **THEN** the name of the definition is shown with the address
 
+#### Scenario: Country of an address
+
+- **WHEN** ntopng knows the country of an address outside
+- **THEN** its flag is shown beside the host, with the name of the country in the language of the console, and the search finds the host by that name
+
+#### Scenario: Country not known
+
+- **WHEN** an address is of the internal network, or ntopng has no country for it
+- **THEN** no flag is shown
+
 #### Scenario: Name with markup
 
 - **WHEN** a name seen on the network contains markup

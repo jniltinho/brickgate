@@ -46,6 +46,7 @@ tests at the sizes of the others. The double of ntopng in `internal/browser` ser
 - [x] 5.4 History: day, week, month or chosen days, by host or application, in the time zone of the firewall also in a browser of another one, and deletion of a host with confirmation
 - [x] 5.5 Read the fields of the log search from the address of the page, and link to it from host and flow
 - [x] 5.6 Open a new rule from a flow, creating the missing definitions first; browser tests cover both known, both missing, and leaving without saving
+- [x] 5.7 Flag and name of the country of hosts outside, from the list that ntopng brings; the drawings are in the console, and nobody is asked
 
 ## 6. Lab and documentation
 

@@ -2,10 +2,12 @@
 // One host: what it does now, what ntopng found about it, and its history. Each look at a host is in the access log.
 import { computed, ref, watch } from 'vue'
 import { api } from '../api'
+import { countryName } from '../countries'
 import { serverText, t, when } from '../i18n'
 import { bytes } from '../links'
 import { useList } from '../list'
 import { every, toLog, usage, useUsage } from '../usage'
+import CountryFlag from '../components/CountryFlag.vue'
 import FlowTable, { flowRows } from '../components/FlowTable.vue'
 import ListTools from '../components/ListTools.vue'
 import UsageBar from '../components/UsageBar.vue'
@@ -65,7 +67,9 @@ const tone = (s) => (['error', 'critical', 'emergency'].includes(s) ? 'text-err'
         /></label>
         <button type="submit" class="btn btn-main">{{ t('Show') }}</button>
         <template v-if="address">
+          <CountryFlag v-if="host?.country" :code="host.country" />
           <b v-if="host" class="text-lg">{{ host.name || host.address }}</b>
+          <span v-if="host?.country">{{ countryName(host.country) }}</span>
           <span v-if="host && !host.active" class="text-fg-muted">{{ t('It has no traffic now.') }}</span>
           <span v-if="host?.active" class="tabular-nums text-fg-muted">{{
             t('sent {a}, received {b} since it appeared', { a: bytes(host.sent), b: bytes(host.received) })

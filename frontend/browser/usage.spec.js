@@ -37,6 +37,10 @@ test('now: who and what fills the interface', async ({ page }) => {
   await expect(row(page, '10.10.0.10')).toBeVisible()
   // a name that the network gave is only text
   await page.getByLabel('Which hosts').selectOption('')
+  await expect(page.getByRole('img', { name: 'Brazil' }).first()).toBeVisible()
+  await page.getByLabel('Find').fill('brazil')
+  await expect(page.getByRole('row').filter({ hasText: '10.10.0.10' })).toHaveCount(0)
+  await page.getByLabel('Find').fill('')
   await expect(page.getByText('<img src=x onerror=alert(1)>').first()).toBeVisible()
   await page.getByLabel('Find').fill('10.10.0')
   await expect(page.getByText('<img src=x onerror=alert(1)>')).toHaveCount(0)

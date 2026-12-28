@@ -2,6 +2,7 @@
 // What fills the network now: applications and hosts of one interface.
 import { computed, ref, watch } from 'vue'
 import { api } from '../api'
+import { countryName } from '../countries'
 import { t } from '../i18n'
 import { bits, bytes, number } from '../links'
 import { useList } from '../list'
@@ -21,7 +22,7 @@ const list = useList(
   computed(() =>
     (now.value?.list || [])
       .filter((h) => !side.value || h.local === (side.value === 'local'))
-      .map((h) => ({ id: h.address, h, sort: h, text: `${h.name} ${h.address}`.toLowerCase() })),
+      .map((h) => ({ id: h.address, h, sort: h, text: `${h.name} ${h.address} ${countryName(h.country)}`.toLowerCase() })),
   ),
 )
 async function load() {
@@ -115,7 +116,7 @@ const most = computed(() => now.value?.applications[0]?.rate || 1)
             </thead>
             <tbody>
               <tr v-for="{ h } in list.shown.value" :key="h.address">
-                <td><HostLink :address="h.address" :name="h.name" :inter="chosen" /></td>
+                <td><HostLink :address="h.address" :name="h.name" :country="h.country" :inter="chosen" /></td>
                 <td class="w-44">
                   <UsageBar :part="h.rate / top">{{ bits(h.rate) }}</UsageBar>
                 </td>

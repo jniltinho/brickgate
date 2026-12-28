@@ -128,6 +128,7 @@ type UsageHost struct {
 	Sent     uint64     `json:"sent"`
 	Received uint64     `json:"received"`
 	Flows    int        `json:"flows"`
+	Country  string     `json:"country,omitempty"` // two letters, of an address outside
 }
 
 // UsageEnd is a side of a flow.
@@ -135,6 +136,7 @@ type UsageEnd struct {
 	Address netip.Addr `json:"address"`
 	Name    string     `json:"name"`
 	Port    uint16     `json:"port"`
+	Country string     `json:"country,omitempty"`
 }
 
 // UsageFlow is an open flow.
@@ -181,6 +183,7 @@ type UsageOne struct {
 	Name         string       `json:"name"`
 	Defined      bool         `json:"defined"`
 	Active       bool         `json:"active"`
+	Country      string       `json:"country,omitempty"`
 	Local        bool         `json:"local"`
 	Sent         uint64       `json:"sent"`
 	Received     uint64       `json:"received"`
@@ -360,7 +363,7 @@ func (s *Service) usageLive(ctx context.Context, c *ntopng.Client, inter model.I
 	for _, h := range append(local, all...) {
 		if !seen[h.Address] {
 			seen[h.Address] = true
-			n.List = append(n.List, UsageHost{h.Address, cmp.Or(names[h.Address], h.Name), h.Local, h.Rate, h.Bytes[0], h.Bytes[1], h.Flows})
+			n.List = append(n.List, UsageHost{h.Address, cmp.Or(names[h.Address], h.Name), h.Local, h.Rate, h.Bytes[0], h.Bytes[1], h.Flows, h.Country})
 		}
 	}
 	slices.SortStableFunc(n.List, func(a, b UsageHost) int { return cmp.Compare(b.Rate, a.Rate) })
@@ -634,7 +637,9 @@ func (s *Service) UsageFlows(ctx context.Context, inter model.ID, f ntopng.Filte
 		return UsageFlows{}, err
 	}
 	names, out := hostNames(d), UsageFlows{Total: total, List: []UsageFlow{}}
-	end := func(e ntopng.End) UsageEnd { return UsageEnd{e.Address, cmp.Or(names[e.Address], e.Name), e.Port} }
+	end := func(e ntopng.End) UsageEnd {
+		return UsageEnd{e.Address, cmp.Or(names[e.Address], e.Name), e.Port, e.Country}
+	}
 	for _, x := range list {
 		out.List = append(out.List, UsageFlow{end(x.Client), end(x.Server), x.Protocol, x.Application, x.Rate, x.Bytes, x.Sent, x.First, x.Last})
 	}
@@ -653,6 +658,7 @@ func (s *Service) UsageOne(ctx context.Context, inter model.ID, a netip.Addr) (U
 	switch {
 	case err == nil:
 		out.Active, out.Local, out.Sent, out.Received, out.Name = true, h.Local, h.Bytes[0], h.Bytes[1], cmp.Or(out.Name, h.Name)
+		out.Country = h.Country
 		out.Applications = lines(h.Applications)
 	case !errors.Is(err, ntopng.ErrNotFound):
 		return UsageOne{}, err

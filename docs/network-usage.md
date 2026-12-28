@@ -7,6 +7,10 @@ The measuring is done by [ntopng](https://www.ntop.org/products/traffic-analysis
 ntop.org. It is not part of Debian nor of this firewall: you install it, and BrickGate runs it. The packet filter does not
 depend on it: without ntopng, or when it fails, everything passes as before.
 
+Hosts outside have the flag of their country; type its name in the search to see only those. The countries are from the list of
+[DB-IP](https://db-ip.com) that comes with ntopng, and nothing is asked on the Internet. The list is right about most addresses, not all: a
+service with machines in many countries, or a VPN, shows where the address is registered, not who is behind it.
+
 ## Before you turn it on
 
 - **People.** It shows what each machine of the network does. Tell the people who use the network, and check what the law

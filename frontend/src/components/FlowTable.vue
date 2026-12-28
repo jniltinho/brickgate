@@ -23,13 +23,15 @@ const actions = (f) => [
 </script>
 
 <script>
+import { countryName } from '../countries'
+
 // flowRows prepares flows for useList
 export const flowRows = (flows) =>
   flows.map((f, i) => ({
     id: `${f.protocol} ${f.client.address} ${f.client.port} ${f.server.address} ${f.server.port} ${f.first} ${i}`,
     f,
     sort: { client: f.client.address, server: f.server.address, application: f.application, rate: f.rate, bytes: f.bytes },
-    text: `${f.client.name} ${f.client.address} ${f.server.name} ${f.server.address} ${f.server.port} ${f.protocol} ${f.application}`.toLowerCase(),
+    text: `${f.client.name} ${f.client.address} ${f.server.name} ${f.server.address} ${f.server.port} ${f.protocol} ${f.application} ${countryName(f.client.country)} ${countryName(f.server.country)}`.toLowerCase(),
   }))
 </script>
 
@@ -49,8 +51,8 @@ export const flowRows = (flows) =>
     <tbody>
       <tr v-for="{ id, f } in list.shown.value" :key="id">
         <td><ActionsMenu :of="`${f.client.address} → ${f.server.address}`" :actions="actions(f)" /></td>
-        <td><HostLink :address="f.client.address" :name="f.client.name" :inter="inter" /></td>
-        <td><HostLink :address="f.server.address" :name="f.server.name" :inter="inter" /></td>
+        <td><HostLink :address="f.client.address" :name="f.client.name" :country="f.client.country" :inter="inter" /></td>
+        <td><HostLink :address="f.server.address" :name="f.server.name" :country="f.server.country" :inter="inter" /></td>
         <td class="whitespace-nowrap">{{ f.protocol.toUpperCase() }} {{ f.server.port || '' }}</td>
         <td>{{ f.application }}</td>
         <td class="whitespace-nowrap tabular-nums">{{ bits(f.rate) }}</td>

@@ -365,13 +365,13 @@ paths:
     parameters:
       - { name: interface, in: path, required: true, schema: { type: string }, description: "ID of an interface that is measured" }
     get:
-      summary: "Applications and hosts with most traffic now, in bits per second; measured while somebody asks"
+      summary: "Applications and hosts with most traffic now, in bits per second; measured while somebody asks. A host outside has its country, in two letters"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/usage/{interface}/flows:
     parameters:
       - { name: interface, in: path, required: true, schema: { type: string }, description: "ID of an interface that is measured" }
     get:
-      summary: "The 500 open flows with most traffic, and how many there are"
+      summary: "The 500 open flows with most traffic, and how many there are. An end outside has its country, in two letters"
       parameters:
         - { name: host, in: query, schema: { type: string }, description: "Address; the look at it goes to the access log" }
         - { name: application, in: query, schema: { type: string } }

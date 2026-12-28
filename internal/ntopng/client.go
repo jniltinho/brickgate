@@ -175,6 +175,7 @@ type Counters struct {
 	First        int64                // seconds; another one than before is a host that was forgotten and came back
 	Bytes        [2]uint64            // sent, received
 	Applications map[string][2]uint64 // the same
+	Country      string               // only of one host that is asked for
 }
 
 // Counters gives those of every host of an interface.
@@ -200,7 +201,7 @@ func (c *Client) Counters(ctx context.Context, id int) ([]Counters, error) {
 		if err != nil || !ok || x.Local == nil || x.Sent == nil || x.Rcvd == nil {
 			return nil, ErrNotUnderstood
 		}
-		out = append(out, Counters{a, clean(x.Name), *x.Local, x.First, [2]uint64{*x.Sent, *x.Rcvd}, apps})
+		out = append(out, Counters{a, clean(x.Name), *x.Local, x.First, [2]uint64{*x.Sent, *x.Rcvd}, apps, ""})
 	}
 	return out, nil
 }
@@ -236,6 +237,7 @@ type Host struct {
 	Rate    float64   // bits per second
 	Bytes   [2]uint64 // sent, received
 	Flows   int
+	Country string // two capital letters, or empty: an address inside, or one that is not in the list of ntopng
 }
 
 // Page is a part of a list, the most traffic first.
@@ -268,6 +270,7 @@ func (c *Client) Hosts(ctx context.Context, id int, local bool, p Page) ([]Host,
 			Flows struct {
 				Total int `json:"total"`
 			} `json:"num_flows"`
+			Country string `json:"country"`
 		} `json:"data"`
 	}
 	if err := c.ask(ctx, "host/active", q, &in); err != nil {
@@ -282,7 +285,7 @@ func (c *Client) Hosts(ctx context.Context, id int, local bool, p Page) ([]Host,
 		if err != nil || x.Thpt.Bits == nil || x.Bytes == nil {
 			return nil, ErrNotUnderstood
 		}
-		out = append(out, Host{a, clean(x.Name), x.Local, *x.Thpt.Bits, [2]uint64{x.Bytes.Sent, x.Bytes.Rcvd}, x.Flows.Total})
+		out = append(out, Host{a, clean(x.Name), x.Local, *x.Thpt.Bits, [2]uint64{x.Bytes.Sent, x.Bytes.Rcvd}, x.Flows.Total, country(x.Country)})
 	}
 	return out, nil
 }
@@ -297,6 +300,7 @@ type End struct {
 	Address netip.Addr
 	Name    string
 	Port    uint16
+	Country string // as of Host
 }
 
 // Flow is an open connection, or packets that belong together.
@@ -334,9 +338,10 @@ func (c *Client) Flows(ctx context.Context, id int, f Filter, p Page) ([]Flow, i
 		q.Set("flowhosts_type", Directions[f.Direction])
 	}
 	type end struct {
-		IP   string `json:"ip"`
-		Name string `json:"name"`
-		Port uint16 `json:"port"`
+		IP      string `json:"ip"`
+		Name    string `json:"name"`
+		Port    uint16 `json:"port"`
+		Country string `json:"country"`
 	}
 	var in struct {
 		Total *int `json:"totalRows"`
@@ -369,7 +374,7 @@ func (c *Client) Flows(ctx context.Context, id int, f Filter, p Page) ([]Flow, i
 		if err1 != nil || err2 != nil || x.Thpt.Bits == nil || x.Bytes == nil {
 			return nil, 0, ErrNotUnderstood
 		}
-		out = append(out, Flow{End{a, clean(x.Client.Name), x.Client.Port}, End{b, clean(x.Server.Name), x.Server.Port},
+		out = append(out, Flow{End{a, clean(x.Client.Name), x.Client.Port, country(x.Client.Country)}, End{b, clean(x.Server.Name), x.Server.Port, country(x.Server.Country)},
 			strings.ToLower(clean(x.Protocol.L4)), clean(x.Protocol.L7), *x.Thpt.Bits, *x.Bytes, x.Breakdown.Client / 100, x.First, x.Last})
 	}
 	if in.Total == nil {
@@ -383,13 +388,14 @@ func (c *Client) Host(ctx context.Context, id int, a netip.Addr) (Counters, erro
 	q := at(id)
 	q.Set("host", a.String())
 	var in struct {
-		IP    string          `json:"ip"`
-		Name  string          `json:"name"`
-		Local bool            `json:"localhost"`
-		First int64           `json:"seen.first"`
-		Sent  *uint64         `json:"bytes.sent"`
-		Rcvd  *uint64         `json:"bytes.rcvd"`
-		NDPI  json.RawMessage `json:"ndpi"`
+		IP      string          `json:"ip"`
+		Name    string          `json:"name"`
+		Local   bool            `json:"localhost"`
+		First   int64           `json:"seen.first"`
+		Sent    *uint64         `json:"bytes.sent"`
+		Rcvd    *uint64         `json:"bytes.rcvd"`
+		NDPI    json.RawMessage `json:"ndpi"`
+		Country string          `json:"country"`
 	}
 	if err := c.ask(ctx, "host/data", q, &in); err != nil {
 		return Counters{}, err
@@ -398,10 +404,18 @@ func (c *Client) Host(ctx context.Context, id int, a netip.Addr) (Counters, erro
 	if b, err := netip.ParseAddr(in.IP); err != nil || b != a || !ok || in.Sent == nil || in.Rcvd == nil {
 		return Counters{}, ErrNotUnderstood
 	}
-	return Counters{a, clean(in.Name), in.Local, in.First, [2]uint64{*in.Sent, *in.Rcvd}, apps}, nil
+	return Counters{a, clean(in.Name), in.Local, in.First, [2]uint64{*in.Sent, *in.Rcvd}, apps, country(in.Country)}, nil
 }
 
 func at(id int) url.Values { return url.Values{"ifid": {strconv.Itoa(id)}} }
+
+// country keeps nothing but a code of ISO 3166.
+func country(s string) string {
+	if len(s) != 2 || s[0] < 'A' || s[0] > 'Z' || s[1] < 'A' || s[1] > 'Z' {
+		return ""
+	}
+	return s
+}
 
 // clean makes one short line of a text that may come from a stranger.
 func clean(s string) string {

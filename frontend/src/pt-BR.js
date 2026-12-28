@@ -857,6 +857,7 @@ export default {
   Flows: 'Fluxos',
   'One host': 'Um host',
   History: 'Histórico',
+  'Countries by DB-IP': 'Países por DB-IP',
   'Firewall log of {name}': 'Log do firewall de {name}',
   'New rule from this flow…': 'Nova regra a partir deste fluxo…',
   Application: 'Aplicação',

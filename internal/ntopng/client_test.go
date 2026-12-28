@@ -69,7 +69,7 @@ func TestAnswers(t *testing.T) {
 		t.Errorf("%+v %v", x, err)
 	}
 	flows, all, err := c.Flows(ctx, 1, Filter{pc, "TLS", "out"}, Page{2, 50})
-	if err != nil || all < 3 || flows[0].Client != (End{pc, "10.10.0.10", 37990}) || flows[0].Server.Port != 443 || flows[0].Application != "TLS" || flows[0].Protocol != "tcp" || flows[0].Sent != 0.22 {
+	if err != nil || all < 3 || flows[0].Client != (End{pc, "10.10.0.10", 37990, ""}) || flows[0].Server.Country != "BR" || flows[0].Server.Port != 443 || flows[0].Application != "TLS" || flows[0].Protocol != "tcp" || flows[0].Sent != 0.22 {
 		t.Errorf("%+v %v", flows, err)
 	}
 	if q := (*asked)[len(*asked)-1]; q != "flow/active?application=TLS&currentPage=2&flowhosts_type=local_origin_remote_target&host=10.10.0.10&ifid=1&perPage=50&sortColumn=thpt&sortOrder=desc" {
@@ -162,5 +162,13 @@ func TestNamesOfStrangers(t *testing.T) {
 	x, err := c.Hosts(t.Context(), 0, false, Page{1, 10})
 	if err != nil || x[0].Name != "<img src=x>"+strings.Repeat("é", 89)+"…" { // shown as text by the page
 		t.Errorf("%q %v", x[0].Name, err)
+	}
+}
+
+func TestCountry(t *testing.T) {
+	for in, want := range map[string]string{"BR": "BR", "": "", "br": "", "BRA": "", "<b": "", "É": ""} {
+		if got := country(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
 	}
 }
