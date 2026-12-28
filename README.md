@@ -61,6 +61,8 @@ The changes, in order:
    ntopng
 7. [add-packet-capture](openspec/changes/add-packet-capture/proposal.md) — see the packets of an interface, in the console
    and, at the terminal, with termshark
+8. [add-time-periods](openspec/changes/add-time-periods/proposal.md) — rules of the firewall that hold only at certain
+   times
 
 Independent project, not affiliated with or endorsed by Sophos. "Astaro" and "Sophos" are trademarks of their owner;
 the working name must be reviewed before the repository becomes public.
