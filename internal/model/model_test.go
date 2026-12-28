@@ -149,6 +149,15 @@ func TestRefusals(t *testing.T) {
 			get[Console](d, "console").Networks = []ID{"outer"}
 		}, "console", "networks", "DNS name"},
 		{"console open to any", func(d *Document) { get[Console](d, "console").Networks = []ID{Any} }, "console", "networks", "acknowledgement"},
+		{"usage without an interface", func(d *Document) { get[Usage](d, "usage").Enabled = true }, "usage", "interfaces", "at least one"},
+		{"usage of an interface that is off", func(d *Document) {
+			*get[Usage](d, "usage") = Usage{Enabled: true, Interfaces: []ID{"lan"}, KeepDays: 30}
+			get[Interface](d, "lan").Enabled = false
+		}, "usage", "interfaces", "is off"},
+		{"usage of an interface twice", func(d *Document) { get[Usage](d, "usage").Interfaces = []ID{"lan", "lan"} }, "usage", "interfaces", "twice"},
+		{"usage of too many", func(d *Document) { get[Usage](d, "usage").Interfaces = slices.Repeat([]ID{"lan"}, 9) }, "usage", "interfaces", "at most 8"},
+		{"usage kept for ever", func(d *Document) { get[Usage](d, "usage").KeepDays = 366 }, "usage", "keep_days", "365"},
+		{"usage not kept", func(d *Document) { get[Usage](d, "usage").KeepDays = 0 }, "usage", "keep_days", "1 to"},
 		{"shell open to any", func(d *Document) { get[Shell](d, "shell").Networks = []ID{Internet} }, "shell", "networks", "acknowledgement"},
 		{"pool over an interface", func(d *Document) { get[VPN](d, "vpn").PoolIPv4 = prefix("10.0.0.0/24") }, "vpn", "pool_ipv4", "Internal"},
 		{"pool over a route", func(d *Document) { get[VPN](d, "vpn").PoolIPv4 = prefix("10.9.0.0/24") }, "vpn", "pool_ipv4", "Branch"},
@@ -231,8 +240,33 @@ func TestAccepted(t *testing.T) {
 	if w := d.Warnings(); len(w) != 1 || w[0].Object != "i1" {
 		t.Errorf("a weak group is a warning: %v", w)
 	}
+	d = office(t)
+	*get[Usage](d, "usage") = Usage{Enabled: true, Interfaces: []ID{"lan", "wan"}, KeepDays: 30}
+	if w := d.Warnings(); len(w) != 1 || !strings.Contains(w[0].Message, "leads to the Internet") || d.Validate() != nil {
+		t.Errorf("the interface outside is a warning: %v", w)
+	}
+	if err := d.Delete("lan", d.Objects[d.index("lan")].Version); err == nil {
+		t.Error("a watched interface was deleted")
+	}
 	if w := office(t).Warnings(); w != nil {
 		t.Errorf("no warning expected: %v", w)
+	}
+}
+
+// A document from before a settings object existed gets it, turned off, and one that lacks another is still refused.
+func TestOlderDocument(t *testing.T) {
+	d := office(t)
+	d.Objects = slices.DeleteFunc(d.Objects, func(o Object) bool { return o.Kind == "usage" })
+	b, err := json.Marshal(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back := &Document{}
+	if err := json.Unmarshal(b, back); err != nil || back.Validate() != nil || get[Usage](back, "usage").Enabled {
+		t.Errorf("%v %v", err, back.Validate())
+	}
+	if err := json.Unmarshal([]byte(`{"objects":[],"other":1}`), back); err == nil {
+		t.Error("an unknown field was accepted")
 	}
 }
 

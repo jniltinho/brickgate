@@ -31,6 +31,19 @@ type Document struct {
 	Objects []Object `json:"objects"`
 }
 
+// UnmarshalJSON adds the settings that a document of an older version does not have, turned off: stored revisions,
+// backups and the last configuration of the agent all pass here.
+func (d *Document) UnmarshalJSON(b []byte) error {
+	type plain Document
+	if err := strict(b, (*plain)(d)); err != nil {
+		return err
+	}
+	if d.index("console") >= 0 && d.index("usage") < 0 {
+		d.Objects = append(d.Objects, newUsage())
+	}
+	return nil
+}
+
 // Issue is a problem tied to an object and a field.
 type Issue struct {
 	Object  ID     `json:"object,omitempty"`

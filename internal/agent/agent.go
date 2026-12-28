@@ -49,7 +49,12 @@ type System interface {
 
 	OpenVPN(ctx context.Context, config string) error // runs the server until it ends or the context does
 	IPsec(ctx context.Context, config string) error   // runs strongSwan until it ends or the context does
-	ClientKey(server string) (string, error)          // a new key of tls-crypt-v2, wrapped with the file of the server
+	Usage() (UsageService, error)                     // ntopng: its package, and whether its service runs
+	PrepareUsage(options string) error                // stops it and forgets all it knew; with options its Redis starts again, empty
+	StartUsage() error
+	// Offload turns on or off what joins packets of a device (0, 1, 2: TSO, GSO, GRO), and gives those that it changed
+	Offload(device string, which []int, on bool) ([]int, error)
+	ClientKey(server string) (string, error) // a new key of tls-crypt-v2, wrapped with the file of the server
 }
 
 // saved is a configuration with what was rendered from it.
@@ -78,6 +83,7 @@ type Agent struct {
 	names  *names
 	sites  *sites
 	ipsec  *ipsec
+	usage  *usage
 	counts counts
 	now    func() time.Time
 	adrift atomic.Bool
@@ -100,7 +106,7 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Agent{sys: sys, dir: dir, window: window, vpn: v, names: newNames(dir), sites: &sites{sys: sys, dir: filepath.Join(dir, "sites"), open: map[model.ID]*tunnel{}}, ipsec: newIPsec(sys, dir), now: time.Now}
+	a := &Agent{sys: sys, dir: dir, window: window, vpn: v, names: newNames(dir), sites: &sites{sys: sys, dir: filepath.Join(dir, "sites"), open: map[model.ID]*tunnel{}}, ipsec: newIPsec(sys, dir), usage: newUsage(sys), now: time.Now}
 	b, err := os.ReadFile(a.file())
 	if errors.Is(err, os.ErrNotExist) {
 		// a new firewall: the first configuration comes from the server. One that waited when the agent stopped is gone
@@ -305,6 +311,7 @@ func (a *Agent) Close() {
 	a.vpn.close()
 	a.sites.use(nil)
 	a.ipsec.use(nil, render.Facts{})
+	a.usage.close()
 }
 
 // load puts a ruleset in the kernel and reads it back.
@@ -321,9 +328,10 @@ func (a *Agent) load(s *saved) error {
 	a.sites.use(s.Document)
 	facts, err := a.facts(s.Document)
 	if err != nil {
-		slog.Warn("the addresses for the IPsec connections", "err", err)
+		slog.Warn("the addresses for the IPsec connections and the network usage", "err", err)
 	}
 	a.ipsec.use(s.Document, facts)
+	a.usage.use(s.Document, facts)
 	return nil
 }
 

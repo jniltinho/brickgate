@@ -52,6 +52,7 @@ var kinds = map[Kind]struct {
 	"advanced":         {classSettings, "Advanced", func() any { return &Advanced{} }},
 	"system":           {classSettings, "System", func() any { return &System{} }},
 	"vpn":              {classSettings, "VPN server", func() any { return &VPN{} }},
+	"usage":            {classSettings, "Network usage", func() any { return &Usage{} }},
 }
 
 // Definitions. Interface binds one to an interface: it matches only packets that enter or leave through it.
@@ -362,6 +363,12 @@ type (
 		Port     uint16 `json:"port"`
 		// AllowAny acknowledges that the console is open to the world.
 		AllowAny bool `json:"allow_any,omitempty"`
+	}
+	// Usage says which interfaces are watched for who uses the network and for what.
+	Usage struct {
+		Enabled    bool `json:"enabled,omitempty"`
+		Interfaces []ID `json:"interfaces" ref:"interface"`
+		KeepDays   int  `json:"keep_days"`
 	}
 	// Shell says who reaches SSH; nobody when Networks is empty.
 	Shell struct {

@@ -12,18 +12,18 @@ In a clean Debian 13 virtual machine, never on a firewall in use, with invented 
 
 ## 2. Model and files
 
-- [ ] 2.1 Add the settings kind `usage` in `internal/model`, with validation (an interface when enabled, at most 8, each enabled, 1 to 365 days) and the warning for an interface with the default gateway; tests cover each refused field and an interface deleted in use
-- [ ] 2.2 Add the missing object when a document is decoded; tests cover a revision, a backup and a `last-good.json` of before, and that the changelog has no entry about it
-- [ ] 2.3 Render the configuration of ntopng; golden tests cover two interfaces, a VLAN, DHCP, IPv6, a network behind an internal router, both sizes of memory, and disabled
+- [x] 2.1 Add the settings kind `usage` in `internal/model`, with validation (an interface when enabled, at most 8, each enabled, 1 to 365 days) and the warning for an interface with the default gateway; tests cover each refused field and an interface deleted in use
+- [x] 2.2 Add the missing object when a document is decoded; tests cover a revision, a backup and a `last-good.json` of before, and that the changelog has no entry about it
+- [x] 2.3 Render the configuration of ntopng; golden tests cover two interfaces, a VLAN, DHCP, IPv6, a network behind an internal router, both sizes of memory, and disabled
 
 ## 3. Package and agent
 
 - [ ] 3.1 Add the two units, the drop-in for `ntopng.service` and the system user, with `postinst`, `prerm` and `postrm`; the lab installs, removes and purges with and without ntopng
-- [ ] 3.2 Add to `System` the writing of the file, start, stop and state of the service, with `Linux` and the machines of the tests in `internal/agent` and `internal/browser`
-- [ ] 3.3 Follow the configuration in `internal/agent/usage.go`, without holding a change back; tests cover not installed, disabled, a changed address, and a change applied while ntopng fails
-- [ ] 3.4 Write users, token and "no series" in Redis before each start; tests with a double of Redis cover a start again of ntopng alone, the end of Redis, a series of a host found, and the token absent from log, revision and `last-good.json`
-- [ ] 3.5 Notice and restart one that does not answer; tests cover stuck, memory at its end, and the least time between two restarts
-- [ ] 3.6 Add `GET /usage` to the socket, with state, version and token, and its method in `agent.Client` and `service.Agent`
+- [x] 3.2 Add to `System` the writing of the file, start, stop and state of the service, with `Linux` and the machines of the tests in `internal/agent` and `internal/browser`
+- [x] 3.3 Follow the configuration in `internal/agent/usage.go`, without holding a change back; tests cover not installed, disabled, a changed address, and a change applied while ntopng fails
+- [x] 3.4 Write users, token and "no series" in Redis before each start; tests with a double of Redis cover a start again with another token, a series of a host found, and the token absent from log, revision and `last-good.json`
+- [x] 3.5 Notice and restart one that does not answer; tests cover stuck, memory at its end, and the least time between two restarts
+- [x] 3.6 Add `GET /usage` to the socket, with state, version and token, and its method in `agent.Client` and `service.Agent`
 
 ## 4. Console process
 

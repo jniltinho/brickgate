@@ -2,6 +2,7 @@
 set -e
 [ "$1" = configure ] || exit 0
 getent passwd go-astaro >/dev/null || useradd --system --user-group --home-dir /var/lib/go-astaro --no-create-home --shell /usr/sbin/nologin go-astaro
+getent passwd go-astaro-usage >/dev/null || useradd --system --user-group --home-dir /var/lib/go-astaro-usage --no-create-home --shell /usr/sbin/nologin go-astaro-usage
 # who signs in by SSH without being root, as in UTM: it has no password and no key until the console gives it one
 getent passwd loginuser >/dev/null || useradd --create-home --shell /bin/bash --comment "Shell access of go-astaro" loginuser
 chgrp go-astaro /etc/go-astaro /etc/go-astaro/config.toml

@@ -1,0 +1,45 @@
+# ntopng reads what strangers send, so it may do nothing else: it sees the packets of the chosen interfaces, answers on this
+# machine only and writes in one directory. The agent starts and restarts it: see internal/agent/usage.go.
+[Unit]
+Description=go-astaro network usage: ntopng
+BindsTo=go-astaro-usage-redis.service
+After=go-astaro-usage-redis.service
+
+[Service]
+User=go-astaro-usage
+StateDirectory=go-astaro-usage
+StateDirectoryMode=0700
+ExecStart=/usr/bin/ntopng /run/go-astaro/ntopng.conf
+UMask=0077
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+IPAddressDeny=any
+IPAddressAllow=localhost
+# the firewall comes first, whatever this one needs
+MemoryMax=50%
+MemorySwapMax=0
+OOMScoreAdjust=800
+CPUWeight=20
+IOWeight=20
+TasksMax=128
+TimeoutStopSec=15
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK AF_PACKET
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

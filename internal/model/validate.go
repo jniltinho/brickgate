@@ -90,6 +90,8 @@ func (d *Document) Validate() error {
 			}
 		case *VPN:
 			v.vpn(o, x)
+		case *Usage:
+			v.usage(o, x)
 		case *Site:
 			v.site(o, x)
 		case *IPsec:
@@ -100,6 +102,27 @@ func (d *Document) Validate() error {
 		return v.issues
 	}
 	return nil
+}
+
+// outside: this interface has the way to the Internet.
+func (a Addressing) outside() bool {
+	return a.Mode == ModeStatic && a.Gateway.IsValid() || a.Mode != ModeOff && a.Mode != ModeStatic && a.DefaultRoute
+}
+
+const maxWatched = 8 // interfaces, of the free edition of ntopng
+
+func (v *validator) usage(o Object, x *Usage) {
+	v.check(x.KeepDays >= 1 && x.KeepDays <= 365, o, "keep_days", "1 to 365 days")
+	v.check(!x.Enabled || len(x.Interfaces) > 0, o, "interfaces", "at least one interface is needed")
+	v.check(len(x.Interfaces) <= maxWatched, o, "interfaces", fmt.Sprintf("at most %d interfaces", maxWatched))
+	for i, id := range x.Interfaces {
+		v.check(!slices.Contains(x.Interfaces[:i], id), o, "interfaces", "the same interface twice")
+		if to := v.byID[id]; to != nil && x.Enabled {
+			if n, ok := to.Data.(*Interface); ok && !n.Enabled {
+				v.fail(o, "interfaces", "the interface %s is off", to.Name)
+			}
+		}
+	}
 }
 
 func (v *validator) fail(o Object, field, format string, args ...any) {
@@ -934,6 +957,17 @@ func (d *Document) Warnings() Issues {
 			p := x.Parameters()
 			if weak := []string{"sha1", "modp1024", "modp1536"}; slices.ContainsFunc([]string{p.IKEIntegrity, p.IKEGroup, p.ESPIntegrity, p.ESPGroup}, func(s string) bool { return slices.Contains(weak, s) }) {
 				v.fail(o, "policy", "the policy is weak: SHA-1 or a group under 2048 bits")
+			}
+		}
+		if x, ok := o.Data.(*Usage); ok && x.Enabled {
+			for _, id := range x.Interfaces {
+				to := v.byID[id]
+				if to == nil {
+					continue
+				}
+				if n, ok := to.Data.(*Interface); ok && (n.IPv4.outside() || n.IPv6.outside()) {
+					v.fail(o, "interfaces", "%s leads to the Internet: there every host is seen with the address of the firewall", to.Name)
+				}
 			}
 		}
 		x, ok := o.Data.(*Rule)

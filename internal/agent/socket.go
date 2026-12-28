@@ -45,6 +45,7 @@ type answer struct {
 	Names   map[string]Name `json:"names,omitempty"`
 	File    *ClientFile     `json:"file,omitempty"`
 	Shell   *ShellStatus    `json:"shell,omitempty"`
+	Usage   *UsageStatus    `json:"usage,omitempty"`
 }
 
 // refusals are answers, not failures: the client gives them back as they are.
@@ -103,6 +104,11 @@ func (a *Agent) Handler() http.Handler {
 	})
 	reply("GET /names", func(_ request, out *answer) error {
 		out.Names = a.Names()
+		return nil
+	})
+	reply("GET /usage", func(_ request, out *answer) error {
+		st := a.usage.status()
+		out.Usage = &st
 		return nil
 	})
 	reply("GET /shell", func(_ request, out *answer) error {
@@ -369,6 +375,15 @@ func (c *Client) RestartSite(id model.ID) error {
 func (c *Client) InstallSite(id model.ID, text string) error {
 	_, err := c.send("POST", "sites/install", request{Account: id, Text: text})
 	return err
+}
+
+// Usage tells how ntopng is, with the token that it accepts.
+func (c *Client) Usage() (UsageStatus, error) {
+	out, err := c.send("GET", "usage", request{})
+	if err != nil || out.Usage == nil {
+		return UsageStatus{}, errors.Join(err, errors.New("the agent gave no state of ntopng"))
+	}
+	return *out.Usage, nil
 }
 
 // Shell tells what the SSH server does, and its users.

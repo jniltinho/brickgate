@@ -100,8 +100,12 @@ func (m *machine) Shell() (agent.ShellStatus, error) {
 	return agent.ShellStatus{Installed: true, Running: !m.settings.SSHOff, Passwords: true, Keys: true, Root: "keys",
 		Users: []agent.ShellUser{{Name: "root"}, {Name: "ana", Password: true}}}, nil
 }
-func (m *machine) SetShellPassword(string, string) error { return nil }
-func (m *machine) ClientKey(string) (string, error)      { return "a key", nil }
+func (m *machine) SetShellPassword(string, string) error      { return nil }
+func (m *machine) Usage() (agent.UsageService, error)         { return agent.UsageService{}, nil }
+func (m *machine) PrepareUsage(string) error                  { return nil }
+func (m *machine) StartUsage() error                          { return nil }
+func (m *machine) Offload(string, []int, bool) ([]int, error) { return nil, nil }
+func (m *machine) ClientKey(string) (string, error)           { return "a key", nil }
 
 // OpenVPN is a server to which the first account with a client file connects at once.
 func (m *machine) OpenVPN(ctx context.Context, conf string) error {

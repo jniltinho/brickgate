@@ -128,6 +128,11 @@ filters by host, application and direction. It SHALL NOT add interfaces together
 - **WHEN** ntopng has as many hosts as it can hold
 - **THEN** the page says that the numbers may be incomplete
 
+#### Scenario: Large packets
+
+- **WHEN** the card or the kernel joins the packets of a download into larger ones
+- **THEN** the host is shown with the whole volume, and what joined them works again once the feature is off
+
 ### Requirement: One host
 
 The system SHALL show for one host its applications, its open flows, its alerts since ntopng started and its history,

@@ -36,8 +36,9 @@ the index of its repository. The package is built with parts that are not public
 | `application` | `TLS` filters. A name in two parts is ignored without an error, and gives every flow |
 | Root | Not needed: `CAP_NET_RAW` is enough, and it works with every protection of decision 5, `MemoryDenyWriteExecute` too |
 | `not vlan` | Traffic of a VLAN appears on the VLAN only |
+| Packets that the kernel joined (GRO, GSO, TSO) | Dropped: everything over the MTU counts for the interface and for no host. Of 44 MB, a host got 0.02; without joining, 42 |
 | 1,000 local hosts, 4,000 flows | Nothing refused and nothing lost; 212 MB of memory; `custom_data` 0.12 s and 112 kB |
-| Forwarding | 53.4 Gbit/s without the capture and 53.0 with it, between two virtual cards; ntopng used a fifth of one processor |
+| Forwarding between two virtual cards, ends without TSO | 17 Gbit/s as Debian comes; 7 to 8 without joining on the watched card; 4 to 5 with ntopng too |
 | Series on the disk | 193 files in six minutes; with the settings of decision 7, four, all of the interface and none of a host |
 
 ## Goals / Non-Goals
@@ -126,8 +127,8 @@ configuration of ntopng; it changes a service that may belong to something else.
 
 **Sign-in stays on.** Redis keeps nothing on the disk, so it starts empty. While only Redis runs, the agent writes what
 ntopng reads at its start: a random password for `admin`, which nobody knows, an unprivileged user who may see alerts,
-and its random token. So there is no moment with a known password. ntopng is bound to that Redis: when it alone starts
-again, users and token are still there; when Redis ends, both end, and the agent begins again with a new token. Without
+and its random token. So there is no moment with a known password. ntopng is bound to that Redis, and systemd starts neither
+again by itself: whichever ends, the agent begins from the start, with an empty Redis and a new token. Without
 these keys ntopng is not started. The token lives in
 the memory of the agent and of the console process, which gets it over the socket (`GET /usage`) and sends it as
 `Authorization: Token …`. It follows the rules of every secret here: never in an argument, log, changelog or answer.
@@ -154,15 +155,18 @@ asks for its state with `systemctl`, as `machine.go` does with SSH.
 - `-x` 4,096 and `-X` 32,768 under 4 GB of memory, and 16,384 and 131,072 from there on. Under 2 GB the page warns.
 
 Capture is a copy: a full buffer loses statistics, not packets. It is not free, though: the kernel makes the copy while
-it forwards. The measure above shows how little it costs.
+it forwards. The larger cost is another one: on the
+watched cards, and on the card of a watched VLAN, the agent turns off what joins packets (`ethtool -K … tso off gso off gro off`), or
+the hosts would be missing nearly everything. It does so while the feature is on and returns what was on before. Up to one or two Gbit/s nobody
+notices; the page of the settings and the guide say it.
 
 What happens when it goes wrong, for which `internal/agent/usage.go` has one loop as `ipsec.go` has:
 
 | Case | What the firewall does | What the console shows |
 |------|------------------------|------------------------|
 | Not installed | nothing is started; the change is saved | "ntopng is not installed", and how to |
-| Wrong option, port 3000 in use | systemd tries again, up to 5 minutes apart | failed, with the last message |
-| Stops, or its memory ends | the same; the agent prepares the new start | failed, and that memory ended when it was so |
+| Wrong option, port 3000 in use | the agent tries again, up to 5 minutes apart | failed, with the last message |
+| Stops, or its memory ends | the same | failed, and that memory ended when it was so |
 | Runs and does not answer | after three questions of 10 seconds without an answer the agent restarts it, at most every 5 minutes | failed |
 | Another answer than expected | nothing | "not understood", with the version of the package |
 | Agent stopped | it stops ntopng at its end, and starts a new one later | as for every feature |

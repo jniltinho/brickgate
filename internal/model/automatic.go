@@ -129,7 +129,12 @@ func NewDocument() *Document {
 		{ID: "system", Kind: "system", Name: "System", Data: &System{Hostname: "firewall", IPv6: true}},
 		{ID: "vpn", Kind: "vpn", Name: "VPN server", Data: &VPN{Protocol: "udp", Port: 1194,
 			PoolIPv4: netip.MustParsePrefix("10.242.2.0/24"), PoolIPv6: netip.PrefixFrom(netip.AddrFrom16(ula), 64)}},
+		newUsage(),
 	}}
+}
+
+func newUsage() Object {
+	return Object{ID: "usage", Kind: "usage", Name: "Network usage", Data: &Usage{KeepDays: 30}}
 }
 
 // Automatic is a computed network definition, as the lists show it.

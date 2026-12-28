@@ -1,7 +1,8 @@
 #!/bin/sh
 set -e
 if [ "$1" = purge ]; then
-	rm -rf /var/lib/go-astaro /var/lib/go-astaro-agent /var/log/go-astaro /etc/go-astaro
+	rm -rf /var/lib/go-astaro /var/lib/go-astaro-agent /var/lib/go-astaro-usage /var/log/go-astaro /etc/go-astaro
+	userdel go-astaro-usage 2>/dev/null || true
 	userdel go-astaro 2>/dev/null || true
 fi
 systemctl daemon-reload 2>/dev/null || true
