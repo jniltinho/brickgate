@@ -503,9 +503,13 @@ func TestLabAdvanced(t *testing.T) {
 	for _, on := range []bool{true, false} {
 		advanced.AntiSpoofing = on
 		for _, a := range [][2]string{{"10.0.0.77", netlab.LAN4}, {"fd00:1::77", netlab.LAN6}} {
-			l.load()
-			netlab.Run(wan, "", "ping", "-n", "-c1", "-W1", "-I", a[0], a[1])
-			if passed := l.count("allowed") > 0; passed == on || on && l.count("written") == 0 {
+			passed := on
+			for try := 0; passed == on && try < 3; try++ { // the end of an earlier connection may be counted, but not each time
+				l.load()
+				netlab.Run(wan, "", "ping", "-n", "-c1", "-W1", "-I", a[0], a[1])
+				passed = l.count("allowed") > 0
+			}
+			if passed == on || on && l.count("written") == 0 {
 				t.Errorf("anti-spoofing %v, %s: passed %v, %d in the log", on, a[0], passed, l.count("written"))
 			}
 		}
@@ -531,7 +535,7 @@ func TestLabAdvanced(t *testing.T) {
 			`s = socket.socket(socket.AF_INET6, socket.SOCK_RAW, 6); s.sendto(tcp("` + netlab.LAN6 + `", "` + netlab.WAN6 + `", 80, 4, True), ("` + netlab.WAN6 + `", 0))`,
 		} {
 			passed := on
-			for try := 0; passed == on && try < 3; try++ { // a packet of something else may be counted, but not each time
+			for try := 0; passed == on && try < 3; try++ { // as above
 				l.load()
 				l.python(lan, send)
 				passed = l.count("allowed") > 0
