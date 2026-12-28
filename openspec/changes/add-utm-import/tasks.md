@@ -15,6 +15,6 @@
 ## 3. Console and check
 
 - [x] 3.1 Add the import page; a browser test goes from upload to confirmation with the keyboard only
-- [ ] 3.2 Import the backup of task 1.1 into the lab and send the same set of connections through both firewalls; every difference is explained in the report
+- [ ] 3.2 Import the backup of task 1.1 into the lab and send the same set of connections through both firewalls; every difference is explained in the report. Done by `TestSideBySide` for what is on in that UTM ([lab.md](../../../docs/lab.md)); left: the kinds of NAT, masquerading and the time period that are off there
 - [x] 3.3 Import a real backup outside the repository; numbers and order of the rules match the UTM, and nothing of it is committed
 - [x] 3.4 Write `docs/import-from-utm.md`; each step is followed as written in the lab

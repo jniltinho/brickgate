@@ -148,3 +148,19 @@ The key is made by the first run, in a file outside the repository or in `data/`
 ```bash
 UTM_KEY=$PWD/data/utm-ipsec.key go test -tags=lab -count=1 -v -run TestUTM ./internal/lab
 ```
+
+`TestSideBySide` sends the same connections through this UTM and through the package with the backup of that UTM. The
+machines `lan` and `server` are the inside and the outside; only the firewall between them changes. It signs in nowhere
+and changes no setting of the UTM, whose first card leaves the NAT of VirtualBox for a minute, so its page does not
+answer meanwhile. The addresses in the test are those of the UTM above, because a backup without the unique site data
+has none.
+
+```bash
+UTM_BACKUP=file.abf go test -tags=lab -count=1 -v -run TestSideBySide ./internal/lab
+```
+
+With UTM 9.720, of 2575 questions (TCP and UDP on 51 ports, and ping) 2557 had the same answer, and so had every one that
+goes through the firewall: rules of the internal network, the closed ports, the source address, and a DNAT that changes
+the port. The 18 others are about the firewall itself: UTM opened its console to everyone and its DNS to the internal
+network. Those two lists are not imported, and here they are closed until they are chosen. What was off in that UTM is
+not compared: SNAT, full NAT, 1:1 NAT, no NAT, masquerading, and the rule with a time period. Nor is IPv6.

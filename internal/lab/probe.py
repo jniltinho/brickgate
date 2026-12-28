@@ -66,15 +66,17 @@ def tcp(name, listener, tls):
 def udp(name, s):
     while True:
         try:
-            data, who = s.recvfrom(9000)
+            data, control, _, who = s.recvmsg(9000, 100)
+            # answered from the address that was asked, which may not be the first one of the card
+            say = lambda b: s.sendmsg([b], [(c[0], c[1], c[2][:16] + bytes(4)) for c in control], 0, who)
             if len(data) > 17 and data[4:6] == b"\x00\x01":  # a question for a name
                 end = data.index(b"\x00", 12) + 5
                 kind = struct.unpack("!H", data[end - 4 : end - 2])[0]
                 known = data[12 : end - 4].lower() == NAME and kind in ADDRESS
                 a = b"\xc0\x0c" + struct.pack("!HHIH", kind, 1, 60, len(ADDRESS[kind])) + ADDRESS[kind] if known else b""
-                s.sendto(data[:2] + b"\x85\x80" + struct.pack("!HHHH", 1, bool(a), 0, 0) + data[12:end] + a, who)
+                say(data[:2] + b"\x85\x80" + struct.pack("!HHHH", 1, bool(a), 0, 0) + data[12:end] + a)
             else:
-                s.sendto(f"{name} {plain(who)}".encode(), who)
+                say(f"{name} {plain(who)}".encode())
         except (OSError, ValueError):
             pass
 
@@ -96,6 +98,8 @@ def serve(name, ports, cert=None):
                 continue
             if kind == socket.SOCK_STREAM:
                 s.listen(500)
+            else:
+                s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_RECVPKTINFO, 1)
             threading.Thread(target=run, args=(s,), daemon=True).start()
     threading.Event().wait()
 

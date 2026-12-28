@@ -41,7 +41,7 @@ the console are not touched.
 
 ## What is different here
 
-- A rule to *Any* does not open the services of the firewall itself. Give access to the console, SSH and VPN in their
+- A rule to *Any* does not open the services of the firewall itself. Give access to the console, SSH, DNS and VPN in their
   own pages.
 - Traffic of the firewall itself is not filtered, so rules whose source is the firewall are not needed.
 - Rules by MAC address, availability groups, policy routes, web and mail protection, users and certificates are not
