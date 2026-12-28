@@ -236,7 +236,7 @@ func (in *answers) configuration(cards []model.Object) (func(*model.Document) er
 		cards = slices.DeleteFunc(slices.Clone(cards), func(o model.Object) bool { return o.Data.(*model.Interface).Device == in.Internal })
 		cards = append([]model.Object{{ID: "card-internal", Kind: "interface", Name: "Internal", Data: x}}, cards...)
 	}
-	names := nameServers()
+	names := agent.SystemNameServers()
 	return func(d *model.Document) error {
 		if len(d.Index()["console"].Data.(*model.Console).Networks) > 0 {
 			return nil // of a setup that stopped before the account

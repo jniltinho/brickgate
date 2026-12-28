@@ -168,16 +168,3 @@ func detect() ([]model.Object, error) {
 	}
 	return out, nil
 }
-
-// nameServers are those of the machine now.
-func nameServers() (out []netip.Addr) {
-	b, _ := os.ReadFile("/etc/resolv.conf")
-	for line := range strings.Lines(string(b)) {
-		if f := strings.Fields(line); len(f) == 2 && f[0] == "nameserver" {
-			if a, err := netip.ParseAddr(f[1]); err == nil && a.Zone() == "" && len(out) < 3 {
-				out = append(out, a)
-			}
-		}
-	}
-	return out
-}

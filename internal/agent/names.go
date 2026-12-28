@@ -93,6 +93,9 @@ func (n *names) list() map[string]Name {
 // With keep, names that are not in the configuration stay: it may be undone.
 func (n *names) ask(ctx context.Context, d *model.Document, now time.Time, keep bool) bool {
 	servers := d.Index()["system"].Data.(*model.System).NameServers
+	if len(servers) == 0 {
+		servers = SystemNameServers()
+	}
 	wanted := hostnames(d)
 	n.mu.Lock()
 	again := !slices.Equal(servers, n.servers)
@@ -127,6 +130,9 @@ func (n *names) ask(ctx context.Context, d *model.Document, now time.Time, keep 
 				v6, ttl6 = family(old.Addresses, true), shortest
 			}
 			x := Name{Addresses: append(v4, v6...), At: now, next: now.Add(min(max(min(ttl4, ttl6), shortest), longest))}
+			if err4 != nil && err6 != nil && err4.Error() == err6.Error() {
+				err6 = nil
+			}
 			if err := errors.Join(err4, err6); err != nil {
 				x.Problem, x.At = strings.ReplaceAll(err.Error(), "\n", "; "), old.At
 			} else if len(x.Addresses) == 0 {
@@ -314,6 +320,19 @@ func ownNameServers(dir string, servers []netip.Addr) {
 			slog.Error("the name servers of this machine", "err", err)
 		}
 	}
+}
+
+// SystemNameServers are those of the machine itself.
+func SystemNameServers() (out []netip.Addr) {
+	b, _ := os.ReadFile("/etc/resolv.conf")
+	for line := range strings.Lines(string(b)) {
+		if f := strings.Fields(line); len(f) == 2 && f[0] == "nameserver" {
+			if a, err := netip.ParseAddr(f[1]); err == nil && a.Zone() == "" && len(out) < 3 {
+				out = append(out, a)
+			}
+		}
+	}
+	return out
 }
 
 // Names tells what is known of the names in use.

@@ -222,7 +222,7 @@ between 60 seconds and one hour, and looks at the interface addresses every 2 se
 again, without a new revision. A failed lookup keeps the last known addresses, stored on disk so that boot has them. A
 name never resolved matches nothing, and the console marks it.
 
-The agent asks the servers itself (UDP, then TCP for a long answer), because the resolver of the system hides the TTL.
+Without a configured name server, those of the machine itself are used. The agent asks the servers itself (UDP, then TCP for a long answer), because the resolver of the system hides the TTL.
 Answers are sorted, so that a server that rotates them changes nothing. Loopback, multicast and unspecified addresses in
 an answer are ignored. After the setup took the network over, the same servers are written to `/etc/resolv.conf`.
 
