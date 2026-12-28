@@ -31,10 +31,12 @@ for (const [width, height, deviceScaleFactor] of [
       const box = await page.locator('main section.section').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().toJSON()))
       const [facts, , features, interfaces, traffic, packets] = box
       const near = (a, b) => expect(Math.abs(a - b)).toBeLessThan(1.5)
-      near(facts.left, traffic.left)
+      const sheet = await page.locator('.folder').evaluate((e) => e.getBoundingClientRect().toJSON())
+      near(facts.left, sheet.left)
+      near(interfaces.right, sheet.right)
       near(features.right, traffic.right)
       near(interfaces.left, packets.left)
-      near(interfaces.right, packets.right)
+      near(traffic.left - sheet.left, sheet.right - packets.right)
       near(facts.bottom, features.bottom)
       near(facts.bottom, interfaces.bottom)
       expect(traffic.height).toBeGreaterThan(height / 6)
@@ -153,3 +155,30 @@ for (const [width, height, deviceScaleFactor] of [
     })
   })
 }
+
+test('the chosen tab and what is under it are one sheet', async ({ page }) => {
+  let seen = 0
+  for (const path of [...pages, '/reporting/usage-host?address=10.10.0.10&view=alerts']) {
+    await page.goto(path)
+    await expect(page.locator('main')).toBeVisible()
+    const parts = await page.locator('.tabs').evaluateAll((all) =>
+      all.map((tabs) => {
+        const tab = tabs.querySelector('.on, .router-link-exact-active')
+        let sheet = tabs.nextElementSibling
+        while (sheet && !parseFloat(getComputedStyle(sheet).borderTopWidth)) sheet = sheet.firstElementChild
+        const first = sheet?.matches('.folder') ? sheet : sheet?.firstElementChild
+        const [a, b] = [tab, sheet].map((e) => e && getComputedStyle(e))
+        const paint = [first, sheet].map((e) => e && getComputedStyle(e).backgroundColor).find((c) => c && c !== 'rgba(0, 0, 0, 0)')
+        return {
+          gap: Math.round(sheet?.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom),
+          line: a?.borderLeftColor === b?.borderTopColor,
+          colour: a?.backgroundColor === paint,
+          corner: b?.borderTopLeftRadius,
+        }
+      }),
+    )
+    seen += parts.length
+    for (const part of parts) expect(part, path).toEqual({ gap: 0, line: true, colour: true, corner: '0px' })
+  }
+  expect(seen).toBeGreaterThan(30)
+})

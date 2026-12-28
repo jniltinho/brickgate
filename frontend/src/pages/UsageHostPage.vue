@@ -10,6 +10,7 @@ import { every, toLog, usage, useUsage } from '../usage'
 import CountryFlag from '../components/CountryFlag.vue'
 import FlowTable, { flowRows } from '../components/FlowTable.vue'
 import ListTools from '../components/ListTools.vue'
+import LoadingState from '../components/LoadingState.vue'
 import UsageBar from '../components/UsageBar.vue'
 import UsageHead from '../components/UsageHead.vue'
 import UsageHistory from '../components/UsageHistory.vue'
@@ -97,7 +98,8 @@ const tone = (s) => (['error', 'critical', 'emergency'].includes(s) ? 'text-err'
         </button>
       </nav>
       <div class="folder flex min-h-0 flex-1 flex-col">
-        <div v-if="view === 'now' && host" class="pair-of-lists">
+        <LoadingState v-if="view !== 'history' && !host && !error && ['active', 'starting'].includes(usage.state)" />
+        <div v-else-if="view === 'now' && host" class="pair-of-lists">
           <section class="section fill">
             <h2 class="section-title">{{ t('Applications') }}</h2>
             <div class="scroller">
