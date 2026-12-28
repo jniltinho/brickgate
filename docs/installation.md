@@ -80,7 +80,7 @@ installed every day by themselves. go-astaro itself is not updated that way. To 
 ```bash
 systemctl is-enabled unattended-upgrades
 sudo unattended-upgrade --dry-run --verbose
-cat /var/log/unattended-upgrades/unattended-upgrades.log
+sudo cat /var/log/unattended-upgrades/unattended-upgrades.log
 ```
 
 A new kernel counts only after a restart, which nobody makes for you:

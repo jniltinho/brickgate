@@ -2,6 +2,8 @@
 Description=go-astaro console
 After=network.target go-astaro-agent.service
 Wants=go-astaro-agent.service
+# never give up: with the default limit a full disk may leave it off for good
+StartLimitIntervalSec=0
 
 [Service]
 User=go-astaro

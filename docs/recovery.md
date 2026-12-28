@@ -8,7 +8,7 @@ Everything here is done as root at the machine, by its keyboard or by SSH. None 
 sudo go-astaro status
 ```
 
-It says which revision is in use, whether a change waits for its confirmation, and who reaches the console and SSH.
+It says which revision is in use, whether a change waits for its confirmation, and whether the agent and the VPN work.
 
 ## A change cut me off
 
@@ -59,7 +59,7 @@ sudo systemctl restart go-astaro
 | Power cut with a change waiting | Starts with the last confirmed configuration |
 | The last ruleset does not load at boot | Forwards nothing; the console and SSH answer their allowed networks. The agent makes the ruleset again as soon as it starts |
 | The file of the last configuration is damaged | Answers nobody until the console sends its copy to the agent, seconds after the start |
-| The disk is full | Filters. Changes are refused until there is space |
+| The disk is full | Filters. The console shows, refuses every change and every new sign-in, and does not start if it was stopped; it returns by itself as soon as there is space (`df -h /var`) |
 | The database is away | Filters. No sign-in and no change |
 
 Allow the console from at least one network written as an address. The network of an interface that gets its address by

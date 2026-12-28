@@ -9,11 +9,7 @@ fi
 away() { for half in 0.0.0.0/1 128.0.0.0/1; do ip route "$1" "$half" via 10.0.2.2 dev eth0 || true; done; }
 trap 'away del' EXIT
 away replace
-# the corrections of Debian since the image was made, and from now on by itself; without Internet it goes on with what it has
-if apt-get update -q; then
-	DEBIAN_FRONTEND=noninteractive apt-get -qy -o Dpkg::Options::=--force-confold full-upgrade
-	DEBIAN_FRONTEND=noninteractive apt-get install -qy unattended-upgrades
-fi
+sh /tmp/upgrade.sh
 DEBIAN_FRONTEND=noninteractive apt-get install -qy --reinstall --allow-downgrades -o Dpkg::Options::=--force-confold "$deb"
 rm -f "$deb"
 

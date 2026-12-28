@@ -688,6 +688,7 @@ export const server = {
   'control characters are not accepted': 'caracteres de controle não são aceitos',
   'each additional address needs its own identifier': 'cada endereço adicional precisa do seu identificador',
   'identifier already in use': 'identificador já em uso',
+  'the disk of the firewall is full: nothing was saved': 'o disco do firewall está cheio: nada foi salvo',
   'internal error: see the log of the server': 'erro interno: veja o log do servidor',
   'invalid value': 'valor inválido',
   'IPv4, IPv6 or both are needed': 'é preciso IPv4, IPv6 ou ambos',

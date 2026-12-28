@@ -11,8 +11,9 @@ Vagrant.configure("2") do |config|
   config.vm.box_check_update = false
   config.vm.synced_folder ".", "/vagrant", disabled: true
 
-  # with the corrections of Debian since the image was made; "vagrant provision gate lan wan" for those of later
-  tools = "apt-get update -q && export DEBIAN_FRONTEND=noninteractive && apt-get -qy -o Dpkg::Options::=--force-confold full-upgrade && apt-get install -qy "
+  # every machine gets the corrections of Debian; "vagrant provision gate lan wan" for those of later
+  config.vm.provision "file", source: "upgrade.sh", destination: "/tmp/upgrade.sh"
+  tools = "sh /tmp/upgrade.sh && DEBIAN_FRONTEND=noninteractive apt-get install -qy "
 
   config.vm.define "fw", primary: true do |fw|
     fw.vm.hostname = "fw"

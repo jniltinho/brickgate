@@ -132,7 +132,7 @@ func (s *Service) Session(token string, activity bool) (*store.Account, error) {
 	}
 	if activity && now.Sub(time.UnixMilli(x.ActiveAt)) > time.Minute { // at most one write a minute
 		if err := s.Store.TouchSession(x.TokenHash, now.UnixMilli()); err != nil {
-			return nil, err
+			slog.Error("the activity of a session was not recorded", "err", err) // a full disk still lets the user look
 		}
 	}
 	return a, nil

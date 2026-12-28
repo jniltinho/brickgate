@@ -80,11 +80,11 @@
 - [x] 11.1 Add `setup`, interactive and from a file, with undo; tests cover refused answers and that the password reaches no log or argument
 - [x] 11.2 Add `status`, `confirm`, `rollback`, `backup`, `access reset` and `user`; tests cover each and an ordinary user refused
 - [x] 11.3 Add the `.deb` (nfpm, `make deb`), the units with sandboxing, the boot ruleset and the maintainer scripts; checked in a clean virtual machine: install changes nothing, upgrade keeps filtering, removal gives the network back
-- [ ] 11.4 Add the Vagrant lab (firewall, LAN client, WAN host); `make lab` ends with the reachability check passing in both directions, over IPv4 and IPv6, and a VPN client on the WAN host reaching the LAN
-- [ ] 11.5 Write `docs/` (installation, recovery, architecture, lab with an optional UTM reference machine from the user's own ISO); each documented command is run as written
+- [x] 11.4 Add the Vagrant lab (firewall, LAN client, WAN host); `make lab` ends with the reachability check passing in both directions, over IPv4 and IPv6, and a VPN client on the WAN host reaching the LAN
+- [x] 11.5 Write `docs/` (installation, recovery, architecture, lab with an optional UTM reference machine from the user's own ISO); each documented command is run as written
 
 ## 12. Integration
 
-- [ ] 12.1 In the lab, test boot with a pending change of interface (network and ruleset from the same revision), boot with an unusable ruleset, both processes killed, a full disk and a flood; filtering stays correct in all of them, and the console is reachable whenever its process runs
-- [ ] 12.2 Build a synthetic configuration of the reference size (600 networks, 200 services, 100 rules, VLANs, dual stack) in the lab, and check the browser flows against it
+- [x] 12.1 In the lab, test boot with a pending change of interface (network and ruleset from the same revision), boot with an unusable ruleset, both processes killed, a full disk and a flood; filtering stays correct in all of them, and the console is reachable whenever its process runs
+- [x] 12.2 Build a synthetic configuration of the reference size (600 networks, 200 services, 100 rules, VLANs, dual stack) in the lab, and check the browser flows against it
 - [x] 12.3 Run a security review of the server, the agent socket and the ruleset, and fix what it finds before the first release

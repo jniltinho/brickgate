@@ -175,6 +175,12 @@ The system SHALL keep its data in SQLite by default and in MariaDB when configur
 - **THEN** filtering, routing, VPN and confirmation timers continue, changes are refused with that reason, and the
   console recovers when it returns
 
+#### Scenario: Full disk
+
+- **WHEN** the disk of the firewall is full
+- **THEN** filtering goes on, a signed-in user still sees the configuration, every change is refused with the reason, and
+  changes are accepted again when there is space, without anyone starting a service
+
 #### Scenario: Change of database
 
 - **WHEN** an administrator moves from one database to the other
@@ -183,6 +189,11 @@ The system SHALL keep its data in SQLite by default and in MariaDB when configur
 ### Requirement: Independence from the processes
 
 The system SHALL keep filtering, translating and routing when its own processes stop.
+
+#### Scenario: Last configuration damaged
+
+- **WHEN** the machine starts and the file of the last configuration cannot be read
+- **THEN** nothing passes until the console sends its copy to the agent, which it does by itself
 
 #### Scenario: Processes stopped
 

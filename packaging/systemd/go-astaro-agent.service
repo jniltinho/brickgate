@@ -2,6 +2,8 @@
 Description=go-astaro agent: applies the configuration to this machine
 After=systemd-networkd.service go-astaro-boot.service
 Wants=systemd-networkd.service
+# never give up: with the default limit a full disk may leave it off for good
+StartLimitIntervalSec=0
 
 [Service]
 # without --config: the settings of the console may have the password of a database

@@ -173,6 +173,7 @@ func errorHandler(c *echo.Context, err error) {
 	var coder echo.HTTPStatusCoder
 	var failure agent.Failure
 	var network *net.OpError
+	var sqlite interface{ Code() int }
 	switch {
 	case errors.As(err, &p.Issues):
 		p.Status, p.Detail = 422, "the configuration is not valid"
@@ -198,6 +199,9 @@ func errorHandler(c *echo.Context, err error) {
 		p.Status, p.Detail = 503, err.Error()
 	case errors.Is(err, driver.ErrBadConn), errors.Is(err, mysql.ErrInvalidConn), errors.As(err, &network):
 		p.Status, p.Detail = 503, "the database does not answer"
+		slog.Error("database", "err", err)
+	case errors.As(err, &sqlite) && sqlite.Code()&0xff == 13: // SQLITE_FULL
+		p.Status, p.Detail = http.StatusInsufficientStorage, "the disk of the firewall is full: nothing was saved"
 		slog.Error("database", "err", err)
 	case errors.As(err, &failure):
 		p.Status, p.Detail = 502, failure.Error()

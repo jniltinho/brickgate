@@ -359,7 +359,9 @@ func TestLab(t *testing.T) {
 		}
 		host := model.Object{ID: "", Kind: "host", Name: "On a full disk", Data: &model.Host{IPv4: netip.MustParseAddr("192.0.2.9")}}
 		out, code := l.call("POST", "/api/objects", host)
-		t.Logf("a change with a full disk: %d %.200s", code, out)
+		if code != 507 {
+			t.Errorf("a change with a full disk: %d %.200s", code, out)
+		}
 		l.reach("after a change with a full disk")
 		l.run("gate", "systemctl kill -s KILL go-astaro.service go-astaro-agent.service")
 		time.Sleep(5 * time.Second)
