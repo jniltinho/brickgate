@@ -256,8 +256,11 @@ func TestLab(t *testing.T) {
 	wait.Go(func() { l.host("wan", wan4, wan6, gate4, gate6) })
 	// the package of before leaves the machine as it was, and this one starts from nothing
 	l.run("gate", "systemctl unmask -q go-astaro-agent.service; rm -f /var/lib/full /var/lib/full2; dpkg --purge go-astaro 2>&1 || true; userdel -r loginuser 2>/dev/null || true; systemctl is-active ssh")
-	if out := l.run("gate", "getent passwd go-astaro go-astaro-usage; ls -d /var/lib/go-astaro* /usr/lib/systemd/system/*astaro* /usr/lib/systemd/system/ntopng.service.d/* 2>/dev/null; pgrep -a 'ntopng|redis'; true"); out != "" {
+	if out := l.run("gate", "getent passwd go-astaro go-astaro-usage; ls -d /var/lib/go-astaro* /usr/lib/systemd/system/*astaro* /etc/unbound/*astaro* /etc/kea/*astaro* /etc/chrony/*astaro* /etc/systemd/system/*/*astaro* /usr/lib/systemd/system/ntopng.service.d/* 2>/dev/null; pgrep -a 'ntopng|redis'; true"); out != "" {
 		t.Error("the package of before left: ", out)
+	}
+	if out := l.run("gate", "systemctl is-active chrony; pgrep -a chronyd"); !strings.HasPrefix(out, "active") || strings.Contains(out, "astaro") {
+		t.Error("the clock of the machine without the package: ", out)
 	}
 
 	deb, err := os.ReadFile("../../dist/go-astaro_amd64.deb")
@@ -443,7 +446,7 @@ func TestLab(t *testing.T) {
 		}); code/100 != 2 {
 			t.Fatalf("%d %s", code, out)
 		}
-		if out := l.run("gate", "hostname; date +%Z; getent hosts gate.example.com; cat /etc/hostname /etc/systemd/timesyncd.conf.d/go-astaro.conf"); !strings.HasPrefix(out, "gate.example.com\n-03\n127.0.1.1") || !strings.Contains(out, "NTP=192.0.2.123") {
+		if out := l.run("gate", "hostname; date +%Z; getent hosts gate.example.com; cat /etc/hostname /etc/chrony/go-astaro.conf"); !strings.HasPrefix(out, "gate.example.com\n-03\n127.0.1.1") || !strings.Contains(out, "server 192.0.2.123 iburst") {
 			t.Error(out)
 		}
 		if out, code := put("system", func(x any) { x.(*model.System).TimeZone = "Europe/Nowhere" }); code != 422 {
@@ -451,6 +454,146 @@ func TestLab(t *testing.T) {
 		}
 		if out := l.run("gate", "journalctl -b --no-pager | grep -cF '"+password+"' || true; ls /var/lib/go-astaro* -R >/dev/null; grep -rlF '"+password+"' /var/lib/go-astaro /var/lib/go-astaro-agent || true"); out != "0" {
 			t.Error("the password was written: ", out)
+		}
+	})
+
+	// names, addresses and time for the LAN, from the programs of Debian under systemd and AppArmor
+	t.Run("services", func(t *testing.T) {
+		l := &lab{t, l.ssh, l.password, l.http}
+		l.run("wan", `printf 'local stratum 5\nallow all\ncmdport 0\nbindcmdaddress /\npidfile /run/chrony/lab.pid\n' >/etc/chrony/lab.conf
+systemctl stop chrony lab-time 2>/dev/null; mkdir -p /run/chrony; systemctl reset-failed lab-time 2>/dev/null; systemd-run -q --unit lab-time chronyd -x -d -u root -f /etc/chrony/lab.conf`)
+		object := func(id, kind, name string, data any) model.Object {
+			var config struct{ Objects []model.Object }
+			if err := json.Unmarshal(l.want("GET", "/api/config", nil), &config); err != nil {
+				t.Fatal(err)
+			}
+			o := model.Object{ID: model.ID(id), Kind: model.Kind(kind), Name: name, Data: data}
+			if i := slices.IndexFunc(config.Objects, func(x model.Object) bool { return x.ID == o.ID }); i >= 0 {
+				o.Version = config.Objects[i].Version
+				if data == nil {
+					o = config.Objects[i]
+				}
+			}
+			return o
+		}
+		put := func(o model.Object) {
+			t.Helper()
+			l.want("PUT", "/api/objects/"+string(o.ID), o)
+		}
+		lan := []model.ID{"lan:network"}
+		system := object("system", "system", "System", nil)
+		system.Data.(*model.System).TimeServers = []string{wan4}
+		put(system)
+		put(object("dns", "dns", "DNS", &model.DNS{Networks: lan}))
+		put(object("ntp", "ntp", "NTP", &model.NTP{Networks: lan}))
+		var made struct{ ID model.ID }
+		_ = json.Unmarshal(l.want("POST", "/api/objects", map[string]any{"kind": "dhcp_server", "name": "Lab", "data": &model.DHCPServer{Interface: "lan",
+			From: netip.MustParseAddr("10.0.0.100"), To: netip.MustParseAddr("10.0.0.120"), Lease: 3600, Enabled: true}}), &made)
+		l.want("POST", "/api/objects", map[string]any{"kind": "host", "name": "Printer", "data": &model.Host{IPv4: netip.MustParseAddr("10.0.0.110"),
+			DHCP: made.ID, MACs: []string{"02:00:00:00:00:77"}, Names: []string{"printer.lab.example"}, Reverse: true}})
+
+		// a machine of its own at the wire of the LAN, that knows nothing
+		client := func(mac string) string {
+			return l.run("lan", `ip netns del c 2>/dev/null; ip netns add c; ip link add mv0 link eth1 type macvlan mode bridge; ip link set mv0 address `+mac+` netns c; ip -n c link set mv0 up; ip link set eth1 promisc on
+cat >/tmp/said <<'EOF'
+#!/bin/sh
+[ "$1" = bound ] || exit 0
+ip addr add $ip/$mask dev $interface; ip route add default via $router
+echo "$ip $router $dns" >/tmp/got
+EOF
+chmod +x /tmp/said; rm -f /tmp/got
+ip netns exec c udhcpc -i mv0 -n -q -t 5 -T 1 -s /tmp/said >/dev/null 2>&1; cat /tmp/got
+server=$(cut -d' ' -f3 /tmp/got)
+ip netns exec c host -W 2 printer.lab.example $server | grep address
+ip netns exec c host -W 2 10.0.0.110 $server | grep pointer
+ip netns exec c python3 -c '
+import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(2)
+s.sendto(b"\x23" + 47 * b"\0", (sys.argv[1], 123)); b = s.recv(100)
+print("time", b[0] >> 6, b[1])' $server 2>&1 | tail -n 1
+ip netns del c`)
+		}
+		complete := func(when string) {
+			t.Helper()
+			l.until("the clock of the firewall is right "+when, time.Minute, func() bool {
+				return strings.Contains(l.run("gate", "timedatectl show --property=NTPSynchronized"), "yes")
+			})
+			for mac, address := range map[string]string{"02:00:00:00:00:77": "10.0.0.110", "02:00:00:00:00:78": "10.0.0.1"} {
+				out := client(mac)
+				for _, part := range []string{address, " 10.0.0.1 10.0.0.1\n", "printer.lab.example has address 10.0.0.110", "pointer printer.lab.example.", "time 0 6"} {
+					if !strings.Contains(out, part) {
+						t.Errorf("%s, %s: %q is not in %s", when, mac, part, out)
+					}
+				}
+			}
+			if out := l.run("wan", "host -W 1 -R 1 printer.lab.example "+gate4+" 2>&1; true"); !strings.Contains(out, "timed out") {
+				t.Errorf("%s, from outside: %s", when, out)
+			}
+		}
+		complete("after the change")
+		if out := string(l.want("GET", "/api/dhcp/leases", nil)); !strings.Contains(out, `"10.0.0.110"`) {
+			t.Error("leases: ", out)
+		}
+		l.want("DELETE", "/api/dns/cache", nil)
+
+		// each program refuses once: nothing of the change stays
+		for program, change := range map[string]model.Object{
+			"unbound-checkconf": object("dns", "dns", "DNS", &model.DNS{Networks: lan, DNSSEC: true}),
+			"kea-dhcp4": object(string(made.ID), "dhcp_server", "Lab", &model.DHCPServer{Interface: "lan", From: netip.MustParseAddr("10.0.0.101"),
+				To: netip.MustParseAddr("10.0.0.119"), Lease: 7200, Enabled: true}),
+			"chronyd": object("ntp", "ntp", "NTP", &model.NTP{Networks: []model.ID{"lan:network", "wan:network"}}),
+		} {
+			files := "cat /etc/unbound/go-astaro.conf /etc/kea/go-astaro/kea-dhcp4.conf /etc/chrony/go-astaro.conf"
+			before := l.run("gate", files+"; mount --bind /bin/false $(command -v "+program+")")
+			if out, code := l.call("PUT", "/api/objects/"+string(change.ID), change); code/100 == 2 {
+				t.Errorf("%s refuses, and the change was accepted: %s", program, out)
+			}
+			l.run("gate", "umount $(command -v "+program+")")
+			if now := l.run("gate", files); now != before {
+				t.Errorf("%s refused, and its file changed:\n%s\n%s", program, before, now)
+			}
+		}
+		complete("after three refused changes")
+		l.reboot()
+		l.signIn()
+		complete("after a start")
+		if out := l.run("gate", "systemctl --failed --no-legend --plain | grep -v vboxadd; journalctl -b --no-pager | grep 'apparmor=\"DENIED\"' | grep -E 'unbound|kea|chronyd' || true"); out != "" {
+			t.Error("failed or denied: ", out)
+		}
+		// off again: the programs stop
+		put(object("dns", "dns", "DNS", &model.DNS{}))
+		l.want("PUT", "/api/objects/"+string(made.ID), object(string(made.ID), "dhcp_server", "Lab", &model.DHCPServer{Interface: "lan",
+			From: netip.MustParseAddr("10.0.0.100"), To: netip.MustParseAddr("10.0.0.120"), Lease: 3600}))
+		if out := l.run("gate", "systemctl is-active unbound kea-dhcp4-server chrony; true"); out != "inactive\ninactive\nactive" {
+			t.Error("after they were turned off: ", out)
+		}
+	})
+
+	// a capture runs without privileges and does not outlive the agent
+	t.Run("capture", func(t *testing.T) {
+		l := &lab{t, l.ssh, l.password, l.http}
+		body := map[string]any{"device": "eth1", "minutes": 5, "hosts": []string{lan4}, "protocol": "tcp", "port": 80}
+		l.want("POST", "/api/capture", body)
+		seen := func() string {
+			b, _ := l.call("GET", "/api/capture/packets", nil)
+			return string(b)
+		}
+		time.Sleep(time.Second)
+		l.run("lan", "curl -gs -m 2 http://"+wan4+"/ >/dev/null; true")
+		l.until("the packets of the client", 3*time.Second, func() bool { return strings.Contains(seen(), `"info":"SYN"`) })
+		if out := seen(); !strings.Contains(out, wan4) || strings.Contains(out, `"source_port":4444`) {
+			t.Error(out)
+		}
+		if out := l.run("gate", "ps -C tcpdump -o user= | sort -u"); out != "tcpdump" {
+			t.Errorf("tcpdump runs as %q", out)
+		}
+		l.run("gate", "systemctl kill -s KILL --kill-whom=main go-astaro-agent.service; sleep 5")
+		if out := l.run("gate", "pgrep -a tcpdump; ls /var/lib/go-astaro-agent/capture.pcap 2>/dev/null; true"); out != "" {
+			t.Error("left behind: ", out)
+		}
+		l.reach("after the agent was killed during a capture")
+		if out, err := l.try("gate", "command -v termshark >/dev/null && exit 0; go-astaro capture eth1"); err == nil && out != "" || err != nil && !strings.Contains(out, "sudo apt install termshark") {
+			t.Error("without termshark: ", out, err)
 		}
 	})
 
@@ -496,7 +639,7 @@ func TestLab(t *testing.T) {
 			return l.run("gate", "command -v ethtool >/dev/null || exit 0; ethtool -k eth1 | grep -E '^(tcp-segmentation|generic-segmentation|generic-receive)-offload'")
 		}
 		had := offload()
-		l.want("PUT", "/api/objects/usage", model.Object{ID: "usage", Kind: "usage", Data: &model.Usage{Enabled: true, Interfaces: []model.ID{"lan"}, KeepDays: 30}})
+		l.want("PUT", "/api/objects/usage", model.Object{ID: "usage", Kind: "usage", Name: "Network usage", Data: &model.Usage{Enabled: true, Interfaces: []model.ID{"lan"}, KeepDays: 30}})
 		if l.run("gate", "command -v ntopng || true") == "" {
 			is("missing", 15*time.Second)
 			l.reach("without ntopng")
@@ -550,7 +693,7 @@ func TestLab(t *testing.T) {
 		l.reach("with an ntopng out of memory")
 		l.run("gate", "systemctl set-property --runtime go-astaro-usage.service MemoryMax=50%")
 		is("active", 90*time.Second)
-		l.want("PUT", "/api/objects/usage", model.Object{ID: "usage", Kind: "usage", Data: &model.Usage{Interfaces: []model.ID{"lan"}, KeepDays: 30}})
+		l.want("PUT", "/api/objects/usage", model.Object{ID: "usage", Kind: "usage", Name: "Network usage", Data: &model.Usage{Interfaces: []model.ID{"lan"}, KeepDays: 30}})
 		is("off", 30*time.Second)
 		if out := l.run("gate", "pgrep 'ntopng|redis' || true"); out != "" {
 			t.Error("still running: ", out)
@@ -558,7 +701,7 @@ func TestLab(t *testing.T) {
 		if now := offload(); now != had {
 			t.Errorf("the card was %s, and is now %s", had, now)
 		}
-		l.want("PUT", "/api/objects/usage", model.Object{ID: "usage", Kind: "usage", Data: &model.Usage{Enabled: true, Interfaces: []model.ID{"lan"}, KeepDays: 30}}) // the next run removes the package while it measures
+		l.want("PUT", "/api/objects/usage", model.Object{ID: "usage", Kind: "usage", Name: "Network usage", Data: &model.Usage{Enabled: true, Interfaces: []model.ID{"lan"}, KeepDays: 30}}) // the next run removes the package while it measures
 	})
 
 	t.Run("disk", func(t *testing.T) {

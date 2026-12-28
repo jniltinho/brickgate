@@ -43,14 +43,17 @@ Vagrant.configure("2") do |config|
         vb.memory = name == "gate" ? 4096 : 512 # what network usage asks for
         networks.each_with_index do |net, i|
           n = i + 2
-          vb.customize ["modifyvm", :id, "--nic#{n}", "intnet", "--intnet#{n}", "go-astaro-lab-#{net}", "--nictype#{n}", "82540EM", "--cableconnected#{n}", "on"]
+          vb.customize ["modifyvm", :id, "--nic#{n}", "intnet", "--intnet#{n}", "go-astaro-lab-#{net}", "--nictype#{n}", "82540EM", "--cableconnected#{n}", "on",
+                        "--nicpromisc#{n}", "allow-vms"] # a host may have more than one MAC address
         end
       end
       if name == "gate" # what the package needs, so that the lab itself needs no Internet
-        m.vm.provision "shell", inline: tools + "charon-systemd nftables conntrack openvpn procps kmod dbus"
+        # by the card of VirtualBox: the Internet of the lab leads nowhere
+        away = "for half in 0.0.0.0/1 128.0.0.0/1; do ip route replace $half via 10.0.2.2 dev eth0; done; "
+        m.vm.provision "shell", inline: away + tools + "charon-systemd nftables conntrack openvpn procps kmod dbus unbound dns-root-data kea-dhcp4-server chrony tcpdump; e=$?; ip route del 0.0.0.0/1; ip route del 128.0.0.0/1; exit $e"
         m.vm.provision "ntopng", type: "shell", path: "ntopng.sh", run: "never" # from another repository: only when asked for
       else
-        m.vm.provision "shell", inline: tools + "curl openvpn python3 hping3 iproute2 sshpass"
+        m.vm.provision "shell", inline: tools + "curl openvpn python3 hping3 iproute2 sshpass udhcpc bind9-host chrony"
       end
     end
   end

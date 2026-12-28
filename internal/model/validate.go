@@ -57,6 +57,17 @@ func (d *Document) Validate() error {
 		switch x := o.Data.(type) {
 		case *Host:
 			v.ownAddress(o, x)
+			v.known(o, x)
+		case *DNS:
+			v.clients(o, x.Networks, "a resolver that answers everyone would be abused against others")
+			v.addresses(o, "forwarders", x.Forwarders)
+			v.toItself(o, "forwarders", x.Forwarders)
+		case *DNSRoute:
+			v.dnsRoute(o, x)
+		case *DHCPServer:
+			v.dhcp(o, x)
+		case *NTP:
+			v.clients(o, x.Networks, "a time server that answers everyone would be abused against others")
 		case *Route:
 			v.route(o, x)
 		case *Rule:

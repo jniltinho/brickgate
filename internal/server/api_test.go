@@ -242,7 +242,7 @@ func TestRoles(t *testing.T) {
 			continue
 		}
 		c.signIn("aldo", password, 200)
-		if code := c.do(r.method, path, "").Code; (code == 403) != (r.method != "GET" && r.path != "/api/session") {
+		if code := c.do(r.method, path, "").Code; (code == 403) != (r.access == changer) {
 			t.Errorf("%s %s as auditor: %d", r.method, r.path, code)
 		}
 		c.signIn("ana", password, 200)

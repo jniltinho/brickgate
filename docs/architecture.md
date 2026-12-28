@@ -14,6 +14,8 @@ The decisions, with their reasons and the alternatives, are in
                       ├─▶ nftables              one table, replaced in one transaction
                       ├─▶ systemd-networkd      addresses, VLANs, routes
                       ├─▶ OpenVPN, strongSwan   its children
+                      ├─▶ unbound, Kea, chrony  services of Debian with a file of go-astaro: names, addresses, time
+                      ├─▶ tcpdump               as a user of its own, while somebody captures
                       ├─▶ Redis, ntopng         services of systemd without rights, only while network usage is on
                       └─▶ firewall log          files that the server only reads
 ```
@@ -26,6 +28,7 @@ The decisions, with their reasons and the alternatives, are in
 | `internal/agent` | The only code that runs as root: apply, confirm, undo, boot, VPN, log |
 | `internal/service` | What the console may do, and the bridge between database and agent |
 | `internal/ntopng` | The few questions that the console asks ntopng |
+| `internal/pcap` | Reads the headers of a capture, without rights |
 | `internal/store` | SQLite or MariaDB |
 | `internal/server` | Routes, sessions, `openapi.yaml` |
 | `frontend` | The console (Vue 3), embedded in the binary |

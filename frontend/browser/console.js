@@ -55,6 +55,12 @@ export async function put(page, label, name) {
 }
 
 export const pages = [
+  '/support/capture',
+  '/services/dns',
+  '/services/dns-routes',
+  '/services/dhcp',
+  '/services/leases',
+  '/services/ntp',
   '/',
   '/management/system',
   '/management/hostname',

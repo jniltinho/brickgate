@@ -93,7 +93,7 @@ func (n *names) list() map[string]Name {
 // ask asks for the names that are due, and tells whether an address changed.
 // With keep, names that are not in the configuration stay: it may be undone.
 func (n *names) ask(ctx context.Context, d *model.Document, now time.Time, keep bool) bool {
-	servers := d.Index()["system"].Data.(*model.System).NameServers
+	servers := nameServers(d)
 	if len(servers) == 0 {
 		servers = SystemNameServers()
 	}
@@ -316,7 +316,7 @@ func (a *Agent) resolve(ctx context.Context, now time.Time) {
 	if s == nil {
 		return
 	}
-	ownNameServers(a.dir, s.Document.Index()["system"].Data.(*model.System).NameServers)
+	ownNameServers(a.dir, nameServers(s.Document))
 	if a.names.ask(ctx, s.Document, now, waiting) {
 		if err := a.Refresh(); err != nil {
 			slog.Error("a change of name could not be applied", "err", err)
@@ -324,12 +324,31 @@ func (a *Agent) resolve(ctx context.Context, now time.Time) {
 	}
 }
 
+// nameServers are those that the firewall itself asks: its own resolver, once there is one.
+func nameServers(d *model.Document) []netip.Addr {
+	i := d.Index()
+	if len(i["dns"].Data.(*model.DNS).Networks) > 0 {
+		return []netip.Addr{netip.AddrFrom4([4]byte{127, 0, 0, 1})}
+	}
+	return i["system"].Data.(*model.System).NameServers
+}
+
+const ownNames = "# written by go-astaro\n"
+
 // ownNameServers makes the machine itself use the name servers of the configuration, once the setup took its network.
 func ownNameServers(dir string, servers []netip.Addr) {
-	if _, err := os.Stat(taken(dir)); err != nil || len(servers) == 0 {
+	if _, err := os.Stat(taken(dir)); err != nil {
 		return
 	}
-	text := "# written by go-astaro\n"
+	if len(servers) == 0 {
+		if have, _ := os.ReadFile("/etc/resolv.conf"); strings.HasPrefix(string(have), ownNames) { // of a resolver that is off now
+			if err := returnNames(taken(dir)); err != nil {
+				slog.Error("the name servers of this machine", "err", err)
+			}
+		}
+		return
+	}
+	text := ownNames
 	for _, s := range servers {
 		text += "nameserver " + s.String() + "\n"
 	}

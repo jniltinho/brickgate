@@ -16,10 +16,11 @@ import (
 
 // Traffic is what the packet filter decided since the agent started.
 type Traffic struct {
-	Allowed    uint64 `json:"allowed"`
-	Blocked    uint64 `json:"blocked"`
-	LogProblem string `json:"log_problem,omitempty"` // the firewall log cannot be written
-	Adrift     bool   `json:"adrift,omitempty"`      // rules depend on a clock that no time server keeps right
+	Allowed    uint64   `json:"allowed"`
+	Blocked    uint64   `json:"blocked"`
+	LogProblem string   `json:"log_problem,omitempty"` // the firewall log cannot be written
+	Adrift     bool     `json:"adrift,omitempty"`      // no time server keeps the clock right
+	Idle       []string `json:"idle,omitempty"`        // services that should run and do not
 }
 
 // counts adds up the counters of the ruleset, which begin at zero with each one that is loaded.
@@ -93,6 +94,9 @@ func (a *Agent) counted(name string) uint64 {
 // Traffic tells what was decided.
 func (a *Agent) Traffic() Traffic {
 	t := Traffic{Allowed: a.counted(render.CountAllowed), Blocked: a.counted(render.CountBlocked), Adrift: a.adrift.Load()}
+	if idle := a.idle.Load(); idle != nil {
+		t.Idle = *idle
+	}
 	if a.Log != nil {
 		if err := a.Log.Problem(); err != nil {
 			t.LogProblem = err.Error()

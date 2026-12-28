@@ -32,7 +32,11 @@ func TLSConfig(cfg config.Config) (*tls.Config, error) {
 		certFile, keyFile = filepath.Join(cfg.DataDir, "console-cert.pem"), filepath.Join(cfg.DataDir, "console-key.pem")
 	}
 	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
-	if own && (errors.Is(err, fs.ErrNotExist) || err == nil && time.Now().After(cert.Leaf.NotAfter)) {
+	// damaged too: a machine that lost its power in the first minute may have empty files, and needs its console
+	if own && (err != nil && !errors.Is(err, fs.ErrPermission) || err == nil && time.Now().After(cert.Leaf.NotAfter)) {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			slog.Warn("the certificate of the console is damaged: a new one is made", "err", err)
+		}
 		if err := selfSigned(certFile, keyFile, cfg.TLSHosts); err != nil {
 			return nil, fmt.Errorf("self-signed certificate: %w", err)
 		}
@@ -99,8 +103,18 @@ func selfSigned(certFile, keyFile, hosts string) error {
 	if err := os.MkdirAll(filepath.Dir(keyFile), 0o750); err != nil {
 		return err
 	}
-	if err := os.WriteFile(keyFile, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kb}), 0o600); err != nil {
+	if err := onDisk(keyFile, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kb}), 0o600); err != nil {
 		return err
 	}
-	return os.WriteFile(certFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644)
+	return onDisk(certFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644)
+}
+
+// onDisk writes a file that is on the disk when it returns.
+func onDisk(name string, b []byte, mode fs.FileMode) error {
+	f, err := os.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(b)
+	return errors.Join(err, f.Sync(), f.Close())
 }

@@ -209,6 +209,36 @@ paths:
       summary: "Give a user of the machine another password; only the machine keeps it, as a hash"
       requestBody: { content: { application/json: { schema: { type: object, required: [password], properties: { password: { type: string } } } } } }
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/dhcp/leases:
+    get:
+      summary: "Addresses that the DHCP server gave and that are in use: address, mac, name, until"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/capture:
+    get:
+      summary: "The last capture: what was asked, whether it runs, its size, the packets that were lost and why it ended (time, size, stopped or failed). Administrators only"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    post:
+      summary: "Start a capture in place of the last one; one runs at a time and it is deleted after a day"
+      requestBody: { content: { application/json: { schema: { type: object, required: [device, minutes], properties: { device: { type: string }, hosts: { type: array, maxItems: 2, items: { type: string }, description: "Addresses or networks that a packet comes from or goes to, all of them" }, protocol: { type: string, enum: ["", tcp, udp, icmp, esp] }, port: { type: integer }, whole: { type: boolean, description: "Whole packets, and not only their first 128 bytes" }, console: { type: boolean, description: "Also the packets of the console itself" }, minutes: { type: integer, minimum: 1, maximum: 10 } } } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    delete:
+      summary: "Stop the capture; its file stays"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/capture/packets:
+    get:
+      summary: "Headers of the packets after a place, the state of the capture, and the next place"
+      parameters:
+        - { name: id, in: query, schema: { type: integer }, description: "Of the capture that the place belongs to; that of another one is ignored" }
+        - { name: after, in: query, schema: { type: integer } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/capture/file:
+    get:
+      summary: "The file, in the format of Wireshark; recorded in the access log"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/dns/cache:
+    delete:
+      summary: "Empty the cache of the resolver"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/events:
     get:
       summary: "Access log, last 5000 lines"

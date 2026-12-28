@@ -3,7 +3,7 @@
 ## 1. Reader
 
 - [ ] 1.1 Install UTM 9.720 in VirtualBox from the user's own ISO, isolated, with an invented configuration that has one object of each type; record in `docs/utm-backup.md` the fields of NAT, masquerading, static routes, additional addresses, time periods and MAC lists, each seen in its backup
-- [ ] 1.2 Add `internal/storable` with its limits; tests use files made by Perl from invented data, and a fuzz test runs ten minutes without panic or excess of memory
+- [x] 1.2 Add `internal/storable` with its limits; tests use files made by Perl from invented data, and a fuzz test runs ten minutes without panic or excess of memory
 - [x] 1.3 Add the allow list; a test puts a marker in every secret field of an invented backup and finds none after reading, nor in database, report and logs after an import
 
 ## 2. Import

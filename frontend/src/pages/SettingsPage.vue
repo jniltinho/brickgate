@@ -7,6 +7,7 @@ import { loadShell } from '../shell'
 import { every, loadUsage } from '../usage'
 import { useVPN } from '../vpn'
 import SettingsBox from '../components/SettingsBox.vue'
+import ResolverCache from '../components/ResolverCache.vue'
 import ShellPasswords from '../components/ShellPasswords.vue'
 import ShellState from '../components/ShellState.vue'
 import UsageState from '../components/UsageState.vue'
@@ -28,6 +29,7 @@ const browsing = ref('') // one list of objects for all the boxes
       <VPNState v-if="kind === 'vpn'" />
       <UsageState v-if="kind === 'usage'" guide />
     </SettingsBox>
+    <ResolverCache v-if="kind === 'dns' && canChange()" />
     <ShellPasswords v-if="kind === 'shell' && canChange()" />
   </div>
 </template>

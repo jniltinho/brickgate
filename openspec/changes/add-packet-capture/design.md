@@ -9,7 +9,8 @@ decode packets read what an attacker sent: Wireshark publishes security correcti
 
 ### 1. tcpdump captures, and drops root
 
-The agent starts `tcpdump -i <device> -U -w` with `-Z` to a user of its own, after opening the device. The filter is
+The agent starts `tcpdump -i <device> -U -w -` with `-Z tcpdump`, the user that the package of Debian makes: root only
+opens the device. The agent copies its output to the file without looking at it. The filter is
 built by the agent from the typed request (device of a known interface, addresses, protocol, ports), never from text of
 the user. It is an argument list, without a shell.
 
@@ -25,14 +26,15 @@ console was rejected: a large attack surface, 200 MB of packages, and a command 
 ### 3. termshark at the terminal
 
 `go-astaro capture` resolves the name of the interface, checks that termshark is installed (and says how to install it)
-and executes it as the user who called, never as root: a live capture goes through the file that the agent writes. A
+and executes it as the user who called, never as root: a live capture goes through the file that the agent writes, and termshark reads it from a pipe. For root without sudo it is
+the user of tcpdump. The ports of the console and of SSH are left out: the picture of termshark itself would fill the list. A
 terminal in the browser was rejected: it would be a shell behind the password of the console.
 
 ### 4. Limits
 
 One capture at a time; at most 10 minutes, 100 MB and 10 % of the free space of the disk, whichever comes first; 128 bytes of each packet
-unless the whole one is asked. Files belong to the agent, readable by the group of the console, and are deleted
-after 24 hours.
+unless the whole one is asked. Only the last capture is kept, in a file of the agent alone: the console reads it over the
+socket. A new capture takes its place; after 24 hours, or when the agent starts, it is deleted.
 
 ## Risks / Trade-offs
 

@@ -35,9 +35,14 @@ function start(e, o) {
     <div class="space-y-1.5 border-b border-line px-3 py-2">
       <div class="flex items-center justify-between">
         <b>{{
-          { network: t('Networks'), service: t('Services'), interface: t('Interfaces'), time: t('Time periods'), account: t('Users') }[
-            field.of
-          ]
+          {
+            network: t('Networks'),
+            service: t('Services'),
+            interface: t('Interfaces'),
+            time: t('Time periods'),
+            dhcp: t('DHCP servers'),
+            account: t('Users'),
+          }[field.of]
         }}</b>
         <button type="button" :aria-label="t('Close')" :title="t('Close')" @click="emit('close')"><X class="size-4" /></button>
       </div>

@@ -164,6 +164,20 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 	}
 
 	if !closed {
+		for _, a := range []struct {
+			networks []model.ID
+			traffic  []traffic
+		}{
+			{r.index["dns"].Data.(*model.DNS).Networks, []traffic{{"udp", "udp dport 53"}, {"tcp", "tcp dport 53"}}},
+			{r.index["ntp"].Data.(*model.NTP).Networks, []traffic{{"udp", "udp dport 123"}}},
+		} {
+			input.all(r.combine(r.places(a.networks...), anywhere, a.traffic), "accept")
+		}
+		for _, o := range d.Objects { // the server reads requests before this; here they would only fill the log
+			if x, ok := o.Data.(*model.DHCPServer); ok && x.Enabled {
+				input.add("iifname %q udp sport 68 udp dport 67 accept", r.index[x.Interface].Data.(*model.Interface).Link())
+			}
+		}
 		if icmp.AnswerPing {
 			input.add("icmp type echo-request accept")
 			input.add("icmpv6 type echo-request accept")

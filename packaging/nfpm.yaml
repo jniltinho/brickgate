@@ -11,9 +11,11 @@ description: |
 homepage: https://github.com/jniltinho/go-astaro
 section: net
 priority: optional
-depends: [charon-systemd, "default-dbus-system-bus | dbus-system-bus", nftables, conntrack, iproute2, kmod, "openvpn (>= 2.6)", passwd, procps, "systemd (>= 257)"]
+depends: [charon-systemd, chrony, "default-dbus-system-bus | dbus-system-bus", nftables, conntrack, dns-root-data, iproute2, kea-dhcp4-server, kmod, "openvpn (>= 2.6)", passwd, procps, tcpdump, "systemd (>= 257)", unbound]
 # the corrections of Debian reach the firewall by themselves
-recommends: [unattended-upgrades, openssh-server, systemd-timesyncd]
+recommends: [unattended-upgrades, openssh-server]
+# go-astaro capture shows the packets in it
+suggests: [termshark]
 contents:
   - { src: bin/go-astaro, dst: /usr/bin/go-astaro, file_info: { mode: 0755 } }
   - { src: packaging/systemd/go-astaro.service, dst: /usr/lib/systemd/system/go-astaro.service, file_info: { mode: 0644 } }

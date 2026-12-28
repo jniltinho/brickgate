@@ -7,7 +7,9 @@ package browser
 import (
 	"bufio"
 	"context"
+	"encoding/binary"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -101,7 +103,34 @@ func (m *machine) Shell() (agent.ShellStatus, error) {
 	return agent.ShellStatus{Installed: true, Running: !m.settings.SSHOff, Passwords: true, Keys: true, Root: "keys",
 		Users: []agent.ShellUser{{Name: "root"}, {Name: "ana", Password: true}}}, nil
 }
-func (m *machine) SetShellPassword(string, string) error      { return nil }
+func (m *machine) SetShellPassword(string, string) error { return nil }
+func (m *machine) Services(render.Services) error        { return nil }
+func (m *machine) Idle(render.Services) []string         { return nil }
+func (m *machine) ForgetNames() error                    { return nil }
+
+// Capture sees a client that opens a connection, again and again.
+func (m *machine) Capture(ctx context.Context, _, _ string, _ int, out io.Writer) (int, error) {
+	b := binary.LittleEndian.AppendUint32(nil, 0xa1b2c3d4)
+	b = binary.LittleEndian.AppendUint32(append(b, make([]byte, 16)...), 101) // packets without an Ethernet header
+	for tick := time.Tick(200 * time.Millisecond); ; {
+		if _, err := out.Write(b); err != nil {
+			return 0, err
+		}
+		b = binary.LittleEndian.AppendUint32(nil, uint32(time.Now().Unix()))
+		for _, n := range []uint32{0, 40, 60} {
+			b = binary.LittleEndian.AppendUint32(b, n)
+		}
+		b = append(b, 0x45, 0, 0, 60, 0, 0, 0, 0, 64, 6, 0, 0, 10, 0, 0, 5, 203, 0, 113, 2, 0xc0, 0, 1, 187, 0, 0, 0, 1, 0, 0, 0, 0, 0x50, 2, 0, 0, 0, 0, 0, 0)
+		select {
+		case <-ctx.Done():
+			return 0, nil
+		case <-tick:
+		}
+	}
+}
+func (m *machine) Leases() ([]agent.Lease, error) {
+	return []agent.Lease{{Address: netip.MustParseAddr("10.0.0.150"), MAC: "02:00:00:00:01:50", Name: "printer", Until: time.Now().Add(20 * time.Hour)}}, nil
+}
 func (m *machine) Usage() (agent.UsageService, error)         { return agent.UsageService{}, nil }
 func (m *machine) PrepareUsage(string) error                  { return nil }
 func (m *machine) StartUsage() error                          { return nil }

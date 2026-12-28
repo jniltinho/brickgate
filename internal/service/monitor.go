@@ -294,8 +294,22 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 
 	l.Features = append(l.Features, Feature{Name: "Packet filter", State: "active"})
 	log := Feature{Name: "Firewall log", State: "active", Problem: traffic.LogProblem}
+	for _, unit := range traffic.Idle {
+		switch unit {
+		case "unbound":
+			warn("/services/dns", "the DNS resolver is not running")
+		case "kea-dhcp4-server":
+			warn("/services/dhcp", "the DHCP server is not running")
+		case "chrony":
+			warn("/management/time", "chrony, which keeps the clock, is not running")
+		}
+	}
 	if traffic.Adrift {
-		warn("/management/time", "the clock is not synchronised: rules with a time period may start and end at the wrong time")
+		text := "the clock is not synchronised with a time server"
+		if d != nil && d.HasPeriods() {
+			text = "the clock is not synchronised: rules with a time period may start and end at the wrong time"
+		}
+		warn("/management/time", text)
 	}
 	if log.Problem != "" {
 		log.State = "failed"

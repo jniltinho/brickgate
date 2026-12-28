@@ -24,7 +24,7 @@ const uid = useId() + '-' // a second dialog may open over this one
 const fields = computed(() => kinds[form.kind].fields.filter((f) => !f.when || f.when(data)))
 // the field that the list of objects serves; a form made of references opens with it
 const isRef = (f) => f.type === 'ref' || f.type === 'refs'
-const current = ref(fields.value.find((f) => isRef(f) && f.of !== 'interface')?.key)
+const current = ref(fields.value.find((f) => isRef(f) && f.of !== 'interface' && !f.section)?.key)
 const listed = computed(() => fields.value.find((f) => f.key === current.value && isRef(f)))
 const browsing = ref(!!listed.value)
 function browse(f) {

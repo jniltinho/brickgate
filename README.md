@@ -1,12 +1,12 @@
 # go-astaro
 
 Network firewall for Debian 13 with the working style of Astaro / Sophos UTM 9: reusable definitions, ordered rules,
-NAT for IPv4 and IPv6, OpenVPN and IPsec, one web console. One Go binary (Cobra, Echo v5) with an embedded Vue 3 console, on top
+NAT for IPv4 and IPv6, OpenVPN and IPsec, DNS, DHCP and NTP, one web console. One Go binary (Cobra, Echo v5) with an embedded Vue 3 console, on top
 of nftables. Data in SQLite or MariaDB.
 
-**Status: in development.** Definitions, users, interfaces, static routes, firewall, NAT and the OpenVPN server, and
-site-to-site tunnels are
-configured in the console and applied by the agent; dashboard and firewall log show what happens.
+**Status: in development.** Definitions, users, interfaces, static routes, DNS, DHCP and NTP, firewall, NAT, the
+OpenVPN server and site-to-site tunnels are configured in the console and applied by the agent; dashboard, firewall log
+and packet capture show what happens. The configuration of a UTM 9 can be imported from its backup.
 
 ```bash
 make deps build                    # Go 1.27, Node 24

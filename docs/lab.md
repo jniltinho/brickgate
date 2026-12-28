@@ -23,6 +23,9 @@ installed again, and set up from a backup with the reference configuration: 600 
 VLANs, IPv4 and IPv6. Then it checks who reaches whom, in both directions and both families, and again:
 
 - with a VPN client on `wan`;
+- with a client on `lan` that takes its address, names and time from the firewall, also after each of the three programs
+  refused its configuration;
+- with a packet capture, during which the agent is killed;
 - with both processes killed;
 - after a power cut with a change of interface waiting;
 - after a boot with an unusable ruleset, with and without the agent, and with a damaged configuration;

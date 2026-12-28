@@ -20,6 +20,7 @@ const (
 	classInterface class = "interface"
 	classSettings  class = "settings"
 	classTime      class = "time"
+	classDHCP      class = "dhcp"
 	classAccount   class = "account" // not in the document
 	classOther     class = "other"
 )
@@ -52,6 +53,10 @@ var kinds = map[Kind]struct {
 	"advanced":         {classSettings, "Advanced", func() any { return &Advanced{} }},
 	"system":           {classSettings, "System", func() any { return &System{} }},
 	"vpn":              {classSettings, "VPN server", func() any { return &VPN{} }},
+	"dns_route":        {classOther, "Request route", func() any { return &DNSRoute{} }},
+	"dhcp_server":      {classDHCP, "DHCP server", func() any { return &DHCPServer{} }},
+	"dns":              {classSettings, "DNS", func() any { return &DNS{} }},
+	"ntp":              {classSettings, "NTP", func() any { return &NTP{} }},
 	"usage":            {classSettings, "Network usage", func() any { return &Usage{} }},
 }
 
@@ -62,6 +67,12 @@ type (
 		IPv4      netip.Addr `json:"ipv4"`
 		IPv6      netip.Addr `json:"ipv6"`
 		Interface ID         `json:"interface,omitempty" ref:"interface"`
+		// DHCP is the server that gives IPv4 to these MAC addresses
+		DHCP ID       `json:"dhcp,omitempty" ref:"dhcp"`
+		MACs []string `json:"macs,omitempty"`
+		// Names are answered by the resolver, and with Reverse the first one is the name of the addresses
+		Names   []string `json:"names,omitempty"`
+		Reverse bool     `json:"reverse,omitempty"`
 	}
 	// Network is one prefix, or one of each family.
 	Network struct {

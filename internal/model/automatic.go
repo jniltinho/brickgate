@@ -121,7 +121,7 @@ func NewDocument() *Document {
 	// a random private /64 (RFC 4193) for the VPN
 	ula := [16]byte{0xfd}
 	_, _ = rand.Read(ula[1:6]) // never fails (crypto/rand)
-	return &Document{Objects: []Object{
+	return &Document{Objects: append([]Object{
 		{ID: "console", Kind: "console", Name: "Console access", Data: &Console{Port: 4444}},
 		{ID: "shell", Kind: "shell", Name: "Shell access", Data: &Shell{Port: 22}},
 		{ID: "icmp", Kind: "icmp", Name: "ICMP", Data: &ICMP{AnswerPing: true}},
@@ -129,12 +129,16 @@ func NewDocument() *Document {
 		{ID: "system", Kind: "system", Name: "System", Data: &System{Hostname: "firewall", IPv6: true}},
 		{ID: "vpn", Kind: "vpn", Name: "VPN server", Data: &VPN{Protocol: "udp", Port: 1194,
 			PoolIPv4: netip.MustParsePrefix("10.242.2.0/24"), PoolIPv6: netip.PrefixFrom(netip.AddrFrom16(ula), 64)}},
-		newUsage(),
-	}}
+	}, later()...)}
 }
 
-func newUsage() Object {
-	return Object{ID: "usage", Kind: "usage", Name: "Network usage", Data: &Usage{KeepDays: 30}}
+// later are the settings that the first versions did not have, turned off.
+func later() []Object {
+	return []Object{
+		{ID: "usage", Kind: "usage", Name: "Network usage", Data: &Usage{KeepDays: 30}},
+		{ID: "dns", Kind: "dns", Name: "DNS", Data: &DNS{}},
+		{ID: "ntp", Kind: "ntp", Name: "NTP", Data: &NTP{}},
+	}
 }
 
 // Automatic is a computed network definition, as the lists show it.

@@ -17,6 +17,18 @@ export function place(id) {
   return page && { path: page, query: { find: id } }
 }
 
+// captureOf opens the capture of the packets of an entry.
+export const captureOf = (e) => ({
+  path: '/support/capture',
+  query: {
+    device: e.in || e.out,
+    a: e.source,
+    b: e.target,
+    protocol: { tcp: 'tcp', udp: 'udp', icmp: 'icmp', icmpv6: 'icmp', 'ipv6-icmp': 'icmp', esp: 'esp' }[e.protocol?.toLowerCase()],
+    port: e.target_port || undefined,
+  },
+})
+
 // matches tells whether an entry has every word, and none of those with a leading dash.
 export function matches(entry, words) {
   if (entry.suppressed) return true

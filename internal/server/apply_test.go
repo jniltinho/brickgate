@@ -33,8 +33,28 @@ type double struct {
 	list    agent.Members
 	ended   uint64
 	usage   agent.UsageStatus
+	capture *agent.Capture
 }
 
+func (d *double) Captured() (agent.CaptureStatus, error) {
+	if d.capture == nil {
+		return agent.CaptureStatus{}, d.err
+	}
+	return agent.CaptureStatus{ID: 7, Capture: *d.capture, Started: time.UnixMilli(7), Running: true, Size: int64(len(d.file))}, d.err
+}
+func (d *double) StartCapture(c agent.Capture) (agent.CaptureStatus, error) {
+	d.capture = &c
+	return d.Captured()
+}
+func (d *double) StopCapture() (agent.CaptureStatus, error) { return d.Captured() }
+func (d *double) CaptureFile(from, to int64) (io.ReadCloser, int64, error) {
+	if to == 0 {
+		to = int64(len(d.file))
+	}
+	return io.NopCloser(strings.NewReader(d.file[from:to])), to - from, d.err
+}
+func (d *double) Leases() ([]agent.Lease, error) { return nil, d.err }
+func (d *double) ForgetNames() error             { return d.err }
 func (d *double) SetMembers(m agent.Members) error {
 	if d.err == nil {
 		d.list, d.vpn.Version = m, m.Version

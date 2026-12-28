@@ -143,6 +143,7 @@ const actions = (o) => [
 
 <template>
   <section class="section fill">
+    <p v-if="it.about" class="border-b border-line px-3 py-2 text-fg-muted">{{ t(it.about) }}</p>
     <ListTools :list="list" :actions="many">
       <button v-if="canChange()" type="button" class="btn btn-icon" @click="edit({ kind })">
         <Plus class="tone-add size-4" />{{ t(it.create) }}…

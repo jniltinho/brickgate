@@ -45,7 +45,12 @@ const model = defineModel()
       class="field w-full"
       :placeholder="field.example"
       :aria-invalid="!!issue"
-      @change="model = $event.target.value.split(/[\s,]+/).filter(Boolean)"
+      @change="
+        model = $event.target.value
+          .split(/[\s,]+/)
+          .filter(Boolean)
+          .map(field.fix || String)
+      "
     />
     <input
       v-else

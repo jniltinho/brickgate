@@ -92,6 +92,38 @@ export const kinds = {
       { key: 'ipv4', label: 'IPv4 address', type: 'text', example: '192.0.2.10' },
       { key: 'ipv6', label: 'IPv6 address', type: 'text', example: '2001:db8::10' },
       binding,
+      {
+        key: 'dhcp',
+        label: 'DHCP server',
+        type: 'ref',
+        of: 'dhcp',
+        section: 'DHCP and DNS',
+        hint: 'It always gives the IPv4 address above to this host',
+      },
+      {
+        key: 'macs',
+        label: 'MAC addresses',
+        type: 'list',
+        section: 'DHCP and DNS',
+        example: '00:1a:2b:3c:4d:5e',
+        fix: (v) => v.toLowerCase().replaceAll('-', ':'),
+        hint: 'Of the network cards of the host',
+      },
+      {
+        key: 'names',
+        label: 'DNS names',
+        type: 'list',
+        section: 'DHCP and DNS',
+        example: 'printer.example.com',
+        hint: 'The resolver of the firewall answers them with the addresses above',
+      },
+      {
+        key: 'reverse',
+        label: 'Reverse DNS',
+        type: 'checkbox',
+        section: 'DHCP and DNS',
+        hint: 'The addresses are answered with the first name',
+      },
     ],
     summary: (d) => [d.ipv4, d.ipv6],
   },
@@ -602,7 +634,86 @@ export const kinds = {
     ],
   },
 
+  dns_route: {
+    label: 'Request route',
+    create: 'New request route',
+    nameless: true,
+    about: 'Names of these domains, and of what is below them, are asked from the servers of the route.',
+    fields: [
+      { key: 'domain', label: 'Domain', type: 'text', example: 'corp.example.com' },
+      { key: 'servers', label: 'Servers', type: 'list', example: '192.0.2.10', hint: 'Addresses of the name servers of the domain' },
+      {
+        key: 'unsigned',
+        label: 'Not signed',
+        type: 'checkbox',
+        hint: 'With DNSSEC on, the answers for this domain are accepted without validation',
+      },
+    ],
+    columns: [
+      { label: 'Domain', show: (d) => [d.domain] },
+      { label: 'Servers', show: (d) => d.servers || [] },
+      { label: 'Validation', show: (d) => [d.unsigned && t('Not validated')] },
+    ],
+  },
+  dhcp_server: {
+    label: 'DHCP server',
+    create: 'New DHCP server',
+    about: 'Who gets an address is decided here and not by the firewall rules, which never see the requests.',
+    defaults: { lease: 86400 },
+    fields: [
+      { key: 'interface', label: 'Interface', type: 'ref', of: 'interface', hint: 'One with a static IPv4 address' },
+      { key: 'from', label: 'First address', type: 'text', example: '192.0.2.100' },
+      { key: 'to', label: 'Last address', type: 'text', example: '192.0.2.199' },
+      { key: 'gateway', label: 'Default gateway', type: 'text', hint: 'Empty: the address of the firewall' },
+      { key: 'dns', label: 'Name servers', type: 'list', hint: 'Up to two. Empty: the firewall, when its resolver is on' },
+      { key: 'domain', label: 'Domain', type: 'text', example: 'example.com' },
+      { key: 'lease', label: 'Lease time (seconds)', type: 'number', hint: 'From 600 (10 minutes) to 2592000 (30 days)' },
+      {
+        key: 'known_only',
+        label: 'Only known hosts',
+        type: 'checkbox',
+        hint: 'Only hosts with a definition that names this server get an address',
+      },
+    ],
+    columns: [
+      { label: 'Interface', show: (d) => names(d.interface) },
+      { label: 'Addresses', show: (d) => [`${d.from} – ${d.to}`, d.known_only && t('Only known hosts')] },
+      { label: 'Default gateway', show: (d) => [d.gateway || t('The firewall')] },
+      {
+        label: 'Name servers',
+        show: (d) => (d.dns?.length ? d.dns : [byId('dns')?.data.networks?.length ? t('The firewall') : t('None')]),
+      },
+      { label: 'Domain', show: (d) => [d.domain] },
+    ],
+  },
+
   // A settings object: a page of its own (SettingsPage).
+  dns: {
+    label: 'DNS',
+    fields: [
+      {
+        key: 'networks',
+        label: 'Allowed networks',
+        type: 'refs',
+        of: 'network',
+        hint: 'Empty: the resolver is off',
+      },
+      {
+        key: 'forwarders',
+        label: 'Forwarders',
+        type: 'list',
+        example: '192.0.2.53',
+        hint: 'Empty: the firewall asks from the root servers on',
+      },
+      { key: 'dnssec', label: 'DNSSEC', type: 'checkbox', hint: 'Answers with a wrong signature are refused' },
+    ],
+  },
+  ntp: {
+    label: 'NTP',
+    fields: [
+      { key: 'networks', label: 'Allowed networks', type: 'refs', of: 'network', hint: 'Empty: nobody gets the time from the firewall' },
+    ],
+  },
   console: {
     label: 'Console access',
     fields: [
@@ -681,7 +792,7 @@ export const kinds = {
         key: 'name_servers',
         label: 'Name servers',
         type: 'list',
-        hint: 'Of the firewall itself, for its DNS definitions. Empty: those that the interfaces receive',
+        hint: 'Of the firewall itself, for its DNS definitions, while its own resolver is off. Empty: those that the interfaces receive',
       },
       { key: 'ipv6', label: 'IPv6', type: 'checkbox', hint: 'Off: every IPv6 packet is dropped' },
       { key: 'organization', label: 'Organization', type: 'text' },
@@ -701,7 +812,7 @@ export const kinds = {
         label: 'Time servers',
         type: 'list',
         example: 'pool.ntp.org',
-        hint: 'Names or addresses. Empty: those that the machine has',
+        hint: 'Names or addresses. Empty: those of the Debian project',
       },
     ],
   },
@@ -762,6 +873,7 @@ export const classes = {
   service: ['service', 'service_group'],
   interface: ['interface'],
   time: ['time_period'],
+  dhcp: ['dhcp_server'],
   account: [], // they have a page of their own
 }
 
@@ -786,7 +898,7 @@ export const settings = {
     {
       kind: 'system',
       label: 'Name resolution',
-      about: 'The DNS servers that the firewall itself asks. The machines of the networks do not use them through it.',
+      about: 'The DNS servers that the firewall itself asks. The machines of the networks have their own page: Network Services, DNS.',
       fields: ['name_servers'],
     },
     {
@@ -794,6 +906,37 @@ export const settings = {
       label: 'IPv6',
       about: 'IPv6 has rules, routes and VPN addresses like IPv4. Turn it off only when no network uses it.',
       fields: ['ipv6'],
+    },
+  ],
+  dns: [
+    {
+      kind: 'dns',
+      label: 'Resolver',
+      about:
+        'The networks whose hosts may ask the firewall for names. The firewall opens the port for them by itself, and asks its own resolver from then on.',
+      fields: ['networks'],
+    },
+    {
+      kind: 'dns',
+      label: 'Forwarders',
+      about: 'Name servers that the questions are sent to, such as those of the provider.',
+      fields: ['forwarders'],
+    },
+    {
+      kind: 'dns',
+      label: 'DNSSEC',
+      about:
+        'Validates the signatures of the domains that have them. Forwarders and servers of request routes have to pass the signatures on, or their names stop being answered.',
+      fields: ['dnssec'],
+    },
+  ],
+  ntp: [
+    {
+      kind: 'ntp',
+      label: 'NTP server',
+      about:
+        'The networks whose hosts may ask the firewall for the time. It answers once its own clock is right: see System settings, Time and date.',
+      fields: ['networks'],
     },
   ],
   time: [

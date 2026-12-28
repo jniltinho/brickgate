@@ -10,6 +10,7 @@ const shapes = {
   service_group: 'services',
   interface: 'card',
   time_period: 'clock',
+  dhcp_server: 'card',
 }
 export const drawn = (kind) => kind in shapes
 const family = (a) => (a?.mode ? a.mode : a)

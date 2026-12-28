@@ -28,6 +28,7 @@ type request struct {
 	Document *model.Document `json:"document,omitempty"`
 	Held     bool            `json:"held,omitempty"` // the change waits for a confirmation in any case
 	Members  *Members        `json:"members,omitempty"`
+	Capture  *Capture        `json:"capture,omitempty"`
 	Account  model.ID        `json:"account,omitempty"` // to issue a client file for
 	Text     string          `json:"text,omitempty"`    // the file of the other end of a tunnel, its key, or a password
 	User     string          `json:"user,omitempty"`    // of the machine, whose password it is
@@ -46,10 +47,12 @@ type answer struct {
 	File    *ClientFile     `json:"file,omitempty"`
 	Shell   *ShellStatus    `json:"shell,omitempty"`
 	Usage   *UsageStatus    `json:"usage,omitempty"`
+	Leases  []Lease         `json:"leases,omitempty"`
+	Capture *CaptureStatus  `json:"capture,omitempty"`
 }
 
 // refusals are answers, not failures: the client gives them back as they are.
-var refusals = []error{ErrWaiting, ErrNotWaiting, ErrOldAccounts, ErrVPNOff, ErrNoConnection, ErrNoSite, ErrNoShellUser, ErrShellPassword}
+var refusals = []error{ErrWaiting, ErrNotWaiting, ErrOldAccounts, ErrVPNOff, ErrNoConnection, ErrNoSite, ErrNoShellUser, ErrShellPassword, ErrCapturing, ErrNoCapture}
 
 // Handler is the fixed set of operations. None of them carries a command, a path or the content of a file.
 func (a *Agent) Handler() http.Handler {
@@ -111,6 +114,27 @@ func (a *Agent) Handler() http.Handler {
 		out.Usage = &st
 		return nil
 	})
+	reply("GET /leases", func(_ request, out *answer) (err error) {
+		out.Leases, err = a.sys.Leases()
+		return err
+	})
+	reply("POST /names/forget", func(request, *answer) error { return a.sys.ForgetNames() })
+	capture := func(pattern string, do func(request) (CaptureStatus, error)) {
+		reply(pattern, func(in request, out *answer) error {
+			st, err := do(in)
+			out.Capture = &st
+			return err
+		})
+	}
+	capture("GET /capture", func(request) (CaptureStatus, error) { return a.captures.status(), nil })
+	capture("POST /capture", func(in request) (CaptureStatus, error) {
+		if in.Capture == nil {
+			return CaptureStatus{}, model.Issues{{Message: "what to capture is needed"}}
+		}
+		return a.captures.start(*in.Capture)
+	})
+	capture("POST /capture/stop", func(request) (CaptureStatus, error) { return a.captures.end() })
+	mux.HandleFunc("GET /capture/file", a.captures.serve)
 	reply("GET /shell", func(_ request, out *answer) error {
 		st, err := a.sys.Shell()
 		out.Shell = &st
@@ -342,6 +366,60 @@ func (c *Client) Traffic() (Traffic, error) {
 func (c *Client) Names() (map[string]Name, error) {
 	out, err := c.send("GET", "names", request{})
 	return out.Names, err
+}
+
+// Leases asks which addresses the DHCP server gave.
+func (c *Client) Leases() ([]Lease, error) {
+	out, err := c.send("GET", "leases", request{})
+	return out.Leases, err
+}
+
+// ForgetNames empties the cache of the resolver.
+func (c *Client) ForgetNames() error {
+	_, err := c.send("POST", "names/forget", request{})
+	return err
+}
+
+func (c *Client) capture(method, operation string, in request) (CaptureStatus, error) {
+	out, err := c.send(method, operation, in)
+	if out.Capture == nil {
+		return CaptureStatus{}, err
+	}
+	return *out.Capture, err
+}
+
+// Captured asks for the state of the last capture.
+func (c *Client) Captured() (CaptureStatus, error) { return c.capture("GET", "capture", request{}) }
+
+// StartCapture begins one, in place of the last.
+func (c *Client) StartCapture(want Capture) (CaptureStatus, error) {
+	return c.capture("POST", "capture", request{Capture: &want})
+}
+
+// StopCapture ends the one that runs.
+func (c *Client) StopCapture() (CaptureStatus, error) {
+	return c.capture("POST", "capture/stop", request{})
+}
+
+// CaptureFile reads the file from one byte to before another, or all of it, and tells how many they are.
+func (c *Client) CaptureFile(from, to int64) (io.ReadCloser, int64, error) {
+	r, err := http.NewRequest("GET", "http://agent/capture/file", nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	if to > 0 {
+		r.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", from, to-1))
+	}
+	res, err := (&http.Client{Transport: c.http.Transport}).Do(r) // no limit of time: whoever downloads it may be slow
+	if err != nil {
+		slog.Error("agent", "err", err)
+		return nil, 0, ErrAbsent
+	}
+	if res.StatusCode/100 != 2 {
+		res.Body.Close()
+		return nil, 0, ErrNoCapture
+	}
+	return res.Body, res.ContentLength, nil
 }
 
 // Sites asks for the state of the tunnels to other firewalls.

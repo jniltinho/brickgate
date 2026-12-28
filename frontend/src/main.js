@@ -6,6 +6,7 @@ import App from './App.vue'
 import { mayLeave } from './panel'
 import AccountsPage from './pages/AccountsPage.vue'
 import BackupsPage from './pages/BackupsPage.vue'
+import CapturePage from './pages/CapturePage.vue'
 import CertificatePage from './pages/CertificatePage.vue'
 import ChangelogPage from './pages/ChangelogPage.vue'
 import ConnectionsPage from './pages/ConnectionsPage.vue'
@@ -14,6 +15,7 @@ import DefinitionsPage from './pages/DefinitionsPage.vue'
 import EventsPage from './pages/EventsPage.vue'
 import ImportPage from './pages/ImportPage.vue'
 import HardwarePage from './pages/HardwarePage.vue'
+import LeasesPage from './pages/LeasesPage.vue'
 import ListPage from './pages/ListPage.vue'
 import LiveLogPage from './pages/LiveLogPage.vue'
 import OverviewPage from './pages/OverviewPage.vue'
@@ -53,6 +55,12 @@ const router = createRouter({
     { path: '/interfaces/interfaces', component: ListPage, props: { kind: 'interface' } },
     { path: '/interfaces/hardware', component: HardwarePage },
     { path: '/interfaces/routes', component: ListPage, props: { kind: 'route' } },
+    { path: '/support/capture', component: CapturePage },
+    { path: '/services/dns', component: SettingsPage, props: { kind: 'dns' } },
+    { path: '/services/dns-routes', component: ListPage, props: { kind: 'dns_route' } },
+    { path: '/services/dhcp', component: ListPage, props: { kind: 'dhcp_server' } },
+    { path: '/services/leases', component: LeasesPage },
+    { path: '/services/ntp', component: SettingsPage, props: { kind: 'ntp' } },
     { path: '/protection/firewall/rules', component: ListPage, props: { kind: 'rule' } },
     { path: '/protection/nat/masquerading', component: ListPage, props: { kind: 'masquerading' } },
     { path: '/protection/nat/rules', component: ListPage, props: { kind: 'nat' } },

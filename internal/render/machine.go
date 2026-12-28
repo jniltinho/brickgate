@@ -11,7 +11,6 @@ import (
 type Machine struct {
 	Hostname string
 	TimeZone string
-	Time     string            // a file of systemd-timesyncd
 	SSH      string            // a file of sshd_config.d
 	SSHWants map[string]string // what the SSH server has to say of itself with that file
 	Keys     map[string]string // the authorized keys of each user
@@ -28,9 +27,6 @@ func Settings(d *model.Document) Machine {
 	i := d.Index()
 	system, shell := i["system"].Data.(*model.System), i["shell"].Data.(*model.Shell)
 	m := Machine{Hostname: system.Hostname, TimeZone: system.TimeZone, Keys: map[string]string{}, SSHWants: map[string]string{}, SSHOff: shell.Off}
-	if len(system.TimeServers) > 0 {
-		m.Time = heading + "[Time]\nNTP=" + strings.Join(system.TimeServers, " ") + "\n"
-	}
 	var b strings.Builder
 	set := func(key, value, said string) {
 		fmt.Fprintf(&b, "%s %s\n", key, value)

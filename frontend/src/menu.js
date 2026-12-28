@@ -1,6 +1,17 @@
 // The menu, in the order and with the names of UTM for what exists here. An entry is its label, its address and, when
 // it has more than one page, their tabs.
-import { LayoutDashboard, Network, ScrollText, Settings, ShieldCheck, Tags, UserRoundKey, Waypoints } from 'lucide-vue-next'
+import {
+  LayoutDashboard,
+  LifeBuoy,
+  Network,
+  ScrollText,
+  ServerCog,
+  Settings,
+  ShieldCheck,
+  Tags,
+  UserRoundKey,
+  Waypoints,
+} from 'lucide-vue-next'
 
 export const menu = [
   { label: 'Dashboard', icon: LayoutDashboard, to: '/' },
@@ -56,6 +67,29 @@ export const menu = [
         ],
       ],
       ['Static routing', '/interfaces/routes'],
+    ],
+  },
+  {
+    label: 'Network Services',
+    icon: ServerCog,
+    items: [
+      [
+        'DNS',
+        '/services/dns',
+        [
+          ['Resolver', '/services/dns'],
+          ['Request routing', '/services/dns-routes'],
+        ],
+      ],
+      [
+        'DHCP',
+        '/services/dhcp',
+        [
+          ['Servers', '/services/dhcp'],
+          ['Leases', '/services/leases'],
+        ],
+      ],
+      ['NTP', '/services/ntp'],
     ],
   },
   {
@@ -129,6 +163,7 @@ export const menu = [
       ],
     ],
   },
+  { label: 'Support', icon: LifeBuoy, items: [['Packet capture', '/support/capture']] },
 ]
 
 // placeOf finds the group, the entry and the tab of an address
@@ -162,6 +197,10 @@ const pages = {
   advanced: '/protection/firewall/advanced',
   vpn: '/remote-access/settings',
   usage: '/reporting/usage-settings',
+  dns: '/services/dns',
+  dns_route: '/services/dns-routes',
+  dhcp_server: '/services/dhcp',
+  ntp: '/services/ntp',
 }
 
 // iconFor is the picture of the group of the menu that a kind is in
@@ -173,6 +212,6 @@ export function linkTo(o) {
     pages[o.kind] || (o.id.startsWith('account:') || !o.id.startsWith('svc:') ? '/definitions/networks' : '/definitions/services')
   const p = placeOf(path)
   const place = [p.group.label, p.entry[0], p.tab?.[0]].filter((x, i, all) => x && x !== all[i - 1])
-  const settings = path.startsWith('/management') || ['icmp', 'advanced', 'vpn', 'usage'].includes(o.kind)
+  const settings = path.startsWith('/management') || ['icmp', 'advanced', 'vpn', 'usage', 'dns', 'ntp'].includes(o.kind)
   return { to: { path, query: settings ? {} : { find: o.name || o.id } }, place }
 }

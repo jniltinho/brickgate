@@ -87,6 +87,13 @@ func (a *api) routes() []route {
 		{"POST", "/api/sites/:id/restart", changer, a.restartSite},
 		{"GET", "/api/shell", reader, a.shell},
 		{"PUT", "/api/shell/users/:name/password", changer, a.setShellPassword},
+		{"GET", "/api/dhcp/leases", reader, a.leases},
+		{"GET", "/api/capture", changer, a.capture}, // it may have what others said: not for auditors
+		{"POST", "/api/capture", changer, a.startCapture},
+		{"DELETE", "/api/capture", changer, a.stopCapture},
+		{"GET", "/api/capture/packets", changer, a.packets},
+		{"GET", "/api/capture/file", changer, a.captureFile},
+		{"DELETE", "/api/dns/cache", changer, a.forgetNames},
 		{"GET", "/api/events", reader, a.events},
 		{"GET", "/api/backups", reader, a.backups},
 		{"POST", "/api/backups", changer, a.createBackup},
@@ -198,7 +205,7 @@ func errorHandler(c *echo.Context, err error) {
 		p.Status, p.Detail = 404, err.Error()
 	case errors.Is(err, model.ErrStale), errors.Is(err, model.ErrFixed), errors.Is(err, store.ErrConflict),
 		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin), errors.Is(err, agent.ErrWaiting), errors.Is(err, agent.ErrNotWaiting),
-		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, agent.ErrNoShellUser), errors.Is(err, agent.ErrShellPassword), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent),
+		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, agent.ErrNoShellUser), errors.Is(err, agent.ErrShellPassword), errors.Is(err, agent.ErrCapturing), errors.Is(err, agent.ErrNoCapture), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent),
 		errors.Is(err, service.ErrCertificateFile):
 		p.Status, p.Detail = 409, err.Error()
 	case errors.Is(err, backup.ErrNewer), errors.Is(err, backup.ErrFormat), errors.Is(err, backup.ErrPassphrase):

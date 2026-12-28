@@ -45,12 +45,17 @@ func TestMonitor(t *testing.T) {
 		if l := status(); l.Blocked != 40 || l.Allowed != 300 || l.Features[0].State != "active" || l.Memory[1] == 0 || len(l.Links) != 1 {
 			t.Errorf("%+v", l)
 		}
-		d.traffic = agent.Traffic{Allowed: 10, Blocked: 5, Adrift: true} // the agent started again
+		d.traffic = agent.Traffic{Allowed: 10, Blocked: 5, Adrift: true, Idle: []string{"kea-dhcp4-server"}} // the agent started again
 		time.Sleep(2 * time.Minute)
 		if l := status(); l.Blocked != 45 || l.Allowed != 310 {
 			t.Errorf("after a restart of the agent: %d and %d", l.Allowed, l.Blocked)
 		} else if !slices.ContainsFunc(l.Warnings, func(w service.Warning) bool { return strings.Contains(w.Message, "not synchronised") }) {
 			t.Errorf("rules depend on a clock that is not right: %+v", l.Warnings)
+		}
+		if l := status(); !slices.ContainsFunc(l.Warnings, func(w service.Warning) bool {
+			return w.Message == "the DHCP server is not running" && w.Page == "/services/dhcp"
+		}) {
+			t.Errorf("nobody says that Kea ended: %+v", l.Warnings)
 		}
 		if x := chart("hour"); len(x.Points) < 2 || x.Step != 60000 || x.Points[0].Blocked <= 0 {
 			t.Errorf("%+v", x)

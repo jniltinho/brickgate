@@ -141,6 +141,11 @@ The system SHALL keep its clock synchronised with configured servers and SHALL s
 - **WHEN** a host of an allowed network asks for the time
 - **THEN** it receives an answer
 
+#### Scenario: Program that ended
+
+- **WHEN** the resolver, the DHCP server or the time server is in use and its program does not run
+- **THEN** the dashboard says which one
+
 #### Scenario: Time servers out of reach
 
 - **WHEN** no time server answers

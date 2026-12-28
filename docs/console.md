@@ -23,14 +23,17 @@ administrators, and groups of users.
 | WebAdmin changelog | Management › Changelog, and Access log |
 | Definitions & Users › Network Definitions, Service Definitions, Time Period Definitions, Users & Groups | Definitions & Users, the same pages; no user groups |
 | Interfaces & Routing › Interfaces, Static Routing | Interfaces & Routing, the same pages |
+| Network Services › DNS, DHCP, NTP | Network Services, the same pages |
 | Network Protection › Firewall › Rules, ICMP, Advanced | Network Protection › Firewall, the same tabs |
 | Network Protection › NAT › Masquerading, NAT | Network Protection › NAT, the same tabs |
 | Site-to-site VPN › IPsec, SSL | Site-to-site VPN › IPsec, OpenVPN |
 | Remote Access › SSL | Remote Access › OpenVPN |
 | Logging & Reporting › Network Protection, View Log Files | Logging & Reporting › Firewall log |
 | Logging & Reporting › Network Usage | Logging & Reporting › Network usage, with ntopng: see [network-usage.md](network-usage.md) |
+| Management › Backup/Restore, of a UTM 9 | Management › Import from UTM: see [import-from-utm.md](import-from-utm.md) |
+| Support › Tools, and `tcpdump` in the shell | Support › Packet capture |
 
-Country blocking, DNS, DHCP, NTP, web, mail, wireless and web server protection, RED, high availability and the other
+Country blocking, DHCP relay, DHCP for IPv6, dynamic DNS, web, mail, wireless and web server protection, RED, high availability and the other
 kinds of VPN do not exist here.
 
 ## What is different, and why
@@ -71,6 +74,34 @@ now* or *Over*, by the clock and the time zone of the firewall, not those of the
 - Summer time counts. An hour that the clocks skip begins or ends at the moment of the change.
 - The kernel starts and ends the periods, also while go-astaro is stopped. The dashboard warns when rules have periods and no time server
   keeps the clock right.
+
+## DNS, DHCP and time
+
+All three are off until you name a network or make a server. The firewall opens their ports by itself, only for those
+networks and only where they are; "Any" is refused.
+
+- **DNS**: the firewall asks from the root servers on, or its forwarders. A request route sends one domain to other
+  servers, such as those of a company. With **DNSSEC** on, forwarders and servers of request routes have to pass the
+  signatures on; mark the route *Not signed* when they do not.
+- While the resolver is on, the firewall asks itself too, and not the name servers of *Organizational*.
+- **DHCP** is for IPv4. A static address is part of the host: *DHCP server* and *MAC addresses* in its definition. It may
+  be inside the range or not. *Leases* shows who has an address, and makes a definition from it.
+- Who gets an address is decided there and not by the rules, which never see those packets.
+- An address that another client has now is refused for a host, with the time until which it is taken.
+- **NTP**: the firewall answers once its own clock is right. chrony keeps it, in place of systemd-timesyncd.
+
+## Packet capture
+
+*Support › Packet capture* shows the headers of the packets of one interface while they come, and gives the file for
+Wireshark. Only administrators see it, and the access log says who captured what and who downloaded it.
+
+- It ends after the minutes you gave (at most 10), at 100 MB, or at a tenth of the free disk.
+- Without *Whole packets* it keeps 128 bytes of each one: enough for the headers.
+- The icon at the end of a line of the firewall log opens the page with its interface, addresses and port.
+- On a card with VLANs, the packets of the VLANs are seen too. Those of a tunnel are seen inside it on its own
+  interface, and encrypted on the outer one.
+
+At the terminal, `sudo go-astaro capture` opens the last one in termshark: see [recovery.md](recovery.md).
 
 ## Shell access
 

@@ -48,4 +48,14 @@ func TestTLSConfig(t *testing.T) {
 	if _, err := TLSConfig(b); err == nil {
 		t.Error("a missing file of the settings must not fall back to a self-signed certificate")
 	}
+
+	// the power went before the first files were on the disk
+	for _, name := range []string{certA, keyA} {
+		if err := os.Truncate(name, 0); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := TLSConfig(a); err != nil || bytes.Equal(leaf(got), leaf(first)) {
+			t.Errorf("%s is empty: %v", name, err)
+		}
+	}
 }

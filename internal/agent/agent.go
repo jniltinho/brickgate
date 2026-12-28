@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"maps"
 	"os"
@@ -43,6 +44,10 @@ type System interface {
 	Links() ([]Link, error)                                     // every device, for the console
 
 	Settings(render.Machine) error                // name, clock and SSH server of the machine; nothing when they are already so
+	Services(render.Services) error               // for names, addresses and time: checked, and running; all empty gives them back
+	Idle(render.Services) []string                // which of the services do not run
+	ForgetNames() error                           // the cache of the resolver
+	Leases() ([]Lease, error)                     // of the DHCP server
 	Synchronised() (bool, error)                  // the clock, with a time server
 	Shell() (ShellStatus, error)                  // the SSH server now, and who may use it
 	SetShellPassword(user, password string) error // of a user of the machine
@@ -54,7 +59,8 @@ type System interface {
 	StartUsage() error
 	// Offload turns on or off what joins packets of a device (0, 1, 2: TSO, GSO, GRO), and gives those that it changed
 	Offload(device string, which []int, on bool) ([]int, error)
-	ClientKey(server string) (string, error) // a new key of tls-crypt-v2, wrapped with the file of the server
+	Capture(ctx context.Context, device, filter string, snap int, out io.Writer) (dropped int, err error) // until the context ends
+	ClientKey(server string) (string, error)                                                              // a new key of tls-crypt-v2, wrapped with the file of the server
 }
 
 // saved is a configuration with what was rendered from it.
@@ -76,18 +82,21 @@ type Status struct {
 
 // Agent applies one configuration at a time.
 type Agent struct {
-	sys    System
-	dir    string
-	window time.Duration
-	vpn    *vpn
-	names  *names
-	sites  *sites
-	ipsec  *ipsec
-	usage  *usage
-	counts counts
-	now    func() time.Time
-	adrift atomic.Bool
-	Log    *fwlog.Writer // set before Serve; nil: no firewall log
+	sys      System
+	dir      string
+	window   time.Duration
+	vpn      *vpn
+	names    *names
+	sites    *sites
+	ipsec    *ipsec
+	usage    *usage
+	captures *captures
+	counts   counts
+	now      func() time.Time
+	adrift   atomic.Bool
+	idle     atomic.Pointer[[]string]
+	served   render.Services // what the programs were given last
+	Log      *fwlog.Writer   // set before Serve; nil: no firewall log
 
 	mu      sync.Mutex
 	good    *saved // the last confirmed one, also on disk
@@ -106,7 +115,7 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Agent{sys: sys, dir: dir, window: window, vpn: v, names: newNames(dir), sites: &sites{sys: sys, dir: filepath.Join(dir, "sites"), open: map[model.ID]*tunnel{}}, ipsec: newIPsec(sys, dir), usage: newUsage(sys), now: time.Now}
+	a := &Agent{sys: sys, dir: dir, window: window, vpn: v, names: newNames(dir), sites: &sites{sys: sys, dir: filepath.Join(dir, "sites"), open: map[model.ID]*tunnel{}}, ipsec: newIPsec(sys, dir), usage: newUsage(sys), captures: newCaptures(sys, dir), now: time.Now}
 	b, err := os.ReadFile(a.file())
 	if errors.Is(err, os.ErrNotExist) {
 		// a new firewall: the first configuration comes from the server. One that waited when the agent stopped is gone
@@ -175,6 +184,9 @@ func (a *Agent) apply(revision uint64, d *model.Document, held bool) (Status, er
 		return a.status(), ErrWaiting
 	}
 	if err := d.Validate(); err != nil {
+		return a.status(), err
+	}
+	if err := a.leased(d); err != nil {
 		return a.status(), err
 	}
 	facts, err := a.facts(d)
@@ -275,6 +287,13 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 		s.Ruleset = old // it is not in use, and will be tried again
 		return err
 	}
+	a.served = render.ServicesOf(s.Document, f)
+	if err := a.sys.Services(a.served); err != nil {
+		if s != a.good {
+			return err
+		}
+		slog.Error("a service of the last good configuration does not run", "err", err)
+	}
 	if settings != nil {
 		slog.Error("the settings of the machine are not complete", "err", settings)
 	}
@@ -368,7 +387,7 @@ func (a *Agent) Refresh() error {
 	}
 	facts.Counter = now.Counter
 	files, err := a.sys.Files()
-	if err != nil || render.Ruleset(now.Document, facts, false) == now.Ruleset && maps.Equal(files, render.Network(now.Document, facts)) {
+	if err != nil || render.Ruleset(now.Document, facts, false) == now.Ruleset && render.ServicesOf(now.Document, facts) == a.served && maps.Equal(files, render.Network(now.Document, facts)) {
 		return err
 	}
 	slog.Info("the addresses or the date changed: rendering again", "revision", now.Revision)
@@ -388,6 +407,9 @@ func (a *Agent) Watch(ctx context.Context) {
 		if n%30 == 0 {
 			a.askClock()
 		}
+		if n%5 == 4 {
+			a.askServices()
+		}
 		select {
 		case <-ctx.Done():
 			tick.Stop()
@@ -405,10 +427,10 @@ func (a *Agent) Watch(ctx context.Context) {
 	}
 }
 
-// askClock notes whether rules depend on a clock that nothing keeps right. When that is not known there is no warning.
+// askClock notes whether nothing keeps the clock right. When that is not known there is no warning.
 func (a *Agent) askClock() {
 	a.mu.Lock()
-	matters := a.good != nil && a.good.Document.HasPeriods()
+	matters := a.good != nil
 	a.mu.Unlock()
 	right := true
 	if matters {
@@ -417,6 +439,15 @@ func (a *Agent) askClock() {
 		}
 	}
 	a.adrift.Store(!right)
+}
+
+// askServices finds the programs that ended by themselves: systemd starts them again, and that may not help.
+func (a *Agent) askServices() {
+	a.mu.Lock()
+	served := a.served
+	a.mu.Unlock()
+	idle := a.sys.Idle(served)
+	a.idle.Store(&idle)
 }
 
 func (a *Agent) forget(counter uint8) error {
@@ -491,7 +522,7 @@ func (a *Agent) empty() error {
 		err = errors.Join(err, a.sys.Network(map[string]string{}, nil))
 	}
 	a.Close()
-	return errors.Join(err, a.sys.Settings(render.Machine{}), a.swap(render.None))
+	return errors.Join(err, a.sys.Settings(render.Machine{}), a.sys.Services(render.Services{}), a.swap(render.None))
 }
 
 // save writes the last good configuration: complete, or not at all.

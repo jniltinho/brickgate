@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net"
 	"net/http"
@@ -34,6 +35,11 @@ type machine struct {
 	password  string
 
 	synchronised bool
+	services     render.Services
+	leases       []Lease
+	idle         []string
+	links        []Link
+	asked        string // of the last capture
 }
 
 var errBroken = errors.New("broken")
@@ -72,7 +78,7 @@ func (m *machine) InUse(n uint8) (bool, error) {
 }
 func (m *machine) Files() (map[string]string, error)    { return maps.Clone(m.files), m.step("files") }
 func (m *machine) Counters() (map[string]uint64, error) { return nil, nil }
-func (m *machine) Links() ([]Link, error)               { return nil, nil }
+func (m *machine) Links() ([]Link, error)               { return m.links, nil }
 func (m *machine) Network(files map[string]string, _ []render.Link) error {
 	m.open = m.open || strings.Contains(m.loaded, "dport 80 ")
 	m.files = files // as the real one, it can fail when a part is already done
@@ -92,6 +98,26 @@ func (m *machine) Settings(s render.Machine) error {
 	m.settings = s
 	return m.step("settings")
 }
+func (m *machine) Services(s render.Services) error {
+	m.services = s
+	return m.step("services")
+}
+func (m *machine) Capture(ctx context.Context, device, filter string, snap int, out io.Writer) (int, error) {
+	m.asked = fmt.Sprintf("%s %d %s", device, snap, filter)
+	if err := m.step("capture"); err != nil {
+		return 0, err
+	}
+	for ctx.Err() == nil {
+		if _, err := out.Write(make([]byte, 100)); err != nil {
+			return 0, err
+		}
+		time.Sleep(time.Second)
+	}
+	return 3, nil
+}
+func (m *machine) Idle(s render.Services) []string            { return m.idle }
+func (m *machine) ForgetNames() error                         { return nil }
+func (m *machine) Leases() ([]Lease, error)                   { return m.leases, nil }
 func (m *machine) Usage() (UsageService, error)               { return UsageService{}, nil }
 func (m *machine) PrepareUsage(string) error                  { return nil }
 func (m *machine) StartUsage() error                          { return nil }
@@ -234,6 +260,10 @@ func TestPeriods(t *testing.T) {
 	var is model.Issues
 	if _, err := a.Apply(3, d); !errors.As(err, &is) || is[0].Field != "time_zone" {
 		t.Errorf("a zone that does not exist: %v", err)
+	}
+	m.idle = []string{"unbound"}
+	if a.askServices(); len(a.Traffic().Idle) != 1 {
+		t.Error("nobody says that the resolver does not run")
 	}
 	if a.askClock(); !a.Traffic().Adrift {
 		t.Error("the clock is not kept right")

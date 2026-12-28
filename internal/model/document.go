@@ -38,8 +38,12 @@ func (d *Document) UnmarshalJSON(b []byte) error {
 	if err := strict(b, (*plain)(d)); err != nil {
 		return err
 	}
-	if d.index("console") >= 0 && d.index("usage") < 0 {
-		d.Objects = append(d.Objects, newUsage())
+	if d.index("console") >= 0 {
+		for _, o := range later() {
+			if d.index(o.ID) < 0 {
+				d.Objects = append(d.Objects, o)
+			}
+		}
 	}
 	return nil
 }

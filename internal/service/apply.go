@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
 	"net/netip"
@@ -25,6 +26,12 @@ type Agent interface {
 	Links() ([]agent.Link, error)
 	Traffic() (agent.Traffic, error)
 	Names() (map[string]agent.Name, error)
+	Leases() ([]agent.Lease, error)
+	ForgetNames() error
+	Captured() (agent.CaptureStatus, error)
+	StartCapture(agent.Capture) (agent.CaptureStatus, error)
+	StopCapture() (agent.CaptureStatus, error)
+	CaptureFile(from, to int64) (io.ReadCloser, int64, error)
 	SetMembers(agent.Members) error
 	VPN(seen uint64) (agent.VPNStatus, error)
 	EndConnection(id uint64) error

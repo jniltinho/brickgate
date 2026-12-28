@@ -9,6 +9,7 @@ test('every text of the console is translated', () => {
   const texts = Object.values(kinds).flatMap((k) => [
     k.label,
     k.create,
+    k.about,
     ...(k.columns || []).map((c) => c.label),
     ...k.fields.flatMap((f) => [f.label, f.hint, f.section, f.part, ...(f.options || []).map((o) => o[1])]),
   ])
@@ -36,6 +37,11 @@ test('every message of the server is translated', () => {
     'model/validate.go',
     'model/document.go',
     'model/period.go',
+    'model/services.go',
+    'agent/services.go',
+    'agent/capture.go',
+    'server/capture.go',
+    'pcap/pcap.go',
     'service/service.go',
     'store/store.go',
     'store/accounts.go',
@@ -62,7 +68,7 @@ test('every message of the server is translated', () => {
   ]) {
     for (const line of read(`../../internal/${f}`).split('\n')) {
       if (
-        !/v\.(fail|check|address)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |warn\(|needs it"|append\(\*?notes|append\(remarks|t\.add\(ref|\[\]string\{"[a-z]/.test(
+        !/v\.(fail|check|address|clients)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |warn\(|needs it"|append\(\*?notes|bad\("|append\(remarks|t\.add\(ref|\[\]string\{"[a-z]/.test(
           line,
         )
       )

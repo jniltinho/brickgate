@@ -41,6 +41,26 @@ sudo go-astaro user password admin
 
 The new password is asked, or read from the first line of the standard input. The sessions of the user end.
 
+## Which packets arrive
+
+*Support › Packet capture* in the console, or here, in [termshark](https://termshark.io), which is not installed with the
+package:
+
+```bash
+sudo apt install termshark
+sudo go-astaro capture LAN --host 192.0.2.10 --port 443
+```
+
+The interface has the name of the console, or that of its device. Leave it with `q`: the capture ends too. `--host` twice is
+both ends; `--protocol`, `--whole` and `--minutes` are the other limits. The ports of the console and of SSH are left out,
+unless you ask for one. Without an interface it opens the last capture of the console:
+
+```bash
+sudo go-astaro capture
+```
+
+termshark runs as the user who called sudo, never as root.
+
 ## The console does not answer
 
 The console and the filter are apart: while the console is off, the firewall filters.

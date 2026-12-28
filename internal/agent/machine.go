@@ -73,7 +73,7 @@ func (l Linux) Settings(m render.Machine) error {
 	if len(l.Prefix) > 0 {
 		return nil // a test in a network namespace: these belong to the whole machine
 	}
-	return errors.Join(l.hostname(m.Hostname), l.clock(m.TimeZone, m.Time), l.shell(m))
+	return errors.Join(l.hostname(m.Hostname), l.clock(m.TimeZone), l.shell(m))
 }
 
 var ownHost = regexp.MustCompile(`(?m)^127\.0\.1\.1\s.*$`)
@@ -102,7 +102,7 @@ func (l Linux) hostname(name string) error {
 
 var unknownZone = model.Issues{{Object: "system", Field: "time_zone", Message: "this machine does not know this time zone"}}
 
-func (l Linux) clock(zone, servers string) error {
+func (l Linux) clock(zone string) error {
 	target := filepath.Join("/usr/share/zoneinfo", zone)
 	if now, _ := os.Readlink("/etc/localtime"); zone != "" && now != target {
 		if st, err := os.Stat(target); err != nil || !st.Mode().IsRegular() {
@@ -114,10 +114,7 @@ func (l Linux) clock(zone, servers string) error {
 			return err
 		}
 	}
-	changed, err := file(timeFile, servers)
-	if err == nil && changed {
-		_, err = l.run("", "systemctl", "try-restart", "systemd-timesyncd.service")
-	}
+	_, err := file(timeFile, "") // of a version that used systemd-timesyncd
 	return err
 }
 

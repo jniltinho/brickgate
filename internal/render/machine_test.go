@@ -9,7 +9,7 @@ import (
 
 func TestSettings(t *testing.T) {
 	d := model.NewDocument()
-	if m := Settings(d); m.SSH != "" || m.Time != "" || m.SSHOff || len(m.Keys) > 0 {
+	if m := Settings(d); m.SSH != "" || m.SSHOff || len(m.Keys) > 0 {
 		t.Errorf("a configuration of before these settings changes nothing: %+v", m)
 	}
 	shell, system := d.Index()["shell"].Data.(*model.Shell), d.Index()["system"].Data.(*model.System)
@@ -23,7 +23,7 @@ func TestSettings(t *testing.T) {
 			t.Errorf("%q is missing in:\n%s", line, m.SSH)
 		}
 	}
-	if m.Keys["ana"] != "ssh-ed25519 AAAA one\nssh-rsa CCCC\n" || m.Keys["root"] != "ssh-rsa BBBB\n" || !strings.Contains(m.Time, "NTP=ntp.example.com 192.0.2.1\n") {
+	if m.Keys["ana"] != "ssh-ed25519 AAAA one\nssh-rsa CCCC\n" || m.Keys["root"] != "ssh-rsa BBBB\n" {
 		t.Errorf("%+v", m)
 	}
 	shell.Networks = []model.ID{model.Any}
