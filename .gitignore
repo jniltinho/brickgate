@@ -30,4 +30,4 @@ node_modules/
 
 
 # what the browser tests leave
-frontend/browser/results/
+frontend/browser-results/

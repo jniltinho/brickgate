@@ -220,7 +220,7 @@ func TestBrowser(t *testing.T) {
 	run := func(t *testing.T, part, one, other string) {
 		c := exec.Command("npx", append([]string{"playwright", "test"}, strings.Fields(os.Getenv("ARGS"))...)...)
 		c.Dir = "../../frontend"
-		c.Env = append(os.Environ(), "PART="+part, "RESULTS=browser/results/"+part, "CONSOLE="+one, "BIG_CONSOLE="+other, "PASSWORD="+password)
+		c.Env = append(os.Environ(), "PART="+part, "RESULTS=browser-results/"+part, "CONSOLE="+one, "BIG_CONSOLE="+other, "PASSWORD="+password)
 		out, err := c.CombinedOutput()
 		t.Logf("%s", out)
 		if err != nil {
