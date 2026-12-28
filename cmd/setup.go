@@ -18,7 +18,7 @@ import (
 )
 
 func init() {
-	var username, allow string
+	var username, allow, ssh string
 	c := &cobra.Command{
 		Use: "setup", Short: "First setup: the administrator and the network that reaches the console", Args: cobra.NoArgs,
 		Long: "First setup: creates the administrator and says which network reaches the console.\nThe password is asked, or read from the first line of the standard input; it is never an argument.",
@@ -26,6 +26,10 @@ func init() {
 			network, err := netip.ParsePrefix(allow)
 			if err != nil {
 				return fmt.Errorf("--allow %q is not a network such as 192.0.2.0/24", allow)
+			}
+			shell, err := netip.ParsePrefix(ssh)
+			if err != nil && ssh != "" {
+				return fmt.Errorf("--ssh %q is not a network such as 192.0.2.0/24", ssh)
 			}
 			s, _, err := openService()
 			if err != nil {
@@ -41,20 +45,21 @@ func init() {
 			if err != nil {
 				return err
 			}
-			data := &model.Network{}
-			if network.Addr().Is4() {
-				data.IPv4 = network
-			} else {
-				data.IPv6 = network
-			}
 			if _, err := s.Change("setup", "command line", func(d *model.Document) error {
-				for _, o := range d.Objects {
-					if o.Kind == "console" && len(o.Data.(*model.Console).Networks) == 0 {
-						o.Data.(*model.Console).Networks = []model.ID{"administration"}
-						return d.Put(model.Object{ID: "administration", Kind: "network", Name: "Administration", Data: data})
+				if c := d.Index()["console"].Data.(*model.Console); len(c.Networks) == 0 { // else set by a setup that stopped before the account
+					c.Networks = []model.ID{"administration"}
+					if err := d.Put(definition("administration", "Administration", network)); err != nil {
+						return err
 					}
 				}
-				return nil // the network was set by a setup that stopped before the account
+				if s := d.Index()["shell"].Data.(*model.Shell); ssh != "" && len(s.Networks) == 0 {
+					s.Networks = []model.ID{"administration"}
+					if shell != network {
+						s.Networks = []model.ID{"administration-ssh"}
+						return d.Put(definition("administration-ssh", "Administration (SSH)", shell))
+					}
+				}
+				return nil
 			}); err != nil {
 				return err
 			}
@@ -68,8 +73,17 @@ func init() {
 	}
 	c.Flags().StringVar(&username, "user", "admin", "name of the administrator")
 	c.Flags().StringVar(&allow, "allow", "", "network that reaches the console, such as 192.0.2.0/24")
+	c.Flags().StringVar(&ssh, "ssh", "", "network that reaches SSH; nobody without it, not even who runs this over SSH")
 	_ = c.MarkFlagRequired("allow")
 	root.AddCommand(c)
+}
+
+func definition(id model.ID, name string, p netip.Prefix) model.Object {
+	n := &model.Network{IPv4: p}
+	if p.Addr().Is6() {
+		n = &model.Network{IPv6: p}
+	}
+	return model.Object{ID: id, Kind: "network", Name: name, Data: n}
 }
 
 func readPassword() (string, error) {

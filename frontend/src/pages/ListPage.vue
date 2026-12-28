@@ -2,7 +2,7 @@
 // The list of one kind: interfaces, routes, firewall rules, translations. Kinds with an order are moved by dragging
 // their handle or by typing the position.
 import { computed, ref, watch } from 'vue'
-import { GripVertical, TriangleAlert } from 'lucide-vue-next'
+import { Copy, GripVertical, Link2, Pencil, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { api, byId, canChange, config, loadConfig, nameOf } from '../api'
 import { serverText, t } from '../i18n'
 import { kinds, labelOf } from '../kinds'
@@ -10,6 +10,7 @@ import { linkOf, links, useLinks } from '../links'
 import { toast, toastError } from '../toast'
 import DeleteDialog from '../dialogs/DeleteDialog.vue'
 import ObjectDialog from '../dialogs/ObjectDialog.vue'
+import ActionsMenu from '../components/ActionsMenu.vue'
 import FlowCell from '../components/FlowCell.vue'
 import LinkState from '../components/LinkState.vue'
 import ToggleSwitch from '../components/ToggleSwitch.vue'
@@ -103,6 +104,16 @@ function drop(row) {
 
 const clone = (o) =>
   (editing.value = { kind: o.kind, name: o.name && t('Copy of {name}', { name: o.name }), comment: o.comment, data: o.data })
+const actions = (o) => [
+  ...(canChange()
+    ? [
+        { label: t('Edit'), icon: Pencil, run: () => (editing.value = o) },
+        { label: t('Clone'), icon: Copy, run: () => clone(o) },
+      ]
+    : []),
+  ...(it.value.nameless ? [] : [{ label: t('Uses'), icon: Link2, run: () => (using.value = o) }]),
+  ...(canChange() ? [{ label: t('Delete'), icon: Trash2, danger: true, run: () => (deleting.value = o) }] : []),
+]
 </script>
 
 <template>
@@ -119,7 +130,7 @@ const clone = (o) =>
     <table class="list">
       <thead>
         <tr>
-          <th class="w-56">{{ t('Actions') }}</th>
+          <th class="w-28">{{ t('Actions') }}</th>
           <th v-if="it.ordered" class="w-24">{{ t('Position') }}</th>
           <th class="w-16">{{ t('On') }}</th>
           <th v-if="!it.nameless">{{ t('Name') }}</th>
@@ -135,14 +146,7 @@ const clone = (o) =>
           @dragover="dragged && ($event.preventDefault(), (over = r.o.id))"
           @drop.prevent="drop(r)"
         >
-          <td class="space-x-3 whitespace-nowrap">
-            <template v-if="canChange()">
-              <button type="button" class="linkbtn" @click="editing = r.o">{{ t('Edit') }}</button>
-              <button type="button" class="linkbtn" @click="deleting = r.o">{{ t('Delete') }}</button>
-              <button type="button" class="linkbtn" @click="clone(r.o)">{{ t('Clone') }}</button>
-            </template>
-            <button v-if="!it.nameless" type="button" class="linkbtn" @click="using = r.o">{{ t('Uses') }}</button>
-          </td>
+          <td><ActionsMenu :of="labelOf(r.o)" :actions="actions(r.o)" /></td>
           <td v-if="it.ordered" class="whitespace-nowrap">
             <span v-if="canChange()" class="flex items-center gap-1">
               <span

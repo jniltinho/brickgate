@@ -1,11 +1,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { Copy, Link2, Pencil, Trash2 } from 'lucide-vue-next'
 import { canChange, config } from '../api'
 import { t } from '../i18n'
 import { classes, kinds } from '../kinds'
 import DeleteDialog from '../dialogs/DeleteDialog.vue'
 import ObjectDialog from '../dialogs/ObjectDialog.vue'
+import ActionsMenu from '../components/ActionsMenu.vue'
 import ObjectIcon from '../components/ObjectIcon.vue'
 import UsesDialog from '../dialogs/UsesDialog.vue'
 
@@ -42,6 +44,12 @@ watch([kind, search], () => (limit.value = 100))
 
 const create = () => (editing.value = { kind: kinds[kind.value] ? kind.value : classes[props.of][0] })
 const clone = (o) => (editing.value = { kind: o.kind, name: t('Copy of {name}', { name: o.name }), comment: o.comment, data: o.data })
+const actions = (o) => [
+  ...(canChange() && !o.fixed ? [{ label: t('Edit'), icon: Pencil, run: () => (editing.value = o) }] : []),
+  ...(canChange() && o.data && o.data.protocol !== 'any' ? [{ label: t('Clone'), icon: Copy, run: () => clone(o) }] : []),
+  { label: t('Uses'), icon: Link2, run: () => (using.value = o) },
+  ...(canChange() && !o.fixed ? [{ label: t('Delete'), icon: Trash2, danger: true, run: () => (deleting.value = o) }] : []),
+]
 </script>
 
 <template>
@@ -62,7 +70,7 @@ const clone = (o) => (editing.value = { kind: o.kind, name: t('Copy of {name}', 
     <table class="list">
       <thead>
         <tr>
-          <th class="w-72">{{ t('Actions') }}</th>
+          <th class="w-28">{{ t('Actions') }}</th>
           <th>{{ t('Name') }}</th>
           <th>{{ t('Type') }}</th>
           <th>{{ t('Content') }}</th>
@@ -71,16 +79,7 @@ const clone = (o) => (editing.value = { kind: o.kind, name: t('Copy of {name}', 
       </thead>
       <tbody>
         <tr v-for="o in rows.slice(0, limit)" :key="o.id">
-          <td class="space-x-3 whitespace-nowrap">
-            <template v-if="canChange() && !o.fixed">
-              <button type="button" class="linkbtn" @click="editing = o">{{ t('Edit') }}</button>
-              <button type="button" class="linkbtn" @click="deleting = o">{{ t('Delete') }}</button>
-            </template>
-            <button v-if="canChange() && o.data && o.data.protocol !== 'any'" type="button" class="linkbtn" @click="clone(o)">
-              {{ t('Clone') }}
-            </button>
-            <button type="button" class="linkbtn" @click="using = o">{{ t('Uses') }}</button>
-          </td>
+          <td><ActionsMenu :of="o.name" :actions="actions(o)" /></td>
           <td class="font-semibold">
             <span class="flex items-center gap-1.5"><ObjectIcon :id="o.id" />{{ o.name }}</span>
           </td>

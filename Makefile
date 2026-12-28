@@ -4,7 +4,7 @@ LDFLAGS := -X go-astaro/internal/server.Version=$(VERSION)
 export VITE_VERSION := $(VERSION)
 NETLAB  := go-astaro-netlab
 
-.PHONY: deps frontend build test check test-integration test-mariadb
+.PHONY: deps frontend build test check test-integration test-mariadb vm vm-password vm-test
 
 deps: ## Go modules and the frontend's packages
 	go mod download
@@ -41,3 +41,14 @@ test-mariadb:
 	port=$$(docker port $$id 3306 | cut -d: -f2); \
 	for i in $$(seq 60); do docker exec $$id healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && break; sleep 0.5; done; \
 	GO_ASTARO_TEST_MARIADB="root:test@tcp(127.0.0.1:$$port)/test" go test -v -count=1 -run MariaDB ./internal/store
+
+vm: build ## Debian 13 firewall in VirtualBox, with this build: https://127.0.0.1:4445
+	cd vagrant && vagrant up fw --no-provision && vagrant provision fw
+
+vm-password: ## of the user "admin" of that machine
+	@cd vagrant && vagrant ssh fw -c 'sudo cat /root/console-password'
+
+vm-test: ## the packet tests inside a virtual machine; vm-test T=pattern for some of them
+	rm -rf bin/lab && mkdir -p bin/lab && CGO_ENABLED=0 go test -c -tags=integration -o bin/lab/ $(LAB)
+	cd vagrant && vagrant up lab && vagrant rsync lab && \
+	vagrant ssh lab -c 'cd /src && sudo docker build -q -t $(NETLAB) docker/netlab && sudo docker/netlab/run.sh "$(T)"'

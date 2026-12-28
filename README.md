@@ -4,8 +4,8 @@ Network firewall for Debian 13 with the working style of Astaro / Sophos UTM 9: 
 NAT for IPv4 and IPv6, OpenVPN, one web console. One Go binary (Cobra, Echo v5) with an embedded Vue 3 console, on top
 of nftables. Data in SQLite or MariaDB.
 
-**Status: in development.** The console has sign-in, network and service definitions and the changelog. Nothing is
-applied to the network yet, so for now the console accepts only a loopback address.
+**Status: in development.** Definitions, interfaces, static routes, firewall and NAT are configured in the console and
+applied by the agent. The OpenVPN server is being built. There is no package yet.
 
 ```bash
 make deps build                    # Go 1.27, Node 24
@@ -13,6 +13,16 @@ export GO_ASTARO_DATA_DIR=data
 ./bin/go-astaro setup --allow 127.0.0.0/8   # once: asks the password of "admin"
 ./bin/go-astaro server                      # https://127.0.0.1:4444
 make check test test-integration   # the last one needs Docker (network lab, MariaDB)
+```
+
+That stores the configuration and applies nothing. To see the firewall at work without touching your computer, use the
+virtual machines (Vagrant and VirtualBox, Debian 13):
+
+```bash
+make vm            # builds, installs and starts it: https://127.0.0.1:4445, user "admin". Again: updates it
+make vm-password   # of that user, made on the first start
+make vm-test       # the packet tests, in a second machine
+cd vagrant && vagrant halt        # turns them off; "vagrant destroy" deletes them
 ```
 
 The console is always HTTPS: with your certificate (`tls_cert_file`, `tls_key_file`) or a self-signed one made on the

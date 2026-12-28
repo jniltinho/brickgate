@@ -1,0 +1,24 @@
+[Unit]
+Description=go-astaro console
+After=network.target go-astaro-agent.service
+Wants=go-astaro-agent.service
+
+[Service]
+User=go-astaro
+Group=go-astaro
+Environment=GO_ASTARO_AGENT_SOCKET=/run/go-astaro/agent.sock
+EnvironmentFile=-/etc/default/go-astaro
+ExecStart=/usr/bin/go-astaro server
+Restart=on-failure
+StateDirectory=go-astaro
+StateDirectoryMode=0750
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

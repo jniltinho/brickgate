@@ -1,0 +1,42 @@
+# Debian 13 machines to run go-astaro without touching this computer. See the targets vm-* of the Makefile.
+#
+#   fw   the firewall, with systemd, agent and console:  https://127.0.0.1:4445
+#   lab  where the packet tests run (starts only when asked for)
+#
+# The only way in is the NAT of VirtualBox, on the loopback of this computer: no network is made on it.
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "bento/debian-13"
+  config.vm.box_check_update = false
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  config.vm.define "fw", primary: true do |fw|
+    fw.vm.hostname = "fw"
+    fw.vm.network "forwarded_port", guest: 4444, host: 4445, host_ip: "127.0.0.1"
+    fw.vm.network "forwarded_port", guest: 1194, host: 1194, host_ip: "127.0.0.1", protocol: "udp"
+    fw.vm.provider "virtualbox" do |vb|
+      vb.name = "go-astaro-fw"
+      vb.cpus = 2
+      vb.memory = 1024
+      # two more cards, for the console to configure: networks that exist only inside VirtualBox; the same
+      # model as the first, because a virtio card would take its name eth0
+      vb.customize ["modifyvm", :id, "--nic2", "intnet", "--intnet2", "go-astaro-internal", "--nictype2", "82540EM", "--cableconnected2", "on"]
+      vb.customize ["modifyvm", :id, "--nic3", "intnet", "--intnet3", "go-astaro-external", "--nictype3", "82540EM", "--cableconnected3", "on"]
+    end
+    fw.vm.provision "file", source: "../bin/go-astaro", destination: "/tmp/go-astaro/go-astaro"
+    fw.vm.provision "file", source: "../packaging/systemd", destination: "/tmp/go-astaro/systemd"
+    fw.vm.provision "shell", path: "fw.sh"
+  end
+
+  config.vm.define "lab", autostart: false do |lab|
+    lab.vm.hostname = "lab"
+    lab.vm.synced_folder "../docker/netlab", "/src/docker/netlab", type: "rsync"
+    lab.vm.synced_folder "../bin/lab", "/src/bin/lab", type: "rsync", create: true
+    lab.vm.provider "virtualbox" do |vb|
+      vb.name = "go-astaro-lab"
+      vb.cpus = 4
+      vb.memory = 4096
+    end
+    lab.vm.provision "shell", inline: "apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -qy docker.io rsync"
+  end
+end

@@ -341,3 +341,14 @@ func (r *renderer) combine(from, to []place, services []traffic) []matched {
 	}
 	return out
 }
+
+// Within says whether an address belongs to the definitions. It does not see the interface that a definition is bound
+// to: that is up to the packet filter.
+func Within(d *model.Document, f Facts, a netip.Addr, ids ...model.ID) bool {
+	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}}
+	return slices.ContainsFunc(r.places(ids...), func(p place) bool {
+		return slices.ContainsFunc(p.spans, func(s span) bool {
+			return s.from.Is6() == a.Is6() && s.from.Compare(a) <= 0 && a.Compare(s.to) <= 0
+		})
+	})
+}

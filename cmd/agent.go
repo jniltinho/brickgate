@@ -43,7 +43,7 @@ func init() {
 		},
 	}
 	c.Flags().StringVar(&socket, "socket", "/run/go-astaro/agent.sock", "socket for the console")
-	c.Flags().StringVar(&dir, "state-dir", "/var/lib/go-astaro/agent", "where the last confirmed configuration is kept")
+	c.Flags().StringVar(&dir, "state-dir", "/var/lib/go-astaro-agent", "where the last confirmed configuration is kept")
 	c.Flags().StringVar(&account, "user", "go-astaro", "user of the console process, the only one accepted besides root")
 	root.AddCommand(c)
 }

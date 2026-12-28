@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
@@ -97,6 +98,32 @@ func (c *client) signIn(name, pass string, code int) string {
 		c.cookie = k.Value
 	}
 	return w.Body.String()
+}
+
+func TestAllowedNetworks(t *testing.T) {
+	c := console(t)
+	if _, err := c.s.Change("ana", "", func(d *model.Document) error {
+		x := d.Index()["console"].Data.(*model.Console)
+		x.Networks, x.AllowAny = []model.ID{"office", "pool"}, false
+		for _, o := range []model.Object{
+			{ID: "office", Kind: "network", Name: "Office", Data: &model.Network{IPv4: netip.MustParsePrefix("192.0.2.0/24"), IPv6: netip.MustParsePrefix("2001:db8::/64")}},
+			{ID: "pool", Kind: "range", Name: "Pool", Data: &model.Range{IPv4From: netip.MustParseAddr("198.51.100.5"), IPv4To: netip.MustParseAddr("198.51.100.9")}},
+		} {
+			if err := d.Put(o); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for from, code := range map[string]int{"192.0.2.255": 200, "[2001:db8::1]": 200, "198.51.100.9": 200, "127.0.0.1": 200, "[::ffff:192.0.2.1]": 200,
+		"192.0.3.0": 403, "198.51.100.10": 403, "[2001:db8:0:1::1]": 403, "0.0.0.1": 403} {
+		c.from = from
+		if w := c.do("POST", "/api/session", `{"username":"ana","password":"`+password+`"}`); w.Code != code {
+			t.Errorf("from %s: %d, want %d", from, w.Code, code)
+		}
+	}
 }
 
 func TestAccess(t *testing.T) {

@@ -159,7 +159,7 @@ validate → render → check (nft -c) → load → verify → active
   ruleset with forwarding and input closed, except console and shell, changes the network, verifies it, and then opens
   forwarding; the way back does the same. Traffic through the firewall pauses for those seconds instead of crossing a
   mixture of two configurations.
-- The agent keeps `active` and `last-good` (document and rendered files) in `/var/lib/go-astaro/agent`, root only,
+- The agent keeps `active` and `last-good` (document and rendered files) in `/var/lib/go-astaro-agent`, root only,
   written with fsync and rename.
 - Whether a change is risky is decided on the rendered result, not on the page where it was made: if the network
   files, the console and shell rules, anti-spoofing, or the VPN server and profiles differ, it waits for confirmation:

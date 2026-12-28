@@ -474,3 +474,27 @@ a.menu-item:hover,
   justify-content: flex-end;
   text-align: right;
 }
+
+/* the actions of a row */
+.actions-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.1rem 0.55rem;
+}
+.actions-menu {
+  min-width: 11rem;
+}
+.actions-menu svg {
+  color: var(--color-link);
+}
+.actions-menu .danger {
+  color: var(--color-err);
+  border-top: 1px solid var(--color-line);
+  border-radius: 0 0 0.3rem 0.3rem;
+  margin-top: 0.25rem;
+  padding-top: 0.5rem;
+}
+.actions-menu .danger svg {
+  color: inherit;
+}

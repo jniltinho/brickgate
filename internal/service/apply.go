@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net/netip"
+	"slices"
 	"time"
 
 	"go-astaro/internal/agent"
 	"go-astaro/internal/model"
+	"go-astaro/internal/render"
 	"go-astaro/internal/store"
 )
 
@@ -185,4 +188,28 @@ func (s *Service) Links() ([]agent.Link, error) {
 		return []agent.Link{}, nil
 	}
 	return s.Agent.Links()
+}
+
+// Allowed says whether an address may use the console. The machine itself always may.
+func (s *Service) Allowed(a netip.Addr) (bool, error) {
+	if a = a.Unmap(); a.IsLoopback() {
+		return true, nil
+	}
+	d, _, err := s.Store.Current()
+	if err != nil {
+		return false, err
+	}
+	networks := d.Index()["console"].Data.(*model.Console).Networks
+	if render.Within(d, render.Facts{}, a, networks...) {
+		return true, nil
+	}
+	if s.Agent == nil || !slices.ContainsFunc(networks, func(id model.ID) bool { _, _, _, own := id.Own(); return own }) {
+		return false, nil
+	}
+	links, err := s.Agent.Links() // the network of an interface may come from a lease
+	f := render.Facts{Addresses: map[string][]netip.Prefix{}}
+	for _, l := range links {
+		f.Addresses[l.Name] = l.Addresses
+	}
+	return err == nil && render.Within(d, f, a, networks...), err
 }

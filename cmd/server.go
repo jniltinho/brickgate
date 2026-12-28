@@ -2,9 +2,7 @@ package cmd
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
-	"net/netip"
 	"os/signal"
 	"syscall"
 	"time"
@@ -24,10 +22,6 @@ func init() {
 				return err
 			}
 			defer s.Store.Close()
-			// shortcut: loopback only, until the allowed networks are checked (task 7.2)
-			if a, err := netip.ParseAddrPort(cfg.Addr); err != nil || !a.Addr().IsLoopback() {
-				return fmt.Errorf("addr %q: only a loopback address is accepted until the console checks its allowed networks", cfg.Addr)
-			}
 			tlsConfig, err := server.TLSConfig(cfg)
 			if err != nil {
 				return err

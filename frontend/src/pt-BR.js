@@ -1,5 +1,6 @@
 // Brazilian Portuguese. i18n.test.js fails when a text of the console or a message of the server is missing here.
 export default {
+  'Actions of {name}': 'Ações de {name}',
   Hardware: 'Hardware',
   'MAC address': 'Endereço MAC',
   'No link': 'Sem link',

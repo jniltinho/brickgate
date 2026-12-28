@@ -4,8 +4,10 @@ package server
 import (
 	"context"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -32,14 +34,33 @@ func NoteAccepted(s *http.Server) error {
 func New(s *service.Service) *echo.Echo {
 	e := echo.New()
 	e.HTTPErrorHandler = errorHandler
-	e.Use(securityHeaders)
 	a := &api{s}
+	e.Use(securityHeaders, a.allowed)
 	for _, r := range a.routes() {
 		e.Add(r.method, r.path, a.guard(r))
 	}
 	e.Any("/api/*", func(*echo.Context) error { return echo.ErrNotFound })
 	spa(e, web.Assets())
 	return e
+}
+
+// allowed refuses an address outside the allowed networks of the console, also when the packet filter let it in.
+func (a *api) allowed(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		from, err := netip.ParseAddr(source(c))
+		if err != nil {
+			return refusal{403, "this address may not use the console"}
+		}
+		ok, err := a.s.Allowed(from)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			slog.Warn("refused: outside the allowed networks of the console", "source", from)
+			return refusal{403, "this address may not use the console"}
+		}
+		return next(c)
+	}
 }
 
 func securityHeaders(next echo.HandlerFunc) echo.HandlerFunc {
