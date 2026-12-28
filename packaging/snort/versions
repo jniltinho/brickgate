@@ -1,0 +1,6 @@
+# what brickgate-snort is built from; REVISION goes up when only our side changes
+SNORT=3.13.3.0
+SNORT_SHA256=4fd9c7a7b5c9a705d6026c9819f18d51220ed9b72debb3e1dd6163c805b3c992
+DAQ=3.0.29
+DAQ_SHA256=136deba78d195163687eb71a6dc81b725c27fde7765b7ef70eb741c371e887a8
+REVISION=1
