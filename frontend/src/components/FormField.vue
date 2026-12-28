@@ -76,8 +76,8 @@ const model = defineModel()
       :aria-invalid="!!issue"
     />
     <datalist v-if="field.suggest" :id="inputId + 'list'"><option v-for="x in field.suggest()" :key="x" :value="x" /></datalist>
-    <p v-if="issue" class="text-err">{{ issue }}</p>
-    <p v-else-if="field.hint && field.type !== 'checkbox'" class="text-fg-muted">
+    <p v-if="issue" class="mt-1 text-err">{{ issue }}</p>
+    <p v-else-if="field.hint && field.type !== 'checkbox'" class="mt-1 text-fg-muted">
       {{ t(field.hint, { zone: config.time_zone || 'UTC' }) }}
     </p>
   </div>
