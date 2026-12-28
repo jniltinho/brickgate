@@ -12,3 +12,5 @@ d-i apt-setup/services-select multiselect
 d-i popularity-contest/participate boolean false
 d-i finish-install/reboot_in_progress note
 tasksel tasksel/first multiselect
+# grub-installer lists /proc under "set -e": a process that ends in that moment stopped the installation
+d-i partman/early_command string sed -i '/^initial_proc_contents=/s/$/ || true/' /usr/bin/grub-installer && logger -t brickgate "grub-installer: $(grep -c '^initial_proc_contents=.*|| true$' /usr/bin/grub-installer) line corrected"

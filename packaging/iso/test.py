@@ -276,6 +276,7 @@ def menu(m, admin):
         m.page("with the length of the network", CLEAR, a, ENTER, ENTER)
         m.expect(r"Keep it\? \[yes\] ", 60)
 
+    want("grub-installer: 1 line corrected" in m.shell("grep 'brickgate: grub' /var/log/installer/syslog"), "the installer of GRUB was not corrected")
     missing = m.shell("for x in ping watch conntrack tail passwd apt-get usermod; do command -v $x >/dev/null || echo $x; done")
     want(not missing.strip(), "the menu needs " + missing)
     want(signs_in(admin) in ("200", "204"), "admin does not sign in")
