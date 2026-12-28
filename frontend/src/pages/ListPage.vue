@@ -211,7 +211,7 @@ const actions = (o) => [
                   /></span>
                   <input
                     type="number"
-                    class="field w-14"
+                    class="field w-16"
                     min="1"
                     :max="all.length"
                     :value="r.position"

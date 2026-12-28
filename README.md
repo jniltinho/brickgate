@@ -1,79 +1,123 @@
-# go-astaro
+<h1 align="center"><img src="frontend/public/favicon.svg" alt="" width="64"><br>go-astaro</h1>
 
-Network firewall for Debian 13 with the working style of Astaro / Sophos UTM 9: reusable definitions, ordered rules,
-NAT for IPv4 and IPv6, OpenVPN and IPsec, DNS, DHCP and NTP, one web console. One Go binary (Cobra, Echo v5) with an embedded Vue 3 console, on top
-of nftables. Data in SQLite or MariaDB.
+<p align="center">
+  <b>A network firewall for Debian 13, with the way of working of Astaro / Sophos UTM 9.</b><br>
+  Reusable definitions, ordered rules, NAT, OpenVPN and IPsec in one web console.<br>
+  One Go binary over nftables, IPv4 and IPv6.
+</p>
 
-**Status: in development.** Definitions, users, interfaces, static routes, DNS, DHCP and NTP, firewall, NAT, the
-OpenVPN server and site-to-site tunnels are configured in the console and applied by the agent; dashboard, firewall log
-and packet capture show what happens. The configuration of a UTM 9 can be imported from its backup.
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#the-console">Screenshots</a> ·
+  <a href="#what-it-does">Features</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="#development">Development</a> ·
+  <a href="https://github.com/jniltinho/go-astaro/releases/latest">Download</a>
+</p>
+
+<p align="center"><img src="docs/screenshots/dashboard.png" alt="Dashboard: resources, interfaces and charts" width="900"></p>
+
+> **In development.** Every feature below is tested with real packets in network namespaces and virtual machines, but it
+> has not had years of use yet. Try it in a virtual machine before you trust a network to it.
+
+## Why
+
+- **You cannot lock yourself out.** A change that may cut your access is undone by itself unless you confirm it in time.
+- **You know it already.** Definitions are dragged into rules, and menus and words are those of UTM 9.
+- **You can bring your UTM 9.** Its backup is read, shown first, and imported; no rule arrives wider than it was.
+- **The console has no power over the machine.** It runs without privileges and sends a typed configuration to a small
+  agent, the only part that is root.
+- **It keeps filtering without its database.** The rules are in the kernel, and in place before the network at the start.
+
+## What it does
+
+| | |
+|---|---|
+| **Definitions** | hosts, networks, ranges, DNS names, groups, services, time periods, users |
+| **Network** | interfaces, additional addresses, VLANs, static routes, DNS, DHCP and NTP |
+| **Protection** | ordered firewall rules, ICMP, masquerading, SNAT, DNAT, full and 1:1 NAT, automatic rules, spoof protection |
+| **VPN** | remote access with OpenVPN; site to site with OpenVPN and IPsec (key or certificate) |
+| **See** | dashboard, live and searchable log, packet capture, who uses the network with [ntopng](docs/network-usage.md) (optional) |
+| **Care** | backup and restore, list of changes, administrators and auditors, SSH access, commands for when the network is gone |
+| **Console** | English and Portuguese, 22 themes, from Full HD to 4K |
+
+Data is in SQLite, or in MariaDB.
+
+## Install
+
+On a Debian 13 (amd64) machine of its own, with two network cards. Take `go-astaro_amd64.deb` and its checksum from the
+[last release](https://github.com/jniltinho/go-astaro/releases/latest):
 
 ```bash
-make deps build                    # Go 1.27, Node 24
+sha256sum -c go-astaro_amd64.deb.sha256
+sudo apt install ./go-astaro_amd64.deb   # changes nothing in the network yet
+sudo go-astaro setup                     # asks for the cards, who reaches the console, and the administrator
+```
+
+The setup is undone after a minute unless you confirm it. The console is then at `https://<address>:4444`, with a
+self-signed certificate until you give it yours. Details, upgrade and removal: [installation](docs/installation.md).
+
+For an empty machine there is an [image](docs/iso.md) that installs Debian and go-astaro together: `make iso`.
+
+**Only to look at it**, in a virtual machine (Vagrant and VirtualBox), without touching your computer:
+
+```bash
+make deps vm       # https://127.0.0.1:4445, user "admin"
+make vm-password   # its password
+```
+
+## The console
+
+| Firewall rules | NAT |
+|---|---|
+| ![Firewall rules](docs/screenshots/rules.png) | ![NAT rules](docs/screenshots/nat.png) |
+
+| Live log | Definitions |
+|---|---|
+| ![Live log](docs/screenshots/live-log.png) | ![Definitions](docs/screenshots/definitions.png) |
+
+Four of the themes; the data is invented.
+
+## Documentation
+
+| Read | To |
+|---|---|
+| [Installation](docs/installation.md) | install, upgrade, remove, use MariaDB |
+| [Installer image](docs/iso.md) | make the image and install from a stick |
+| [Moving from UTM 9](docs/import-from-utm.md) | import the backup of an Astaro / UTM 9 |
+| [The console for who knows UTM 9](docs/console.md) | see what is equal and what is different |
+| [Recovery](docs/recovery.md) | get back in, restore, start again |
+| [Network usage](docs/network-usage.md) | see who uses the network, with ntopng |
+| [Architecture](docs/architecture.md) · [Lab](docs/lab.md) | understand how it works and how it is tested |
+
+## Development
+
+Go 1.27, Node 24 and, for the network tests, Docker. The rules for who changes the code are in [AGENTS.md](AGENTS.md).
+
+```bash
+make deps build
 export GO_ASTARO_DATA_DIR=data
-./bin/go-astaro setup --store-only --allow 127.0.0.0/8   # once: asks the password of "admin"
-./bin/go-astaro server                      # https://127.0.0.1:4444
-make check test test-integration   # the last one needs Docker (network lab, MariaDB)
-make test-browser                  # the console, in Google Chrome
+./bin/go-astaro setup --store-only --allow 127.0.0.0/8   # once: asks for the password of "admin"
+./bin/go-astaro server                                   # https://127.0.0.1:4444; stores, and applies nothing
 ```
 
-That stores the configuration and applies nothing. To see the firewall at work without touching your computer, use the
-virtual machines (Vagrant and VirtualBox, Debian 13):
+| Command | Does |
+|---|---|
+| `make check test` | format, lint and unit tests |
+| `make test-integration` | real packets through the rules, in a network lab; MariaDB |
+| `make test-browser` | the whole console, in Google Chrome |
+| `make lab` | the package between two hosts: power cuts, full disk, flood |
+| `make deb` · `make iso` | the package · the installer image |
+| `make screenshots` | the pictures of this page |
 
-```bash
-make vm            # builds, installs and starts it: https://127.0.0.1:4445, user "admin". Again: updates it
-make vm-password   # of that user, made on the first start
-make deb           # the package, dist/go-astaro_amd64.deb
-make vm-test       # the packet tests, in a second machine
-make lab           # the package between two hosts: power cuts, full disk, flood
-cd vagrant && vagrant halt        # turns them off; "vagrant destroy" deletes them
-```
+Each feature is specified in [openspec/changes](openspec/changes) before it is written. Proposed and not begun:
+[second uplink](openspec/changes/add-uplink-failover/proposal.md),
+[address lists](openspec/changes/add-address-lists/proposal.md),
+[alerts by mail](openspec/changes/add-mail-alerts/proposal.md),
+[second factor](openspec/changes/add-second-factor/proposal.md) and
+[WireGuard](openspec/changes/add-wireguard/proposal.md).
 
-For an empty machine there is an image that installs Debian and go-astaro: [docs/iso.md](docs/iso.md).
+---
 
-On a Debian 13 machine of its own, installing the package changes nothing; the setup does, and is undone unless you
-confirm it within a minute:
-
-```bash
-sudo apt install ./go-astaro_amd64.deb
-sudo go-astaro setup     # asks for the cards, who reaches the console and SSH, and the administrator
-```
-
-At the machine, `go-astaro status`, `confirm`, `rollback`, `access reset`, `user`, `backup` and `restore` get you out of
-trouble. Removing the package returns the network to how it was, without a filter.
-
-The console is always HTTPS: with your certificate (`tls_cert_file`, `tls_key_file`) or a self-signed one made on the
-first start. See [config.toml.example](config.toml.example).
-
-Documentation: [installation](docs/installation.md), [recovery](docs/recovery.md), [architecture](docs/architecture.md),
-[lab](docs/lab.md), [network usage](docs/network-usage.md), [the console for who knows UTM 9](docs/console.md).
-
-The changes, in order:
-
-1. [add-firewall-platform](openspec/changes/add-firewall-platform/proposal.md) — definitions, interfaces, IPv4 and
-   IPv6 rules, NAT, OpenVPN, console ([design](openspec/changes/add-firewall-platform/design.md),
-   [tasks](openspec/changes/add-firewall-platform/tasks.md))
-2. [add-network-services](openspec/changes/add-network-services/proposal.md) — DNS, DHCP and NTP
-3. [refine-console-parity](openspec/changes/refine-console-parity/proposal.md) — the way of working of UTM 9 and the
-   finish of the console
-4. [add-site-to-site-vpn](openspec/changes/add-site-to-site-vpn/proposal.md) — site-to-site tunnels with OpenVPN and
-   IPsec (certificates are still to come)
-5. [add-utm-import](openspec/changes/add-utm-import/proposal.md) — import of an Astaro / UTM 9 backup (`.abf`)
-6. [add-traffic-insight](openspec/changes/add-traffic-insight/proposal.md) — who uses the network and for what, with
-   ntopng
-7. [add-packet-capture](openspec/changes/add-packet-capture/proposal.md) — see the packets of an interface, in the console
-   and, at the terminal, with termshark
-8. [add-time-periods](openspec/changes/add-time-periods/proposal.md) — rules of the firewall that hold only at certain
-   times
-9. [add-installer-iso](openspec/changes/add-installer-iso/proposal.md) — an image that installs Debian 13 with go-astaro
-
-Proposed, to be decided, after looking at what [OPNsense](https://docs.opnsense.org/) has:
-
-- [add-uplink-failover](openspec/changes/add-uplink-failover/proposal.md) — the second link takes over when the first fails
-- [add-address-lists](openspec/changes/add-address-lists/proposal.md) — definitions from published lists of addresses
-- [add-mail-alerts](openspec/changes/add-mail-alerts/proposal.md) — the warnings of the dashboard by mail
-- [add-second-factor](openspec/changes/add-second-factor/proposal.md) — one-time codes for the console and the VPN
-- [add-wireguard](openspec/changes/add-wireguard/proposal.md) — remote access with WireGuard
-
-Independent project, not affiliated with or endorsed by Sophos. "Astaro" and "Sophos" are trademarks of their owner;
-the working name must be reviewed before the repository becomes public.
+Independent project, not affiliated with or endorsed by Sophos. "Astaro" and "Sophos" are trademarks of their owner; the
+working name must be reviewed before the repository becomes public.
