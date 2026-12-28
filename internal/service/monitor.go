@@ -242,7 +242,7 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 		l.Links = append(l.Links, r)
 	}
 	if d != nil {
-		for _, w := range linkWarnings(d, links) {
+		for _, w := range append(linkWarnings(d, links), overlapWarnings(d, links)...) {
 			l.Warnings = append(l.Warnings, Warning{w, "/interfaces/interfaces"})
 		}
 	}
@@ -389,6 +389,32 @@ func linkWarnings(d *model.Document, links []agent.Link) (out []string) {
 				continue
 			}
 			told[x.Device] = true
+		}
+	}
+	return out
+}
+
+// overlapWarnings are the interfaces that got by DHCP an address of the network of another one: replies go the wrong way.
+func overlapWarnings(d *model.Document, links []agent.Link) (out []string) {
+	for _, o := range d.Objects {
+		x, ok := o.Data.(*model.Interface)
+		if !ok || !x.Enabled || x.VLAN != 0 || x.IPv4.Mode != model.ModeDHCP {
+			continue
+		}
+		i := slices.IndexFunc(links, func(l agent.Link) bool { return l.Name == x.Device })
+		if i < 0 {
+			continue
+		}
+		for _, p := range d.Objects {
+			y, ok := p.Data.(*model.Interface)
+			if !ok || !y.Enabled || y.IPv4.Mode != model.ModeStatic {
+				continue
+			}
+			for _, a := range links[i].Addresses {
+				if a.Overlaps(y.IPv4.Address) {
+					out = append(out, fmt.Sprintf("the interface %s got the address %s, which is in the network of %s: change one of them", o.Name, a, p.Name))
+				}
+			}
 		}
 	}
 	return out

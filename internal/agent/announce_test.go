@@ -12,7 +12,7 @@ import (
 func TestIssue(t *testing.T) {
 	web := httptest.NewTLSServer(nil)
 	defer web.Close()
-	print := consolePrint(t.Context(), netip.MustParseAddrPort(web.Listener.Addr().String()).Port())
+	print := ConsolePrint(t.Context(), netip.MustParseAddrPort(web.Listener.Addr().String()).Port())
 	if want := fmt.Sprintf("%X", sha256.Sum256(web.Certificate().Raw)); strings.ReplaceAll(print, ":", "") != want {
 		t.Errorf("%s, want %s", print, want)
 	}

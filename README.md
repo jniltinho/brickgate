@@ -113,12 +113,11 @@ export GO_ASTARO_DATA_DIR=data
 | `make screenshots` | the pictures of this page |
 
 Each feature is specified in [openspec/changes](openspec/changes) before it is written. Proposed and not begun:
-[setup wizard in the browser](openspec/changes/add-setup-wizard/proposal.md),
 [tests of real traffic](openspec/changes/add-traffic-tests/proposal.md),
 [second uplink](openspec/changes/add-uplink-failover/proposal.md),
 [address lists](openspec/changes/add-address-lists/proposal.md),
 [alerts by mail](openspec/changes/add-mail-alerts/proposal.md) and
-[second factor](openspec/changes/add-second-factor/proposal.md).
+[second factor for the VPN](openspec/changes/add-second-factor/proposal.md) (the console has it).
 
 ---
 

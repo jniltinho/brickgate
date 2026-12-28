@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import { Copy, FileDown, FileUp, GripVertical, KeyRound, Pencil, Plus, RefreshCw, ScrollText, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { api, byId, canChange, config, download, loadConfig, nameOf } from '../api'
 import { serverText, t } from '../i18n'
+import { drawn } from '../icons'
 import { kinds, labelOf } from '../kinds'
 import { linkOf, links, useLinks } from '../links'
 import { useList } from '../list'
@@ -240,7 +241,9 @@ const actions = (o) => [
                   @click="toggle(r.o)"
                 />
               </td>
-              <td v-if="!it.nameless" class="font-semibold">{{ r.o.name }}</td>
+              <td v-if="!it.nameless" class="font-semibold">
+                <span class="flex items-center gap-1.5"><ObjectIcon v-if="drawn(kind)" :id="r.o.id" />{{ r.o.name }}</span>
+              </td>
               <td v-for="(c, i) in it.columns" :key="c.label">
                 <FlowCell v-if="c.flow" v-bind="c.flow(r.o.data)" />
                 <template v-else-if="c.state"

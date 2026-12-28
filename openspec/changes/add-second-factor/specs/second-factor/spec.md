@@ -11,7 +11,12 @@ before.
 
 #### Scenario: Password without the code
 
-- **WHEN** the password is right and the code is missing or wrong
+- **WHEN** the password is right and the code is missing
+- **THEN** there is no session, and the code is asked for
+
+#### Scenario: Wrong code
+
+- **WHEN** the password is right and the code is wrong
 - **THEN** there is no session, and the attempt counts for the limit of attempts
 
 #### Scenario: Same code again

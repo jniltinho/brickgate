@@ -82,6 +82,9 @@ Alternatives: asking inside the installer — its questions need a package of an
 cannot be tried there; a wizard in the browser at a fixed address, as UTM — nicer, and open to the first who connects
 unless the screen shows a code. It can come later on top of this.
 
+*Since then* `add-setup-wizard` made that wizard, with the code: the screen offers it first, and the text of this decision
+remains. With the wizard one card, chosen at the screen, has an address before the setup is applied, and only the code opens it.
+
 ### 5. The setup learns to configure cards that have nothing
 
 Today `detect` takes over what is configured. On a new machine nothing is, so `--first` lists every card with its name,

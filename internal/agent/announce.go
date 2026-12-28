@@ -57,7 +57,7 @@ func (a *Agent) issue(ctx context.Context) (string, error) {
 		return "", err
 	}
 	port := s.Document.Index()["console"].Data.(*model.Console).Port
-	return issueText(render.ConsoleAddresses(s.Document, f), port, consolePrint(ctx, port)), nil
+	return issueText(render.ConsoleAddresses(s.Document, f), port, ConsolePrint(ctx, port)), nil
 }
 
 func issueText(addresses []string, port uint16, print string) string {
@@ -73,8 +73,8 @@ func issueText(addresses []string, port uint16, print string) string {
 	return b.String()
 }
 
-// consolePrint asks the console itself: it is the certificate that a browser gets.
-func consolePrint(ctx context.Context, port uint16) string {
+// ConsolePrint asks the console itself: it is the certificate that a browser gets.
+func ConsolePrint(ctx context.Context, port uint16) string {
 	ctx, stop := context.WithTimeout(ctx, 3*time.Second)
 	defer stop()
 	// nothing is sent, and the certificate is what is wanted to know

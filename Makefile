@@ -42,7 +42,7 @@ test-browser: frontend
 
 screenshots: frontend ## the pictures of the README, with invented data
 	mkdir -p docs/screenshots
-	SCREENS=$(CURDIR)/docs/screenshots go test -tags=browser -count=1 -run 'TestBrowser/parts/screens' ./internal/browser
+	SCREENS=$(CURDIR)/docs/screenshots go test -tags=browser -count=1 -run 'TestBrowser/parts/(screens|setup)$$' ./internal/browser
 
 # The database tests on MariaDB, in a container that is gone at the end.
 test-mariadb:

@@ -11,6 +11,7 @@ import (
 	"go-astaro/internal/model"
 	"go-astaro/internal/netlab"
 	"go-astaro/internal/render"
+	"go-astaro/internal/service"
 )
 
 // What each choice of the setup lets through, with packets.
@@ -35,8 +36,8 @@ func TestLabSetup(t *testing.T) {
 		{"fd00:1::1/64", "fd00:1::/64", netlab.LAN6, "2001:db8:1::1/64", netlab.WAN6, "2001:db8:1::1", netlab.LAN6},
 	} {
 		for rules, open := range map[string][2]bool{"web": {true, false}, "all": {true, true}, "none": {}} {
-			in := answers{User: "admin", Allow: x.network, Internal: "lan0", Address: x.inside, External: "wan0", ExternalAddress: x.outside, Gateway: x.wan, Rules: rules}
-			edit, err := in.configuration(nil)
+			in := service.Answers{User: "admin", Allow: x.network, Internal: "lan0", Address: x.inside, External: "wan0", ExternalAddress: x.outside, Gateway: x.wan, Rules: rules}
+			edit, err := in.Configuration(nil)
 			if err != nil {
 				t.Fatal(err)
 			}

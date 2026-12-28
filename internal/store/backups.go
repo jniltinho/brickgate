@@ -46,13 +46,15 @@ type Full struct {
 	PasswordHash string  `json:"password_hash"`
 	VPNSlot      *uint32 `json:"vpn_slot"`
 	VPNSerial    string  `json:"vpn_serial"`
+	Secret       string  `json:"secret,omitempty"`
+	Recovery     string  `json:"recovery,omitempty"`
 }
 
 // Fulls opens a list of accounts.
 func Fulls(list []Account) []Full {
 	out := []Full{}
 	for _, a := range list {
-		out = append(out, Full{a, a.PasswordHash, a.VPNSlot, a.VPNSerial})
+		out = append(out, Full{a, a.PasswordHash, a.VPNSlot, a.VPNSerial, a.Secret, a.Recovery})
 	}
 	return out
 }
@@ -62,7 +64,7 @@ func Accounts(list []Full) []Account {
 	out := []Account{}
 	for _, f := range list {
 		a := f.Account
-		a.PasswordHash, a.VPNSlot, a.VPNSerial = f.PasswordHash, f.VPNSlot, f.VPNSerial
+		a.PasswordHash, a.VPNSlot, a.VPNSerial, a.Secret, a.Recovery = f.PasswordHash, f.VPNSlot, f.VPNSerial, f.Secret, f.Recovery
 		out = append(out, a)
 	}
 	return out

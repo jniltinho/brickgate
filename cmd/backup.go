@@ -127,12 +127,12 @@ func init() {
 			if !ok {
 				return errors.New("the settings name no agent_socket: this machine cannot be configured")
 			}
-			if err := (first{state: state}).startAgent(client); err != nil {
+			if err := (first{s: s, state: state}).startAgent(client); err != nil {
 				return err
 			}
 			used := false
 			defer func() {
-				if !used {
+				if !used && !continuing(s, state) {
 					_ = systemctl("stop", "go-astaro-agent.service")
 				}
 			}()

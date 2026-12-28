@@ -9,6 +9,31 @@ info:
     A refusal is an RFC 9457 body; `issues` ties each problem to an object and a field.
 security: [{ session: [] }, { token: [] }]
 paths:
+  /api/setup/session:
+    post:
+      summary: "Open the first setup with the code on the screen of a new machine. These routes answer 404 on a machine that was set up; until then every other route answers 401 with `need` = `setup`"
+      security: []
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Code" } } } }
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/setup:
+    get:
+      summary: "What the wizard has to know: cards, internal network, what is offered, the change that waits and why the last one was not kept"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/setup/check:
+    post:
+      summary: "Check the answers given so far; `issues` has each problem on its field, also of questions that come later"
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Setup" } } } }
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/setup/apply:
+    post:
+      summary: "Put the answers in use for three minutes; they are undone unless they are confirmed"
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Setup" } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/setup/confirm:
+    post:
+      summary: "Keep them and make the administrator, over a connection made after the change (else 421). 409 with `need` = `lease`: the network outside gave no address yet; `anyway` confirms without it"
+      requestBody: { content: { application/json: { schema: { type: object, required: [revision], properties: { revision: { type: integer }, anyway: { type: boolean } } } } } }
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/session:
     get:
       summary: "Account of the session"
@@ -20,6 +45,18 @@ paths:
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
     delete:
       summary: "Sign out"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/second-factor:
+    post:
+      summary: "Start the set-up of one's own second factor: the secret, and the address for the application"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    put:
+      summary: "Turn it on with a first code; the answer has the recovery codes, which are shown only now"
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Code" } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    delete:
+      summary: "Turn it off, with a code or a recovery code"
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Code" } } } }
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/openapi.yaml:
     get:
@@ -162,6 +199,12 @@ paths:
       responses: { "200": { description: Done, content: { application/x-openvpn-profile: { schema: { type: string } } } }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
     delete:
       summary: "Revoke the client file of an account"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/accounts/{id}/second-factor:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: "Remove the second factor of somebody else, who lost it"
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/tokens:
     get:
@@ -365,7 +408,25 @@ components:
     SignIn:
       type: object
       required: [username, password]
-      properties: { username: { type: string }, password: { type: string } }
+      properties: { username: { type: string }, password: { type: string }, code: { type: string, description: Of the second factor or a recovery code; the answer 401 with `need` = `code` asks for it } }
+    Setup:
+      type: object
+      properties:
+        user: { type: string }
+        password: { type: string }
+        hostname: { type: string }
+        time_zone: { type: string }
+        external: { type: string, description: Card outside; empty for none }
+        external_address: { type: string, description: "`dhcp`, or an address with the length of its network" }
+        gateway: { type: string }
+        name_servers: { type: string, description: Separated by commas; empty for those of DHCP }
+        dhcp: { type: string, description: "Range for the internal computers, first-last; empty for none" }
+        dns: { type: boolean }
+        rules: { enum: ["", web, all, none] }
+    Code:
+      type: object
+      required: [code]
+      properties: { code: { type: string } }
     Object:
       type: object
       required: [kind, data]

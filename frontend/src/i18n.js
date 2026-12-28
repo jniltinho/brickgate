@@ -31,6 +31,11 @@ export function setLang(l) {
   }
 }
 
+// useBrowserLang takes the language of the browser, unless one was chosen here before
+export function useBrowserLang() {
+  if (!stored() && navigator.language.startsWith('pt')) setLang('pt-BR')
+}
+
 const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m))
 
 // t translates an English source string and fills its {name} placeholders.

@@ -39,9 +39,12 @@ var openapi []byte
 type access int
 
 const (
-	open    access = iota // no session: sign-in only
-	reader                // any signed-in account
-	changer               // administrators
+	open      access = iota // no session: sign-in only
+	entering                // any signed-in account, also before it has the second factor that is demanded
+	reader                  // any signed-in account
+	changer                 // administrators
+	setupCode               // nobody yet: whoever has the code on the screen of a new machine
+	setupOnly               // who gave it
 )
 
 // Whether a token may call a route: none may take secrets away, or give access that outlives it. A new route has to say it.
@@ -66,9 +69,18 @@ type api struct {
 
 func (a *api) routes() []route {
 	return []route{
+		{"POST", "/api/setup/session", setupCode, browser, a.openSetup},
+		{"GET", "/api/setup", setupOnly, browser, a.setup},
+		{"POST", "/api/setup/check", setupOnly, browser, a.checkSetup},
+		{"POST", "/api/setup/apply", setupOnly, browser, a.applySetup},
+		{"POST", "/api/setup/confirm", setupOnly, browser, a.confirmSetup},
 		{"POST", "/api/session", open, browser, a.signIn},
-		{"GET", "/api/session", reader, program, a.session},
-		{"DELETE", "/api/session", reader, browser, a.signOut},
+		{"GET", "/api/session", entering, program, a.session},
+		{"DELETE", "/api/session", entering, browser, a.signOut},
+		{"POST", "/api/second-factor", entering, browser, a.startFactor},
+		{"PUT", "/api/second-factor", entering, browser, a.finishFactor},
+		{"DELETE", "/api/second-factor", reader, browser, a.endFactor},
+		{"DELETE", "/api/accounts/:id/second-factor", changer, browser, a.removeFactor},
 		{"GET", "/api/openapi.yaml", reader, program, func(c *echo.Context) error { return c.Blob(200, "application/yaml", openapi) }},
 		{"GET", "/api/config", reader, program, a.config},
 		{"GET", "/api/links", reader, program, a.links},
@@ -141,7 +153,18 @@ func (a *api) guard(r route) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		req := c.Request()
 		c.Response().Header().Set("Cache-Control", "no-store")
-		if h := req.Header.Get("Authorization"); h != "" && r.access != open {
+		setup, err := a.s.SettingUp()
+		if err != nil {
+			return err
+		}
+		ofSetup := r.access == setupCode || r.access == setupOnly
+		if ofSetup && setup == nil {
+			return echo.ErrNotFound
+		}
+		if !ofSetup && setup != nil {
+			return service.ErrSetup
+		}
+		if h := req.Header.Get("Authorization"); h != "" && r.access != open && !ofSetup {
 			return a.program(c, r, h)
 		}
 		if req.Method != "GET" {
@@ -155,7 +178,15 @@ func (a *api) guard(r route) echo.HandlerFunc {
 				}
 			}
 		}
-		if r.access == open {
+		if r.access == open || r.access == setupCode {
+			return r.handler(c)
+		}
+		if r.access == setupOnly {
+			k, err := c.Cookie(setupCookie)
+			if err != nil || !setup.Opened(k.Value) {
+				return service.ErrNoSession
+			}
+			c.Set("setup", setup)
 			return r.handler(c)
 		}
 		account, err := a.s.Session(token(c), req.Header.Get("X-Background") == "")
@@ -163,6 +194,13 @@ func (a *api) guard(r route) echo.HandlerFunc {
 			return err
 		}
 		c.Set("account", account)
+		if r.access != entering {
+			if must, err := a.s.MustSetUp(account); err != nil {
+				return err
+			} else if must {
+				return refusal{403, "set up the second factor first"}
+			}
+		}
 		if r.access == changer && account.Role != store.Admin {
 			a.s.Record(account.Username, source(c), req.Method+" "+req.URL.Path, "refused: the role "+account.Role+" changes nothing")
 			return refusal{403, "your role changes nothing"}
@@ -238,6 +276,10 @@ func (a *api) change(c *echo.Context, edit func(*model.Document) error) (store.R
 		if err := edit(d); err != nil {
 			return err
 		}
+		demanded := func(d *model.Document) bool { return d.Index()["console"].Data.(*model.Console).SecondFactor }
+		if demanded(d) && !demanded(before) && !c.Get("account").(*store.Account).SecondFactor {
+			return refusal{409, "set up your own second factor before you demand it from everybody"}
+		}
 		return a.mayToken(c, before, d)
 	})
 }
@@ -255,6 +297,9 @@ func (a *api) mayToken(c *echo.Context, before, after *model.Document) error {
 	was := before.Index()
 	if !reflect.DeepEqual(was["shell"].Data, after.Index()["shell"].Data) {
 		return refusal{403, "no token may change the access to the shell"}
+	}
+	if was["console"].Data.(*model.Console).SecondFactor != after.Index()["console"].Data.(*model.Console).SecondFactor {
+		return refusal{403, "no token may decide about the second factor"}
 	}
 	for _, o := range after.Objects {
 		if n, ok := o.Data.(*model.IPsec); ok && n.ByCertificate() {
@@ -296,6 +341,7 @@ type problem struct {
 	Status int          `json:"status"`
 	Detail string       `json:"detail,omitempty"`
 	Issues model.Issues `json:"issues,omitempty"`
+	Need   string       `json:"need,omitempty"` // "code": the password is right; "setup": of this machine; "lease": or a confirmation without it
 }
 
 func errorHandler(c *echo.Context, err error) {
@@ -313,7 +359,13 @@ func errorHandler(c *echo.Context, err error) {
 		p.Status, p.Detail = 422, "the configuration is not valid"
 	case errors.As(err, &rf):
 		p.Status, p.Detail = rf.status, rf.text
-	case errors.Is(err, service.ErrSignIn), errors.Is(err, service.ErrNoSession), errors.Is(err, service.ErrToken):
+	case errors.Is(err, service.ErrCodeNeeded), errors.Is(err, service.ErrCode):
+		p.Status, p.Detail, p.Need = 401, err.Error(), "code"
+	case errors.Is(err, service.ErrSetup):
+		p.Status, p.Detail, p.Need = 401, err.Error(), "setup"
+	case errors.Is(err, service.ErrNoLease):
+		p.Status, p.Detail, p.Need = 409, err.Error(), "lease"
+	case errors.Is(err, service.ErrSetupCode), errors.Is(err, service.ErrSignIn), errors.Is(err, service.ErrNoSession), errors.Is(err, service.ErrToken):
 		p.Status, p.Detail = 401, err.Error()
 	case errors.Is(err, service.ErrThrottled):
 		p.Status, p.Detail = 429, err.Error()
@@ -322,7 +374,7 @@ func errorHandler(c *echo.Context, err error) {
 	case errors.Is(err, model.ErrStale), errors.Is(err, model.ErrFixed), errors.Is(err, store.ErrConflict),
 		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin), errors.Is(err, agent.ErrWaiting), errors.Is(err, agent.ErrNotWaiting),
 		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, agent.ErrNoShellUser), errors.Is(err, agent.ErrShellPassword), errors.Is(err, agent.ErrCapturing), errors.Is(err, agent.ErrNoCapture), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent),
-		errors.Is(err, service.ErrCertificateFile):
+		errors.Is(err, service.ErrCertificateFile), errors.Is(err, service.ErrFactorOn), errors.Is(err, service.ErrFactorOff), errors.Is(err, service.ErrFactorStart):
 		p.Status, p.Detail = 409, err.Error()
 	case errors.Is(err, backup.ErrNewer), errors.Is(err, backup.ErrFormat), errors.Is(err, backup.ErrPassphrase):
 		p.Status, p.Detail = 422, err.Error()
@@ -371,11 +423,12 @@ func (a *api) signIn(c *echo.Context) error {
 	var in struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		Code     string `json:"code"`
 	}
 	if err := read(c, &in); err != nil {
 		return err
 	}
-	tok, account, err := a.s.SignIn(in.Username, in.Password, source(c))
+	tok, account, err := a.s.SignIn(in.Username, in.Password, in.Code, source(c))
 	if err != nil {
 		return err
 	}
@@ -384,10 +437,77 @@ func (a *api) signIn(c *echo.Context) error {
 }
 
 func (a *api) session(c *echo.Context) error {
+	account := c.Get("account").(*store.Account)
+	must, err := a.s.MustSetUp(account)
+	if err != nil {
+		return err
+	}
 	return c.JSON(200, struct {
 		*store.Account
-		Version string `json:"version"`
-	}{c.Get("account").(*store.Account), Version})
+		Version   string `json:"version"`
+		MustSetUp bool   `json:"must_set_up"`
+	}{account, Version, must && c.Get("token") == nil})
+}
+
+func (a *api) startFactor(c *echo.Context) error {
+	secret, uri, err := a.s.StartFactor(c.Get("account").(*store.Account))
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, map[string]string{"secret": secret, "uri": uri})
+}
+
+func readCode(c *echo.Context) (string, error) {
+	var in struct {
+		Code string `json:"code"`
+	}
+	err := read(c, &in)
+	return in.Code, err
+}
+
+func (a *api) finishFactor(c *echo.Context) error {
+	code, err := readCode(c)
+	if err != nil {
+		return err
+	}
+	codes, err := a.s.FinishFactor(c.Get("account").(*store.Account), code, source(c))
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, map[string][]string{"recovery_codes": codes})
+}
+
+func (a *api) endFactor(c *echo.Context) error {
+	code, err := readCode(c)
+	if err != nil {
+		return err
+	}
+	if err := a.s.EndFactor(c.Get("account").(*store.Account), code, source(c)); err != nil {
+		return err
+	}
+	return c.NoContent(204)
+}
+
+// removeFactor is for somebody else: one's own needs a code.
+func (a *api) removeFactor(c *echo.Context) error {
+	id, err := number(c, "id")
+	if err != nil {
+		return err
+	}
+	if uint(id) == c.Get("account").(*store.Account).ID {
+		return refusal{409, "turn off your own second factor with a code"}
+	}
+	account, err := a.s.Store.Account(uint(id))
+	if err != nil {
+		return err
+	}
+	if account == nil {
+		return store.ErrNotFound
+	}
+	if err := a.s.RemoveFactor(account, who(c), source(c)); err != nil {
+		return err
+	}
+	return c.NoContent(204)
 }
 
 func (a *api) signOut(c *echo.Context) error {
@@ -606,12 +726,17 @@ func (a *api) confirm(c *echo.Context) error {
 	if err := a.ofToken(c, n); err != nil {
 		return err
 	}
-	accepted, _ := c.Request().Context().Value(acceptedKey{}).(time.Time)
-	if err := a.s.Confirm(n, accepted); err != nil {
+	if err := a.s.Confirm(n, acceptedAt(c)); err != nil {
 		return err
 	}
 	a.record(c, "confirm revision "+c.Param("number"), "accepted")
 	return c.NoContent(204)
+}
+
+// acceptedAt is when the connection of the request was made.
+func acceptedAt(c *echo.Context) time.Time {
+	at, _ := c.Request().Context().Value(acceptedKey{}).(time.Time)
+	return at
 }
 
 func (a *api) undo(c *echo.Context) error {

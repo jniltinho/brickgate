@@ -25,8 +25,8 @@ That changes nothing in the network. The setup does:
 sudo go-astaro setup
 ```
 
-It takes the cards as they are configured at that moment, asks for the card and address of the internal network, who
-reaches the console and SSH, and the administrator. The result is shown, applied, and **undone after 60 seconds unless
+It takes the cards as they are configured at that moment, asks for the card and address of the internal network, what
+its computers get by DHCP and DNS, who reaches the console and SSH, and the administrator. The result is shown, applied, and **undone after 60 seconds unless
 you confirm it at the terminal**: if your connection falls, wait a minute and the machine is as it was.
 
 SSH is closed to every network that you do not name, also to the one you are connected from.
@@ -46,6 +46,8 @@ external = "eth0"
 external_address = "203.0.113.2/24"   # or "dhcp"
 gateway = "203.0.113.1"
 name_servers = "203.0.113.53"         # separated by commas; leave it out for those that the machine has now
+dhcp = "192.0.2.100-192.0.2.199"      # addresses for the internal computers; leave it out to give none
+dns = true                            # answer their questions for names
 rules = "web"                         # what the internal network may do outside: web (web and DNS), all, none
 ```
 

@@ -39,8 +39,9 @@ The image SHALL contain no password, key or certificate that two installed machi
 
 ### Requirement: Closed until the setup
 
-A machine installed from the image SHALL accept no connection from the network and forward nothing until a person at its
-screen applied the first setup, and again when that setup is not confirmed.
+A machine installed from the image SHALL accept no connection from the network until a person at its screen answered, and
+forward nothing until the first setup was applied, and again when that setup is not confirmed. When the person chose the browser, only the
+card chosen at the screen SHALL answer, and only the wizard, opened with the code of the screen.
 
 #### Scenario: Before the setup
 

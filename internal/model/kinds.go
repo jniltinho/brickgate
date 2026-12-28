@@ -426,6 +426,8 @@ type (
 		Port     uint16 `json:"port"`
 		// AllowAny acknowledges that the console is open to the world.
 		AllowAny bool `json:"allow_any,omitempty"`
+		// SecondFactor demands one from every account that signs in.
+		SecondFactor bool `json:"second_factor,omitempty"`
 	}
 	// Usage says which interfaces are watched for who uses the network and for what.
 	Usage struct {

@@ -971,6 +971,24 @@ a.menu-head.here {
   stroke: #fff;
   stroke-width: 0.9;
 }
+.ic-page {
+  fill: #f1faf3;
+}
+.is-leaf {
+  stroke: #3a9d5d;
+}
+.ic-orange {
+  fill: #ee8a1d;
+}
+.ic-wood {
+  fill: #5a3a12;
+}
+.ic-red {
+  fill: #d8392b;
+}
+.is-red {
+  stroke: #d8392b;
+}
 .ic-leaf {
   fill: #7cc796;
 }

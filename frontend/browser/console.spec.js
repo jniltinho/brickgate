@@ -238,7 +238,7 @@ test('every text is translated', async ({ page }) => {
   }
   // names of groups and rules of the tested configuration, of cards, and examples
   const data =
-    /: LAN$|: ESP$|English|Português|Classic|ADManager|Steel|Graphite|Grafana|Navy|Lagoon|Orchid|Ubuntu|Tape|High contrast|Windows|Mac OS|Matrix|LAN \(Network\)|Working hours|Move of the office|search: Regra \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443|Europe\/Berlin|ntp\.org|shell: (root|ana)$|usage-flows: TLS$/
+    /: LAN$|: ana$|: ESP$|English|Português|Classic|ADManager|Steel|Graphite|Grafana|Navy|Lagoon|Orchid|Ubuntu|Tape|High contrast|Windows|Mac OS|Matrix|LAN \(Network\)|Working hours|Move of the office|search: Regra \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443|Europe\/Berlin|ntp\.org|shell: (root|ana)$|usage-flows: TLS$/
   expect([...missing].filter((m) => !data.test(m))).toEqual([])
   await choose(page, 'Idioma', 'English')
   await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeVisible()

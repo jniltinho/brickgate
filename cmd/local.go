@@ -143,7 +143,7 @@ func init() {
 		r, err := s.Change("root", "command line", func(d *model.Document) error {
 			for name, p := range networks {
 				id := model.ID("reset-" + name)
-				o := definition(id, "Access reset ("+name+")", p)
+				o := service.Definition(id, "Access reset ("+name+")", p)
 				if old := d.Index()[id]; old != nil {
 					o.Version = old.Version
 				}
@@ -181,7 +181,7 @@ func init() {
 			fmt.Fprintf(w, "%s\t%s\t%v\t%v\n", a.Username, a.Role, a.VPN, a.Enabled)
 		}
 		return w.Flush()
-	}), local("password USER", "Set a password, asked or read from the standard input; the sessions of the user end", cobra.ExactArgs(1), func(s *service.Service, args []string) error {
+	}), local("password USER", "Set a password, asked or read from the standard input; the sessions of the user end, and the second factor is removed", cobra.ExactArgs(1), func(s *service.Service, args []string) error {
 		a, err := s.Store.AccountByName(args[0])
 		if err != nil {
 			return err
@@ -200,6 +200,9 @@ func init() {
 			return err
 		}
 		s.Record("root", "command line", "set the password of "+a.Username, "accepted")
+		if a.SecondFactor { // who comes to the machine for a password has lost more than that
+			return s.RemoveFactor(a, "root", "command line")
+		}
 		return nil
 	}))
 	root.AddCommand(status, confirm, rollback, access, user)
