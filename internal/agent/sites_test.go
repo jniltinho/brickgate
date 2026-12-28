@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"fmt"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -106,5 +107,51 @@ func TestSiteFile(t *testing.T) {
 	}
 	if _, gone := os.Stat(filepath.Join(dir, "sites", "s1")); err != nil || gone == nil {
 		t.Error("the keys of a deleted connection stay", err)
+	}
+}
+
+func TestSiteKey(t *testing.T) {
+	dir := t.TempDir()
+	a := start(t, &machine{}, dir)
+	d := siteDocument(t, model.SiteClient)
+	d.Objects = append(d.Objects, model.Object{ID: "wan", Kind: "interface", Name: "WAN", Data: &model.Interface{Device: "eth0", Enabled: true,
+		IPv4: model.Addressing{Mode: model.ModeStatic, Address: netip.MustParsePrefix("203.0.113.1/24")}}},
+		model.Object{ID: "far", Kind: "network", Name: "Far", Data: &model.Network{IPv4: netip.MustParsePrefix("10.3.0.0/24")}},
+		model.Object{ID: "gw", Kind: "host", Name: "Gateway", Data: &model.Host{IPv4: netip.MustParseAddr("203.0.113.2")}})
+	if err := d.Put(model.Object{ID: "i1", Kind: "ipsec_connection", Name: "Partner", Data: &model.IPsec{Local: []model.ID{"here"}, Remote: []model.ID{"far"},
+		Gateway: "gw", Interface: "wan", IKE: "ikev2", Policy: model.PolicyStrong, Enabled: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Apply(1, d); err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	const key = "0123456789-abcdefghij"
+	for _, bad := range []string{"", key[:19], key + " x", key + "\n", strings.Repeat("x", 201)} {
+		if err := a.ipsec.setKey("i1", bad); err == nil {
+			t.Errorf("accepted: %q", bad)
+		}
+	}
+	if err := a.ipsec.setKey("s1", key); err != ErrNoSite {
+		t.Error(err)
+	}
+	if st := a.ipsec.status(); len(st) != 1 || st[0].State != "missing" {
+		t.Errorf("%+v", st)
+	}
+	if err := a.ipsec.setKey("i1", key); err != nil {
+		t.Fatal(err)
+	}
+	if st := a.ipsec.status(); st[0].State == "missing" || strings.Contains(fmt.Sprintf("%+v", st), key) {
+		t.Errorf("%+v", st)
+	}
+	if st, err := os.Stat(filepath.Join(dir, "sites", "i1", "psk")); err != nil || st.Mode().Perm() != 0o600 {
+		t.Error(st, err)
+	}
+	if keys, err := ReadKeys(dir); err != nil || string(keys["sites/i1/psk"]) != key {
+		t.Error("not in the complete backup", err)
+	}
+	b, err := os.ReadFile(a.file())
+	if err != nil || strings.Contains(string(b), key) {
+		t.Error("the key is in the configuration", err)
 	}
 }

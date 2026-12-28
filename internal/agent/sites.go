@@ -31,12 +31,14 @@ var ErrNoSite = errors.New("this connection is not in use, or is the other end o
 // SiteStatus is the state of one tunnel to another firewall.
 type SiteStatus struct {
 	ID       model.ID  `json:"id"`
-	State    string    `json:"state"` // off, missing (its file), down, up
+	State    string    `json:"state"` // off, missing (its file or key), down, partial, up
 	Peer     string    `json:"peer,omitempty"`
 	Since    time.Time `json:"since"`
 	Received uint64    `json:"received"`
 	Sent     uint64    `json:"sent"`
 	Problem  string    `json:"problem,omitempty"`
+	Offered  string    `json:"offered,omitempty"` // the ciphers of the other end
+	Missing  []string  `json:"missing,omitempty"` // the pairs of networks that are not up
 }
 
 // siteFiles are kept for each tunnel, for root only. The last one is of the client end alone.
@@ -274,6 +276,20 @@ func (s *sites) issue(id model.ID) (string, error) {
 	return render.SiteFile(x) + "peer-fingerprint " + fingerprint(cert) + "\n<cert>\n" + string(peerCert) + "</cert>\n<key>\n" + string(peerKey) + "</key>\n<tls-crypt>\n" + static.String() + "</tls-crypt>\n", nil
 }
 
+// restart ends a tunnel; it comes back by itself.
+func (s *sites) restart(id model.ID) error {
+	s.mu.Lock()
+	t, d := s.open[id], s.doc
+	delete(s.open, id)
+	s.mu.Unlock()
+	if t == nil {
+		return ErrNoSite
+	}
+	t.stop()
+	s.use(d)
+	return nil
+}
+
 func (s *sites) keep(id model.ID, files map[string][]byte) error {
 	dir := s.of(id)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -363,7 +379,9 @@ func readSite(text string) (map[string][]byte, error) {
 func (s *sites) forget(d *model.Document) {
 	list, _ := os.ReadDir(s.dir) // absent until the first one
 	for _, f := range list {
-		if !slices.ContainsFunc(d.Objects, func(o model.Object) bool { return o.Kind == "vpn_site" && string(o.ID) == f.Name() }) {
+		if !slices.ContainsFunc(d.Objects, func(o model.Object) bool {
+			return (o.Kind == "vpn_site" || o.Kind == "ipsec_connection") && string(o.ID) == f.Name()
+		}) {
 			if err := os.RemoveAll(filepath.Join(s.dir, f.Name())); err != nil {
 				slog.Error("the keys of a deleted connection", "err", err)
 			}

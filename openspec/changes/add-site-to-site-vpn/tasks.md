@@ -7,28 +7,17 @@
 - [x] 0.3 Lab with two ends over UDP and TCP: IPv4 and IPv6 in both directions, nothing in clear without a file, up and down, a forged source, an end that returns, a replaced file, no automatic rule, deleted
 - [x] 0.4 Add the page with the state, and the dialogs that make and import the file
 
-## 1. Document and API
+## 1. IPsec with a preshared key
 
-- [ ] 1.1 Add the three kinds, and the predefined policies to the document; tests cover each refusal of the spec
-- [ ] 1.2 Add the routes of keys and status and `openapi.yaml`; a test searches every answer, revision and log for the key
+- [x] 1.1 Add the kind `ipsec_connection`, the ready policies and own parameters; tests cover each refusal and the warning of a weak policy
+- [x] 1.2 Render devices, routes, rules and segment size; golden files that pass `nft -c`
+- [x] 1.3 Store the key, root only; run strongSwan and keep its connections as they are wanted; read the state and the reason of a failure
+- [x] 1.4 Lab with two ends: IPv4 and IPv6 in both directions, nothing in clear, a transfer, a second connection that a change does not interrupt, a crash of the other end, another key, cipher and networks, identities, no fixed address, IKEv1, own parameters, both ends start, NAT
+- [x] 1.5 Add the page, the dialog of the key and the state
+- [x] 1.6 Add the package; checked in a clean virtual machine
 
-## 2. Agent
+## 2. What is left
 
-- [ ] 2.1 Store the keys and the authority of IPsec, root only; tests cover file modes, a key replaced, deleted and missing after an undo
-- [ ] 2.2 Render devices, routes and `swanctl` files; golden files for IKEv2, IKEv1, key, certificate, several networks and IPv6 inside IPv4, each loaded by strongSwan of Debian 13
-- [ ] 2.3 Render the rules (ports, automatic rule, MSS, source check); golden files pass `nft -c`
-- [ ] 2.4 Load, undo and read the state; a test makes strongSwan refuse a file and checks that the last good configuration returns, and one changes a connection during a transfer of another
-
-## 3. Lab
-
-- [ ] 3.1 Add a second gateway with strongSwan to the network lab; tests cover each scenario of the spec, with a capture on the Internet side that shows nothing in clear with the tunnel up, down and during a change
-- [ ] 3.2 Test with a UTM 9 made from the user's own ISO in a virtual machine: IKEv1 with a key, in both directions; the settings that worked go to `docs/`
-
-## 4. Console
-
-- [ ] 4.1 Add the pages of connections, gateways and policies, with a key field that is only written; browser tests create a tunnel and replace its key
-- [ ] 4.2 Add the status page; browser tests cover up, partly up, down with a reason, connect and disconnect
-
-## 5. Package
-
-- [ ] 5.1 Add the packages and the unit order; checked in a clean virtual machine: strongSwan stays stopped until the first connection, and the tunnels return after a restart
+- [ ] 2.1 Certificates: an authority of the agent, the certificate of the other end, and lab tests with a certificate of the remote access VPN that is refused
+- [ ] 2.2 Test with a UTM 9 made from the user's own ISO in a virtual machine: IKEv1 with a key, in both directions; the settings that worked go to `docs/`
+- [ ] 2.3 Browser tests: create a tunnel, set and replace its key, every state

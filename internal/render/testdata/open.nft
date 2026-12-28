@@ -48,6 +48,8 @@ table inet go_astaro {
 		type filter hook prerouting priority raw; policy accept;
 		iifname "ga-o3" ip saddr != { 10.30.0.0/16 } goto drop_spoofed
 		iifname "ga-o3" meta nfproto ipv6 goto drop_spoofed
+		iifname "ga-s2" ip saddr != { 10.40.0.0/16 } goto drop_spoofed
+		iifname "ga-s2" ip6 saddr != { fd00:40::/48 } goto drop_spoofed
 		iifname "lo" accept
 		ip saddr 0.0.0.0 accept
 		ip6 saddr { ::, fe80::/10 } accept
@@ -56,6 +58,13 @@ table inet go_astaro {
 	chain c_mark {
 		type filter hook prerouting priority mangle; policy accept;
 		ct state new ct mark 0 ct mark set 0x01000000
+	}
+	chain c_segments {
+		type filter hook forward priority mangle; policy accept;
+		iifname "ga-s2" meta nfproto ipv4 tcp flags syn tcp option maxseg size > 1360 tcp option maxseg size set 1360
+		iifname "ga-s2" meta nfproto ipv6 tcp flags syn tcp option maxseg size > 1340 tcp option maxseg size set 1340
+		oifname "ga-s2" meta nfproto ipv4 tcp flags syn tcp option maxseg size > 1360 tcp option maxseg size set 1360
+		oifname "ga-s2" meta nfproto ipv6 tcp flags syn tcp option maxseg size > 1340 tcp option maxseg size set 1340
 	}
 	chain c_dstnat {
 		type nat hook prerouting priority dstnat; policy accept;
@@ -94,6 +103,8 @@ table inet go_astaro {
 		ip daddr 198.51.100.255 goto drop_rule_r3
 		ip6 daddr 2001:db8:7::1 goto drop_rule_r3
 		udp dport 1195 accept
+		ip saddr 198.51.100.254 udp dport { 500, 4500 } accept
+		ip saddr 198.51.100.254 meta l4proto esp accept
 		fib daddr type { broadcast, multicast } drop
 		goto drop_default
 	}
@@ -120,6 +131,10 @@ table inet go_astaro {
 		ip6 daddr 2001:db8:7::1 goto drop_rule_r3
 		oifname "ga-o3" ip saddr 10.0.0.0-10.0.0.255 ip daddr 10.30.0.0-10.30.255.255 accept
 		iifname "ga-o3" ip saddr 10.30.0.0-10.30.255.255 ip daddr 10.0.0.0-10.0.0.255 accept
+		oifname "ga-s2" ip saddr 10.0.0.0-10.0.0.255 ip daddr 10.40.0.0-10.40.255.255 accept
+		oifname "ga-s2" ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff ip6 daddr fd00:40::-fd00:40:0:ffff:ffff:ffff:ffff:ffff accept
+		iifname "ga-s2" ip saddr 10.40.0.0-10.40.255.255 ip daddr 10.0.0.0-10.0.0.255 accept
+		iifname "ga-s2" ip6 saddr fd00:40::-fd00:40:0:ffff:ffff:ffff:ffff:ffff ip6 daddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff accept
 		goto drop_default
 	}
 	chain c_allowed_in {

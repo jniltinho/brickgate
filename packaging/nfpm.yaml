@@ -11,13 +11,14 @@ description: |
 homepage: https://github.com/jniltinho/go-astaro
 section: net
 priority: optional
-depends: [nftables, conntrack, iproute2, kmod, "openvpn (>= 2.6)", passwd, procps, "systemd (>= 257)"]
+depends: [charon-systemd, nftables, conntrack, iproute2, kmod, "openvpn (>= 2.6)", passwd, procps, "systemd (>= 257)"]
 contents:
   - { src: bin/go-astaro, dst: /usr/bin/go-astaro, file_info: { mode: 0755 } }
   - { src: packaging/systemd/go-astaro.service, dst: /usr/lib/systemd/system/go-astaro.service, file_info: { mode: 0644 } }
   - { src: packaging/systemd/go-astaro-agent.service, dst: /usr/lib/systemd/system/go-astaro-agent.service, file_info: { mode: 0644 } }
   - { src: packaging/systemd/go-astaro-boot.service, dst: /usr/lib/systemd/system/go-astaro-boot.service, file_info: { mode: 0644 } }
   - { src: packaging/deb/config.toml, dst: /etc/go-astaro/config.toml, type: config|noreplace, file_info: { mode: 0640 } }
+  - { src: packaging/systemd/strongswan.conf, dst: /usr/lib/systemd/system/strongswan.service.d/go-astaro.conf, file_info: { mode: 0644 } }
 scripts:
   preinstall: packaging/deb/preinst
   postinstall: packaging/deb/postinst

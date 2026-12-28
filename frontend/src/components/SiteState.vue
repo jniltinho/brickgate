@@ -7,7 +7,13 @@ import { siteOf } from '../sites'
 
 const props = defineProps({ id: String })
 const s = computed(() => siteOf(props.id))
-const looks = { up: ['bg-ok', 'Up'], down: ['bg-err', 'Down'], missing: ['bg-warn', 'Waits for the file'], off: ['bg-fg-muted', 'Off'] }
+const looks = {
+  up: ['bg-ok', 'Up'],
+  partial: ['bg-warn', 'Partly up'],
+  down: ['bg-err', 'Down'],
+  missing: ['bg-warn', 'Waits for the file or key'],
+  off: ['bg-fg-muted', 'Off'],
+}
 </script>
 
 <template>
@@ -16,10 +22,14 @@ const looks = { up: ['bg-ok', 'Up'], down: ['bg-err', 'Down'], missing: ['bg-war
       <span class="size-2.5 flex-none rounded-full" :class="looks[s.state][0]" aria-hidden="true" />
       <b>{{ t(looks[s.state][1]) }}</b>
     </span>
-    <div v-if="s.state === 'up'" class="text-fg-muted">
+    <div v-if="['up', 'partial'].includes(s.state)" class="text-fg-muted">
       {{ t('{peer}, since {date}', { peer: s.peer, date: when(Date.parse(s.since)) }) }}<br />
       {{ t('Received {in}, sent {out}', { in: bytes(s.received), out: bytes(s.sent) }) }}
     </div>
-    <div v-else-if="s.problem" class="text-err">{{ serverText(s.problem) }}</div>
+    <div v-if="s.missing" class="text-warn">{{ t('Not up: {networks}', { networks: s.missing.join('; ') }) }}</div>
+    <div v-if="s.problem && s.state !== 'up'" class="text-err">
+      {{ serverText(s.problem) }}
+      <span v-if="s.offered">({{ t('the other end offers {ciphers}', { ciphers: s.offered }) }})</span>
+    </div>
   </div>
 </template>

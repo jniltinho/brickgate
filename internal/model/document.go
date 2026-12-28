@@ -79,10 +79,13 @@ func (o *Object) UnmarshalJSON(b []byte) error {
 	*o = Object{ID: raw.ID, Kind: raw.Kind, Name: raw.Name, Comment: raw.Comment, Version: raw.Version, Data: k.make()}
 	var issues Issues
 	v := reflect.ValueOf(o.Data).Elem()
-	for i := range v.NumField() {
-		name := jsonName(v.Type().Field(i))
+	for _, f := range reflect.VisibleFields(v.Type()) {
+		if f.Anonymous {
+			continue // its fields come one by one
+		}
+		name := jsonName(f)
 		if r, ok := raw.Data[name]; ok {
-			if err := strict(r, v.Field(i).Addr().Interface()); err != nil {
+			if err := strict(r, v.FieldByIndex(f.Index).Addr().Interface()); err != nil {
 				issues = append(issues, Issue{o.ID, o.Name, name, "invalid value"})
 			}
 			delete(raw.Data, name)
@@ -128,8 +131,8 @@ func (d *Document) index(id ID) int {
 // Put adds an object, or replaces the one with its ID when its version is still the current one.
 func (d *Document) Put(o Object) error {
 	i := d.index(o.ID)
-	if x, ok := o.Data.(*Site); ok {
-		d.slot(x, i)
+	if x, ok := o.Data.(Tunnel); ok {
+		d.slot(o.Kind, x.slot(), i)
 	}
 	switch {
 	case i < 0 && o.Version != 0:
@@ -149,15 +152,15 @@ func (d *Document) Put(o Object) error {
 }
 
 // slot gives a tunnel the number of its device: the one it had, or the first that is free.
-func (d *Document) slot(x *Site, old int) {
+func (d *Document) slot(kind Kind, slot *uint8, old int) {
 	if old >= 0 {
-		if was, ok := d.Objects[old].Data.(*Site); ok {
-			x.Slot = was.Slot
+		if was, ok := d.Objects[old].Data.(Tunnel); ok && d.Objects[old].Kind == kind {
+			*slot = *was.slot()
 			return
 		}
 	}
-	for x.Slot = 1; x.Slot < 255 && slices.ContainsFunc(d.Objects, func(o Object) bool { s, ok := o.Data.(*Site); return ok && s.Slot == x.Slot }); {
-		x.Slot++
+	for *slot = 1; *slot < 255 && slices.ContainsFunc(d.Objects, func(o Object) bool { return o.Kind == kind && *o.Data.(Tunnel).slot() == *slot }); {
+		*slot++
 	}
 }
 

@@ -79,6 +79,8 @@ func (d *double) Traffic() (agent.Traffic, error)            { return d.traffic,
 func (d *double) Names() (map[string]agent.Name, error)      { return d.names, d.err }
 func (d *double) Sites() ([]agent.SiteStatus, error)         { return d.sites, d.err }
 func (d *double) IssueSite(id model.ID) (string, error)      { return "file for " + string(id), d.err }
+func (d *double) SetSiteKey(id model.ID, key string) error   { d.file = key; return d.err }
+func (d *double) RestartSite(model.ID) error                 { return d.err }
 func (d *double) InstallSite(id model.ID, text string) error { d.file = text; return d.err }
 func (d *double) Links() ([]agent.Link, error)               { return []agent.Link{{Name: "eth0", Up: true}}, d.err }
 func (d *double) Undo(uint64) (agent.Status, error) {

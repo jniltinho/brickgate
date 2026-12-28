@@ -189,6 +189,39 @@ ConfigureWithoutCarrier=yes
 Destination=10.30.0.0/16
 Scope=link
 
+# 10-go-astaro-ga-s2.netdev
+[NetDev]
+Name=ga-s2
+Kind=xfrm
+
+[Xfrm]
+InterfaceId=1002
+Independent=yes
+
+# 10-go-astaro-ga-s2.network
+[Match]
+Name=ga-s2
+
+[Link]
+RequiredForOnline=no
+MTUBytes=1400
+
+[Network]
+DHCP=no
+IPv6AcceptRA=no
+LinkLocalAddressing=no
+LLMNR=no
+MulticastDNS=no
+ConfigureWithoutCarrier=yes
+
+[Route]
+Destination=10.40.0.0/16
+Scope=link
+
+[Route]
+Destination=fd00:40::/48
+Scope=global
+
 # 10-go-astaro-lo.network
 [Match]
 Name=lo

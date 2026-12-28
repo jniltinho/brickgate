@@ -8,24 +8,19 @@ import (
 	"go-astaro/internal/model"
 )
 
-// site is one end of a tunnel to another firewall, with what it needs to filter.
-type site struct {
-	model.Object
-	*model.Site
-}
-
-func sites(d *model.Document) (out []site) {
+// tunnels are the enabled connections to other firewalls.
+func tunnels(d *model.Document) (out []model.Tunnel) {
 	for _, o := range d.Objects {
-		if x, ok := o.Data.(*model.Site); ok && x.Enabled {
-			out = append(out, site{o, x})
+		if x, ok := o.Data.(model.Tunnel); ok && x.On() {
+			out = append(out, x)
 		}
 	}
 	return
 }
 
-// remote are the networks behind the other end, as few as possible and apart from each other.
-func (r *renderer) remote(x *model.Site, v6 bool) (out []netip.Prefix) {
-	for _, p := range r.places(x.Remote...) {
+// networks of one family in a list of definitions, as few as possible and apart from each other.
+func (r *renderer) networks(v6 bool, ids ...model.ID) (out []netip.Prefix) {
+	for _, p := range r.places(ids...) {
 		if p.v6 == v6 {
 			for _, s := range p.spans {
 				out = append(out, prefixes(s)...)
@@ -35,32 +30,47 @@ func (r *renderer) remote(x *model.Site, v6 bool) (out []netip.Prefix) {
 	return
 }
 
-// siteNetwork gives the files of the device. The device and its routes stay while the tunnel is down: what goes to the
-// other end is then dropped, and never leaves by the Internet in clear.
-func (r *renderer) siteNetwork(x *model.Site, v6on bool, files map[string]string) {
+// tunnelMTU leaves room for the headers of IPsec over IPv6 and NAT, also on a line of 1492 bytes.
+const tunnelMTU = 1400
+
+// interfaceID joins the device of an IPsec connection to its policies in the kernel.
+func interfaceID(x *model.IPsec) string { return fmt.Sprint(1000 + int(x.Slot)) }
+
+// tunnelNetwork gives the files of the device. The device and its routes stay while the tunnel is down: what goes to
+// the other end is then dropped, and never leaves by the Internet in clear.
+func (r *renderer) tunnelNetwork(x model.Tunnel, v6on bool, files map[string]string) {
 	var dev, u unit
-	dev.section("NetDev", "Name="+x.Link(), "Kind=tun")
+	link := []string{"RequiredForOnline=no"}
+	if s, ok := x.(*model.IPsec); ok {
+		dev.section("NetDev", "Name="+x.Link(), "Kind=xfrm")
+		dev.section("Xfrm", "InterfaceId="+interfaceID(s), "Independent=yes")
+		link = append(link, fmt.Sprintf("MTUBytes=%d", tunnelMTU))
+	} else {
+		dev.section("NetDev", "Name="+x.Link(), "Kind=tun")
+	}
 	files[NetworkPrefix+x.Link()+".netdev"] = dev.String()
 	u.section("Match", "Name="+x.Link())
-	u.section("Link", "RequiredForOnline=no")
+	u.section("Link", link...)
 	u.section("Network", "DHCP=no", "IPv6AcceptRA=no", "LinkLocalAddressing=no", "LLMNR=no", "MulticastDNS=no", "ConfigureWithoutCarrier=yes")
+	_, remote := x.Ends()
 	for _, v6 := range []bool{false, true} {
 		if v6 && !v6on {
 			continue
 		}
-		for _, n := range r.remote(x, v6) {
+		for _, n := range r.networks(v6, remote...) {
 			u.section("Route", "Destination="+n.String(), "Scope="+map[bool]string{false: "link", true: "global"}[v6])
 		}
 	}
 	files[NetworkPrefix+x.Link()+".network"] = u.String()
 }
 
-// siteRules opens the port of a server, lets the networks of both ends reach each other, and drops what comes out of
-// the tunnel with a source that is not behind it.
-func (r *renderer) siteRules(x site, raw, input, forward *chain) {
+// tunnelRules opens the ports, lets the networks of both ends reach each other, and drops what comes out of the tunnel
+// with a source that is not behind it.
+func (r *renderer) tunnelRules(x model.Tunnel, raw, input, forward *chain) {
+	near, far := x.Ends()
 	for _, v6 := range []bool{false, true} {
 		var list []string
-		for _, n := range r.remote(x.Site, v6) {
+		for _, n := range r.networks(v6, far...) {
 			list = append(list, n.String())
 		}
 		what := "meta nfproto " + map[bool]string{false: "ipv4", true: "ipv6"}[v6]
@@ -69,13 +79,22 @@ func (r *renderer) siteRules(x site, raw, input, forward *chain) {
 		}
 		raw.add("iifname %q %s %s", x.Link(), what, r.sink("drop", "spoofed", true))
 	}
-	if x.Role == model.SiteServer {
-		input.add("%s dport %d accept", x.Protocol, x.Port)
+	switch x := x.(type) {
+	case *model.Site:
+		if x.Role == model.SiteServer {
+			input.add("%s dport %d accept", x.Protocol, x.Port)
+		}
+	case *model.IPsec:
+		from := x.Gateway // a name without an address matches nothing
+		if from == "" {
+			from = model.Any
+		}
+		input.all(r.combine(r.places(from), r.places(model.Any), []traffic{{"udp", "udp dport { 500, 4500 }"}, {"", "meta l4proto esp"}}), "accept")
 	}
-	if !x.AutoRule {
+	if !x.Automatic() {
 		return
 	}
-	local, remote := r.places(x.Local...), r.places(x.Remote...)
+	local, remote := r.places(near...), r.places(far...)
 	for i := range remote {
 		remote[i].dev = x.Link()
 	}
@@ -83,6 +102,109 @@ func (r *renderer) siteRules(x site, raw, input, forward *chain) {
 	forward.all(r.combine(only(local, foreign), remote, []traffic{{}}), "accept")
 	forward.all(r.combine(remote, only(local, foreign), []traffic{{}}), "accept")
 	input.all(r.combine(remote, only(local, func(p place) bool { return p.own }), []traffic{{}}), "accept")
+}
+
+// segments limits TCP to what fits in the tunnels of IPsec, in both directions: many networks lose the ICMP messages
+// that would tell so. OpenVPN does it by itself.
+func segments(d *model.Document) string {
+	var c chain
+	for _, x := range tunnels(d) {
+		if _, ok := x.(*model.IPsec); ok {
+			for _, way := range []string{"iifname", "oifname"} {
+				for _, f := range []struct {
+					family  string
+					headers int
+				}{{"ipv4", 40}, {"ipv6", 60}} {
+					most := tunnelMTU - f.headers
+					c.add("%s %q meta nfproto %s tcp flags syn tcp option maxseg size > %d tcp option maxseg size set %d", way, x.Link(), f.family, most, most)
+				}
+			}
+		}
+	}
+	return c.String()
+}
+
+// Connection is what strongSwan gets for one tunnel; the key is added by the agent.
+type Connection struct {
+	Config   map[string]any
+	Owners   []string // of the key
+	Address  string   // of the gateway, when it is known
+	Children []string
+}
+
+// IPsecConnection gives the parameters of a connection in the words of strongSwan. There is a child for each pair of
+// networks: IKEv1 and many devices accept only one.
+func IPsecConnection(x *model.IPsec, d *model.Document, f Facts) Connection {
+	r := &renderer{facts: f, index: d.Index()}
+	v6on := r.index["system"].Data.(*model.System).IPv6
+	p := x.Parameters()
+	ike := p.IKEEncryption + "-" + p.IKEIntegrity + "-" + p.IKEGroup
+	if model.Combined(p.IKEEncryption) {
+		ike = p.IKEEncryption + "-prf" + p.IKEIntegrity + "-" + p.IKEGroup
+	}
+	esp := p.ESPEncryption
+	if !model.Combined(esp) {
+		esp += "-" + p.ESPIntegrity
+	}
+	if p.ESPGroup != "" {
+		esp += "-" + p.ESPGroup
+	}
+	number := interfaceID(x)
+	out := Connection{}
+	address, remoteID, v6 := "%any", x.RemoteID, false
+	if gw := r.index[x.Gateway]; gw != nil {
+		switch h := gw.Data.(type) {
+		case *model.DNSHost:
+			address = h.Hostname
+		case *model.Host:
+			a := h.IPv4
+			if v6 = !a.IsValid(); v6 {
+				a = h.IPv6
+			}
+			address = a.String()
+			out.Address = address
+		}
+	}
+	if remoteID == "" {
+		remoteID = address
+	}
+	out.Owners = []string{remoteID}
+	if x.IKE == "ikev1" && remoteID != address { // it needs the key before it knows the identity
+		out.Owners = append(out.Owners, address)
+	}
+	children := map[string]any{}
+	near, far := x.Ends()
+	for _, six := range []bool{false, true} {
+		if six && !v6on {
+			continue
+		}
+		for _, l := range r.networks(six, near...) {
+			for _, m := range r.networks(six, far...) {
+				name := fmt.Sprintf("%s = %s", l, m)
+				out.Children = append(out.Children, name)
+				children[name] = map[string]any{"local_ts": []string{l.String()}, "remote_ts": []string{m.String()}, "esp_proposals": []string{esp},
+					"rekey_time": fmt.Sprintf("%ds", p.ESPLifetime), "dpd_action": "clear", "mode": "tunnel"}
+			}
+		}
+	}
+	local := map[string]any{"auth": "psk"}
+	if x.LocalID != "" {
+		local["id"] = x.LocalID
+	}
+	out.Config = map[string]any{
+		"version": strings.TrimPrefix(x.IKE, "ikev"), "remote_addrs": []string{address}, "proposals": []string{ike},
+		"if_id_in": number, "if_id_out": number, "mobike": "no", "aggressive": "no", "unique": "replace", "keyingtries": "1",
+		"dpd_delay": "15s", "dpd_timeout": "60s", "rekey_time": fmt.Sprintf("%ds", p.IKELifetime),
+		"local": local, "remote": map[string]any{"auth": "psk", "id": remoteID}, "children": children,
+	}
+	if n, ok := r.index[x.Interface].Data.(*model.Interface); ok && address != "%any" {
+		if gw, ok := r.index[x.Gateway].Data.(*model.Host); ok && gw != nil {
+			if as := r.addresses(n, v6); len(as) > 0 { // a name can be of either family: the routes decide
+				out.Config["local_addrs"] = []string{as[0].Addr().String()}
+			}
+		}
+	}
+	return out
 }
 
 // SiteRemote is where the client end finds the server.

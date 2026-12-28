@@ -161,7 +161,7 @@ paths:
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/sites:
     get:
-      summary: "Site-to-site tunnels with their state: off, missing (its file), down or up"
+      summary: "Site-to-site tunnels with their state: off, missing (its file or key), down, partial or up"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/sites/{id}/file:
     parameters:
@@ -172,6 +172,19 @@ paths:
     put:
       summary: "Put the file that the server end made in use"
       requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { text: { type: string } } } } } }
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/sites/{id}/key:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: "Set the preshared key of an IPsec connection; no answer has it"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { key: { type: string, minLength: 20, maxLength: 200 } } } } } }
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/sites/{id}/restart:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: "End a tunnel, which then starts again"
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/events:
     get:

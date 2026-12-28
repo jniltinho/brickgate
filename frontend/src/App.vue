@@ -81,7 +81,10 @@ const menu = [
   {
     label: 'Site-to-site VPN',
     icon: Waypoints,
-    items: [['OpenVPN', '/site-to-site/openvpn']],
+    items: [
+      ['IPsec', '/site-to-site/ipsec'],
+      ['OpenVPN', '/site-to-site/openvpn'],
+    ],
   },
   {
     label: 'Logging and reporting',

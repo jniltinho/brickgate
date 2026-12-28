@@ -29,7 +29,7 @@ type request struct {
 	Held     bool            `json:"held,omitempty"` // the change waits for a confirmation in any case
 	Members  *Members        `json:"members,omitempty"`
 	Account  model.ID        `json:"account,omitempty"` // to issue a client file for
-	Text     string          `json:"text,omitempty"`    // the file of the other end of a tunnel
+	Text     string          `json:"text,omitempty"`    // the file of the other end of a tunnel, or its key
 	ID       uint64          `json:"id,omitempty"`      // of a connection to end, or of the last event seen
 }
 
@@ -104,13 +104,20 @@ func (a *Agent) Handler() http.Handler {
 		return nil
 	})
 	reply("GET /sites", func(_ request, out *answer) error {
-		out.Sites = a.sites.status()
+		out.Sites = append(a.sites.status(), a.ipsec.status()...)
 		return nil
 	})
 	reply("POST /sites/issue", func(in request, out *answer) error {
 		text, err := a.sites.issue(in.Account)
 		out.File = &ClientFile{Text: text}
 		return err
+	})
+	reply("POST /sites/key", func(in request, _ *answer) error { return a.ipsec.setKey(in.Account, in.Text) })
+	reply("POST /sites/restart", func(in request, _ *answer) error {
+		if a.ipsec.has(in.Account) {
+			return a.ipsec.restart(in.Account)
+		}
+		return a.sites.restart(in.Account)
 	})
 	reply("POST /sites/install", func(in request, _ *answer) error { return a.sites.install(in.Account, in.Text) })
 	reply("POST /vpn/end", func(in request, _ *answer) error { return a.vpn.end(in.ID) })
@@ -336,6 +343,18 @@ func (c *Client) IssueSite(id model.ID) (string, error) {
 		return "", err
 	}
 	return out.File.Text, nil
+}
+
+// SetSiteKey stores the preshared key of an IPsec connection.
+func (c *Client) SetSiteKey(id model.ID, key string) error {
+	_, err := c.send("POST", "sites/key", request{Account: id, Text: key})
+	return err
+}
+
+// RestartSite ends a tunnel, which then starts again.
+func (c *Client) RestartSite(id model.ID) error {
+	_, err := c.send("POST", "sites/restart", request{Account: id})
+	return err
 }
 
 // InstallSite puts the file that the other end made in use.

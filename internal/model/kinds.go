@@ -28,27 +28,28 @@ var kinds = map[Kind]struct {
 	label string
 	make  func() any
 }{
-	"host":          {classNetwork, "Host", func() any { return &Host{} }},
-	"network":       {classNetwork, "Network", func() any { return &Network{} }},
-	"range":         {classNetwork, "Range", func() any { return &Range{} }},
-	"dns_host":      {classNetwork, "DNS host", func() any { return &DNSHost{} }},
-	"dns_group":     {classNetwork, "DNS group", func() any { return &DNSGroup{} }},
-	"network_group": {classNetwork, "Network group", func() any { return &NetworkGroup{} }},
-	"service":       {classService, "Service", func() any { return &Service{} }},
-	"service_group": {classService, "Service group", func() any { return &ServiceGroup{} }},
-	"interface":     {classInterface, "Interface", func() any { return &Interface{} }},
-	"route":         {classOther, "Route", func() any { return &Route{} }},
-	"rule":          {classOther, "Rule", func() any { return &Rule{} }},
-	"nat":           {classOther, "NAT rule", func() any { return &NAT{} }},
-	"masquerading":  {classOther, "Masquerading rule", func() any { return &Masquerading{} }},
-	"vpn_profile":   {classOther, "VPN profile", func() any { return &VPNProfile{} }},
-	"vpn_site":      {classOther, "Site-to-site connection", func() any { return &Site{} }},
-	"console":       {classSettings, "Console access", func() any { return &Console{} }},
-	"shell":         {classSettings, "Shell access", func() any { return &Shell{} }},
-	"icmp":          {classSettings, "ICMP", func() any { return &ICMP{} }},
-	"advanced":      {classSettings, "Advanced", func() any { return &Advanced{} }},
-	"system":        {classSettings, "System", func() any { return &System{} }},
-	"vpn":           {classSettings, "VPN server", func() any { return &VPN{} }},
+	"host":             {classNetwork, "Host", func() any { return &Host{} }},
+	"network":          {classNetwork, "Network", func() any { return &Network{} }},
+	"range":            {classNetwork, "Range", func() any { return &Range{} }},
+	"dns_host":         {classNetwork, "DNS host", func() any { return &DNSHost{} }},
+	"dns_group":        {classNetwork, "DNS group", func() any { return &DNSGroup{} }},
+	"network_group":    {classNetwork, "Network group", func() any { return &NetworkGroup{} }},
+	"service":          {classService, "Service", func() any { return &Service{} }},
+	"service_group":    {classService, "Service group", func() any { return &ServiceGroup{} }},
+	"interface":        {classInterface, "Interface", func() any { return &Interface{} }},
+	"route":            {classOther, "Route", func() any { return &Route{} }},
+	"rule":             {classOther, "Rule", func() any { return &Rule{} }},
+	"nat":              {classOther, "NAT rule", func() any { return &NAT{} }},
+	"masquerading":     {classOther, "Masquerading rule", func() any { return &Masquerading{} }},
+	"vpn_profile":      {classOther, "VPN profile", func() any { return &VPNProfile{} }},
+	"vpn_site":         {classOther, "Site-to-site connection", func() any { return &Site{} }},
+	"ipsec_connection": {classOther, "IPsec connection", func() any { return &IPsec{} }},
+	"console":          {classSettings, "Console access", func() any { return &Console{} }},
+	"shell":            {classSettings, "Shell access", func() any { return &Shell{} }},
+	"icmp":             {classSettings, "ICMP", func() any { return &ICMP{} }},
+	"advanced":         {classSettings, "Advanced", func() any { return &Advanced{} }},
+	"system":           {classSettings, "System", func() any { return &System{} }},
+	"vpn":              {classSettings, "VPN server", func() any { return &VPN{} }},
 }
 
 // Definitions. Interface binds one to an interface: it matches only packets that enter or leave through it.
@@ -244,8 +245,85 @@ type Site struct {
 	PublicHost string `json:"public_host,omitempty"`
 }
 
+// Policies of IPsec. The last has its parameters in the connection.
+const (
+	PolicyStrong     = "strong"
+	PolicyCompatible = "compatible"
+	PolicyLegacy     = "legacy"
+	PolicyCustom     = "custom"
+)
+
+// IPsec joins networks of this firewall to those of another gateway, which can be of any maker.
+type IPsec struct {
+	Slot     uint8 `json:"slot"`
+	Local    []ID  `json:"local" ref:"network"`
+	Remote   []ID  `json:"remote" ref:"network"`
+	AutoRule bool  `json:"auto_rule,omitempty"`
+	Enabled  bool  `json:"enabled"`
+
+	Gateway   ID     `json:"gateway,omitempty" ref:"network"` // one host; without it the other end has no fixed address
+	Interface ID     `json:"interface" ref:"interface"`       // that leads to it
+	Initiate  bool   `json:"initiate,omitempty"`              // this end starts the tunnel
+	IKE       string `json:"ike"`                             // ikev2, ikev1
+	LocalID   string `json:"local_id,omitempty"`              // the address when empty
+	RemoteID  string `json:"remote_id,omitempty"`
+	Policy    string `json:"policy"`
+	Proposal
+}
+
+// Proposal is what both ends must accept.
+type Proposal struct {
+	IKEEncryption string `json:"ike_encryption,omitempty"`
+	IKEIntegrity  string `json:"ike_integrity,omitempty"`
+	IKEGroup      string `json:"ike_group,omitempty"`
+	IKELifetime   uint32 `json:"ike_lifetime,omitempty"` // seconds
+	ESPEncryption string `json:"esp_encryption,omitempty"`
+	ESPIntegrity  string `json:"esp_integrity,omitempty"`
+	ESPGroup      string `json:"esp_group,omitempty"` // of perfect forward secrecy; empty is without
+	ESPLifetime   uint32 `json:"esp_lifetime,omitempty"`
+}
+
+var policies = map[string]Proposal{
+	PolicyStrong:     {"aes256gcm16", "sha384", "ecp384", 28800, "aes256gcm16", "", "ecp384", 3600},
+	PolicyCompatible: {"aes256", "sha256", "modp2048", 28800, "aes256", "sha256", "modp2048", 3600},
+	PolicyLegacy:     {"aes128", "sha1", "modp1024", 28800, "aes128", "sha1", "modp1024", 3600},
+}
+
+// Parameters are those of the policy, or its own.
+func (x *IPsec) Parameters() Proposal {
+	if p, ok := policies[x.Policy]; ok {
+		return p
+	}
+	return x.Proposal
+}
+
+// Combined tells whether a cipher protects the integrity too.
+func Combined(cipher string) bool {
+	return strings.Contains(cipher, "gcm") || strings.HasPrefix(cipher, "chacha")
+}
+
+// Tunnel is a connection to another firewall of any kind.
+type Tunnel interface {
+	Link() string // the name of its device
+	Ends() (local, remote []ID)
+	Automatic() bool
+	On() bool
+	slot() *uint8
+}
+
 // Link is the name of its device.
-func (x *Site) Link() string { return fmt.Sprintf("%so%d", DevicePrefix, x.Slot) }
+func (x *Site) Link() string               { return fmt.Sprintf("%so%d", DevicePrefix, x.Slot) }
+func (x *Site) Ends() (local, remote []ID) { return x.Local, x.Remote }
+func (x *Site) Automatic() bool            { return x.AutoRule }
+func (x *Site) On() bool                   { return x.Enabled }
+func (x *Site) slot() *uint8               { return &x.Slot }
+
+// Link is the name of its device.
+func (x *IPsec) Link() string               { return fmt.Sprintf("%ss%d", DevicePrefix, x.Slot) }
+func (x *IPsec) Ends() (local, remote []ID) { return x.Local, x.Remote }
+func (x *IPsec) Automatic() bool            { return x.AutoRule }
+func (x *IPsec) On() bool                   { return x.Enabled }
+func (x *IPsec) slot() *uint8               { return &x.Slot }
 
 // DevicePrefix begins the name of the devices that belong to go-astaro.
 const DevicePrefix = "ga-"

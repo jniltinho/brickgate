@@ -27,6 +27,7 @@ const router = createRouter({
     { path: '/management/backups', component: BackupsPage },
     { path: '/management/certificate', component: CertificatePage },
     { path: '/definitions/users', component: AccountsPage },
+    { path: '/site-to-site/ipsec', component: ListPage, props: { kind: 'ipsec_connection' } },
     { path: '/site-to-site/openvpn', component: ListPage, props: { kind: 'vpn_site' } },
     { path: '/remote-access/profiles', component: ListPage, props: { kind: 'vpn_profile' } },
     { path: '/remote-access/connections', component: ConnectionsPage },

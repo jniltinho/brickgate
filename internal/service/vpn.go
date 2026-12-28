@@ -279,7 +279,7 @@ func (s *Service) site(id model.ID) (string, error) {
 		return "", err
 	}
 	o := d.Index()[id]
-	if o == nil || o.Kind != "vpn_site" {
+	if o == nil || o.Kind != "vpn_site" && o.Kind != "ipsec_connection" {
 		return "", store.ErrNotFound
 	}
 	if s.Agent == nil {
@@ -300,6 +300,22 @@ func (s *Service) IssueSite(id model.ID) (name, text string, err error) {
 func (s *Service) InstallSite(id model.ID, text string) (name string, err error) {
 	if name, err = s.site(id); err == nil {
 		err = s.Agent.InstallSite(id, text)
+	}
+	return name, err
+}
+
+// SetSiteKey stores the preshared key of an IPsec connection; nothing gives it back.
+func (s *Service) SetSiteKey(id model.ID, key string) (name string, err error) {
+	if name, err = s.site(id); err == nil {
+		err = s.Agent.SetSiteKey(id, key)
+	}
+	return name, err
+}
+
+// RestartSite ends a tunnel, which then starts again.
+func (s *Service) RestartSite(id model.ID) (name string, err error) {
+	if name, err = s.site(id); err == nil {
+		err = s.Agent.RestartSite(id)
 	}
 	return name, err
 }

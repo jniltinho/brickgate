@@ -1,10 +1,11 @@
 # go-astaro
 
 Network firewall for Debian 13 with the working style of Astaro / Sophos UTM 9: reusable definitions, ordered rules,
-NAT for IPv4 and IPv6, OpenVPN, one web console. One Go binary (Cobra, Echo v5) with an embedded Vue 3 console, on top
+NAT for IPv4 and IPv6, OpenVPN and IPsec, one web console. One Go binary (Cobra, Echo v5) with an embedded Vue 3 console, on top
 of nftables. Data in SQLite or MariaDB.
 
-**Status: in development.** Definitions, users, interfaces, static routes, firewall, NAT and the OpenVPN server are
+**Status: in development.** Definitions, users, interfaces, static routes, firewall, NAT and the OpenVPN server, and
+site-to-site tunnels are
 configured in the console and applied by the agent; dashboard and firewall log show what happens.
 
 ```bash
@@ -48,7 +49,8 @@ The changes, in order:
 2. [add-network-services](openspec/changes/add-network-services/proposal.md) — DNS, DHCP and NTP
 3. [refine-console-parity](openspec/changes/refine-console-parity/proposal.md) — the way of working of UTM 9 and the
    finish of the console
-4. [add-site-to-site-vpn](openspec/changes/add-site-to-site-vpn/proposal.md) — site-to-site tunnels
+4. [add-site-to-site-vpn](openspec/changes/add-site-to-site-vpn/proposal.md) — site-to-site tunnels with OpenVPN and
+   IPsec (certificates are still to come)
 5. [add-utm-import](openspec/changes/add-utm-import/proposal.md) — import of an Astaro / UTM 9 backup (`.abf`)
 6. [add-traffic-insight](openspec/changes/add-traffic-insight/proposal.md) — who uses the network and for what, with
    ntopng

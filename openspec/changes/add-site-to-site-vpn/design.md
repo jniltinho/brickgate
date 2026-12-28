@@ -14,11 +14,16 @@ change of one tunnel does not interrupt the others; traffic of a tunnel can neve
 
 ## Decisions
 
-### 1. strongSwan, driven by swanctl
+### 1. strongSwan, driven over its socket
 
-`charon-systemd` from Debian 13, configured by files in `/etc/swanctl/conf.d/` that the agent writes and loads with
-`swanctl --load-all`, and asked for state over its VICI socket. Alternatives: Libreswan, whose configuration is loaded
-connection by connection through a script; the kernel by hand, which has no IKE.
+`charon-systemd` from Debian 13, started by the agent with a configuration of its own and only while there is an enabled
+connection that has its key. Connections and keys go over the VICI socket, so no file of strongSwan has them, and a
+change loads only the connection that changed. The service of the package (`strongswan.service`) does not start on a
+machine that go-astaro runs: both would want the same ports. Alternatives: `swanctl` with files, which would hold the
+keys and load everything; Libreswan, whose configuration is loaded through a script; the kernel by hand, without IKE.
+
+The agent starts the tunnels itself and tries again every 10 to 20 seconds. The wait is random because two ends that both
+start would otherwise do it at the same moment again and again.
 
 ### 2. An XFRM interface for each connection
 
@@ -36,11 +41,18 @@ The slot is stored with the connection, so that a rename or another order does n
 
 ### 3. Keys are outside the document
 
-The document has only whether a gateway has a key and its number. The key goes once from the console to the agent, which
-stores it root only. An answer of the API, the changelog, a revision or a console backup never has it. A key is deleted
-with the gateway; a gateway that an undo brings back without its key is shown as "key missing" and its connections stay
-down. The certificate of the firewall for IPsec comes from an authority of its own in the agent: a certificate of the
-remote access VPN proves nothing here.
+The document does not have the key. It goes once from the console to the agent, which stores it root only; the status says
+when it is missing. An answer of the API, the changelog, a revision or a console backup never has it; the complete backup
+of root does. A key is deleted when a confirmed configuration no longer has the connection.
+
+Certificates are not implemented yet. They need an authority of their own: one of the remote access VPN proves nothing
+here.
+
+### 3a. One object for a connection
+
+UTM has gateways, connections and policies apart. The remote networks belong to the gateway there, so a gateway can only
+have one connection, and two objects say no more than one. The policy is one of three, or the parameters of the
+connection itself; to share own parameters between connections is left for when somebody has many.
 
 ### 4. Policies
 
@@ -57,7 +69,7 @@ DES, 3DES, MD5, NULL and groups under 1024 bits do not exist, even in a policy o
 ### 5. IKEv1 only by choice
 
 UTM 9 speaks only IKEv1, so leaving it out would prevent joining one, or migrating office by office. It is chosen per
-gateway and only in main mode. Aggressive mode shows a hash of the key to anybody who asks and is not offered. In
+connection and only in main mode. Aggressive mode shows a hash of the key to anybody who asks and is not offered. In
 main mode the key is found by address, so IKEv1 with a key needs a fixed remote address.
 
 IKEv1 has one pair of networks for each negotiation: a connection with several is rendered as one child for each pair,
@@ -67,9 +79,10 @@ in both versions, which also works with devices that accept only one.
 
 - UDP 500, UDP 4500 and ESP are accepted only from the addresses of enabled gateways, or from any when a gateway has no
   fixed address. The names of gateways use the DNS resolver of definitions.
-- MSS is limited to the route on the tunnel devices in both directions.
+- The devices have an MTU of 1400, and TCP segments are limited to it in both directions.
 - A packet that arrives by a tunnel with a source outside its remote networks is dropped.
-- IKE and ESP to the gateway itself never enter a tunnel, even one whose remote network is Any.
+- The address of the gateway cannot be in its remote networks, and Any is not a remote network: IKE and ESP would enter
+  their own tunnel.
 
 ### 7. OpenVPN between firewalls
 
@@ -90,11 +103,11 @@ in both versions, which also works with devices that accept only one.
 
 - [The console is reached through the tunnel that a change breaks] → the change waits for confirmation, as one of
   interfaces does.
-- [Tunnel up and no traffic, the most reported problem] → the status shows negotiated networks and bytes in each
-  direction, and names the end that is silent.
+- [Tunnel up and no traffic, the most reported problem] → the status shows bytes in each direction, and the pairs
+  of networks that are not up.
 - [The two ends differ in one parameter] → the last error of IKE is shown in plain words, with the proposals received.
-- [The XFRM devices need a kernel module] → it is in the kernel of Debian 13; the agent refuses to enable a connection
-  with a clear reason where it is missing, as in some containers.
+- [The XFRM devices need a kernel module] → it is in the kernel of Debian 13; where it is missing the change fails and
+  is undone.
 
 ## Migration Plan
 

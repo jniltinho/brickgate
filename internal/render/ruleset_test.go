@@ -56,6 +56,9 @@ func office(t *testing.T) (*model.Document, Facts) {
 	add("plant", "network", "Plant", &model.Network{IPv4: prefix("10.30.0.0/16")})
 	add("t5", "vpn_site", "Plant", &model.Site{Role: model.SiteServer, Slot: 3, Local: ids("lan:network"), Remote: ids("plant"), AutoRule: true, Enabled: true,
 		Protocol: "udp", Port: 1195, PublicHost: "fw.example.com"})
+	add("partner", "network", "Partner", &model.Network{IPv4: prefix("10.40.0.0/16"), IPv6: prefix("fd00:40::/48")})
+	add("t6", "ipsec_connection", "Partner", &model.IPsec{Slot: 2, Local: ids("lan:network"), Remote: ids("partner"), AutoRule: true, Enabled: true,
+		Gateway: "isp", Interface: "wan", IKE: "ikev2", Policy: model.PolicyStrong})
 	add("guests", "interface", "Guests", &model.Interface{Device: "eth0", VLAN: 20, MTU: 1400, Enabled: true,
 		IPv4:       model.Addressing{Mode: model.ModeStatic, Address: prefix("10.0.20.1/24"), Gateway: netip.Addr{}},
 		IPv6:       model.Addressing{Mode: model.ModeStatic, Address: prefix("fd00:20:1::1/64")},

@@ -14,6 +14,32 @@ const group = (kind) => ({
   hint: 'Optional: a name to filter the list by',
 })
 const log = { key: 'log', label: 'Log the connections', type: 'checkbox' }
+const ciphers = [
+  ['aes256gcm16', 'AES-256-GCM'],
+  ['aes128gcm16', 'AES-128-GCM'],
+  ['chacha20poly1305', 'ChaCha20-Poly1305'],
+  ['aes256', 'AES-256'],
+  ['aes192', 'AES-192'],
+  ['aes128', 'AES-128'],
+]
+const integrities = [
+  ['sha512', 'SHA-512'],
+  ['sha384', 'SHA-384'],
+  ['sha256', 'SHA-256'],
+  ['sha1', 'SHA-1'],
+]
+const groups = [
+  ['x25519', '31 (X25519)'],
+  ['ecp521', '21 (ECP-521)'],
+  ['ecp384', '20 (ECP-384)'],
+  ['ecp256', '19 (ECP-256)'],
+  ['modp4096', '16 (MODP-4096)'],
+  ['modp3072', '15 (MODP-3072)'],
+  ['modp2048', '14 (MODP-2048)'],
+  ['modp1536', '5 (MODP-1536)'],
+  ['modp1024', '2 (MODP-1024)'],
+]
+const custom = (d) => d.policy === 'custom'
 const toDestination = (d) => ['dnat', 'full'].includes(d.type)
 
 // addressing is how an interface gets its address of one family; its keys are inside an object ("ipv4.mode").
@@ -394,6 +420,99 @@ export const kinds = {
       { label: 'This end is', show: (d) => [option('vpn_site', 'role', d.role), d.port && `${d.protocol.toUpperCase()} ${d.port}`] },
       { label: 'Local networks', show: (d) => names(d.local) },
       { label: 'Remote networks', show: (d) => names(d.remote) },
+      { label: 'Automatic firewall rule', show: (d) => [d.auto_rule ? t('On') : t('Off')] },
+    ],
+  },
+
+  ipsec_connection: {
+    label: 'IPsec connection',
+    create: 'New connection',
+    defaults: {
+      ike: 'ikev2',
+      policy: 'strong',
+      auto_rule: true,
+      ike_encryption: 'aes256',
+      ike_integrity: 'sha256',
+      ike_group: 'modp2048',
+      ike_lifetime: 28800,
+      esp_encryption: 'aes256',
+      esp_integrity: 'sha256',
+      esp_lifetime: 3600,
+    },
+    fields: [
+      {
+        key: 'gateway',
+        label: 'Remote gateway',
+        type: 'ref',
+        of: 'network',
+        hint: 'A host or a DNS host. Empty: the other end has no fixed address, and this one only answers',
+      },
+      { key: 'interface', label: 'Local interface', type: 'ref', of: 'interface', hint: 'The one that leads to the gateway' },
+      { key: 'local', label: 'Local networks', type: 'refs', of: 'network' },
+      { key: 'remote', label: 'Remote networks', type: 'refs', of: 'network', hint: 'Those behind the other end' },
+      {
+        key: 'initiate',
+        label: 'Start the tunnel',
+        type: 'checkbox',
+        hint: 'Off: this end waits for the other one',
+      },
+      {
+        key: 'ike',
+        label: 'Version',
+        type: 'select',
+        options: [
+          ['ikev2', 'IKEv2'],
+          ['ikev1', 'IKEv1 (main mode)'],
+        ],
+        hint: 'IKEv1 only for a gateway that has nothing newer',
+      },
+      { key: 'local_id', label: 'Local identity', type: 'text', example: 'fw.example.com', hint: 'Empty: the address of the interface' },
+      {
+        key: 'remote_id',
+        label: 'Remote identity',
+        type: 'text',
+        example: 'branch.example.com',
+        hint: 'Empty: the address of the gateway',
+      },
+      {
+        key: 'policy',
+        label: 'Policy',
+        type: 'select',
+        options: [
+          ['strong', 'Strong (AES-256-GCM, SHA-384, ECP-384)'],
+          ['compatible', 'Compatible (AES-256, SHA-256, MODP-2048)'],
+          ['legacy', 'Legacy (AES-128, SHA-1, MODP-1024): weak'],
+          ['custom', 'Own parameters'],
+        ],
+        hint: 'Both ends need the same',
+      },
+      { key: 'ike_encryption', label: 'IKE encryption', type: 'select', options: ciphers, when: custom },
+      { key: 'ike_integrity', label: 'IKE integrity', type: 'select', options: integrities, when: custom },
+      { key: 'ike_group', label: 'IKE group', type: 'select', options: groups, when: custom },
+      { key: 'ike_lifetime', label: 'IKE lifetime (seconds)', type: 'number', when: custom },
+      { key: 'esp_encryption', label: 'IPsec encryption', type: 'select', options: ciphers, when: custom },
+      {
+        key: 'esp_integrity',
+        label: 'IPsec integrity',
+        type: 'select',
+        options: integrities,
+        when: (d) => custom(d) && !/gcm|chacha/.test(d.esp_encryption),
+      },
+      { key: 'esp_group', label: 'Perfect forward secrecy', type: 'select', options: [['', 'Off'], ...groups], when: custom },
+      { key: 'esp_lifetime', label: 'IPsec lifetime (seconds)', type: 'number', when: custom },
+      {
+        key: 'auto_rule',
+        label: 'Automatic firewall rule',
+        type: 'checkbox',
+        hint: 'Off: only what the firewall rules allow goes through the tunnel',
+      },
+    ],
+    columns: [
+      { label: 'Tunnel', tunnel: true },
+      { label: 'Remote gateway', show: (d) => [d.gateway ? nameOf(d.gateway) : t('No fixed address'), d.remote_id] },
+      { label: 'Local networks', show: (d) => names(d.local) },
+      { label: 'Remote networks', show: (d) => names(d.remote) },
+      { label: 'Policy', show: (d) => [option('ipsec_connection', 'ike', d.ike), option('ipsec_connection', 'policy', d.policy)] },
       { label: 'Automatic firewall rule', show: (d) => [d.auto_rule ? t('On') : t('Off')] },
     ],
   },

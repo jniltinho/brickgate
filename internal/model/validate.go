@@ -80,6 +80,8 @@ func (d *Document) Validate() error {
 			v.vpn(o, x)
 		case *Site:
 			v.site(o, x)
+		case *IPsec:
+			v.ipsec(o, x)
 		}
 	}
 	if v.issues != nil {
@@ -721,19 +723,19 @@ func PublicHost(s string) bool {
 	return err == nil && a.Zone() == "" || hostname(s)
 }
 
-func (v *validator) site(o Object, x *Site) {
+// tunnel checks what every connection to another firewall has, and gives the networks behind the other end.
+func (v *validator) tunnel(o Object, x Tunnel) (remote []netip.Prefix) {
 	v.name(o, "name", o.Name)
-	v.check(x.Role == SiteServer || x.Role == SiteClient, o, "role", "one end is the server and the other the client")
-	v.check(x.Slot != 0, o, "slot", "there are too many connections")
-	if x.Enabled {
-		v.notEmpty(o, "local", x.Local)
-		v.notEmpty(o, "remote", x.Remote)
+	v.check(*x.slot() != 0, o, "slot", "there are too many connections")
+	local, far := x.Ends()
+	if x.On() {
+		v.notEmpty(o, "local", local)
+		v.notEmpty(o, "remote", far)
 	} else {
-		v.check(len(x.Local) > 0, o, "local", "at least one is needed")
-		v.check(len(x.Remote) > 0, o, "remote", "at least one is needed")
+		v.check(len(local) > 0, o, "local", "at least one is needed")
+		v.check(len(far) > 0, o, "remote", "at least one is needed")
 	}
-	var remote []netip.Prefix
-	for _, l := range v.leaves(x.Remote...) {
+	for _, l := range v.leaves(far...) {
 		if l.own || l.all || l.dns || l.bound || !l.p4.IsValid() && !l.p6.IsValid() {
 			v.fail(o, "remote", "%s is not a host or network with a fixed address", l.name)
 			continue
@@ -744,42 +746,28 @@ func (v *validator) site(o Object, x *Site) {
 			}
 		}
 	}
-	if x.Role == SiteServer {
-		v.check(x.Protocol == "udp" || x.Protocol == "tcp", o, "protocol", "the protocol is udp or tcp")
-		v.check(x.Port != 0, o, "port", "a port is needed")
-		v.check(PublicHost(x.PublicHost), o, "public_host", "the name or address that the other end uses is needed")
-	}
-	overlaps := func(p netip.Prefix) (netip.Prefix, bool) {
-		i := slices.IndexFunc(remote, func(r netip.Prefix) bool { return p.IsValid() && r.Overlaps(p) })
-		if i < 0 {
-			return p, false
+	conflict := func(name string, networks ...netip.Prefix) {
+		for _, p := range networks {
+			for _, r := range remote {
+				if p.IsValid() && r.Overlaps(p) {
+					v.fail(o, "remote", "%s overlaps %s of %s", r, p.Masked(), name)
+					break
+				}
+			}
 		}
-		return remote[i], true
 	}
 	for _, other := range v.d.Objects {
-		y, ok := other.Data.(*Site)
-		if !ok || other.ID == o.ID {
-			continue
-		}
-		if y.Slot == x.Slot {
+		if y, ok := other.Data.(Tunnel); ok && other.ID != o.ID && y.Link() == x.Link() {
 			v.fail(o, "slot", "%s has the same device", other.Name)
 		}
 	}
-	if !x.Enabled {
+	if !x.On() {
 		return
-	}
-	conflict := func(name string, networks ...netip.Prefix) {
-		for _, p := range networks {
-			if r, bad := overlaps(p); bad {
-				v.fail(o, "remote", "%s overlaps %s of %s", r, p.Masked(), name)
-			}
-		}
 	}
 	for _, c := range v.connected() {
 		conflict(c.object.Name, c.prefix)
 	}
 	for _, other := range v.d.Objects {
-		port, protocol := uint16(0), "tcp"
 		switch y := other.Data.(type) {
 		case *Route:
 			if y.Enabled {
@@ -790,35 +778,122 @@ func (v *validator) site(o Object, x *Site) {
 		case *VPN:
 			if y.Enabled {
 				conflict(other.Name, y.PoolIPv4, y.PoolIPv6)
-				port, protocol = y.Port, y.Protocol
 			}
-		case *Site:
-			if y.Enabled && other.ID != o.ID {
-				for _, l := range v.leaves(y.Remote...) {
+		case Tunnel:
+			if y.On() && other.ID != o.ID {
+				_, far := y.Ends()
+				for _, l := range v.leaves(far...) {
 					conflict(other.Name, l.p4, l.p6)
 				}
-				if y.Role == SiteServer {
-					port, protocol = y.Port, y.Protocol
-				}
 			}
+		}
+	}
+	return
+}
+
+func (v *validator) site(o Object, x *Site) {
+	v.check(x.Role == SiteServer || x.Role == SiteClient, o, "role", "one end is the server and the other the client")
+	v.tunnel(o, x)
+	if x.Role != SiteServer {
+		return
+	}
+	v.check(x.Protocol == "udp" || x.Protocol == "tcp", o, "protocol", "the protocol is udp or tcp")
+	v.check(x.Port != 0, o, "port", "a port is needed")
+	v.check(PublicHost(x.PublicHost), o, "public_host", "the name or address that the other end uses is needed")
+	for _, other := range v.d.Objects {
+		port, protocol, on := uint16(0), "tcp", x.Enabled
+		switch y := other.Data.(type) {
+		case *VPN:
+			port, protocol, on = y.Port, y.Protocol, on && y.Enabled
+		case *Site:
+			port, protocol, on = y.Port, y.Protocol, on && y.Enabled && y.Role == SiteServer && other.ID != o.ID
 		case *Console:
 			port = y.Port
 		case *Shell:
 			port = y.Port
+		case *IPsec:
+			if on && y.Enabled && x.Protocol == "udp" && (x.Port == 500 || x.Port == 4500) {
+				port, protocol = x.Port, "udp"
+			}
 		}
-		if x.Role == SiteServer && port == x.Port && protocol == x.Protocol {
+		if on && port == x.Port && protocol == x.Protocol {
 			v.fail(o, "port", "port %d belongs to %s", port, other.Name)
 		}
 	}
 }
 
-// Warnings are problems that do not stop a valid configuration: rules that can never match.
+var (
+	ciphers     = []string{"aes128", "aes192", "aes256", "aes128gcm16", "aes256gcm16", "chacha20poly1305"}
+	integrities = []string{"sha1", "sha256", "sha384", "sha512"}
+	groups      = []string{"modp1024", "modp1536", "modp2048", "modp3072", "modp4096", "ecp256", "ecp384", "ecp521", "x25519"}
+
+	identityPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9@._:-]{0,99}$`)
+)
+
+func (v *validator) ipsec(o Object, x *IPsec) {
+	remote := v.tunnel(o, x)
+	v.check(x.Interface != "", o, "interface", "an interface is needed")
+	v.check(x.IKE == "ikev2" || x.IKE == "ikev1", o, "ike", "the version is IKEv2 or IKEv1")
+	for field, id := range map[string]string{"local_id": x.LocalID, "remote_id": x.RemoteID} {
+		v.check(id == "" || identityPattern.MatchString(id), o, field, "an identity is an address, a host name or an e-mail address")
+	}
+	if gw := v.byID[x.Gateway]; gw != nil {
+		switch h := gw.Data.(type) {
+		case *DNSHost:
+			v.check(x.RemoteID != "", o, "remote_id", "a gateway without a fixed address needs an identity")
+		case *Host:
+			v.check(h.IPv4.IsValid() != h.IPv6.IsValid(), o, "gateway", "the gateway is a host with one address, or a DNS host")
+			for _, a := range []netip.Addr{h.IPv4, h.IPv6} {
+				if a.IsValid() && slices.ContainsFunc(remote, func(p netip.Prefix) bool { return p.Contains(a) }) {
+					v.fail(o, "remote", "the gateway itself is in the remote networks")
+				}
+			}
+		default:
+			v.fail(o, "gateway", "the gateway is a host with one address, or a DNS host")
+		}
+	} else {
+		v.check(x.RemoteID != "", o, "remote_id", "a gateway without a fixed address needs an identity")
+		v.check(!x.Initiate, o, "initiate", "without the address of the gateway this end can only answer")
+		v.check(x.IKE != "ikev1", o, "ike", "IKEv1 with a preshared key needs the address of the gateway")
+	}
+	if _, ok := policies[x.Policy]; !ok {
+		v.check(x.Policy == PolicyCustom, o, "policy", "unknown policy")
+		p := x.Proposal
+		one := func(field, value string, of []string, empty bool) {
+			v.check(slices.Contains(of, value) || empty && value == "", o, field, "choose one of the list")
+		}
+		one("ike_encryption", p.IKEEncryption, ciphers, false)
+		one("ike_integrity", p.IKEIntegrity, integrities, false)
+		one("ike_group", p.IKEGroup, groups, false)
+		one("esp_encryption", p.ESPEncryption, ciphers, false)
+		one("esp_integrity", p.ESPIntegrity, integrities, Combined(p.ESPEncryption))
+		one("esp_group", p.ESPGroup, groups, true)
+		v.check(p.IKELifetime >= 600 && p.IKELifetime <= 604800, o, "ike_lifetime", "between 600 and 604800 seconds")
+		v.check(p.ESPLifetime >= 600 && p.ESPLifetime <= 86400, o, "esp_lifetime", "between 600 and 86400 seconds")
+	}
+	if !x.Enabled {
+		return
+	}
+	for _, other := range v.d.Objects {
+		if y, ok := other.Data.(*IPsec); ok && y.Enabled && other.ID != o.ID && y.Gateway == x.Gateway && y.RemoteID == x.RemoteID {
+			v.fail(o, "gateway", "%s joins the same gateway", other.Name)
+		}
+	}
+}
+
+// Warnings are problems that do not stop a valid configuration: rules that can never match, and weak ciphers.
 func (d *Document) Warnings() Issues {
 	v := &validator{d: d, byID: Index{}, networks: map[ID]leaf{}}
 	v.identities()
 	v.definitions()
 	v.issues = nil
 	for _, o := range d.Objects {
+		if x, ok := o.Data.(*IPsec); ok {
+			p := x.Parameters()
+			if weak := []string{"sha1", "modp1024", "modp1536"}; slices.ContainsFunc([]string{p.IKEIntegrity, p.IKEGroup, p.ESPIntegrity, p.ESPGroup}, func(s string) bool { return slices.Contains(weak, s) }) {
+				v.fail(o, "policy", "the policy is weak: SHA-1 or a group under 2048 bits")
+			}
+		}
 		x, ok := o.Data.(*Rule)
 		if !ok {
 			continue

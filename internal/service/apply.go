@@ -31,6 +31,8 @@ type Agent interface {
 	Sites() ([]agent.SiteStatus, error)
 	IssueSite(id model.ID) (string, error)
 	InstallSite(id model.ID, text string) error
+	SetSiteKey(id model.ID, key string) error
+	RestartSite(id model.ID) error
 	IssueClientFile(account model.ID) (*agent.ClientFile, error)
 }
 

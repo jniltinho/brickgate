@@ -8,6 +8,7 @@ chmod 0640 /etc/go-astaro/config.toml
 install -d -o go-astaro -g go-astaro -m 0750 /var/lib/go-astaro
 systemctl daemon-reload || true
 if systemctl -q is-enabled go-astaro.service 2>/dev/null; then
+	systemctl stop strongswan.service || true # comes with a package that this one needs; see its go-astaro.conf
 	# the ruleset stays in the kernel while both start again
 	systemctl enable -q go-astaro-boot.service
 	systemctl restart go-astaro-agent.service go-astaro.service

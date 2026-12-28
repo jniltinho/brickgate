@@ -5,7 +5,7 @@ deb=/tmp/go-astaro.deb
 if [ -e /etc/systemd/system/go-astaro.service ] && [ ! -L /etc/systemd/system/go-astaro.service ]; then # of the time before the package
 	rm -f /etc/systemd/system/go-astaro.service /etc/systemd/system/go-astaro-agent.service /etc/default/go-astaro /usr/bin/go-astaro
 fi
-dpkg -s openvpn >/dev/null 2>&1 || apt-get update -q
+dpkg -s charon-systemd >/dev/null 2>&1 || apt-get update -q
 DEBIAN_FRONTEND=noninteractive apt-get install -qy --reinstall --allow-downgrades -o Dpkg::Options::=--force-confold "$deb"
 rm -f "$deb"
 

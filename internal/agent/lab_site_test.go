@@ -121,6 +121,10 @@ func TestLabSite(t *testing.T) {
 	inClear("the other end is gone")
 	b.use(other)
 	up("again")
+	start := time.Now() // this end only sees that the session is another one when the keys change
+	for time.Since(start) < 5*time.Second && !netlab.Pings(netlab.LAN, "10.9.0.1") {
+	}
+	t.Log("traffic again after", time.Since(start))
 	reach("again", true)
 
 	// the old file is worth nothing after a new one

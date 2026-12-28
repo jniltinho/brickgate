@@ -74,6 +74,7 @@ func (m *machine) Network(files map[string]string, _ []render.Link) error {
 	return m.step("network")
 }
 func (m *machine) OpenVPN(ctx context.Context, _ string) error { <-ctx.Done(); return nil }
+func (m *machine) IPsec(ctx context.Context, _ string) error   { <-ctx.Done(); return nil }
 func (m *machine) ClientKey(string) (string, error)            { return "key", nil }
 func (m *machine) Forget(n uint8) error                        { m.forgot = append(m.forgot, n); return nil }
 

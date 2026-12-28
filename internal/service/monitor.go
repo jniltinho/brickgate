@@ -250,14 +250,25 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 		if site.State == "off" {
 			site.State = "active"
 		}
-		name := d.Index()[x.ID].Name
+		o := d.Index()[x.ID]
+		page := "/site-to-site/openvpn"
+		if o.Kind == "ipsec_connection" {
+			page = "/site-to-site/ipsec"
+		}
 		switch {
-		case x.State == "missing" && d.Index()[x.ID].Data.(*model.Site).Enabled:
+		case !o.Data.(model.Tunnel).On():
+		case x.State == "missing" && o.Kind == "ipsec_connection":
 			site.State = "failed"
-			warn("/site-to-site/openvpn", "the tunnel %s waits for its file", name)
+			warn(page, "the tunnel %s waits for its key", o.Name)
+		case x.State == "missing":
+			site.State = "failed"
+			warn(page, "the tunnel %s waits for its file", o.Name)
 		case x.State == "down":
 			site.State = "failed"
-			warn("/site-to-site/openvpn", "the tunnel %s is down", name)
+			warn(page, "the tunnel %s is down", o.Name)
+		case x.State == "partial":
+			site.State = "failed"
+			warn(page, "only some networks of the tunnel %s are up", o.Name)
 		}
 	}
 	names, err := s.Agent.Names()

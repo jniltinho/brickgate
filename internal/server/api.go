@@ -78,6 +78,8 @@ func (a *api) routes() []route {
 		{"GET", "/api/sites", reader, a.sites},
 		{"POST", "/api/sites/:id/file", changer, a.issueSite},
 		{"PUT", "/api/sites/:id/file", changer, a.installSite},
+		{"PUT", "/api/sites/:id/key", changer, a.setSiteKey},
+		{"POST", "/api/sites/:id/restart", changer, a.restartSite},
 		{"GET", "/api/events", reader, a.events},
 		{"GET", "/api/backups", reader, a.backups},
 		{"POST", "/api/backups", changer, a.createBackup},
@@ -501,6 +503,30 @@ func (a *api) installSite(c *echo.Context) error {
 		return err
 	}
 	a.s.Record(who(c), source(c), "file of the site-to-site connection "+name, "accepted")
+	return c.NoContent(204)
+}
+
+func (a *api) setSiteKey(c *echo.Context) error {
+	var in struct {
+		Key string `json:"key"`
+	}
+	if err := read(c, &in); err != nil {
+		return err
+	}
+	name, err := a.s.SetSiteKey(model.ID(c.Param("id")), in.Key)
+	if err != nil {
+		return err
+	}
+	a.s.Record(who(c), source(c), "key of the site-to-site connection "+name, "changed")
+	return c.NoContent(204)
+}
+
+func (a *api) restartSite(c *echo.Context) error {
+	name, err := a.s.RestartSite(model.ID(c.Param("id")))
+	if err != nil {
+		return err
+	}
+	a.s.Record(who(c), source(c), "site-to-site connection "+name, "restarted")
 	return c.NoContent(204)
 }
 

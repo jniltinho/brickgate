@@ -53,6 +53,9 @@ func office(t *testing.T) *Document {
 		obj("n2", "nat", "", &NAT{Type: "map_source", Source: "branch", Service: AnyService, Destination: Any, MapTo: "mapped", Enabled: true}),
 		obj("m1", "masquerading", "", &Masquerading{Network: "lan:network", Interface: "wan", IPv4: true, Enabled: true}),
 		obj("s1", "vpn_site", "Plant", &Site{Role: SiteServer, Local: []ID{"lan:network"}, Remote: []ID{"small"}, Protocol: "udp", Port: 1195, PublicHost: "fw.example.com", Enabled: true}),
+		obj("partner", "network", "Partner", &Network{IPv4: prefix("10.6.0.0/24")}),
+		obj("i1", "ipsec_connection", "Partner", &IPsec{Local: []ID{"lan:network"}, Remote: []ID{"partner"}, Gateway: "bound", Interface: "wan", IKE: "ikev2", Policy: PolicyCustom, Enabled: true,
+			Proposal: Proposal{"aes256", "sha256", "modp2048", 28800, "aes256gcm16", "", "", 3600}}),
 		obj("p1", "vpn_profile", "", &VPNProfile{Accounts: []ID{"account:1"}, Networks: []ID{"srv"}, Enabled: true}),
 	} {
 		if err := d.Put(o); err != nil {
@@ -149,6 +152,22 @@ func TestRefusals(t *testing.T) {
 		{"port of the console on a tunnel", func(d *Document) { x := get[Site](d, "s1"); x.Protocol, x.Port = "tcp", 4444 }, "s1", "port", "Console"},
 		{"option in the public address", func(d *Document) { get[Site](d, "s1").PublicHost = "x\nup /bin/sh" }, "s1", "public_host", "needed"},
 		{"card with the name of a tunnel", func(d *Document) { get[Interface](d, "dmz").Device = "ga-o1" }, "dmz", "device", "tunnel"},
+		{"IPsec over the other tunnel", func(d *Document) { get[IPsec](d, "i1").Remote = []ID{"small"} }, "i1", "remote", "Plant"},
+		{"gateway inside its tunnel", func(d *Document) { get[Network](d, "partner").IPv4 = prefix("198.51.100.0/24") }, "i1", "remote", "gateway itself"},
+		{"gateway is a network", func(d *Document) { get[IPsec](d, "i1").Gateway = "branch" }, "i1", "gateway", "one address"},
+		{"gateway with a name only", func(d *Document) { get[IPsec](d, "i1").Gateway = "site" }, "i1", "remote_id", "identity"},
+		{"unknown gateway that is called", func(d *Document) {
+			x := get[IPsec](d, "i1")
+			x.Gateway, x.RemoteID, x.Initiate = "", "b.example.com", true
+		}, "i1", "initiate", "only answer"},
+		{"unknown gateway with IKEv1", func(d *Document) {
+			x := get[IPsec](d, "i1")
+			x.Gateway, x.RemoteID, x.IKE = "", "b.example.com", "ikev1"
+		}, "i1", "ike", "address"},
+		{"weak cipher that does not exist", func(d *Document) { get[IPsec](d, "i1").ESPEncryption = "3des" }, "i1", "esp_encryption", "list"},
+		{"cipher without integrity", func(d *Document) { get[IPsec](d, "i1").ESPEncryption = "aes256" }, "i1", "esp_integrity", "list"},
+		{"wildcard identity", func(d *Document) { get[IPsec](d, "i1").RemoteID = "%any" }, "i1", "remote_id", "identity"},
+		{"tunnel on the port of IKE", func(d *Document) { get[Site](d, "s1").Port = 4500 }, "s1", "port", "Partner"},
 		{"settings missing", func(d *Document) { d.Objects = d.Objects[1:] }, "console", "", "missing"},
 	} {
 		d := office(t)
@@ -195,6 +214,11 @@ func TestAccepted(t *testing.T) {
 	r.Sources, r.Destinations = []ID{"pcs"}, []ID{"srv6"}
 	if w := d.Warnings(); len(w) != 1 || w[0].Object != "r1" || d.Validate() != nil {
 		t.Errorf("an IPv4 source with an IPv6 destination is a warning, not an error: %v", w)
+	}
+	d = office(t)
+	get[IPsec](d, "i1").IKEGroup = "modp1024"
+	if w := d.Warnings(); len(w) != 1 || w[0].Object != "i1" {
+		t.Errorf("a weak group is a warning: %v", w)
 	}
 	if w := office(t).Warnings(); w != nil {
 		t.Errorf("no warning expected: %v", w)

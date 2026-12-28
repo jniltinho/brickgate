@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -110,14 +111,30 @@ func (l Linux) Forget(counter uint8) error {
 
 // OpenVPN implements System.
 func (l Linux) OpenVPN(ctx context.Context, config string) error {
-	command := append(append([]string{}, l.Prefix...), "openvpn", "--config", config)
+	return l.serve(ctx, nil, "openvpn", "--config", config)
+}
+
+// IPsec implements System. What a strongSwan that was killed left in the kernel would stand in the way.
+func (l Linux) IPsec(ctx context.Context, config string) error {
+	for _, what := range []string{"state", "policy"} {
+		if _, err := l.run("", "ip", "xfrm", what, "flush"); err != nil {
+			return err
+		}
+	}
+	return l.serve(ctx, []string{"STRONGSWAN_CONF=" + config}, "/usr/sbin/charon-systemd")
+}
+
+// serve runs a program until it ends or the context does.
+func (l Linux) serve(ctx context.Context, env []string, program ...string) error {
+	command := append(append([]string{}, l.Prefix...), program...)
 	c := exec.CommandContext(ctx, command[0], command[1:]...)
+	c.Env = append(os.Environ(), env...)
 	c.Cancel = func() error { return c.Process.Signal(syscall.SIGTERM) }
 	c.WaitDelay = 5 * time.Second
 	out := &tail{}
 	c.Stdout, c.Stderr = out, out
 	if err := c.Run(); err != nil {
-		return fmt.Errorf("openvpn: %w: %s", err, out.last)
+		return fmt.Errorf("%s: %w: %s", filepath.Base(program[0]), err, out.last)
 	}
 	return nil
 }

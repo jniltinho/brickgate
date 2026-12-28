@@ -35,6 +35,8 @@ table inet go_astaro {
 		type filter hook prerouting priority raw; policy accept;
 		iifname "ga-o3" ip saddr != { 10.30.0.0/16 } goto drop_spoofed
 		iifname "ga-o3" meta nfproto ipv6 goto drop_spoofed
+		iifname "ga-s2" ip saddr != { 10.40.0.0/16 } goto drop_spoofed
+		iifname "ga-s2" ip6 saddr != { fd00:40::/48 } goto drop_spoofed
 		iifname "lo" accept
 		ip saddr 0.0.0.0 accept
 		ip6 saddr { ::, fe80::/10 } accept

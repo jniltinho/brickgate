@@ -131,7 +131,7 @@ func ReadKeys(state string) (map[string][]byte, error) {
 }
 
 // siteFile is a file of a tunnel to another firewall, as a backup names it.
-var siteFile = regexp.MustCompile(`^sites/[a-z0-9][a-z0-9_-]{0,63}/(self\.crt|self\.key|tls-crypt\.key|peer|remote\.json)$`)
+var siteFile = regexp.MustCompile(`^sites/[a-z0-9][a-z0-9_-]{0,63}/(self\.crt|self\.key|tls-crypt\.key|peer|remote\.json|psk)$`)
 
 // WriteKeys puts them on a machine that has no authority yet.
 func WriteKeys(state string, files map[string][]byte) error {

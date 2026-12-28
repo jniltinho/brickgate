@@ -120,8 +120,8 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 
 	// prerouting, before connection tracking
 	var siteInput, siteForward chain
-	for _, x := range sites(d) {
-		r.siteRules(x, &raw, &siteInput, &siteForward)
+	for _, x := range tunnels(d) {
+		r.tunnelRules(x, &raw, &siteInput, &siteForward)
 	}
 	if advanced.AntiSpoofing {
 		raw.add(`iifname "lo" accept`)
@@ -253,6 +253,9 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 	hook("raw", "filter", "prerouting", "raw", "accept", raw.String())
 	// a repeated first packet is still new, so a mark that is there stays
 	hook("mark", "filter", "prerouting", "mangle", "accept", fmt.Sprintf("\t\tct state new ct mark 0 ct mark set 0x%08x\n", uint32(f.Counter)<<markCounter))
+	if s := segments(d); s != "" && !closed {
+		hook("segments", "filter", "forward", "mangle", "accept", s)
+	}
 	hook("dstnat", "nat", "prerouting", "dstnat", "accept", dstnat.String())
 	hook("input", "filter", "input", "filter", "drop", "\t\tiifname \"lo\" accept\n", first.String(), input.String(), "\t\t"+last+"\n")
 	if closed {

@@ -73,12 +73,12 @@ than 20 characters.
 
 #### Scenario: Key missing
 
-- **WHEN** an undo brings back a gateway whose key was deleted
-- **THEN** its connections stay down and the console asks for the key again
+- **WHEN** a restore brings back a connection whose key does not exist
+- **THEN** it stays down and the console asks for the key again
 
 ### Requirement: Policies
 
-The system SHALL offer predefined policies and those of the administrator, with proposals of IKE and ESP, lifetimes and
+The system SHALL offer ready policies and own parameters of a connection, with proposals of IKE and ESP, lifetimes and
 perfect forward secrecy, and SHALL NOT offer DES, 3DES, MD5, unencrypted ESP or groups under 1024 bits.
 
 #### Scenario: Weak policy
@@ -98,7 +98,7 @@ perfect forward secrecy, and SHALL NOT offer DES, 3DES, MD5, unencrypted ESP or 
 
 ### Requirement: Connection
 
-The system SHALL join a gateway, a local interface, local networks and a policy in a connection, which can be enabled
+The system SHALL join a gateway, a local interface, local networks, remote networks and a policy in a connection, which can be enabled
 and disabled, with an optional automatic firewall rule.
 
 #### Scenario: Two networks at each end
@@ -192,7 +192,8 @@ The system SHALL detect a peer that is gone and establish the tunnel again when 
 ### Requirement: Status
 
 The system SHALL show for each connection its state, the gateway, the networks, since when, the traffic in each
-direction and the last error, and SHALL let an administrator connect and disconnect it.
+direction and the last error, and SHALL let an administrator start it
+again.
 
 #### Scenario: Tunnel partly up
 
@@ -201,5 +202,5 @@ direction and the last error, and SHALL let an administrator connect and disconn
 
 #### Scenario: Auditor
 
-- **WHEN** an auditor asks to disconnect a tunnel
+- **WHEN** an auditor asks to restart a tunnel
 - **THEN** it is refused

@@ -3,12 +3,12 @@
 // their handle or by typing the position.
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Copy, FileDown, FileUp, GripVertical, Link2, Pencil, Trash2, TriangleAlert } from 'lucide-vue-next'
+import { Copy, FileDown, FileUp, GripVertical, KeyRound, Link2, Pencil, RefreshCw, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { api, byId, canChange, config, loadConfig, nameOf } from '../api'
 import { serverText, t } from '../i18n'
 import { kinds, labelOf } from '../kinds'
 import { linkOf, links, useLinks } from '../links'
-import { useSites } from '../sites'
+import { loadSites, useSites } from '../sites'
 import { toast, toastError } from '../toast'
 import DeleteDialog from '../dialogs/DeleteDialog.vue'
 import ObjectDialog from '../dialogs/ObjectDialog.vue'
@@ -17,14 +17,17 @@ import FlowCell from '../components/FlowCell.vue'
 import LinkState from '../components/LinkState.vue'
 import SiteState from '../components/SiteState.vue'
 import SiteFileDialog from '../dialogs/SiteFileDialog.vue'
+import SiteKeyDialog from '../dialogs/SiteKeyDialog.vue'
 import ToggleSwitch from '../components/ToggleSwitch.vue'
 import UsesDialog from '../dialogs/UsesDialog.vue'
 
 const props = defineProps({ kind: String })
 const it = computed(() => kinds[props.kind])
 if (props.kind === 'interface') useLinks()
-if (props.kind === 'vpn_site') useSites()
+const tunnel = ['vpn_site', 'ipsec_connection'].includes(props.kind)
+if (tunnel) useSites()
 const filing = ref(null)
+const keying = ref(null)
 const search = ref(useRoute().query.find || '') // an object that another page points at
 const group = ref('')
 const editing = ref(null)
@@ -90,6 +93,8 @@ const toggle = (o) =>
     { ...o, data: { ...o.data, enabled: !o.data.enabled } },
   )
 
+const restart = (o) => change(t('The tunnel {name} starts again', { name: o.name }), 'POST', `/sites/${o.id}/restart`).then(loadSites)
+
 const dragged = ref(null)
 const over = ref(null)
 function move(row, position) {
@@ -122,6 +127,8 @@ const actions = (o) => [
                 ? { label: t('File for the other end'), icon: FileDown, run: () => (filing.value = o) }
                 : { label: t('Import the file'), icon: FileUp, run: () => (filing.value = o) },
             ]),
+        ...(o.kind === 'ipsec_connection' ? [{ label: t('Set the key'), icon: KeyRound, run: () => (keying.value = o) }] : []),
+        ...(tunnel && o.data.enabled ? [{ label: t('Restart the tunnel'), icon: RefreshCw, run: () => restart(o) }] : []),
       ]
     : []),
   ...(it.value.nameless ? [] : [{ label: t('Uses'), icon: Link2, run: () => (using.value = o) }]),
@@ -217,6 +224,7 @@ const actions = (o) => [
     <ObjectDialog v-if="editing" :object="editing" :choices="[kind]" @close="editing = null" />
     <DeleteDialog v-if="deleting" :object="deleting" @close="deleting = null" />
     <UsesDialog v-if="using" :object="using" @close="using = null" />
+    <SiteKeyDialog v-if="keying" :site="keying" @close="keying = null" />
     <SiteFileDialog v-if="filing" :site="filing" @close="filing = null" />
   </section>
 </template>
