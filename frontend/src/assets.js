@@ -9,6 +9,7 @@ export const candidates = (field, self, form) =>
   [
     ...config.objects.filter((o) => classes[field.of].includes(o.kind)),
     ...(field.of === 'network' ? config.automatic : []),
+    ...(field.of === 'account' ? config.automatic.filter((o) => o.id.startsWith('account:')) : []),
     ...(field.of === 'service' ? config.predefined : []),
   ].filter((o) => o.id !== self && (!field.only || field.only(o, form)))
 

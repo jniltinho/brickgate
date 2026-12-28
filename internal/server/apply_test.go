@@ -23,6 +23,30 @@ type double struct {
 	err    error
 	lost   bool // the answer of the next apply is lost, after it was done
 	called int
+	vpn    agent.VPNStatus
+	list   agent.Members
+	ended  uint64
+}
+
+func (d *double) SetMembers(m agent.Members) error {
+	if d.err == nil {
+		d.list, d.vpn.Version = m, m.Version
+	}
+	return d.err
+}
+func (d *double) VPN(seen uint64) (agent.VPNStatus, error) {
+	st := d.vpn
+	st.Events = nil
+	for _, e := range d.vpn.Events {
+		if e.ID > seen {
+			st.Events = append(st.Events, e)
+		}
+	}
+	return st, d.err
+}
+func (d *double) EndConnection(id uint64) error { d.ended = id; return d.err }
+func (d *double) IssueClientFile(a model.ID) (*agent.ClientFile, error) {
+	return &agent.ClientFile{Text: "file of " + string(a), Serial: "77", Expires: time.Now().AddDate(3, 0, 0)}, d.err
 }
 
 func (d *double) Status() (agent.Status, error) { return d.st, d.err }

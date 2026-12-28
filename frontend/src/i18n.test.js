@@ -39,6 +39,8 @@ test('every message of the server is translated', () => {
     'service/apply.go',
     'agent/agent.go',
     'agent/socket.go',
+    'agent/vpn.go',
+    'service/vpn.go',
   ]) {
     for (const line of read(`../../internal/${f}`).split('\n')) {
       if (!/v\.(fail|check|address)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |needs it"/.test(line)) continue

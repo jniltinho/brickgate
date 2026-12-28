@@ -1,0 +1,94 @@
+<script setup>
+// Creates or edits an account of the console, of the VPN or of both.
+import { reactive, ref, useId, useTemplateRef } from 'vue'
+import { api, loadConfig } from '../api'
+import { t } from '../i18n'
+import { toast } from '../toast'
+import FormField from '../components/FormField.vue'
+import BaseDialog from './BaseDialog.vue'
+
+const props = defineProps({ account: Object })
+const emit = defineEmits(['close', 'saved'])
+const editing = !!props.account.id
+const fields = [
+  { key: 'username', label: 'User name', type: 'text', hint: 'Lower-case letters, digits, dot, dash and underscore' },
+  { key: 'full_name', label: 'Full name', type: 'text' },
+  { key: 'password', label: 'Password', type: 'password', hint: editing ? 'Empty: the password stays' : 'At least 10 characters' },
+  {
+    key: 'role',
+    label: 'Access to the console',
+    type: 'select',
+    options: [
+      ['none', 'No access'],
+      ['auditor', 'Auditor: sees everything, changes nothing'],
+      ['admin', 'Administrator'],
+    ],
+  },
+  { key: 'vpn', label: 'Access to the VPN', type: 'checkbox', hint: 'With a client file, and a profile that gives it networks' },
+  { key: 'enabled', label: 'Account on', type: 'checkbox', hint: 'Off: no sign-in, and its VPN connection ends' },
+]
+const a = props.account
+const data = reactive({
+  username: a.username || '',
+  full_name: a.full_name || '',
+  password: '',
+  role: a.role || 'none',
+  vpn: editing ? a.vpn : true,
+  enabled: editing ? a.enabled : true,
+})
+const uid = useId() + '-'
+const issues = ref([])
+const error = ref('')
+const busy = ref(false)
+const dialog = useTemplateRef('dialog')
+
+async function save() {
+  busy.value = true
+  issues.value = []
+  error.value = ''
+  try {
+    await api(editing ? 'PUT' : 'POST', '/accounts' + (editing ? `/${a.id}` : ''), { ...data })
+    await loadConfig() // the definition of the account has its name
+    emit('saved')
+    toast(t('{name} was saved', { name: data.username }))
+    dialog.value.close()
+  } catch (e) {
+    issues.value = e.issues || []
+    if (!issues.value.length) error.value = e.message
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <BaseDialog
+    ref="dialog"
+    :title="editing ? t('Edit {name}', { name: a.username }) : t('New user')"
+    size="w-[40rem]"
+    @close="emit('close')"
+  >
+    <form class="grid grid-cols-[13rem_1fr] items-start gap-x-3 gap-y-2.5 p-4" novalidate autocomplete="off" @submit.prevent="save">
+      <template v-for="f in fields" :key="f.key">
+        <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
+        <FormField
+          v-model="data[f.key]"
+          :field="f"
+          :form="data"
+          :input-id="uid + f.key"
+          :issue="issues.find((i) => i.field === f.key)?.message"
+        />
+      </template>
+      <div class="col-span-2" role="alert">
+        <p v-if="error" class="text-err">{{ error }}</p>
+        <p v-for="i in issues.filter((x) => !fields.some((f) => f.key === x.field))" :key="i.object + i.field" class="text-err">
+          <b v-if="i.name">{{ i.name }}: </b>{{ i.message }}
+        </p>
+      </div>
+      <div class="col-span-2 flex justify-end gap-2">
+        <button type="submit" class="btn btn-main" :disabled="busy">{{ t('Save') }}</button>
+        <button type="button" class="btn" @click="dialog.close()">{{ t('Cancel') }}</button>
+      </div>
+    </form>
+  </BaseDialog>
+</template>

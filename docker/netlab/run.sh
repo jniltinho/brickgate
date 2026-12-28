@@ -7,7 +7,7 @@
 cd "$(dirname "$0")/../.." || exit 1
 run() {
 	docker run --rm --network=none --cap-add=NET_ADMIN --cap-add=NET_BROADCAST --cap-add=SYS_ADMIN --cap-add=BPF \
-		--security-opt=apparmor=unconfined --security-opt=systempaths=unconfined --tmpfs=/run -v "$PWD/bin/lab:/lab:ro" go-astaro-netlab "$@"
+		--security-opt=apparmor=unconfined --security-opt=systempaths=unconfined --tmpfs=/run --device=/dev/net/tun -v "$PWD/bin/lab:/lab:ro" go-astaro-netlab "$@"
 }
 out=$(mktemp -d) && trap 'rm -rf "$out"' EXIT
 for file in bin/lab/*.test; do

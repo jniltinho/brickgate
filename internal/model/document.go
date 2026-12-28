@@ -229,6 +229,19 @@ func (d *Document) Label(o Object) string {
 	return fmt.Sprintf("%s %d", kinds[o.Kind].label, n)
 }
 
+// AccountUses lists every use of an account of the VPN.
+func (d *Document) AccountUses() map[ID][]Use {
+	uses := map[ID][]Use{}
+	for _, o := range d.Objects {
+		for _, r := range refs(o) {
+			if r.to.IsAccount() {
+				uses[r.to] = append(uses[r.to], Use{o.ID, o.Kind, d.Label(o), r.field})
+			}
+		}
+	}
+	return uses
+}
+
 type ref struct {
 	field string
 	class class

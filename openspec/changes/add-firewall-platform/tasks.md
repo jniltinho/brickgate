@@ -40,11 +40,11 @@
 
 ## 6. OpenVPN
 
-- [ ] 6.1 Add the certificate authority, issue and revocation in the agent; tests check that the key is root only and that an old serial is refused
-- [ ] 6.2 Render the server configuration and its unit; golden files, and a test that OpenVPN of Debian 13 starts with each
-- [ ] 6.3 Add the management-socket authentication, addresses, routes and throttle; integration tests with a real client cover wrong password, another account's certificate, no profile, second connection, the web process stopped, and the management socket refused to the web user
-- [ ] 6.4 Add profiles, automatic rules, "name (VPN)" definitions and full tunnel; namespace tests cover each scenario, including a forged address and, captured on the client's own card, no IPv6 leak
-- [ ] 6.5 Add the client file, the list of connections and ending one; a test connects with the generated file, and one ends the connection of a disabled account within ten seconds
+- [x] 6.1 Add the certificate authority, issue and revocation in the agent; tests check that the key is root only and that an old serial is refused
+- [x] 6.2 Render the server configuration; golden files, and a test that OpenVPN of Debian 13 starts with each
+- [x] 6.3 Add the management-socket authentication, addresses, routes and throttle; integration tests with a real client cover wrong password, another account's certificate, no profile, second connection, the web process stopped, and the management socket refused to the web user
+- [x] 6.4 Add profiles, automatic rules, "name (VPN)" definitions and full tunnel; namespace tests cover each scenario, including a forged address and, captured on the client's own card, no IPv6 leak
+- [x] 6.5 Add the client file, the list of connections and ending one; a test connects with the generated file, and one ends the connection of a disabled account within ten seconds
 
 ## 7. Access and API
 

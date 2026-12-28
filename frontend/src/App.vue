@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { LayoutDashboard, LogOut, Network, RefreshCw, Settings, ShieldCheck, Tags } from 'lucide-vue-next'
+import { LayoutDashboard, LogOut, Network, RefreshCw, Settings, ShieldCheck, Tags, UserRoundKey } from 'lucide-vue-next'
 import { api, checkSession, config, loadConfig, session } from './api'
 import { t } from './i18n'
 import PreferenceMenus from './components/PreferenceMenus.vue'
@@ -12,14 +12,22 @@ import SignInPage from './pages/SignInPage.vue'
 // an entry is its label, its address and, when it has more than one page, their tabs
 const menu = [
   { label: 'Dashboard', icon: LayoutDashboard, to: '/' },
-  { label: 'Management', icon: Settings, items: [['Changelog', '/management/changelog']] },
   {
-    label: 'Definitions',
+    label: 'Management',
+    icon: Settings,
+    items: [
+      ['Changelog', '/management/changelog'],
+      ['Access log', '/management/access-log'],
+    ],
+  },
+  {
+    label: 'Definitions and users',
     icon: Tags,
     items: [
       ['Overview', '/definitions'],
       ['Network definitions', '/definitions/networks'],
       ['Service definitions', '/definitions/services'],
+      ['Users', '/definitions/users'],
     ],
   },
   {
@@ -48,6 +56,21 @@ const menu = [
         [
           ['Masquerading', '/protection/nat/masquerading'],
           ['NAT rules', '/protection/nat/rules'],
+        ],
+      ],
+    ],
+  },
+  {
+    label: 'Remote access',
+    icon: UserRoundKey,
+    items: [
+      [
+        'OpenVPN',
+        '/remote-access/profiles',
+        [
+          ['Profiles', '/remote-access/profiles'],
+          ['Connections', '/remote-access/connections'],
+          ['Settings', '/remote-access/settings'],
         ],
       ],
     ],
@@ -146,7 +169,7 @@ async function signOut() {
         <PendingBar v-if="config.waiting" :key="config.waiting.revision" />
         <p v-if="error" class="mb-3 border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
         <template v-if="config.loaded">
-          <h1 v-if="page && route.path.match(/^.(interfaces|protection)/)" class="mb-2 text-lg font-semibold text-fg-strong">
+          <h1 v-if="page && route.path.match(/^.(interfaces|protection|remote-access)/)" class="mb-2 text-lg font-semibold text-fg-strong">
             {{ t(page[0]) }}
           </h1>
           <nav v-if="page?.[2]" class="tabs" :aria-label="t(page[0])">

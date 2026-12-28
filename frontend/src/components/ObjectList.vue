@@ -34,7 +34,7 @@ function start(e, o) {
   <aside class="flex min-h-0 flex-col" :aria-label="t('Objects')">
     <div class="space-y-1 border-b border-line p-2">
       <div class="flex items-center justify-between">
-        <b>{{ { network: t('Networks'), service: t('Services'), interface: t('Interfaces') }[field.of] }}</b>
+        <b>{{ { network: t('Networks'), service: t('Services'), interface: t('Interfaces'), account: t('Users') }[field.of] }}</b>
         <button type="button" :aria-label="t('Close')" :title="t('Close')" @click="emit('close')"><X class="size-4" /></button>
       </div>
       <select v-if="classes[field.of].length > 1" v-model="kind" class="field w-full" :aria-label="t('Type')">

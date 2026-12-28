@@ -10,9 +10,10 @@ import (
 const (
 	Admin   = "admin"
 	Auditor = "auditor"
+	NoRole  = "none" // only the VPN
 )
 
-// Account is a person who uses the console. Accounts are not part of the configuration: undoing a change of the
+// Account is a person who uses the console, the VPN or both. Accounts are not part of the configuration: undoing a change of the
 // firewall must not bring an old password back.
 type Account struct {
 	ID           uint   `gorm:"primaryKey" json:"id"`
@@ -21,6 +22,19 @@ type Account struct {
 	Role         string `gorm:"size:10" json:"role"`
 	Enabled      bool   `json:"enabled"`
 	PasswordHash string `gorm:"size:72" json:"-"`
+
+	VPN bool `json:"vpn"`
+	// VPNSlot is the place of the account in the address pools; none without access to the VPN.
+	VPNSlot *uint32 `gorm:"uniqueIndex" json:"-"`
+	// VPNSerial is the one valid certificate.
+	VPNSerial  string `gorm:"size:50" json:"-"`
+	VPNExpires int64  `json:"vpn_expires"` // milliseconds since 1970; 0 without a certificate
+}
+
+// VPNState counts the changes of the accounts, so that the agent refuses an older list.
+type VPNState struct {
+	ID      uint `gorm:"primaryKey"`
+	Version uint64
 }
 
 // Session is a signed-in browser; only the hash of its token is stored.
@@ -39,6 +53,9 @@ type Event struct {
 	Action   string `gorm:"size:200" json:"action"`
 	Result   string `gorm:"size:200" json:"result"`
 }
+
+// ErrPoolFull refuses an account for which the VPN has no address left.
+var ErrPoolFull = errors.New("the address pool of the VPN is full: choose a larger one or take the access from another account")
 
 // ErrLastAdmin refuses a change that would leave nobody able to administer.
 var ErrLastAdmin = errors.New("this is the last enabled administrator")
@@ -65,9 +82,33 @@ func (s *Store) Accounts() ([]Account, error) {
 	return a, s.db.Order("username").Find(&a).Error
 }
 
-// SaveAccount creates or replaces an account. endSessions signs it out everywhere.
-func (s *Store) SaveAccount(a *Account, endSessions bool) error {
+// SaveAccount creates or replaces an account. endSessions signs it out everywhere. An account that gets access to the
+// VPN takes the first free of the given places.
+func (s *Store) SaveAccount(a *Account, endSessions bool, slots uint32) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := grown(tx); err != nil { // first: it is the lock that keeps two changes from taking one place
+			return err
+		}
+		switch {
+		case !a.VPN:
+			a.VPNSlot, a.VPNSerial, a.VPNExpires = nil, "", 0
+		case a.VPNSlot == nil:
+			var taken []uint32
+			if err := tx.Model(&Account{}).Where("vpn_slot IS NOT NULL").Order("vpn_slot").Pluck("vpn_slot", &taken).Error; err != nil {
+				return err
+			}
+			free := uint32(0)
+			for _, n := range taken {
+				if n != free {
+					break
+				}
+				free++
+			}
+			if free >= slots {
+				return ErrPoolFull
+			}
+			a.VPNSlot = &free
+		}
 		if err := tx.Save(a).Error; err != nil {
 			return err
 		}
@@ -86,12 +127,48 @@ func (s *Store) DeleteAccount(id uint) error {
 		if err := tx.Where("account_id = ?", id).Delete(&Session{}).Error; err != nil {
 			return err
 		}
+		if err := grown(tx); err != nil {
+			return err
+		}
 		res := tx.Delete(&Account{}, id)
 		if res.Error == nil && res.RowsAffected == 0 {
 			return ErrNotFound
 		}
 		return errors.Join(res.Error, keepAdmin(tx))
 	})
+}
+
+// SetCertificate makes a certificate the only valid one of an account; an empty serial leaves none.
+func (s *Store) SetCertificate(id uint, serial string, expires int64) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := grown(tx); err != nil {
+			return err
+		}
+		res := tx.Model(&Account{}).Where("id = ? AND vpn = ?", id, true).Updates(map[string]any{"vpn_serial": serial, "vpn_expires": expires})
+		if res.Error == nil && res.RowsAffected == 0 {
+			return ErrNotFound
+		}
+		return res.Error
+	})
+}
+
+func grown(tx *gorm.DB) error {
+	res := tx.Model(&VPNState{}).Where("id = 1").Update("version", gorm.Expr("version + 1"))
+	if res.Error == nil && res.RowsAffected == 0 {
+		return tx.Create(&VPNState{ID: 1, Version: 1}).Error
+	}
+	return res.Error
+}
+
+// VPNAccounts lists the accounts with access to the VPN and the version of the list.
+func (s *Store) VPNAccounts() (version uint64, list []Account, err error) {
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&VPNState{}).Select("COALESCE(MAX(version), 0)").Scan(&version).Error; err != nil {
+			return err
+		}
+		return tx.Where("vpn = ?", true).Order("id").Find(&list).Error
+	})
+	return
 }
 
 func keepAdmin(tx *gorm.DB) error {

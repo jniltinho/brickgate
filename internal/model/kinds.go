@@ -19,6 +19,7 @@ const (
 	classService   class = "service"
 	classInterface class = "interface"
 	classSettings  class = "settings"
+	classAccount   class = "account" // not in the document
 	classOther     class = "other"
 )
 
@@ -215,7 +216,7 @@ type (
 	}
 	// VPNProfile gives accounts access to networks.
 	VPNProfile struct {
-		Accounts []ID `json:"accounts"`
+		Accounts []ID `json:"accounts" ref:"account"`
 		Networks []ID `json:"networks" ref:"network"`
 		AutoRule bool `json:"auto_rule,omitempty"`
 		Enabled  bool `json:"enabled"`

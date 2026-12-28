@@ -41,7 +41,7 @@ func console(t *testing.T) *client {
 	c.s.Now = func() time.Time { return c.now }
 	for _, in := range []service.AccountInput{{Username: "ana", Role: store.Admin}, {Username: "aldo", Role: store.Auditor}} {
 		in.Enabled, in.Password = true, password
-		if _, err := c.s.SaveAccount(0, in); err != nil {
+		if _, err := c.s.SaveAccount(0, in, ""); err != nil {
 			t.Fatal(err)
 		}
 	}

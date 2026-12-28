@@ -22,6 +22,10 @@ type Agent interface {
 	Confirm(revision uint64) (agent.Status, error)
 	Undo(revision uint64) (agent.Status, error)
 	Links() ([]agent.Link, error)
+	SetMembers(agent.Members) error
+	VPN(seen uint64) (agent.VPNStatus, error)
+	EndConnection(id uint64) error
+	IssueClientFile(account model.ID) (*agent.ClientFile, error)
 }
 
 // ErrOldConnection refuses a confirmation that proves nothing: its connection was open before the change.
@@ -51,6 +55,9 @@ func (s *Service) Start() error {
 	s.changing.Lock()
 	defer s.changing.Unlock()
 	if _, err := s.reconcile(); err != nil {
+		return err
+	}
+	if err := s.sendMembers(); err != nil {
 		return err
 	}
 	d, r, err := s.Store.Current()
@@ -107,12 +114,28 @@ func (s *Service) Current() (*model.Document, store.Revision, *Waiting, error) {
 
 // Change edits the configuration and puts it in use. A risky change comes back pending: Confirm makes it final.
 func (s *Service) Change(author, source string, edit func(*model.Document) error) (store.Revision, error) {
-	return s.apply(func() (store.Revision, error) { return s.Store.Change(author, source, edit) })
+	return s.apply(func() (store.Revision, error) {
+		return s.Store.Change(author, source, func(d *model.Document) error {
+			if err := edit(d); err != nil {
+				return err
+			}
+			return s.accountsExist(d)
+		})
+	})
 }
 
 // Restore returns to an earlier revision.
 func (s *Service) Restore(author, source string, number uint64) (store.Revision, error) {
-	return s.apply(func() (store.Revision, error) { return s.Store.Restore(author, source, number) })
+	return s.apply(func() (store.Revision, error) {
+		d, err := s.Store.Document(number)
+		if err != nil {
+			return store.Revision{}, err
+		}
+		if err := s.accountsExist(d); err != nil {
+			return store.Revision{}, err
+		}
+		return s.Store.Restore(author, source, number)
+	})
 }
 
 func (s *Service) apply(write func() (store.Revision, error)) (store.Revision, error) {
@@ -200,7 +223,11 @@ func (s *Service) Allowed(a netip.Addr) (bool, error) {
 		return false, err
 	}
 	networks := d.Index()["console"].Data.(*model.Console).Networks
-	if render.Within(d, render.Facts{}, a, networks...) {
+	accounts, err := s.vpnAddresses(d)
+	if err != nil {
+		return false, err
+	}
+	if render.Within(d, render.Facts{Accounts: accounts}, a, networks...) {
 		return true, nil
 	}
 	if s.Agent == nil || !slices.ContainsFunc(networks, func(id model.ID) bool { _, _, _, own := id.Own(); return own }) {

@@ -166,7 +166,9 @@ func (v *validator) references() {
 		for _, r := range refs(o) {
 			to := v.byID[r.to]
 			switch {
-			case r.class == classNetwork && auto[r.to]:
+			case r.class == classNetwork && (auto[r.to] || r.to.IsAccount()), r.class == classAccount && r.to.IsAccount():
+			case r.class == classAccount:
+				v.fail(o, r.field, "%q is not an account", r.to)
 			case to == nil:
 				v.fail(o, r.field, "refers to %q, which does not exist", r.to)
 			case kinds[to.Kind].class != r.class:
@@ -235,6 +237,11 @@ func (v *validator) definitions() {
 	v.networks[Any] = leaf{name: "Any", v4: true, v6: true, all: true}
 	v.networks[Internet] = leaf{name: "Internet", v4: true, v6: true, all: true, bound: true}
 	for _, o := range v.d.Objects {
+		for _, r := range refs(o) {
+			if r.to.IsAccount() {
+				v.networks[r.to] = leaf{name: string(r.to), v4: true, v6: true, single: true, bound: true}
+			}
+		}
 		l := leaf{name: o.Name}
 		family := func(field string, a netip.Addr, ok func(netip.Addr) bool, what string) {
 			v.check(!a.IsValid() || ok(a), o, field, "not an "+what+" address")

@@ -1,13 +1,17 @@
 package agent
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/netip"
+	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
 	"go-astaro/internal/render"
 )
@@ -99,4 +103,35 @@ func (l Linux) Forget(counter uint8) error {
 		}
 	}
 	return nil
+}
+
+// OpenVPN implements System.
+func (l Linux) OpenVPN(ctx context.Context, config string) error {
+	command := append(append([]string{}, l.Prefix...), "openvpn", "--config", config)
+	c := exec.CommandContext(ctx, command[0], command[1:]...)
+	c.Cancel = func() error { return c.Process.Signal(syscall.SIGTERM) }
+	c.WaitDelay = 5 * time.Second
+	out := &tail{}
+	c.Stdout, c.Stderr = out, out
+	if err := c.Run(); err != nil {
+		return fmt.Errorf("openvpn: %w: %s", err, out.last)
+	}
+	return nil
+}
+
+// tail passes what a program says to the log of the system, and keeps the last line but the farewell of OpenVPN.
+type tail struct{ last string }
+
+func (t *tail) Write(b []byte) (int, error) {
+	for line := range strings.Lines(string(b)) {
+		if line = strings.TrimSpace(line); line != "" && line != "Exiting due to fatal error" {
+			t.last = line[:min(len(line), 300)]
+		}
+	}
+	return os.Stdout.Write(b)
+}
+
+// ClientKey implements System.
+func (l Linux) ClientKey(server string) (string, error) {
+	return l.run("", "openvpn", "--tls-crypt-v2", server, "--genkey", "tls-crypt-v2-client")
 }

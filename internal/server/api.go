@@ -68,6 +68,10 @@ func (a *api) routes() []route {
 		{"POST", "/api/accounts", changer, a.saveAccount},
 		{"PUT", "/api/accounts/:id", changer, a.saveAccount},
 		{"DELETE", "/api/accounts/:id", changer, a.deleteAccount},
+		{"POST", "/api/accounts/:id/vpn-file", changer, a.issueFile},
+		{"DELETE", "/api/accounts/:id/vpn-file", changer, a.revokeFile},
+		{"GET", "/api/vpn", reader, a.vpn},
+		{"DELETE", "/api/vpn/connections/:id", changer, a.endConnection},
 		{"GET", "/api/events", reader, a.events},
 	}
 }
@@ -157,7 +161,8 @@ func errorHandler(c *echo.Context, err error) {
 	case errors.Is(err, model.ErrNotFound), errors.Is(err, store.ErrNotFound):
 		p.Status, p.Detail = 404, err.Error()
 	case errors.Is(err, model.ErrStale), errors.Is(err, model.ErrFixed), errors.Is(err, store.ErrConflict),
-		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin), errors.Is(err, agent.ErrWaiting), errors.Is(err, agent.ErrNotWaiting):
+		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin), errors.Is(err, agent.ErrWaiting), errors.Is(err, agent.ErrNotWaiting),
+		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent):
 		p.Status, p.Detail = 409, err.Error()
 	case errors.Is(err, service.ErrOldConnection):
 		p.Status, p.Detail = http.StatusMisdirectedRequest, err.Error()
@@ -225,7 +230,11 @@ func (a *api) config(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(200, map[string]any{"revision": r, "waiting": waiting, "objects": d.Objects, "automatic": d.Automatics(), "predefined": model.Predefined(),
+	accounts, err := a.s.VPNDefinitions()
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, map[string]any{"revision": r, "waiting": waiting, "objects": d.Objects, "automatic": append(d.Automatics(), accounts...), "predefined": model.Predefined(),
 		"warnings": d.Warnings(), "applied": a.s.Agent != nil})
 }
 
@@ -242,15 +251,18 @@ func (a *api) putObject(c *echo.Context) error {
 	if err := read(c, &o); err != nil {
 		return err
 	}
-	if id := c.Param("id"); id != "" {
-		o.ID = model.ID(id)
-		if o.Version == 0 {
-			return model.ErrStale // an edit says which version it was made on
-		}
+	edit := c.Param("id") != ""
+	if edit {
+		o.ID = model.ID(c.Param("id"))
 	} else {
 		o.ID, o.Version = model.ID(strings.ToLower(rand.Text())), 0
 	}
-	r, err := a.s.Change(who(c), source(c), func(d *model.Document) error { return d.Put(o) })
+	r, err := a.s.Change(who(c), source(c), func(d *model.Document) error {
+		if edit && d.Index()[o.ID] == nil {
+			return model.ErrStale // deleted meanwhile: an edit never creates
+		}
+		return d.Put(o)
+	})
 	if err != nil {
 		return err
 	}
@@ -384,7 +396,7 @@ func (a *api) saveAccount(c *echo.Context) error {
 			return store.ErrNotFound
 		}
 	}
-	account, err := a.s.SaveAccount(uint(id), in)
+	account, err := a.s.SaveAccount(uint(id), in, source(c))
 	if err != nil {
 		return err
 	}
@@ -397,10 +409,58 @@ func (a *api) deleteAccount(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := a.s.Store.DeleteAccount(uint(id)); err != nil {
+	if err := a.s.DeleteAccount(uint(id), source(c)); err != nil {
 		return err
 	}
 	a.s.Record(who(c), source(c), "delete account "+c.Param("id"), "accepted")
+	return c.NoContent(204)
+}
+
+// issueFile answers with the client file. It is the only time that its key is seen.
+func (a *api) issueFile(c *echo.Context) error {
+	id, err := number(c, "id")
+	if err != nil {
+		return err
+	}
+	name, text, err := a.s.IssueFile(uint(id))
+	if err != nil {
+		return err
+	}
+	a.s.Record(who(c), source(c), "VPN client file of "+name, "issued")
+	c.Response().Header().Set("Content-Disposition", `attachment; filename="`+name+`.ovpn"`)
+	return c.Blob(200, "application/x-openvpn-profile", []byte(text))
+}
+
+func (a *api) revokeFile(c *echo.Context) error {
+	id, err := number(c, "id")
+	if err != nil {
+		return err
+	}
+	if err := a.s.RevokeFile(uint(id)); err != nil {
+		return err
+	}
+	a.s.Record(who(c), source(c), "VPN client file of account "+c.Param("id"), "revoked")
+	return c.NoContent(204)
+}
+
+func (a *api) vpn(c *echo.Context) error {
+	st, err := a.s.VPNStatus()
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, st)
+}
+
+func (a *api) endConnection(c *echo.Context) error {
+	id, err := number(c, "id")
+	if err != nil {
+		return err
+	}
+	name, err := a.s.EndConnection(id)
+	if err != nil {
+		return err
+	}
+	a.s.Record(who(c), source(c), "end the VPN connection of "+name, "accepted")
 	return c.NoContent(204)
 }
 

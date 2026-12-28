@@ -26,6 +26,9 @@ const maxBody = 32 << 20
 type request struct {
 	Revision uint64          `json:"revision"`
 	Document *model.Document `json:"document,omitempty"`
+	Members  *Members        `json:"members,omitempty"`
+	Account  model.ID        `json:"account,omitempty"` // to issue a client file for
+	ID       uint64          `json:"id,omitempty"`      // of a connection to end, or of the last event seen
 }
 
 type answer struct {
@@ -33,29 +36,34 @@ type answer struct {
 	Error  string       `json:"error,omitempty"`
 	Issues model.Issues `json:"issues,omitempty"`
 	Links  []Link       `json:"links,omitempty"`
+	VPN    *VPNStatus   `json:"vpn,omitempty"`
+	File   *ClientFile  `json:"file,omitempty"`
 }
+
+// refusals are answers, not failures: the client gives them back as they are.
+var refusals = []error{ErrWaiting, ErrNotWaiting, ErrOldAccounts, ErrVPNOff, ErrNoConnection}
 
 // Handler is the fixed set of operations. None of them carries a command, a path or the content of a file.
 func (a *Agent) Handler() http.Handler {
 	mux := http.NewServeMux()
-	handle := func(pattern string, do func(request) (Status, error)) {
+	reply := func(pattern string, do func(request, *answer) error) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			var in request
 			if r.Method != http.MethodGet {
 				d := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 				d.DisallowUnknownFields()
 				if err := d.Decode(&in); err != nil {
-					write(w, answer{a.Status(), "not a valid request: " + err.Error(), nil, nil}, http.StatusBadRequest)
+					write(w, answer{Status: a.Status(), Error: "not a valid request: " + err.Error()}, http.StatusBadRequest)
 					return
 				}
 			}
-			st, err := do(in)
-			out, code := answer{Status: st}, http.StatusOK
+			out, code := answer{}, http.StatusOK
+			err := do(in, &out)
 			switch {
 			case err == nil:
 			case errors.As(err, &out.Issues):
 				code = http.StatusUnprocessableEntity
-			case errors.Is(err, ErrWaiting), errors.Is(err, ErrNotWaiting):
+			case slices.ContainsFunc(refusals, func(known error) bool { return errors.Is(err, known) }):
 				out.Error, code = err.Error(), http.StatusConflict
 			default:
 				slog.Error("operation failed", "operation", pattern, "revision", in.Revision, "err", err)
@@ -64,6 +72,28 @@ func (a *Agent) Handler() http.Handler {
 			write(w, out, code)
 		})
 	}
+	handle := func(pattern string, do func(request) (Status, error)) {
+		reply(pattern, func(in request, out *answer) (err error) {
+			out.Status, err = do(in)
+			return err
+		})
+	}
+	reply("POST /members", func(in request, _ *answer) error {
+		if in.Members == nil {
+			return model.Issues{{Message: "a list of accounts is needed"}}
+		}
+		return a.SetMembers(*in.Members)
+	})
+	reply("POST /vpn", func(in request, out *answer) error { // a POST, because it forgets the events that were seen
+		st := a.vpn.status(in.ID)
+		out.VPN = &st
+		return nil
+	})
+	reply("POST /vpn/end", func(in request, _ *answer) error { return a.vpn.end(in.ID) })
+	reply("POST /vpn/issue", func(in request, out *answer) (err error) {
+		out.File, err = a.vpn.issue(in.Account)
+		return err
+	})
 	handle("GET /status", func(request) (Status, error) { return a.Status(), nil })
 	handle("POST /apply", func(in request) (Status, error) {
 		if in.Document == nil || in.Revision == 0 {
@@ -201,14 +231,15 @@ func (c *Client) send(method, operation string, in request) (out answer, _ error
 		slog.Error("agent", "err", err)
 		return out, ErrLost
 	}
-	switch {
-	case out.Issues != nil:
+	if out.Issues != nil {
 		return out, out.Issues
-	case out.Error == ErrWaiting.Error():
-		return out, ErrWaiting
-	case out.Error == ErrNotWaiting.Error():
-		return out, ErrNotWaiting
-	case out.Error != "":
+	}
+	for _, known := range refusals {
+		if out.Error == known.Error() {
+			return out, known
+		}
+	}
+	if out.Error != "" {
 		return out, Failure(out.Error)
 	}
 	return out, nil
@@ -226,7 +257,7 @@ func (c *Client) Status() (Status, error) { return c.call("GET", "status", reque
 
 // Apply sends a configuration.
 func (c *Client) Apply(revision uint64, d *model.Document) (Status, error) {
-	return c.call("POST", "apply", request{revision, d})
+	return c.call("POST", "apply", request{Revision: revision, Document: d})
 }
 
 // Confirm makes a waiting change final.
@@ -243,4 +274,31 @@ func (c *Client) Undo(revision uint64) (Status, error) {
 func (c *Client) Links() ([]Link, error) {
 	out, err := c.send("GET", "links", request{})
 	return out.Links, err
+}
+
+// SetMembers sends the VPN accounts.
+func (c *Client) SetMembers(m Members) error {
+	_, err := c.send("POST", "members", request{Members: &m})
+	return err
+}
+
+// VPN asks what happens in the VPN, and says up to which event is already recorded.
+func (c *Client) VPN(seen uint64) (VPNStatus, error) {
+	out, err := c.send("POST", "vpn", request{ID: seen})
+	if err != nil || out.VPN == nil {
+		return VPNStatus{}, err
+	}
+	return *out.VPN, nil
+}
+
+// EndConnection closes a connection of the VPN.
+func (c *Client) EndConnection(id uint64) error {
+	_, err := c.send("POST", "vpn/end", request{ID: id})
+	return err
+}
+
+// IssueClientFile makes a new certificate for an account.
+func (c *Client) IssueClientFile(account model.ID) (*ClientFile, error) {
+	out, err := c.send("POST", "vpn/issue", request{Account: account})
+	return out.File, err
 }

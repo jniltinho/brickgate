@@ -79,7 +79,7 @@ const create = () => (creating.value = { kind: classes[props.field.of][0], name:
           <FolderOpen class="size-4" />
         </button>
         <button
-          v-if="canChange() && !field.only"
+          v-if="canChange() && !field.only && classes[field.of].length"
           type="button"
           class="refbtn"
           :title="t('Create')"

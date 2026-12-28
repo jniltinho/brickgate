@@ -3,18 +3,27 @@ import { createRouter, createWebHistory } from 'vue-router'
 import './index.css'
 import './themes'
 import App from './App.vue'
+import AccountsPage from './pages/AccountsPage.vue'
 import ChangelogPage from './pages/ChangelogPage.vue'
+import ConnectionsPage from './pages/ConnectionsPage.vue'
 import DashboardPage from './pages/DashboardPage.vue'
 import DefinitionsPage from './pages/DefinitionsPage.vue'
+import EventsPage from './pages/EventsPage.vue'
 import HardwarePage from './pages/HardwarePage.vue'
 import ListPage from './pages/ListPage.vue'
 import OverviewPage from './pages/OverviewPage.vue'
+import SettingsPage from './pages/SettingsPage.vue'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: DashboardPage },
     { path: '/management/changelog', component: ChangelogPage },
+    { path: '/management/access-log', component: EventsPage },
+    { path: '/definitions/users', component: AccountsPage },
+    { path: '/remote-access/profiles', component: ListPage, props: { kind: 'vpn_profile' } },
+    { path: '/remote-access/connections', component: ConnectionsPage },
+    { path: '/remote-access/settings', component: SettingsPage, props: { kind: 'vpn' } },
     { path: '/definitions', component: OverviewPage },
     { path: '/definitions/networks', component: DefinitionsPage, props: { of: 'network' } },
     { path: '/definitions/services', component: DefinitionsPage, props: { of: 'service' } },

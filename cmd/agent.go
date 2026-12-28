@@ -37,6 +37,7 @@ func init() {
 			}
 			ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
+			defer a.Close()
 			go a.Watch(ctx)
 			slog.Info("agent started", "socket", socket, "revision", a.Status().Revision, "version", server.Version)
 			return a.Serve(ctx, socket, gid, 0, uint32(uid))

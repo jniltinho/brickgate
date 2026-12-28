@@ -37,6 +37,6 @@ Vagrant.configure("2") do |config|
       vb.cpus = 4
       vb.memory = 4096
     end
-    lab.vm.provision "shell", inline: "apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -qy docker.io rsync"
+    lab.vm.provision "shell", inline: "apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -qy docker.io rsync && echo tun >/etc/modules-load.d/go-astaro-lab.conf && modprobe tun"
   end
 end

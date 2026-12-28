@@ -72,7 +72,9 @@ func (m *machine) Network(files map[string]string, _ []render.Link) error {
 	m.files = files // as the real one, it can fail when a part is already done
 	return m.step("network")
 }
-func (m *machine) Forget(n uint8) error { m.forgot = append(m.forgot, n); return nil }
+func (m *machine) OpenVPN(ctx context.Context, _ string) error { <-ctx.Done(); return nil }
+func (m *machine) ClientKey(string) (string, error)            { return "key", nil }
+func (m *machine) Forget(n uint8) error                        { m.forgot = append(m.forgot, n); return nil }
 
 // document is a firewall whose console is open to one network.
 func document(t *testing.T, console string) *model.Document {

@@ -107,6 +107,25 @@ paths:
     delete:
       summary: "Delete an account"
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/accounts/{id}/vpn-file:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: "Issue the OpenVPN client file of an account, with its key; the file before stops working"
+      responses: { "200": { description: Done, content: { application/x-openvpn-profile: { schema: { type: string } } } }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    delete:
+      summary: "Revoke the client file of an account"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/vpn:
+    get:
+      summary: "Whether the VPN server runs, and who is connected"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/vpn/connections/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: "End a connection of the VPN"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/events:
     get:
       summary: "Access log, last 200 lines"
@@ -139,8 +158,9 @@ components:
       properties:
         username: { type: string }
         full_name: { type: string }
-        role: { type: string, enum: [admin, auditor] }
+        role: { type: string, enum: [admin, auditor, none] }
         enabled: { type: boolean }
+        vpn: { type: boolean, description: May connect to the VPN }
         password: { type: string }
     Problem:
       type: object

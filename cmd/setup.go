@@ -64,7 +64,7 @@ func init() {
 				return err
 			}
 			// the account comes last: it is what marks the setup as done
-			if _, err := s.SaveAccount(0, service.AccountInput{Username: username, Role: store.Admin, Enabled: true, Password: password}); err != nil {
+			if _, err := s.SaveAccount(0, service.AccountInput{Username: username, Role: store.Admin, Enabled: true, Password: password}, ""); err != nil {
 				return err
 			}
 			fmt.Printf("Administrator %q created. Start the console with: go-astaro server\n", username)

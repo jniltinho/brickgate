@@ -4,8 +4,8 @@ Network firewall for Debian 13 with the working style of Astaro / Sophos UTM 9: 
 NAT for IPv4 and IPv6, OpenVPN, one web console. One Go binary (Cobra, Echo v5) with an embedded Vue 3 console, on top
 of nftables. Data in SQLite or MariaDB.
 
-**Status: in development.** Definitions, interfaces, static routes, firewall and NAT are configured in the console and
-applied by the agent. The OpenVPN server is being built. There is no package yet.
+**Status: in development.** Definitions, users, interfaces, static routes, firewall, NAT and the OpenVPN server are
+configured in the console and applied by the agent. There is no package yet.
 
 ```bash
 make deps build                    # Go 1.27, Node 24
@@ -34,7 +34,10 @@ The changes, in order:
    IPv6 rules, NAT, OpenVPN, console ([design](openspec/changes/add-firewall-platform/design.md),
    [tasks](openspec/changes/add-firewall-platform/tasks.md))
 2. [add-network-services](openspec/changes/add-network-services/proposal.md) — DNS, DHCP and NTP
-3. [add-utm-import](openspec/changes/add-utm-import/proposal.md) — import of an Astaro / UTM 9 backup (`.abf`)
+3. [refine-console-parity](openspec/changes/refine-console-parity/proposal.md) — the way of working of UTM 9 and the
+   finish of the console
+4. [add-ipsec-vpn](openspec/changes/add-ipsec-vpn/proposal.md) — site-to-site tunnels
+5. [add-utm-import](openspec/changes/add-utm-import/proposal.md) — import of an Astaro / UTM 9 backup (`.abf`)
 
 Independent project, not affiliated with or endorsed by Sophos. "Astaro" and "Sophos" are trademarks of their owner;
 the working name must be reviewed before the repository becomes public.

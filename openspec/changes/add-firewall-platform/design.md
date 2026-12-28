@@ -214,15 +214,19 @@ name never resolved matches nothing, and the console marks it.
 
 ### 10. OpenVPN
 
-The agent writes the server configuration and runs OpenVPN from Debian in a unit of its own, on the device `tun-ga0`,
-which has automatic definitions like any interface.
+The agent writes the server configuration and runs OpenVPN from Debian as its child, on the device `tun-ga0`, which has
+automatic definitions like any interface. OpenVPN depends on the agent for each authentication, so a unit of its own
+would bring nothing: it ends with the agent and the agent starts it again if it falls. A restart of the agent therefore
+ends the connections, and clients return by themselves within a minute; a restart of the web process does not.
 
 - **Management socket.** In a directory 0700 of root, with `management-client-user root`: whoever reaches it can
   approve clients.
 - **Authentication over that socket.** With `management-client-auth` OpenVPN asks the agent, over a Unix socket, about
-  each client. The agent checks certificate serial, that the certificate name is the account, password (bcrypt),
+  each client. The agent checks certificate serial, that the certificate name is the account ("account-N", which a new
+  user name does not change), password (bcrypt),
   profile and throttle, and answers with the account's addresses and routes. No script runs, and it does not depend on
-  the web process. Alternative: `auth-user-pass-verify` with a script; rejected, a process per attempt and a password
+  the web process, which collects the events (connections, refusals, ends) every few seconds and records them.
+  Alternative: `auth-user-pass-verify` with a script; rejected, a process per attempt and a password
   passed through a file or the environment.
 - **Accounts.** The agent keeps a copy of the VPN accounts (name, hash, serial, addresses, enabled), replaced by the
   server on each change and after each reconnection. Each list has a version from the database and the agent stores

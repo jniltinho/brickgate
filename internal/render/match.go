@@ -102,6 +102,12 @@ func (r *renderer) places(ids ...model.ID) []place {
 			}
 			continue
 		}
+		if id.IsAccount() {
+			for _, a := range r.facts.Accounts[id] {
+				add(VPNDevice, false, host(a))
+			}
+			continue
+		}
 		if owner, part, extra, ok := id.Own(); ok {
 			n := r.index[owner].Data.(*model.Interface)
 			if !n.Enabled {

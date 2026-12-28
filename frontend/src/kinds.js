@@ -319,12 +319,77 @@ export const kinds = {
       },
     ],
   },
+  vpn_profile: {
+    label: 'VPN profile',
+    create: 'New profile',
+    defaults: { auto_rule: true },
+    fields: [
+      { key: 'accounts', label: 'Users', type: 'refs', of: 'account' },
+      {
+        key: 'networks',
+        label: 'Networks',
+        type: 'refs',
+        of: 'network',
+        hint: 'Any or Internet sends all the traffic of the client through the VPN',
+      },
+      {
+        key: 'auto_rule',
+        label: 'Automatic firewall rule',
+        type: 'checkbox',
+        hint: 'Off: the users reach only what the firewall rules allow',
+      },
+    ],
+    columns: [
+      { label: 'Users', show: (d) => names(d.accounts) },
+      { label: 'Networks', show: (d) => names(d.networks) },
+      { label: 'Automatic firewall rule', show: (d) => [d.auto_rule ? t('On') : t('Off')] },
+    ],
+  },
+
+  // A settings object: a page of its own (SettingsPage).
+  vpn: {
+    label: 'VPN server',
+    fields: [
+      { key: 'enabled', label: 'Server on', type: 'checkbox' },
+      {
+        key: 'public_host',
+        label: 'Public address',
+        type: 'text',
+        example: 'vpn.example.com',
+        hint: 'The name or address that the clients connect to',
+      },
+      {
+        key: 'address',
+        label: 'Listen on',
+        type: 'ref',
+        of: 'network',
+        only: (o) => /:address/.test(o.id),
+        hint: 'Empty: every address of the firewall',
+      },
+      {
+        key: 'protocol',
+        label: 'Protocol',
+        type: 'select',
+        options: [
+          ['udp', 'UDP'],
+          ['tcp', 'TCP'],
+        ],
+        hint: 'UDP is faster; TCP passes where only the web is open',
+      },
+      { key: 'port', label: 'Port', type: 'number' },
+      { key: 'pool_ipv4', label: 'IPv4 addresses of the clients', type: 'text', example: '10.242.2.0/24' },
+      { key: 'pool_ipv6', label: 'IPv6 addresses of the clients', type: 'text', example: 'fd00:1234::/64' },
+      { key: 'dns', label: 'Name servers of the clients', type: 'list' },
+      { key: 'domain', label: 'Domain of the clients', type: 'text', example: 'example.com' },
+    ],
+  },
 }
 
 export const classes = {
   network: ['host', 'network', 'range', 'dns_host', 'dns_group', 'network_group'],
   service: ['service', 'service_group'],
   interface: ['interface'],
+  account: [], // they have a page of their own
 }
 
 // labelOf names an object in a title or a message; what has no name of its own is known by its position.

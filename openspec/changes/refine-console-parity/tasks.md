@@ -1,0 +1,18 @@
+# Tasks
+
+## 1. Base
+
+- [ ] 1.1 Add the page of components in development, with every state; screenshots in all themes at the three resolutions are read and their faults fixed
+- [ ] 1.2 Add time, author and source of the last change to `/api/config` and `openapi.yaml`; a test covers created, changed, undone and predefined
+
+## 2. Lists and forms
+
+- [ ] 2.1 Add the form beside the list, folding sections and the question before leaving; component tests cover each scenario
+- [ ] 2.2 Add the details in place, with uses as links; a test covers each kind of use
+- [ ] 2.3 Add sorting, pages, the state in the address and the actions on several objects; tests cover Back and a deletion refused as a whole
+
+## 3. Pages
+
+- [ ] 3.1 Rename and order the menu and tabs; a table in `docs/console.md` has each entry of UTM and where it is here
+- [ ] 3.2 Move every page to the components: definitions, users, interfaces, firewall, NAT, remote access, changelog, dashboard, sign-in; browser tests of each still pass
+- [ ] 3.3 Compare each page with the reference machine at the three resolutions, fix or explain each difference

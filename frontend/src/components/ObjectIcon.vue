@@ -1,7 +1,7 @@
 <script setup>
 // A picture for each kind of object, as UTM has: the list is read faster.
 import { computed } from 'vue'
-import { Boxes, EthernetPort, FolderTree, Globe, Monitor, Network, Plug, Rows3 } from 'lucide-vue-next'
+import { Boxes, EthernetPort, FolderTree, Globe, Monitor, Network, Plug, Rows3, User } from 'lucide-vue-next'
 import { byId } from '../api'
 
 const props = defineProps({ id: String })
@@ -19,6 +19,7 @@ const icons = {
 const icon = computed(() => {
   const kind = byId(props.id)?.kind
   if (kind) return icons[kind]
+  if (props.id.startsWith('account:')) return User
   return props.id.startsWith('net:') ? Globe : props.id.endsWith(':network') ? Network : EthernetPort
 })
 </script>

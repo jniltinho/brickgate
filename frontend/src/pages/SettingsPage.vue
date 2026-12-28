@@ -1,0 +1,69 @@
+<script setup>
+// The form of a settings object, which exists once.
+import { computed, reactive, ref, useId } from 'vue'
+import { api, byId, canChange, loadConfig } from '../api'
+import { t } from '../i18n'
+import { clean, kinds, toForm } from '../kinds'
+import { toast } from '../toast'
+import { useVPN } from '../vpn'
+import FormField from '../components/FormField.vue'
+import VPNState from '../components/VPNState.vue'
+
+const props = defineProps({ kind: String })
+if (props.kind === 'vpn') useVPN()
+const uid = useId() + '-'
+const data = reactive({})
+const read = () => Object.assign(data, JSON.parse(JSON.stringify(toForm(props.kind, byId(props.kind).data))))
+read()
+const fields = computed(() => kinds[props.kind].fields.filter((f) => !f.when || f.when(data)))
+const issues = ref([])
+const error = ref('')
+const busy = ref(false)
+const issue = (key) => issues.value.find((i) => i.field === key && i.object === props.kind)?.message
+const elsewhere = computed(() => issues.value.filter((i) => i.object !== props.kind || !fields.value.some((f) => f.key === i.field)))
+
+async function save() {
+  busy.value = true
+  issues.value = []
+  error.value = ''
+  try {
+    const o = byId(props.kind)
+    await api('PUT', `/objects/${o.id}`, {
+      kind: o.kind,
+      name: o.name,
+      comment: o.comment,
+      version: o.version,
+      data: clean(props.kind, data),
+    })
+    await loadConfig()
+    read()
+    toast(t('{name} was saved', { name: t(kinds[props.kind].label) }))
+  } catch (e) {
+    issues.value = e.issues || []
+    if (!issues.value.length) error.value = e.message
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <section class="section max-w-4xl">
+    <VPNState v-if="kind === 'vpn'" />
+    <form class="grid grid-cols-[14rem_1fr] items-start gap-x-4 gap-y-3 p-4" novalidate @submit.prevent="save">
+      <template v-for="f in fields" :key="f.key">
+        <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
+        <FormField v-model="data[f.key]" :field="f" :form="data" :self="kind" :input-id="uid + f.key" :issue="issue(f.key)" />
+      </template>
+      <div v-if="error || elsewhere.length" class="col-span-2" role="alert">
+        <p v-if="error" class="text-err">{{ error }}</p>
+        <p v-for="i in elsewhere" :key="i.object + i.field + i.message" class="text-err">
+          <b v-if="i.name">{{ i.name }}: </b>{{ i.message }}
+        </p>
+      </div>
+      <div v-if="canChange()" class="col-start-2">
+        <button type="submit" class="btn btn-main" :disabled="busy">{{ t('Save') }}</button>
+      </div>
+    </form>
+  </section>
+</template>

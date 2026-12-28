@@ -47,6 +47,7 @@ const model = defineModel()
       :type="field.type"
       :list="field.suggest && inputId + 'list'"
       :placeholder="field.example"
+      :autocomplete="field.type === 'password' ? 'new-password' : undefined"
       :aria-invalid="!!issue"
     />
     <datalist v-if="field.suggest" :id="inputId + 'list'"><option v-for="x in field.suggest()" :key="x" :value="x" /></datalist>

@@ -2,8 +2,10 @@ package model
 
 import (
 	"crypto/rand"
+	"fmt"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -27,6 +29,17 @@ func (id ID) Own() (iface ID, part string, extra ID, ok bool) {
 	}
 	part, rest, _ := strings.Cut(string(id)[len(iface)+1:], ":")
 	return iface, part, ID(rest), true
+}
+
+// Account is the automatic definition of a VPN account, "account:7": the addresses that it always gets.
+func Account(number uint) ID { return ID(fmt.Sprintf("%s%d", prefixAccount, number)) }
+
+// IsAccount tells whether an ID is one of an account. Accounts are not in the document: whether it exists is known by
+// the server, and an account that is gone has no address.
+func (id ID) IsAccount() bool {
+	n, ok := strings.CutPrefix(string(id), prefixAccount)
+	v, err := strconv.ParseUint(n, 10, 32)
+	return ok && err == nil && v > 0 && string(Account(uint(v))) == string(id)
 }
 
 // owner is the interface of an automatic definition ("wan:address", "wan:address:web"), or nothing.

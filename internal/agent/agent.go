@@ -38,6 +38,9 @@ type System interface {
 	Files() (map[string]string, error)                          // of networkd, only those of go-astaro
 	Network(files map[string]string, links []render.Link) error // replaces them, and waits for the fixed addresses
 	Links() ([]Link, error)                                     // every device, for the console
+
+	OpenVPN(ctx context.Context, config string) error // runs the server until it ends or the context does
+	ClientKey(server string) (string, error)          // a new key of tls-crypt-v2, wrapped with the file of the server
 }
 
 // saved is a configuration with what was rendered from it.
@@ -61,6 +64,7 @@ type Agent struct {
 	sys    System
 	dir    string
 	window time.Duration
+	vpn    *vpn
 
 	mu      sync.Mutex
 	good    *saved // the last confirmed one, also on disk
@@ -74,7 +78,11 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	a := &Agent{sys: sys, dir: dir, window: window}
+	v, err := newVPN(sys, dir)
+	if err != nil {
+		return nil, err
+	}
+	a := &Agent{sys: sys, dir: dir, window: window, vpn: v}
 	b, err := os.ReadFile(a.file())
 	if errors.Is(err, os.ErrNotExist) {
 		return a, nil // a new firewall: the first configuration comes from the server
@@ -126,7 +134,7 @@ func (a *Agent) Apply(revision uint64, d *model.Document) (Status, error) {
 	if err := d.Validate(); err != nil {
 		return a.status(), err
 	}
-	facts, err := a.sys.Addresses()
+	facts, err := a.facts(d)
 	if err != nil {
 		return a.status(), err
 	}
@@ -154,6 +162,7 @@ func (a *Agent) Apply(revision uint64, d *model.Document) (Status, error) {
 				err = errors.Join(err, e, a.sys.Network(before, nil))
 			}
 			err = errors.Join(err, a.sys.Load(render.None))
+			a.vpn.close()
 		}
 		return a.status(), err
 	}
@@ -210,7 +219,7 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 		if problem != nil && s != a.good {
 			return problem
 		}
-		if now, err := a.sys.Addresses(); err == nil {
+		if now, err := a.facts(s.Document); err == nil {
 			now.Counter = f.Counter
 			f = now
 		}
@@ -227,6 +236,24 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 	return nil
 }
 
+// facts are what the machine and the list of VPN accounts add to a configuration.
+func (a *Agent) facts(d *model.Document) (render.Facts, error) {
+	f, err := a.sys.Addresses()
+	f.Accounts = a.vpn.accounts(d)
+	return f, err
+}
+
+// SetMembers replaces the VPN accounts, and renders the rules that name them.
+func (a *Agent) SetMembers(in Members) error {
+	if err := a.vpn.replaceMembers(in); err != nil {
+		return err
+	}
+	return a.Refresh()
+}
+
+// Close stops the VPN server; the packet filter stays.
+func (a *Agent) Close() { a.vpn.close() }
+
 // load puts a ruleset in the kernel and reads it back.
 func (a *Agent) load(s *saved) error {
 	if err := a.sys.Load(s.Ruleset); err != nil {
@@ -237,12 +264,13 @@ func (a *Agent) load(s *saved) error {
 	} else if n != s.Counter {
 		return errors.New("the ruleset in the kernel is not the one that was loaded")
 	}
+	a.vpn.use(s.Document)
 	return nil
 }
 
 // restore returns to the last confirmed configuration and ends the connections that the other one let in.
 func (a *Agent) restore(undone uint8, again bool) error {
-	facts, err := a.sys.Addresses() // of now
+	facts, err := a.facts(a.good.Document) // of now
 	if err == nil {
 		facts.Counter = a.good.Counter
 		err = a.enter(a.good, facts, again)
@@ -267,7 +295,7 @@ func (a *Agent) Refresh() error {
 	if now == nil {
 		return nil
 	}
-	facts, err := a.sys.Addresses()
+	facts, err := a.facts(now.Document)
 	if err != nil {
 		return err
 	}

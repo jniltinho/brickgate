@@ -31,7 +31,7 @@ export async function api(method, path, body, background = false) {
   }
   if (r.status === 204) return null
   const data = (r.headers.get('Content-Type') || '').includes('json') ? await r.json() : null
-  if (r.ok) return data
+  if (r.ok) return data ?? r.blob() // a file
   if (r.status === 401) session.account = null // ended: back to sign-in
   const issues = (data?.issues || []).map((i) => ({ ...i, message: serverText(i.message) }))
   throw new ApiError(serverText(data?.detail || data?.title || r.statusText), r.status, issues)

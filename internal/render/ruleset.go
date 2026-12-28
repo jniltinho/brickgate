@@ -31,6 +31,7 @@ type Facts struct {
 	Addresses map[string][]netip.Prefix // of each device, the primary first
 	Names     map[string][]netip.Addr   // last answer of the name servers
 	Counter   uint8                     // of this apply, from 1
+	Accounts  map[model.ID][]netip.Addr // of the VPN: the fixed IPv4 and IPv6 address of each
 }
 
 type renderer struct {
@@ -198,6 +199,13 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 				to = r.places(vpn.Address)
 			}
 			input.all(r.combine(anywhere, to, []traffic{{vpn.Protocol, fmt.Sprintf("%s dport %d", vpn.Protocol, vpn.Port)}}), "accept")
+			for _, o := range d.Objects {
+				if x, ok := o.Data.(*model.VPNProfile); ok && x.Enabled && x.AutoRule {
+					from, to := r.places(x.Accounts...), r.places(x.Networks...)
+					forward.all(r.combine(from, only(to, func(p place) bool { return !p.own }), []traffic{{}}), "accept")
+					input.all(r.combine(from, only(to, func(p place) bool { return p.own }), []traffic{{}}), "accept")
+				}
+			}
 		}
 	}
 	if !advanced.LogBroadcasts {
