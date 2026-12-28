@@ -13,7 +13,10 @@ test('a tunnel is made, gets its key, and another one', async ({ page }) => {
   await expect(dialog(page).locator('[aria-invalid="true"]').first()).toBeVisible() // no remote network yet
   await put(page, 'Remote networks', 'Cameras (Network)')
   await dialog(page).getByLabel('Remote identity').fill('branch.example.com')
-  await save(page)
+  await dialog(page).getByLabel('Gateway type').selectOption('Respond only') // the other end has no address here
+  await dialog(page).getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog(page).getByRole('heading', { name: 'Preshared key of Branch' })).toBeVisible() // asked for at once
+  await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click()
 
   const line = row(page, 'Branch')
   await expect(line).toContainText('Waits for the file or key')

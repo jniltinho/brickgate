@@ -24,11 +24,11 @@ export function iconOf(o, find) {
   if (o.id.startsWith('account:')) return { shape: 'user', badge: '' }
   if (o.id.startsWith('net:')) return { shape: 'globe', badge: o.id.endsWith('ipv4') ? '4' : o.id.endsWith('ipv6') ? '6' : '' }
   // "<interface>:network", "<interface>:address" and "<interface>:address:<additional>"
-  const [of, what, one] = o.id.split(':')
+  const [of, , one] = o.id.split(':')
   const d = find(of)?.data
   const extra = one && d?.additional?.find((a) => a.id === one)
   const all = extra ? (extra.address.includes(':') ? '6' : '4') : badge(d && modes(d))
-  return { shape: what === 'network' ? 'network' : 'card', badge: all }
+  return { shape: 'card', badge: all }
 }
 // an interface has { mode } for each family; "" is off
 const modes = (d) => (typeof d.ipv4 === 'object' || typeof d.ipv6 === 'object' ? { ipv4: d.ipv4?.mode, ipv6: d.ipv6?.mode } : d)

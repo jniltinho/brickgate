@@ -961,6 +961,28 @@ a.menu-head.here {
 .is-blue {
   stroke: #3a87d6;
 }
+.ic-light {
+  fill: #8cc4f0;
+}
+.ic-deep {
+  fill: #1f5f9e;
+}
+.ic-edge {
+  stroke: #fff;
+  stroke-width: 0.9;
+}
+.ic-leaf {
+  fill: #7cc796;
+}
+.is-deepgreen {
+  stroke: #23683b;
+}
+.is-amber {
+  stroke: #cf8a12;
+}
+.text-tunnel {
+  color: #d9972a;
+}
 .ic-teal {
   fill: #209aa0;
 }

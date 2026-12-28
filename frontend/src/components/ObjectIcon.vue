@@ -12,18 +12,20 @@ const icon = computed(() => iconOf(props.kind ? { kind: props.kind, id: '' } : {
 <template>
   <svg viewBox="0 0 28 20" class="obj-icon" aria-hidden="true" :data-shape="icon.shape" :data-badge="icon.badge || undefined">
     <g v-if="icon.shape === 'host'">
-      <rect x="4.5" y="1.5" width="11" height="17" rx="1.6" class="ic-blue" />
-      <path d="M6.5 5h7M6.5 8h7" class="is-white" stroke-width="1.7" />
-      <path d="M6.5 11.500h7" class="is-white" stroke-width=".9" />
-      <circle cx="10" cy="15.2" r="1.3" class="ic-glass" />
+      <path d="M4.500 3l2-2h9l-2 2z" class="ic-light" />
+      <path d="M13.500 3l2-2v15l-2 2.500z" class="ic-deep" />
+      <rect x="4.500" y="3" width="9" height="15.500" class="ic-blue" />
+      <path d="M6 5.700h6M6 8.200h6M6 10.700h6" class="is-white" stroke-width="1.200" />
+      <circle cx="11.200" cy="15.500" r="1" class="ic-glass" />
     </g>
     <g v-else-if="icon.shape === 'network'">
-      <path d="M5 11.500V17h8.5" fill="none" class="is-gray" stroke-width="1.5" />
-      <rect x="1" y="2" width="11" height="8" rx="1" class="ic-blue" />
-      <rect x="2.7" y="3.7" width="7.6" height="4.6" class="ic-glass" />
-      <rect x="8" y="8.500" width="11" height="8" rx="1" class="ic-blue" />
-      <rect x="9.700" y="10.200" width="7.6" height="4.6" class="ic-glass" />
-      <path d="M11 18.300h5" class="is-blue" stroke-width="1.4" />
+      <path d="M9.500 2.500l1.800-1.500h7l-1.800 1.500z" class="ic-light" />
+      <path d="M16.500 2.500l1.800-1.500v13l-1.800 2z" class="ic-deep" />
+      <rect x="9.500" y="2.500" width="7" height="13.500" class="ic-blue" />
+      <path d="M11 5h4M11 7.300h4" class="is-white" stroke-width="1.200" />
+      <rect x="1" y="6.500" width="11" height="8.500" rx=".8" class="ic-blue ic-edge" />
+      <rect x="2.600" y="8.100" width="7.800" height="5.200" class="ic-glass" />
+      <path d="M6.500 15v2.500M3.500 18h6" class="is-blue" stroke-width="1.600" />
     </g>
     <g v-else-if="icon.shape === 'range'">
       <rect x="1.5" y="2" width="17" height="4.2" rx="1" class="ic-blue" />
@@ -32,13 +34,12 @@ const icon = computed(() => iconOf(props.kind ? { kind: props.kind, id: '' } : {
       <path d="M4 4.100h2M4 10h2M4 15.900h2" class="is-white" stroke-width="1.6" />
     </g>
     <g v-else-if="icon.shape === 'globe'">
-      <circle cx="10" cy="10" r="8" class="ic-blue" />
+      <circle cx="10" cy="8.500" r="7" class="ic-glass is-blue" stroke-width="1.400" />
       <path
-        d="M2 10h16M10 2c-5.5 5-5.5 11 0 16M10 2c5.5 5 5.5 11 0 16M3.5 5.800h13M3.5 14.200h13"
-        fill="none"
-        class="is-white"
-        stroke-width="1"
+        d="M4.500 5.500c2-3 4.500-3 5.500-2.500s-.5 2 .5 3-1 3-2.500 2.500-3.500-1-3.500-3zM12 8c2-1 3.500 0 3.800 1.500S13.500 14 12 13.500 10.500 9 12 8z"
+        class="ic-blue"
       />
+      <path d="M10 15.500V18M6 18.500h8" class="is-blue" stroke-width="1.700" />
     </g>
     <g v-else-if="icon.shape === 'folder' || icon.shape === 'services'" stroke-linejoin="round">
       <path
@@ -63,9 +64,11 @@ const icon = computed(() => iconOf(props.kind ? { kind: props.kind, id: '' } : {
       <path d="M8.500 8.700h3M8.500 11.300h3" class="is-blue" stroke-width="1.2" />
     </g>
     <g v-else-if="icon.shape === 'card'">
-      <rect x="1.5" y="3" width="17" height="14" rx="1.5" class="ic-green" />
-      <path d="M5 13.500V9h2V7h6v2h2v4.500z" class="ic-glass" />
-      <path d="M7.5 13.500v-2.300M10 13.500v-2.300M12.5 13.500v-2.3" class="is-gray" stroke-width="1" />
+      <path d="M2.500 1.500v17" class="is-deepgreen" stroke-width="2.200" />
+      <path d="M3.600 3.500h14.900v11H3.600z" class="ic-green" />
+      <path d="M3.600 3.500h14.900v1.700H3.600z" class="ic-leaf" />
+      <path d="M9 12.500V8.500h1.800V7h3.400v1.500H16v4z" class="ic-glass" />
+      <path d="M5 16.500h2.500M9 16.500h2.500" class="is-amber" stroke-width="2" />
     </g>
     <g v-else-if="icon.shape === 'user'">
       <circle cx="10" cy="6" r="4.2" class="ic-blue" />

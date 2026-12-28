@@ -11,7 +11,7 @@ test.each([
   [{ id: 'a', kind: 'interface', data: { ipv4: { mode: 'dhcp' }, ipv6: { mode: '' } } }, 'card', '4'],
   [{ id: 'a', kind: 'network_group', data: { members: [] } }, 'folder', ''],
   [{ id: 'a', kind: 'time_period', data: { type: 'single' } }, 'clock', ''],
-  [{ id: 'lan:network' }, 'network', '46'],
+  [{ id: 'lan:network' }, 'card', '46'],
   [{ id: 'lan:address' }, 'card', '46'],
   [{ id: 'lan:address:x' }, 'card', '6'],
   [{ id: 'account:3' }, 'user', ''],

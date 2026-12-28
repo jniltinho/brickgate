@@ -26,6 +26,7 @@ import SiteState from '../components/SiteState.vue'
 import SortHead from '../components/SortHead.vue'
 import SiteFileDialog from '../dialogs/SiteFileDialog.vue'
 import SiteKeyDialog from '../dialogs/SiteKeyDialog.vue'
+import TunnelCell from '../components/TunnelCell.vue'
 import ToggleSwitch from '../components/ToggleSwitch.vue'
 
 const props = defineProps({ kind: String })
@@ -101,6 +102,15 @@ async function toggle(o) {
 }
 
 const restart = (o) => change(t('The tunnel {name} starts again', { name: o.name }), 'POST', `/sites/${o.id}/restart`).then(loadSites)
+
+// a new connection with a key is of no use without it: it is asked for right away
+const fresh = ref(null)
+const keyless = (id) => (fresh.value = !editing.value.id && props.kind === 'ipsec_connection' ? id : null)
+function closed() {
+  const o = byId(fresh.value)
+  editing.value = fresh.value = null
+  if (o && o.data.auth !== 'certificate') keying.value = o
+}
 
 const dragged = ref(null)
 const over = ref(null)
@@ -178,7 +188,7 @@ const actions = (o) => [
             <SortHead v-if="!it.nameless" :list="list" by="name">{{ t('Name') }}</SortHead>
             <template v-for="c in it.columns" :key="c.label">
               <SortHead v-if="c.show && !it.ordered" :list="list" :by="c.label" :class="c.wide && 'w-1/5'">{{ t(c.label) }}</SortHead>
-              <th v-else :class="c.flow ? 'w-1/2 !text-center' : c.wide && 'w-1/5'">{{ t(c.label) }}</th>
+              <th v-else :class="c.flow || c.ends ? 'w-1/2 !text-center' : c.wide && 'w-1/5'">{{ t(c.label) }}</th>
             </template>
             <th>{{ t('Comment') }}</th>
           </tr>
@@ -237,6 +247,7 @@ const actions = (o) => [
                   ><LinkState v-if="links.known" :link="linkOf(r.o.data)" :enabled="r.o.data.enabled"
                 /></template>
                 <SiteState v-else-if="c.tunnel" :id="r.o.id" />
+                <TunnelCell v-else-if="c.ends" :data="r.o.data" :how="c.ends(r.o.data)" />
                 <template v-else>
                   <div v-for="(line, j) in r.cells[i]" :key="j">{{ line }}</div>
                 </template>
@@ -262,7 +273,7 @@ const actions = (o) => [
     <p v-if="!list.found.value.length" class="p-3 text-fg-muted">
       {{ all.length ? t('Nothing found.') : t('There is nothing here yet.') }}
     </p>
-    <ObjectDialog v-if="editing" :object="editing" :choices="[kind]" @close="editing = null" />
+    <ObjectDialog v-if="editing" :object="editing" :choices="[kind]" @saved="keyless" @close="closed" />
     <DeleteDialog v-if="deleting" :object="deleting" @close="deleting = null" />
     <DeleteManyDialog v-if="erasing" :objects="erasing" :action="erase" @close="erasing = null" />
     <SiteKeyDialog v-if="keying" :site="keying" @close="keying = null" />

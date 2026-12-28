@@ -947,6 +947,15 @@ export default {
   'The token never may more than its account, and ends with it': 'O token nunca pode mais que a conta dele, e acaba junto com ela',
   'Empty: from wherever the console is reached': 'Vazio: de onde quer que a console seja acessada',
   'Empty: without an end': 'Vazio: sem fim',
+  Connection: 'Conexão',
+  'Gateway type': 'Tipo de gateway',
+  'Initiate connection': 'Iniciar a conexão',
+  'Respond only': 'Somente responder',
+  'Respond only: this end waits for the other one': 'Somente responder: esta ponta espera pela outra',
+  'This end': 'Esta ponta',
+  'No automatic firewall rule': 'Sem regra automática de firewall',
+  'The key is asked for after saving; the certificate of this end is downloaded in the list':
+    'A chave é pedida depois de salvar; o certificado desta ponta é baixado na lista',
 }
 
 // Messages of the server, with a {placeholder} where it puts a value.
