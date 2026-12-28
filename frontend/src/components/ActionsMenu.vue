@@ -1,7 +1,7 @@
 <script setup>
 // What can be done with a row of a list, behind one button. Each action is { label, icon, run, danger }.
 import { nextTick, onUnmounted, ref, useId, useTemplateRef } from 'vue'
-import { ChevronDown, Copy, FileDown, FileUp, Info, KeyRound, Pencil, RefreshCw, Trash2 } from 'lucide-vue-next'
+import { ChevronDown, Copy, FileDown, FileUp, Info, KeyRound, Pencil, Power, PowerOff, RefreshCw, Trash2 } from 'lucide-vue-next'
 import { t } from '../i18n'
 
 const tones = new Map([
@@ -11,10 +11,12 @@ const tones = new Map([
   [FileDown, 'add'],
   [FileUp, 'add'],
   [RefreshCw, 'add'],
+  [Power, 'add'],
+  [PowerOff, 'delete'],
   [KeyRound, 'edit'],
   [Trash2, 'delete'],
 ])
-const props = defineProps({ of: String, actions: Array })
+const props = defineProps({ of: String, label: String, actions: Array })
 const id = useId()
 const button = useTemplateRef('button')
 const list = useTemplateRef('list')
@@ -55,7 +57,7 @@ function run(action) {
     :aria-expanded="open"
     :popovertarget="id"
   >
-    {{ t('Actions') }}<ChevronDown class="size-3.5" aria-hidden="true" />
+    {{ label || t('Actions') }}<ChevronDown class="size-3.5" aria-hidden="true" />
   </button>
   <div
     :id="id"

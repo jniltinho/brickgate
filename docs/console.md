@@ -2,10 +2,9 @@
 
 The console follows the way of working of UTM 9 from its public manual. Logo, icons, images and texts are our own.
 
-**Not done yet:** a comparison of each page, side by side with an installed UTM, at the three resolutions. It needs a machine
+**Not done yet:** the comparison of each page, side by side with an installed UTM, at the three resolutions. It needs a machine
 with the licence of its owner ([lab.md](lab.md) says how to make one) and belongs to the change
-[refine-console-parity](../openspec/changes/refine-console-parity/tasks.md), which also brings the icons, the scrolling
-lists and the form beside the list.
+[refine-console-parity](../openspec/changes/refine-console-parity/tasks.md).
 
 ## Where things are
 
@@ -14,17 +13,17 @@ lists and the form beside the list.
 | Dashboard | Dashboard |
 | Management › System Settings › Hostname | Management › System settings › System |
 | Management › System Settings › Shell Access | Management › System settings › Shell access: networks and port |
-| Management › WebAdmin Settings › General | Management › System settings › Console access |
-| Management › WebAdmin Settings › HTTPS Certificate | Management › Certificate |
-| Management › Backup/Restore | Management › Backup and restore |
+| Management › WebAdmin Settings › General | Management › Console settings › Console access |
+| Management › WebAdmin Settings › HTTPS Certificate | Management › Console settings › HTTPS certificate |
+| Management › Backup/Restore | Management › Backup/Restore |
 | WebAdmin changelog | Management › Changelog, and Access log |
-| Definitions & Users › Network Definitions, Service Definitions, Users & Groups | Definitions and users, the same pages; no user groups |
-| Interfaces & Routing › Interfaces, Static Routing | Interfaces and routing, the same pages |
-| Network Protection › Firewall › Rules, ICMP, Advanced | Network protection › Firewall, the same tabs |
-| Network Protection › NAT › Masquerading, NAT | Network protection › NAT, the same tabs |
+| Definitions & Users › Network Definitions, Service Definitions, Users & Groups | Definitions & Users, the same pages; no user groups |
+| Interfaces & Routing › Interfaces, Static Routing | Interfaces & Routing, the same pages |
+| Network Protection › Firewall › Rules, ICMP, Advanced | Network Protection › Firewall, the same tabs |
+| Network Protection › NAT › Masquerading, NAT | Network Protection › NAT, the same tabs |
 | Site-to-site VPN › IPsec, SSL | Site-to-site VPN › IPsec, OpenVPN |
-| Remote Access › SSL | Remote access › OpenVPN |
-| Logging & Reporting › Network Protection, View Log Files | Logging and reporting › Firewall log |
+| Remote Access › SSL | Remote Access › OpenVPN |
+| Logging & Reporting › Network Protection, View Log Files | Logging & Reporting › Firewall log |
 
 Country blocking, DNS, DHCP, NTP, web, mail, wireless and web server protection, RED, high availability and the other
 kinds of VPN do not exist here.
@@ -41,3 +40,15 @@ kinds of VPN do not exist here.
 | The console says before saving when your own address, or the address of the console, goes away | |
 | A VPN client file is delivered once; a new one makes the old one stop | The firewall keeps no private key of a user |
 | Actions of a line are in one menu | Fewer buttons in long lists |
+
+## Lists and forms
+
+- A form opens between the menu and the list, which stays usable; on a window narrower than 1700 pixels it takes the place
+  of the menu. Leaving it with changes asks first. What is seldom needed is under **Advanced**.
+- The search, the type, the order and the page of a list are in its address: Back and a copied address bring them. The
+  lines per page (10 to 250) are remembered by the browser. Rules are always in their order.
+- The **i** of a line opens its details: content, who uses it with a link and the place in the menu, what it uses, and
+  when, by whom and from where it was changed last.
+- Several lines can be chosen and turned on, turned off or deleted in one change. When one is in use, none is deleted.
+
+For whoever changes the console: `npx vp dev` in `frontend/` has at `/components` every piece in every state.

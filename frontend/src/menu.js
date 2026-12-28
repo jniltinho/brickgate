@@ -126,3 +126,33 @@ export function placeOf(path) {
     }
   }
 }
+
+const pages = {
+  account: '/definitions/users',
+  interface: '/interfaces/interfaces',
+  route: '/interfaces/routes',
+  rule: '/protection/firewall/rules',
+  masquerading: '/protection/nat/masquerading',
+  nat: '/protection/nat/rules',
+  ipsec_connection: '/site-to-site/ipsec',
+  vpn_site: '/site-to-site/openvpn',
+  vpn_profile: '/remote-access/profiles',
+  service: '/definitions/services',
+  service_group: '/definitions/services',
+  console: '/management/console',
+  shell: '/management/shell',
+  system: '/management/system',
+  icmp: '/protection/firewall/icmp',
+  advanced: '/protection/firewall/advanced',
+  vpn: '/remote-access/settings',
+}
+
+// linkTo gives the page of an object, where it is found by its name, and the way there in the menu
+export function linkTo(o) {
+  const path =
+    pages[o.kind] || (o.id.startsWith('account:') || !o.id.startsWith('svc:') ? '/definitions/networks' : '/definitions/services')
+  const p = placeOf(path)
+  const place = [p.group.label, p.entry[0], p.tab?.[0]].filter((x, i, all) => x && x !== all[i - 1])
+  const settings = path.startsWith('/management') || ['icmp', 'advanced', 'vpn'].includes(o.kind)
+  return { to: { path, query: settings ? {} : { find: o.name || o.id } }, place }
+}

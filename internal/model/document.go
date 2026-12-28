@@ -164,25 +164,66 @@ func (d *Document) slot(kind Kind, slot *uint8, old int) {
 	}
 }
 
-// Delete removes an object that nothing uses.
-func (d *Document) Delete(id ID, version uint64) error {
-	i := d.index(id)
+// Chosen is an object of a list, as it was when somebody chose it.
+type Chosen struct {
+	ID      ID     `json:"id"`
+	Version uint64 `json:"version"`
+}
+
+// chosen finds an object that is not a setting and did not change meanwhile.
+func (d *Document) chosen(c Chosen) (int, error) {
+	i := d.index(c.ID)
 	switch {
 	case i < 0:
-		return ErrNotFound
+		return i, ErrNotFound
 	case kinds[d.Objects[i].Kind].class == classSettings:
-		return ErrFixed
-	case d.Objects[i].Version != version:
-		return ErrStale
+		return i, ErrFixed
+	case d.Objects[i].Version != c.Version:
+		return i, ErrStale
+	}
+	return i, nil
+}
+
+// Delete removes an object that nothing uses.
+func (d *Document) Delete(id ID, version uint64) error { return d.DeleteAll([]Chosen{{id, version}}) }
+
+// DeleteAll removes objects that nothing uses, apart from each other: all of them, or none.
+func (d *Document) DeleteAll(list []Chosen) error {
+	gone := map[ID]bool{}
+	for _, c := range list {
+		if _, err := d.chosen(c); err != nil {
+			return err
+		}
+		gone[c.ID] = true
 	}
 	var issues Issues
-	for _, u := range d.UsedBy(id) {
-		issues = append(issues, Issue{u.Object, u.Name, u.Field, "uses " + d.Objects[i].Name})
+	for _, c := range list {
+		for _, u := range d.UsedBy(c.ID) {
+			if !gone[u.Object] {
+				issues = append(issues, Issue{u.Object, u.Name, u.Field, "uses " + d.Objects[d.index(c.ID)].Name})
+			}
+		}
 	}
 	if issues != nil {
 		return issues
 	}
-	d.Objects = slices.Delete(d.Objects, i, i+1)
+	d.Objects = slices.DeleteFunc(d.Objects, func(o Object) bool { return gone[o.ID] })
+	return nil
+}
+
+// Enable turns objects on or off.
+func (d *Document) Enable(on bool, list []Chosen) error {
+	for _, c := range list {
+		i, err := d.chosen(c)
+		if err != nil {
+			return err
+		}
+		f := reflect.ValueOf(d.Objects[i].Data).Elem().FieldByName("Enabled")
+		if !f.IsValid() {
+			return ErrFixed
+		}
+		f.SetBool(on)
+	}
 	return nil
 }
 

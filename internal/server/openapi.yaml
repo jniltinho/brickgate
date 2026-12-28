@@ -25,7 +25,7 @@ paths:
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/config:
     get:
-      summary: "Current configuration, with automatic and predefined definitions, warnings and the change that waits for confirmation"
+      summary: "Current configuration, with who made the last change of each object (`changed`, by the version of the object), automatic and predefined definitions, warnings and the change that waits for confirmation"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/links:
     get:
@@ -35,6 +35,12 @@ paths:
     post:
       summary: "Create an object"
       requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Object" } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/objects/batch:
+    post:
+      summary: "Enable, disable or delete several objects in one revision: all of them, or none"
+      parameters: [{ name: leave, in: query, schema: { type: boolean } }]
+      requestBody: { content: { application/json: { schema: { type: object, required: [action, objects], properties: { action: { enum: [enable, disable, delete] }, objects: { type: array, items: { type: object, required: [id, version], properties: { id: { type: string }, version: { type: integer } } } } } } } } }
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/objects/{id}:
     parameters:

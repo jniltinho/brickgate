@@ -4,31 +4,39 @@ import { computed, onMounted, ref } from 'vue'
 import { FileDown, FileX, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { api, canChange, config, download, loadConfig, nameOf } from '../api'
 import { t, when } from '../i18n'
+import { useList } from '../list'
+import { useObjects } from '../objects'
 import { toast } from '../toast'
 import ActionsMenu from '../components/ActionsMenu.vue'
+import ListTools from '../components/ListTools.vue'
+import SortHead from '../components/SortHead.vue'
 import AccountDialog from '../dialogs/AccountDialog.vue'
 import ConfirmDialog from '../dialogs/ConfirmDialog.vue'
 
-const list = ref([])
+const accounts = ref(null)
 const error = ref('')
-const search = ref('')
-const editing = ref(null)
 const asking = ref(null) // { kind: 'issue' | 'revoke' | 'delete', account }
 const roles = { admin: 'Administrator', auditor: 'Auditor', none: 'No access' }
 
 async function load() {
   try {
-    list.value = await api('GET', '/accounts')
+    accounts.value = await api('GET', '/accounts')
     error.value = ''
   } catch (e) {
     error.value = e.message
   }
 }
 onMounted(load)
-const rows = computed(() => {
-  const words = search.value.toLowerCase().split(/\s+/).filter(Boolean)
-  return list.value.filter((a) => words.every((w) => `${a.username} ${a.full_name}`.toLowerCase().includes(w)))
-})
+const rows = computed(() =>
+  (accounts.value || []).map((a) => ({
+    id: a.id,
+    a,
+    text: `${a.username} ${a.full_name}`.toLowerCase(),
+    sort: { user: a.username, name: a.full_name, console: t(roles[a.role]), file: a.vpn_expires || 0 },
+  })),
+)
+const list = useList(rows)
+const { editing, edit } = useObjects(list)
 const profiles = (a) =>
   config.objects.filter((o) => o.kind === 'vpn_profile' && o.data.accounts?.includes(`account:${a.id}`)).map((o) => nameOf(o.id))
 const month = 30 * 24 * 3600 * 1000
@@ -36,7 +44,7 @@ const actions = (a) =>
   !canChange()
     ? []
     : [
-        { label: t('Edit'), icon: Pencil, run: () => (editing.value = a) },
+        { label: t('Edit'), icon: Pencil, run: () => edit(a) },
         ...(a.vpn ? [{ label: t('New client file'), icon: FileDown, run: () => (asking.value = { kind: 'issue', account: a }) }] : []),
         ...(a.vpn_expires
           ? [{ label: t('Revoke the client file'), icon: FileX, run: () => (asking.value = { kind: 'revoke', account: a }) }]
@@ -63,28 +71,27 @@ async function act() {
 
 <template>
   <section class="section fill">
-    <div class="flex items-center gap-2 border-b border-line p-2">
-      <button v-if="canChange()" type="button" class="btn btn-icon" @click="editing = {}">
+    <ListTools :list="list">
+      <button v-if="canChange()" type="button" class="btn btn-icon" @click="edit({})">
         <Plus class="tone-add size-4" />{{ t('New user') }}…
       </button>
-      <input v-model="search" type="search" class="field w-72" :placeholder="t('Find')" :aria-label="t('Find')" />
-      <span class="ml-auto text-fg-muted" aria-live="polite">{{ t('{n} of {total}', { n: rows.length, total: list.length }) }}</span>
-    </div>
+    </ListTools>
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
+    <p v-if="!accounts && !error" class="loading">{{ t('Loading…') }}</p>
     <div class="scroller">
       <table class="list">
         <thead>
           <tr>
             <th class="w-28">{{ t('Actions') }}</th>
-            <th>{{ t('User') }}</th>
-            <th>{{ t('Full name') }}</th>
-            <th>{{ t('Console') }}</th>
+            <SortHead :list="list" by="user">{{ t('User') }}</SortHead>
+            <SortHead :list="list" by="name">{{ t('Full name') }}</SortHead>
+            <SortHead :list="list" by="console">{{ t('Console') }}</SortHead>
             <th>{{ t('VPN') }}</th>
-            <th>{{ t('Client file valid until') }}</th>
+            <SortHead :list="list" by="file">{{ t('Client file valid until') }}</SortHead>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="a in rows" :key="a.id" :class="{ 'row-off': !a.enabled }">
+          <tr v-for="{ a } in list.shown.value" :key="a.id" :class="{ 'row-off': !a.enabled }">
             <td><ActionsMenu :of="a.username" :actions="actions(a)" /></td>
             <td class="font-semibold">
               {{ a.username }}<span v-if="!a.enabled" class="font-normal text-fg-muted"> ({{ t('off') }})</span>

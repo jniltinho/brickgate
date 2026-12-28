@@ -30,6 +30,9 @@ export async function action(page, line, name) {
   await page.getByRole('menuitem', { name, exact: true }).click()
 }
 
+// what is seldom needed is folded
+export const unfold = (page) => dialog(page).getByRole('button', { name: 'Advanced', exact: true }).click()
+
 export async function save(page) {
   const d = dialog(page)
   await d.getByRole('button', { name: 'Save', exact: true }).click()

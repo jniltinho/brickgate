@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import './index.css'
 import './themes'
 import App from './App.vue'
+import { mayLeave } from './panel'
 import AccountsPage from './pages/AccountsPage.vue'
 import BackupsPage from './pages/BackupsPage.vue'
 import CertificatePage from './pages/CertificatePage.vue'
@@ -51,4 +52,8 @@ const router = createRouter({
     { path: '/:rest(.*)', redirect: '/' },
   ],
 })
-createApp(App).use(router).mount('#app')
+router.beforeEach((to, from) => to.path === from.path || mayLeave())
+
+if (import.meta.env.DEV && location.pathname === '/components') {
+  import('./dev/ComponentsPage.vue').then((page) => createApp(page.default).use(router).mount('#app'))
+} else createApp(App).use(router).mount('#app')

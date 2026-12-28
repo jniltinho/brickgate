@@ -11,6 +11,7 @@ import ConfirmDialog from '../dialogs/ConfirmDialog.vue'
 import RestoreDialog from '../dialogs/RestoreDialog.vue'
 
 const list = ref([])
+const loaded = ref(false)
 const error = ref('')
 const comment = ref('')
 const asking = ref(null) // { kind: 'new' | 'file' | 'delete' | 'restore', backup }
@@ -22,6 +23,7 @@ async function load() {
   } catch (e) {
     error.value = e.message
   }
+  loaded.value = true
 }
 onMounted(load)
 const ask = (kind, backup) => (asking.value = { kind, backup })
@@ -53,6 +55,7 @@ async function remove() {
       <button type="button" class="btn" @click="ask('restore')">{{ t('Restore from a file') }}…</button>
     </div>
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
+    <p v-if="!loaded" class="loading">{{ t('Loading…') }}</p>
     <div class="scroller">
       <table class="list">
         <thead>

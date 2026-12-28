@@ -7,6 +7,7 @@ import { toast } from '../toast'
 import ConfirmDialog from '../dialogs/ConfirmDialog.vue'
 
 const list = ref([])
+const loaded = ref(false)
 const more = ref(false)
 const error = ref('')
 const asking = ref(0)
@@ -21,6 +22,7 @@ async function load(before = 0) {
   } catch (e) {
     error.value = e.message
   }
+  loaded.value = true
 }
 onMounted(load)
 
@@ -35,6 +37,7 @@ const state = (r) => (r.state === 'active' && r.number !== config.revision.numbe
 <template>
   <section class="section fill">
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
+    <p v-if="!loaded" class="loading">{{ t('Loading…') }}</p>
     <div class="scroller">
       <table class="list">
         <thead>

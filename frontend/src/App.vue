@@ -5,6 +5,7 @@ import { CircleUserRound, LogOut, RefreshCw } from 'lucide-vue-next'
 import { api, checkSession, config, loadConfig, question, session } from './api'
 import { t } from './i18n'
 import { placeOf } from './menu'
+import { mayLeave, panel } from './panel'
 import MainMenu from './components/MainMenu.vue'
 import PreferenceMenus from './components/PreferenceMenus.vue'
 import PendingBar from './components/PendingBar.vue'
@@ -33,6 +34,7 @@ watch(
 checkSession()
 
 async function signOut() {
+  if (!(await mayLeave())) return
   try {
     await api('DELETE', '/session')
     session.account = null
@@ -65,6 +67,7 @@ async function signOut() {
     </header>
     <div class="flex min-h-0 flex-1">
       <MainMenu />
+      <div id="panel"></div>
       <main class="flex min-w-0 flex-1 flex-col overflow-auto px-3 pb-3">
         <h1 v-if="config.loaded" class="page-title">{{ t((place?.entry || [place?.group.label])[0]) }}</h1>
         <p v-if="config.loaded && !config.applied" class="mb-3 border border-warn bg-warn-soft px-3 py-2 text-fg">
@@ -72,6 +75,7 @@ async function signOut() {
         </p>
         <PendingBar v-if="config.waiting" :key="config.waiting.revision" />
         <p v-if="error" class="mb-3 border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
+        <p v-if="!config.loaded && !error" class="loading">{{ t('Loading…') }}</p>
         <template v-if="config.loaded">
           <nav v-if="place?.entry?.[2]" class="tabs" :aria-label="t(place.entry[0])">
             <RouterLink v-for="[label, to] in place.entry[2]" :key="to" :to="to" class="tab">{{ t(label) }}</RouterLink>
@@ -91,6 +95,18 @@ async function signOut() {
     >
       <p>{{ question.text }}</p>
       <p>{{ t('The change is undone in a minute unless somebody who still reaches the console confirms it.') }}</p>
+    </ConfirmDialog>
+    <ConfirmDialog
+      v-if="panel.answer"
+      :key="panel.asked"
+      :title="t('Leave without saving?')"
+      :confirm="t('Discard the changes')"
+      :cancel="t('Keep editing')"
+      danger
+      :action="async () => panel.answer(true)"
+      @close="(panel.answer(false), (panel.answer = null))"
+    >
+      <p>{{ t('What was typed in the form is lost.') }}</p>
     </ConfirmDialog>
   </div>
 </template>

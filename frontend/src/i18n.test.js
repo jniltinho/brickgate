@@ -10,9 +10,11 @@ test('every text of the console is translated', () => {
     k.label,
     k.create,
     ...(k.columns || []).map((c) => c.label),
-    ...k.fields.flatMap((f) => [f.label, f.hint, ...(f.options || []).map((o) => o[1])]),
+    ...k.fields.flatMap((f) => [f.label, f.hint, f.section, ...(f.options || []).map((o) => o[1])]),
   ])
-  for (const f of readdirSync(new URL('.', import.meta.url), { recursive: true }).filter((f) => /\.vue$|^(kinds|menu)\.js$/.test(f))) {
+  for (const f of readdirSync(new URL('.', import.meta.url), { recursive: true }).filter((f) =>
+    /\.vue$|^(kinds|menu|objects)\.js$/.test(f),
+  )) {
     const source = read(f)
     texts.push(...[...source.matchAll(/\bt\('([^']+)'/g)].map((m) => m[1]))
     // tables of labels in the scripts: 'Label' after "label:", in menu pairs and in the maps of states

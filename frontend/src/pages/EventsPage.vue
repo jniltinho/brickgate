@@ -5,6 +5,7 @@ import { api } from '../api'
 import { t, when } from '../i18n'
 
 const list = ref([])
+const loaded = ref(false)
 const error = ref('')
 const search = ref('')
 onMounted(async () => {
@@ -13,6 +14,7 @@ onMounted(async () => {
   } catch (e) {
     error.value = e.message
   }
+  loaded.value = true
 })
 const rows = computed(() => {
   const words = search.value.toLowerCase().split(/\s+/).filter(Boolean)
@@ -27,6 +29,7 @@ const rows = computed(() => {
       <span class="ml-auto text-fg-muted" aria-live="polite">{{ t('{n} of {total}', { n: rows.length, total: list.length }) }}</span>
     </div>
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
+    <p v-if="!loaded" class="loading">{{ t('Loading…') }}</p>
     <div class="scroller">
       <table class="list">
         <thead>

@@ -11,9 +11,9 @@ test('sign-in, refused and accepted, returns to the address that was asked', asy
 })
 
 test('an auditor sees everything and changes nothing', async ({ page }) => {
-  await page.goto('/definitions/networks')
+  await page.goto('/definitions/networks?find=Servers')
   await signIn(page, 'aldo')
-  await expect(page.getByText('Servers host 000')).toBeVisible()
+  await expect(page.getByText('Servers host 000').first()).toBeVisible()
   await expect(page.getByRole('button', { name: /^New/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()

@@ -4,7 +4,7 @@ import { ref, useTemplateRef } from 'vue'
 import { t } from '../i18n'
 import BaseDialog from './BaseDialog.vue'
 
-const props = defineProps({ title: String, confirm: String, danger: Boolean, blocked: Boolean, action: Function })
+const props = defineProps({ title: String, confirm: String, cancel: String, danger: Boolean, blocked: Boolean, action: Function })
 const emit = defineEmits(['close'])
 const error = ref('')
 const busy = ref(false)
@@ -16,7 +16,7 @@ async function run() {
     await props.action()
     dialog.value.close()
   } catch (e) {
-    error.value = e.issues?.length ? e.issues.map((i) => i.message).join('; ') : e.message
+    error.value = e.issues?.length ? e.issues.map((i) => [i.name, i.message].filter(Boolean).join(': ')).join('; ') : e.message
   } finally {
     busy.value = false
   }
@@ -31,7 +31,7 @@ async function run() {
       <button v-if="!blocked" type="button" class="btn" :class="danger ? 'btn-danger' : 'btn-main'" :disabled="busy" @click="run">
         {{ confirm }}
       </button>
-      <button type="button" class="btn" data-first @click="dialog.close()">{{ t('Cancel') }}</button>
+      <button type="button" class="btn" data-first @click="dialog.close()">{{ cancel || t('Cancel') }}</button>
     </footer>
   </BaseDialog>
 </template>

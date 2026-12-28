@@ -43,6 +43,8 @@ const data = reactive({
   vpn: editing ? a.vpn : true,
   enabled: editing ? a.enabled : true,
 })
+const before = JSON.stringify(data)
+const dirty = () => JSON.stringify(data) !== before
 const uid = useId() + '-'
 const issues = ref([])
 const error = ref('')
@@ -72,10 +74,17 @@ async function save() {
   <BaseDialog
     ref="dialog"
     :title="editing ? t('Edit {name}', { name: a.username }) : t('New user')"
-    size="w-[40rem]"
+    size="w-[36rem]"
+    beside
+    :dirty="dirty"
     @close="emit('close')"
   >
-    <form class="grid grid-cols-[13rem_1fr] items-start gap-x-3 gap-y-2.5 p-4" novalidate autocomplete="off" @submit.prevent="save">
+    <form
+      class="form grid min-h-0 flex-1 content-start grid-cols-[11rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 p-4"
+      novalidate
+      autocomplete="off"
+      @submit.prevent="save"
+    >
       <template v-for="f in fields" :key="f.key">
         <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
         <FormField
@@ -92,9 +101,9 @@ async function save() {
           <b v-if="i.name">{{ i.name }}: </b>{{ i.message }}
         </p>
       </div>
-      <div class="col-span-2 flex justify-end gap-2">
+      <div class="form-foot col-span-2">
         <button type="submit" class="btn btn-main btn-icon" :disabled="busy"><Check class="size-4" />{{ t('Save') }}</button>
-        <button type="button" class="btn" @click="dialog.close()">{{ t('Cancel') }}</button>
+        <button type="button" class="btn" @click="dialog.leave()">{{ t('Cancel') }}</button>
       </div>
     </form>
   </BaseDialog>

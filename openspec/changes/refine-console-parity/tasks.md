@@ -2,21 +2,21 @@
 
 ## 1. Base
 
-- [ ] 1.1 Add the page of components in development, with every state; screenshots in all themes at the three resolutions are read and their faults fixed
-- [ ] 1.2 Add time, author and source of the last change to `/api/config` and `openapi.yaml`; a test covers created, changed, undone and predefined
+- [x] 1.1 Add the page of components in development, with every state; screenshots in all themes at the three resolutions are read and their faults fixed
+- [x] 1.2 Add time, author and source of the last change to `/api/config` and `openapi.yaml`; a test covers created, changed, undone and predefined
 - [x] 1.3 Draw the icons of objects and actions as our own SVG, coloured, with the badges 4, 6 and 46; screenshots in a light and a dark theme
 
 ## 2. Lists and forms
 
-- [ ] 2.1 Add the form beside the list, folding sections and the question before leaving; component tests cover each scenario
-- [ ] 2.2 Add the details in place, with uses as links; a test covers each kind of use
+- [x] 2.1 Add the form beside the list, folding sections and the question before leaving; component tests cover each scenario
+- [x] 2.2 Add the details in place, with uses as links; a test covers each kind of use
 - [x] 2.4 Make lists scroll inside their panel with fixed titles; checked with 600 objects at the three resolutions
-- [ ] 2.3 Add sorting, pages, the state in the address and the actions on several objects; tests cover Back and a deletion refused as a whole
+- [x] 2.3 Add sorting, pages, the state in the address and the actions on several objects; tests cover Back and a deletion refused as a whole
 
 ## 3. Pages
 
-- [ ] 3.1 Rename and order the menu and tabs; a table in `docs/console.md` has each entry of UTM and where it is here
-- [ ] 3.2 Move every page to the components: definitions, users, interfaces, firewall, NAT, remote access, changelog, dashboard, sign-in; browser tests of each still pass
+- [x] 3.1 Rename and order the menu and tabs; a table in `docs/console.md` has each entry of UTM and where it is here
+- [x] 3.2 Move every page to the components: definitions, users, interfaces, firewall, NAT, remote access, changelog, dashboard, sign-in; browser tests of each still pass
 - [x] 3.4 Make the header lower, and fit the dashboard on one screen, its cards aligned, without a scroll bar at the three resolutions; checked with warnings shown and with ten interfaces
 - [x] 3.5 Add an icon to the password of a user, new or edited, that generates a strong one, shows it and copies it; a test covers length and the source of chance
 - [x] 3.6 Fold and open each section of the side menu, and collapse the whole menu to icons; refine hover, focus and the chosen entry; the state survives a reload; browser tests by mouse and keyboard in a light and a dark theme

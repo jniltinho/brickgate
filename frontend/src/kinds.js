@@ -3,7 +3,14 @@ import { byId, config, nameOf } from './api'
 import { t } from './i18n'
 import { cards, linkOf } from './links'
 
-const binding = { key: 'interface', label: 'Interface', type: 'ref', of: 'interface', hint: 'Matches only packets of this interface' }
+const binding = {
+  key: 'interface',
+  label: 'Interface',
+  type: 'ref',
+  of: 'interface',
+  hint: 'Matches only packets of this interface',
+  section: 'Advanced',
+}
 const ports = ['tcp', 'udp', 'tcp_udp']
 const icmp = ['icmp', 'icmpv6']
 const group = (kind) => ({
@@ -13,7 +20,7 @@ const group = (kind) => ({
   suggest: () => [...new Set(config.objects.filter((o) => o.kind === kind).map((o) => o.data.group))].filter(Boolean),
   hint: 'Optional: a name to filter the list by',
 })
-const log = { key: 'log', label: 'Log the connections', type: 'checkbox' }
+const log = { key: 'log', label: 'Log the connections', type: 'checkbox', section: 'Advanced' }
 const ciphers = [
   ['aes256gcm16', 'AES-256-GCM'],
   ['aes128gcm16', 'AES-128-GCM'],
@@ -140,7 +147,7 @@ export const kinds = {
         ],
       },
       { key: 'destination', label: 'Destination port', type: 'text', example: '443, 8000:8010', when: (d) => ports.includes(d.protocol) },
-      { key: 'source', label: 'Source port', type: 'text', when: (d) => ports.includes(d.protocol) },
+      { key: 'source', label: 'Source port', type: 'text', section: 'Advanced', when: (d) => ports.includes(d.protocol) },
       { key: 'type', label: 'ICMP type', type: 'number', when: (d) => icmp.includes(d.protocol) },
       { key: 'code', label: 'ICMP code', type: 'number', when: (d) => icmp.includes(d.protocol) },
       { key: 'number', label: 'Protocol number', type: 'number', when: (d) => d.protocol === 'ip' },
@@ -176,16 +183,23 @@ export const kinds = {
         ['auto', 'Router advertisement'],
         ['dhcp', 'DHCPv6'],
       ]),
-      { key: 'additional', label: 'Additional addresses', type: 'addresses' },
+      { key: 'additional', label: 'Additional addresses', type: 'addresses', section: 'Advanced' },
       {
         key: 'advertise',
         label: 'Advertise the IPv6 network',
+        section: 'Advanced',
         type: 'checkbox',
         hint: 'Its hosts configure themselves; the network must be a /64',
         when: (d) => d['ipv6.mode'] === 'static',
       },
-      { key: 'advertise_dns', label: 'Advertised name servers', type: 'list', when: (d) => d['ipv6.mode'] === 'static' && d.advertise },
-      { key: 'mtu', label: 'MTU', type: 'number', example: '1500' },
+      {
+        key: 'advertise_dns',
+        label: 'Advertised name servers',
+        type: 'list',
+        section: 'Advanced',
+        when: (d) => d['ipv6.mode'] === 'static' && d.advertise,
+      },
+      { key: 'mtu', label: 'MTU', type: 'number', section: 'Advanced', example: '1500' },
     ],
     columns: [
       { label: 'State', state: true },
@@ -217,7 +231,13 @@ export const kinds = {
       { key: 'network', label: 'Network', type: 'ref', of: 'network' },
       { key: 'gateway', label: 'Gateway', type: 'ref', of: 'network', when: (d) => d.type === 'gateway' },
       { key: 'interface', label: 'Interface', type: 'ref', of: 'interface', when: (d) => d.type === 'interface' },
-      { key: 'metric', label: 'Metric', type: 'number', hint: 'Of two routes to one network, the lowest metric is used' },
+      {
+        key: 'metric',
+        label: 'Metric',
+        type: 'number',
+        section: 'Advanced',
+        hint: 'Of two routes to one network, the lowest metric is used',
+      },
     ],
     columns: [
       { label: 'Network', show: (d) => names(d.network) },
@@ -471,10 +491,18 @@ export const kinds = {
         ],
         hint: 'IKEv1 only for a gateway that has nothing newer',
       },
-      { key: 'local_id', label: 'Local identity', type: 'text', example: 'fw.example.com', hint: 'Empty: the address of the interface' },
+      {
+        key: 'local_id',
+        label: 'Local identity',
+        type: 'text',
+        section: 'Advanced',
+        example: 'fw.example.com',
+        hint: 'Empty: the address of the interface',
+      },
       {
         key: 'remote_id',
         label: 'Remote identity',
+        section: 'Advanced',
         type: 'text',
         example: 'branch.example.com',
         hint: 'Empty: the address of the gateway',

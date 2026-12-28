@@ -1,4 +1,4 @@
-import { action, dialog, expect, keep, put, row, save, test, toast } from './console.js'
+import { action, dialog, expect, keep, put, row, save, test, toast, unfold } from './console.js'
 
 test('a definition is created, refused, edited, cloned, used and deleted', async ({ page }) => {
   await page.goto('/definitions/networks')
@@ -42,6 +42,7 @@ test('an interface is created, edited, cloned and deleted', async ({ page }) => 
   await row(page, 'spare0').getByRole('switch').click()
   await keep(page)
   await action(page, row(page, 'spare0'), 'Edit')
+  await unfold(page)
   await dialog(page).getByLabel('MTU').fill('1400')
   await save(page)
   await keep(page)
@@ -63,6 +64,7 @@ test('a route is created, edited, cloned and deleted', async ({ page }) => {
   await page.goto('/interfaces/routes')
   const line = row(page, 'Partner network 01')
   const finish = async (metric) => {
+    if (metric === '10') await unfold(page) // later it has a value, and is open
     await dialog(page).getByLabel('Metric').fill(metric)
     await save(page)
   }
@@ -114,9 +116,9 @@ test('a rule is made with search, drag, creation on the spot and the keyboard', 
 
 test('rules are searched, enabled and moved, by mouse and by keyboard', async ({ page }) => {
   await page.goto('/protection/firewall/rules')
-  const at = (n) => page.locator('tbody tr').nth(n)
+  const at = (n) => page.locator('main tbody tr').nth(n)
   const position = (line) => line.getByRole('spinbutton')
-  const text = async (line) => (await line.locator('td').nth(3).innerText()).replace(/\s+/g, ' ')
+  const text = async (line) => (await line.locator('td').nth(4).innerText()).replace(/\s+/g, ' ')
   const [second, fourth] = [await text(at(1)), await text(at(3))]
   await at(1).getByTitle('Drag to move').dragTo(at(3))
   await expect.poll(() => text(at(3))).toBe(second)

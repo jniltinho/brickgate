@@ -147,6 +147,15 @@ func behaviour(t *testing.T, cfg config.Config) {
 	if err := s.Finish(3, Active); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("an undone revision does not come back: %v", err)
 	}
+	// the last change of an object is not the undone one, and what came with the system has none
+	d, _, err := s.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	origins, err := s.Origins(d)
+	if by := origins[2]; err != nil || len(origins) != 2 || by.Author != "ana" || by.Source != "192.0.2.9" || by.At == 0 {
+		t.Fatalf("the changes of revisions 1 and 2 are the last ones: %+v %v", origins, err)
+	}
 	if _, there := find(t, s, "b"); there {
 		t.Fatal("undone")
 	}

@@ -7,7 +7,9 @@ import { t } from '../i18n'
 import { clean, kinds, toForm } from '../kinds'
 import { toast } from '../toast'
 import { useVPN } from '../vpn'
+import { put } from '../assets'
 import FormField from '../components/FormField.vue'
+import ObjectList from '../components/ObjectList.vue'
 import VPNState from '../components/VPNState.vue'
 
 const props = defineProps({ kind: String })
@@ -17,6 +19,8 @@ const data = reactive({})
 const read = () => Object.assign(data, JSON.parse(JSON.stringify(toForm(props.kind, byId(props.kind).data))))
 read()
 const fields = computed(() => kinds[props.kind].fields.filter((f) => !f.when || f.when(data)))
+const browsing = ref('')
+const listed = computed(() => fields.value.find((f) => f.key === browsing.value))
 const issues = ref([])
 const error = ref('')
 const busy = ref(false)
@@ -52,11 +56,32 @@ async function save() {
 
 <template>
   <section class="section max-w-4xl">
+    <Teleport to="#panel">
+      <ObjectList
+        v-if="listed"
+        class="w-[17rem] border-r border-line bg-surface-2"
+        :field="listed"
+        :self="kind"
+        :form="data"
+        @pick="data[listed.key] = put(listed, data[listed.key], $event)"
+        @close="browsing = ''"
+      />
+    </Teleport>
     <VPNState v-if="kind === 'vpn'" />
     <form class="grid grid-cols-[14rem_1fr] items-start gap-x-4 gap-y-3 p-4" novalidate @submit.prevent="save">
       <template v-for="f in fields" :key="f.key">
         <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
-        <FormField v-model="data[f.key]" :field="f" :form="data" :self="kind" :input-id="uid + f.key" :issue="issue(f.key)" />
+        <FormField
+          v-model="data[f.key]"
+          :field="f"
+          :form="data"
+          :self="kind"
+          :input-id="uid + f.key"
+          :issue="issue(f.key)"
+          :current="browsing === f.key"
+          @browse="browsing = browsing === f.key ? '' : f.key"
+          @current="browsing && (browsing = f.key)"
+        />
       </template>
       <div v-if="error || elsewhere.length" class="col-span-2" role="alert">
         <p v-if="error" class="text-err">{{ error }}</p>

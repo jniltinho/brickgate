@@ -316,6 +316,74 @@ func TestObjects(t *testing.T) {
 	}
 }
 
+func TestBatch(t *testing.T) {
+	c := console(t)
+	c.signIn("ana", password, 200)
+	make := func(body string) string {
+		var made struct{ ID string }
+		if err := json.Unmarshal(c.want(200, "POST", "/api/objects", body).Body.Bytes(), &made); err != nil {
+			t.Fatal(err)
+		}
+		return made.ID
+	}
+	host := make(`{"kind":"host","name":"H","data":{"ipv4":"198.51.100.1"}}`)
+	other := make(`{"kind":"host","name":"Free","data":{"ipv4":"198.51.100.2"}}`)
+	rule := make(`{"kind":"rule","data":{"sources":["` + host + `"],"services":["svc:any"],"destinations":["net:any"],"action":"allow","enabled":false}}`)
+	get := func() (out struct {
+		Objects []struct {
+			ID      string
+			Version uint64
+			Data    struct{ Enabled bool }
+		}
+		Changed map[uint64]store.Origin
+	}) {
+		if err := json.Unmarshal(c.want(200, "GET", "/api/config", "").Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	batch := func(code int, action string, ids ...string) string {
+		t.Helper()
+		list := []string{}
+		for _, o := range get().Objects {
+			if slices.Contains(ids, o.ID) {
+				list = append(list, fmt.Sprintf(`{"id":%q,"version":%d}`, o.ID, o.Version))
+			}
+		}
+		return c.want(code, "POST", "/api/objects/batch", `{"action":"`+action+`","objects":[`+strings.Join(list, ",")+`]}`).Body.String()
+	}
+	has := func(id string) bool {
+		return slices.ContainsFunc(get().Objects, func(o struct {
+			ID      string
+			Version uint64
+			Data    struct{ Enabled bool }
+		}) bool {
+			return o.ID == id
+		})
+	}
+	if out := batch(422, "delete", host, other); !strings.Contains(out, "uses H") || !has(other) {
+		t.Errorf("one in use keeps them all, and is named: %s", out)
+	}
+	batch(200, "enable", rule)
+	for _, o := range get().Objects {
+		by, known := get().Changed[o.Version]
+		if o.ID == rule && (!o.Data.Enabled || by.Author != "ana" || by.Source != "192.0.2.9" || by.At == 0) {
+			t.Errorf("after enable: %+v %+v", o, by)
+		}
+		if o.Version == 0 && known {
+			t.Errorf("%s came with the system: %+v", o.ID, by)
+		}
+	}
+	batch(409, "enable", host)     // it has no switch
+	batch(409, "delete", "vpn")    // a setting
+	batch(400, "duplicate", other) // unknown
+	c.want(409, "POST", "/api/objects/batch", `{"action":"delete","objects":[{"id":"`+other+`","version":999}]}`)
+	batch(200, "delete", host, rule, other) // the only user of the host goes with it
+	if has(host) || has(rule) || has(other) {
+		t.Error("they are still there")
+	}
+}
+
 func TestAccounts(t *testing.T) {
 	c := console(t)
 	c.signIn("aldo", password, 200)

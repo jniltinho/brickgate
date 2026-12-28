@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -140,6 +141,34 @@ func (s *Store) Revisions(before uint64, limit int) ([]Revision, error) {
 		}
 	}
 	return r, err
+}
+
+// Origin is who made a revision, when and from where.
+type Origin struct {
+	Number uint64 `json:"-"`
+	At     int64  `json:"at"`
+	Author string `json:"author"`
+	Source string `json:"source"`
+}
+
+// Origins gives, by its number, each revision that is the last change of an object. What came with the system has none.
+func (s *Store) Origins(d *model.Document) (map[uint64]Origin, error) {
+	out := map[uint64]Origin{}
+	for _, o := range d.Objects {
+		if o.Version > 0 {
+			out[o.Version] = Origin{}
+		}
+	}
+	for some := range slices.Chunk(slices.Collect(maps.Keys(out)), 500) {
+		var list []Origin
+		if err := s.db.Model(&Revision{}).Where("number IN ?", some).Find(&list).Error; err != nil {
+			return nil, err
+		}
+		for _, x := range list {
+			out[x.Number] = x
+		}
+	}
+	return out, nil
 }
 
 // Change edits a copy of the current configuration, validates the result and writes it as a pending revision. An edit

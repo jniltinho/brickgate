@@ -1,7 +1,7 @@
 <script setup>
 // Creates or edits one object, with the fields of its kind. A refusal of the server stays on its field.
 import { computed, reactive, ref, useId, useTemplateRef } from 'vue'
-import { Check } from 'lucide-vue-next'
+import { Check, ChevronRight } from 'lucide-vue-next'
 import { api, byId, config, loadConfig } from '../api'
 import { t } from '../i18n'
 import { clean, kinds, labelOf, toForm } from '../kinds'
@@ -11,7 +11,7 @@ import FormField from '../components/FormField.vue'
 import ObjectList from '../components/ObjectList.vue'
 import BaseDialog from './BaseDialog.vue'
 
-const props = defineProps({ object: Object, choices: Array })
+const props = defineProps({ object: Object, choices: Array, beside: Boolean })
 const emit = defineEmits(['close', 'saved'])
 const form = reactive({ kind: props.object.kind, name: props.object.name || '', comment: props.object.comment || '' })
 const data = reactive(JSON.parse(JSON.stringify(toForm(form.kind, props.object.data))))
@@ -27,6 +27,16 @@ function browse(f) {
   browsing.value = !browsing.value || current.value !== f.key
   current.value = f.key
 }
+const typed = () => JSON.stringify([form, data])
+const before = typed()
+const dirty = () => typed() !== before
+
+// what is seldom needed is folded, unless it has a value or a refusal
+const main = computed(() => fields.value.filter((f) => !f.section))
+const sections = computed(() => [...new Set(fields.value.map((f) => f.section).filter(Boolean))])
+const inside = (name) => fields.value.filter((f) => f.section === name)
+const full = (v) => v != null && v !== '' && v !== false && v.length !== 0
+const opened = reactive(Object.fromEntries(sections.value.map((name) => [name, inside(name).some((f) => full(data[f.key]))])))
 const issues = ref([])
 const error = ref('')
 const busy = ref(false)
@@ -70,6 +80,7 @@ async function save() {
     dialog.value.close()
   } catch (e) {
     issues.value = e.issues || []
+    for (const name of sections.value) opened[name] ||= inside(name).some((f) => issue(f.key.split('.')[0]))
     if (!issues.value.length) error.value = e.message
   } finally {
     busy.value = false
@@ -78,9 +89,16 @@ async function save() {
 </script>
 
 <template>
-  <BaseDialog ref="dialog" :title="title" :size="browsing && listed ? 'w-[58rem]' : 'w-[40rem]'" @close="emit('close')">
-    <div class="flex">
-      <div v-if="browsing && listed" class="relative w-[18rem] flex-none border-r border-line bg-surface-2">
+  <BaseDialog
+    ref="dialog"
+    :title="title"
+    :size="browsing && listed ? 'w-[51rem]' : 'w-[36rem]'"
+    :beside="beside"
+    :dirty="dirty"
+    @close="emit('close')"
+  >
+    <div class="flex min-h-0 flex-1">
+      <div v-if="browsing && listed" class="relative w-[15rem] flex-none border-r border-line bg-surface-2">
         <ObjectList
           class="absolute inset-0"
           :field="listed"
@@ -91,7 +109,7 @@ async function save() {
         />
       </div>
       <form
-        class="grid min-h-[30rem] min-w-0 flex-1 content-start grid-cols-[11rem_1fr] items-start gap-x-3 gap-y-2.5 p-4"
+        class="form grid min-h-[30rem] min-w-0 flex-1 content-start grid-cols-[10rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 p-4"
         novalidate
         @submit.prevent="save"
       >
@@ -108,7 +126,7 @@ async function save() {
             <option v-for="k in choices" :key="k" :value="k">{{ t(kinds[k].label) }}</option>
           </select>
         </template>
-        <template v-for="f in fields" :key="form.kind + f.key">
+        <template v-for="f in main" :key="form.kind + f.key">
           <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
           <FormField
             v-model="data[f.key]"
@@ -127,15 +145,36 @@ async function save() {
           <input :id="uid + 'comment'" v-model="form.comment" class="field w-full" :aria-invalid="!!issue('comment')" />
           <p v-if="issue('comment')" class="text-err">{{ issue('comment') }}</p>
         </div>
+        <template v-for="name in sections" :key="name">
+          <button type="button" class="fold col-span-2" :aria-expanded="opened[name]" @click="opened[name] = !opened[name]">
+            <ChevronRight class="menu-arrow size-4" aria-hidden="true" />{{ t(name) }}
+          </button>
+          <template v-if="opened[name]">
+            <template v-for="f in inside(name)" :key="form.kind + f.key">
+              <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
+              <FormField
+                v-model="data[f.key]"
+                :field="f"
+                :form="data"
+                :self="object.id"
+                :input-id="uid + f.key"
+                :issue="fieldIssue(f)"
+                :current="browsing && current === f.key"
+                @browse="browse(f)"
+                @current="browsing && (current = f.key)"
+              />
+            </template>
+          </template>
+        </template>
         <div class="col-span-2" role="alert">
           <p v-if="error" class="text-err">{{ error }}</p>
           <p v-for="i in elsewhere" :key="i.object + i.field + i.message" class="text-err">
             <b v-if="i.name">{{ i.name }}: </b>{{ i.message }}
           </p>
         </div>
-        <div class="col-span-2 flex justify-end gap-2">
+        <div class="form-foot col-span-2">
           <button type="submit" class="btn btn-main btn-icon" :disabled="busy"><Check class="size-4" />{{ t('Save') }}</button>
-          <button type="button" class="btn" @click="dialog.close()">{{ t('Cancel') }}</button>
+          <button type="button" class="btn" @click="dialog.leave()">{{ t('Cancel') }}</button>
         </div>
       </form>
     </div>

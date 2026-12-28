@@ -69,6 +69,7 @@ for (const [width, height, deviceScaleFactor] of [
         ['/interfaces/interfaces', 'New interface…'],
         ['/protection/nat/rules', 'New NAT rule…'],
         ['/definitions/users', 'New user…'],
+        ['/definitions/networks', 'New network definition…'],
       ]) {
         await page.goto(path)
         await page.getByRole('button', { name: button }).click()

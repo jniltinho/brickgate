@@ -61,6 +61,7 @@ func (a *api) routes() []route {
 		{"GET", "/api/config", reader, a.config},
 		{"GET", "/api/links", reader, a.links},
 		{"POST", "/api/objects", changer, a.putObject},
+		{"POST", "/api/objects/batch", changer, a.batch},
 		{"PUT", "/api/objects/:id", changer, a.putObject},
 		{"DELETE", "/api/objects/:id", changer, a.deleteObject},
 		{"POST", "/api/objects/:id/position", changer, a.moveObject},
@@ -270,7 +271,11 @@ func (a *api) config(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(200, map[string]any{"revision": r, "waiting": waiting, "objects": d.Objects, "automatic": append(d.Automatics(), accounts...), "predefined": model.Predefined(),
+	changed, err := a.s.Store.Origins(d)
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, map[string]any{"changed": changed, "revision": r, "waiting": waiting, "objects": d.Objects, "automatic": append(d.Automatics(), accounts...), "predefined": model.Predefined(),
 		"warnings": a.s.Warnings(d), "applied": a.s.Agent != nil})
 }
 
@@ -298,24 +303,63 @@ func (a *api) putObject(c *echo.Context) error {
 			return model.ErrStale // deleted meanwhile: an edit never creates
 		}
 		before := render.Links(d)
-		if err := d.Put(o); err != nil || c.QueryParam("leave") != "" {
+		if err := d.Put(o); err != nil {
 			return err
 		}
-		if err := d.Validate(); err != nil {
-			return err
-		}
-		if from, err := netip.ParseAddr(source(c)); err == nil {
-			if ok, err := a.s.AllowedBy(d, from); err == nil && !ok {
-				address := from.String()
-				return refusal{428, "your address " + address + " would no longer reach the console"}
-			}
-		}
-		return moved(before, d, c.Request())
+		return a.reached(c, before, d)
 	})
 	if err != nil {
 		return err
 	}
 	return c.JSON(200, map[string]any{"id": o.ID, "revision": r})
+}
+
+// reached refuses a change after which who asks for it would not reach the console, unless that is wanted.
+func (a *api) reached(c *echo.Context, before []render.Link, d *model.Document) error {
+	if c.QueryParam("leave") != "" {
+		return nil
+	}
+	if err := d.Validate(); err != nil {
+		return err
+	}
+	if from, err := netip.ParseAddr(source(c)); err == nil {
+		if ok, err := a.s.AllowedBy(d, from); err == nil && !ok {
+			address := from.String()
+			return refusal{428, "your address " + address + " would no longer reach the console"}
+		}
+	}
+	return moved(before, d, c.Request())
+}
+
+// batch does one thing with several objects, in one revision: all of them, or none.
+func (a *api) batch(c *echo.Context) error {
+	var in struct {
+		Action  string         `json:"action"`
+		Objects []model.Chosen `json:"objects"`
+	}
+	if err := read(c, &in); err != nil {
+		return err
+	}
+	r, err := a.s.Change(who(c), source(c), func(d *model.Document) error {
+		before := render.Links(d)
+		var err error
+		switch in.Action {
+		case "enable", "disable":
+			err = d.Enable(in.Action == "enable", in.Objects)
+		case "delete":
+			err = d.DeleteAll(in.Objects)
+		default:
+			err = refusal{400, "the body is not what this route expects"}
+		}
+		if err != nil {
+			return err
+		}
+		return a.reached(c, before, d)
+	})
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, map[string]any{"revision": r})
 }
 
 func (a *api) deleteObject(c *echo.Context) error {
