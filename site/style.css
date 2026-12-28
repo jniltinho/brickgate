@@ -328,25 +328,77 @@ pre {
 .shot {
   padding-block: 5rem 4rem;
 }
+/* a row that scrolls by itself, also without scripts; site.js adds the arrows and the marks */
 .gallery {
+  --slide: min(86vw, 62rem);
   display: flex;
   gap: 1.5rem;
   margin-top: 2rem;
-  padding-bottom: 1rem;
+  padding-inline: calc((100% - var(--slide)) / 2);
   overflow-x: auto;
   scroll-snap-type: x mandatory;
+  scrollbar-width: none;
 }
 .gallery figure {
-  flex: 0 0 min(88%, 62rem);
-  scroll-snap-align: start;
+  flex: 0 0 var(--slide);
+  scroll-snap-align: center;
 }
 .gallery img {
+  width: 100%;
   border: 1px solid #b7c0c6;
   border-radius: 3px;
 }
+.gallery.moves figure:not(.now) {
+  cursor: pointer;
+  opacity: 0.4;
+  transform: scale(0.92);
+}
 figcaption {
-  margin-top: 0.6rem;
-  color: var(--soft);
+  margin-top: 0.9rem;
+  font-size: 1.15rem;
+  text-align: center;
+}
+.moves figure:not(.now) figcaption {
+  visibility: hidden;
+}
+.steer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  margin-top: 1rem;
+}
+.steer button {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.75rem;
+  padding: 0;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+.steer .mark::before {
+  width: 1.9rem;
+  height: 0.7rem;
+  content: '';
+  background: #aeb8bf;
+}
+.steer .mark:hover::before {
+  background: var(--soft);
+}
+.steer .mark[aria-current]::before {
+  background: var(--brick);
+}
+.steer .arrow {
+  width: 2.75rem;
+  margin-inline: 0.8rem;
+  color: #fff;
+  background: var(--ink);
+  border-radius: 3px;
+}
+.steer .arrow:hover {
+  background: var(--brick);
 }
 
 .does {
@@ -533,6 +585,15 @@ footer a {
   }
 }
 @media (max-width: 38rem) {
+  .steer .mark {
+    width: 1.7rem;
+  }
+  .steer .mark::before {
+    width: 1.2rem;
+  }
+  .steer .arrow {
+    margin-inline: 0.3rem;
+  }
   .bricks li:nth-child(n) {
     grid-column: span 12;
   }
@@ -551,6 +612,11 @@ footer a {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .gallery figure {
+    transition:
+      opacity 0.4s,
+      transform 0.4s;
+  }
   .wall .allow i {
     animation: pass 3.6s linear infinite;
   }
