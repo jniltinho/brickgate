@@ -38,8 +38,8 @@ export default {
     'Os servidores DNS que o próprio firewall consulta. As máquinas das redes não os usam através dele.',
   'IPv6 has rules, routes and VPN addresses like IPv4. Turn it off only when no network uses it.':
     'O IPv6 tem regras, rotas e endereços de VPN como o IPv4. Desligue só quando nenhuma rede o usa.',
-  'The logs and the daily backup follow it. The console shows the hours in the zone of your browser.':
-    'Os logs e o backup diário seguem este fuso. O console mostra as horas no fuso do seu navegador.',
+  'The logs, the time periods of rules and the daily backup follow it. The console shows the hours in the zone of your browser.':
+    'Os logs, os períodos de tempo das regras e o backup diário seguem este fuso. O console mostra as horas no fuso do seu navegador.',
   'A right clock is needed by certificates, VPN and logs. The firewall asks these servers for it.':
     'Certificados, VPN e logs precisam do relógio certo. O firewall o acerta com estes servidores.',
   'Who reaches the SSH server of this machine. Name only the networks of administrators, or none.':
@@ -661,7 +661,33 @@ export default {
   'User name': 'Usuário',
   Uses: 'Usos',
   Version: 'Versão',
+  'Operating system': 'Sistema operacional',
   Waiting: 'Aguardando',
+  Days: 'Dias',
+  'Holds now': 'Vale agora',
+  'Not now': 'Agora não',
+  Over: 'Encerrado',
+  'From {from} to {to}': 'De {from} até {to}',
+  'every day': 'todos os dias',
+  'The whole day: {days}': 'O dia inteiro: {days}',
+  'From {from} to {to} of the next day: {days}': 'Das {from} às {to} do dia seguinte: {days}',
+  'From {from} to {to}: {days}': 'Das {from} às {to}: {days}',
+  'Time period': 'Período de tempo',
+  'Time periods': 'Períodos de tempo',
+  'New time period': 'Novo período de tempo',
+  'New time period…': 'Novo período de tempo…',
+  'Time period definitions': 'Definições de período de tempo',
+  'Recurring event': 'Evento recorrente',
+  'Single event': 'Evento único',
+  'Start time': 'Hora de início',
+  'End time': 'Hora de término',
+  Start: 'Início',
+  End: 'Término',
+  'Empty: always. Connections that are open when it ends go on; only new ones are refused.':
+    'Vazio: sempre. As conexões abertas quando ele termina continuam; só as novas são recusadas.',
+  'In the time zone of the firewall: {zone}': 'No fuso horário do firewall: {zone}',
+  'In the time zone of the firewall: {zone}. An end that is not after the start is on the next day.':
+    'No fuso horário do firewall: {zone}. Um término que não é depois do início fica no dia seguinte.',
 }
 
 // Messages of the server, with a {placeholder} where it puts a value.
@@ -904,4 +930,14 @@ export const server = {
   'uses {a}': 'usa {a}',
   'wrong user name or password': 'usuário ou senha incorretos',
   'your role changes nothing': 'o seu papel não permite alterações',
+  'at least one day of the week is needed': 'é preciso pelo menos um dia da semana',
+  'not a day of the week, or one that is repeated': 'não é um dia da semana, ou está repetido',
+  'a time from 00:00 to 23:59 is needed': 'é preciso uma hora de 00:00 a 23:59',
+  'a date and a time are needed': 'é preciso uma data e uma hora',
+  'a year from 2000 to 2199 is needed': 'é preciso um ano de 2000 a 2199',
+  'the end is not after the start': 'o término não é depois do início',
+  'unknown type of period': 'tipo de período desconhecido',
+  'its time period is over: the rule will not match again': 'o período de tempo dela terminou: a regra não vai mais valer',
+  'the clock is not synchronised: rules with a time period may start and end at the wrong time':
+    'o relógio não está sincronizado: as regras com período de tempo podem começar e terminar na hora errada',
 }

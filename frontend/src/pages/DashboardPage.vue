@@ -51,6 +51,7 @@ const uptime = computed(() => {
 const facts = computed(() => [
   [t('Host name'), now.value.hostname],
   [t('Version'), session.account.version],
+  [t('Operating system'), now.value.system],
   [t('Running for'), uptime.value],
   [t('Last change'), config.revision.number ? `${when(config.revision.at)} — ${config.revision.author}` : '—'],
   [t('Allowed packets today'), number(now.value.allowed)],
@@ -180,7 +181,7 @@ const states = {
               <tbody>
                 <tr v-for="l in links" :key="l.name">
                   <td class="font-semibold">{{ nameOf(l) || (l.name === 'tun-ga0' ? 'OpenVPN' : '—') }}</td>
-                  <td>{{ l.name }}</td>
+                  <td>{{ l.tag ? `${l.card} (VLAN ${l.tag})` : l.name }}</td>
                   <td><LinkState :link="l" /></td>
                   <td class="!text-right tabular-nums">{{ bits(l.in) }}</td>
                   <td class="!text-right tabular-nums">{{ bits(l.out) }}</td>

@@ -277,7 +277,8 @@ func (a *api) config(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(200, map[string]any{"changed": changed, "revision": r, "waiting": waiting, "objects": d.Objects, "automatic": append(d.Automatics(), accounts...), "predefined": model.Predefined(),
+	zone, periods := a.s.Periods(d)
+	return c.JSON(200, map[string]any{"time_zone": zone, "periods": periods, "changed": changed, "revision": r, "waiting": waiting, "objects": d.Objects, "automatic": append(d.Automatics(), accounts...), "predefined": model.Predefined(),
 		"warnings": a.s.Warnings(d), "applied": a.s.Agent != nil})
 }
 

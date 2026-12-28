@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net"
 	"net/http"
@@ -31,6 +32,8 @@ type machine struct {
 	fail      string
 	settings  render.Machine
 	password  string
+
+	synchronised bool
 }
 
 var errBroken = errors.New("broken")
@@ -77,6 +80,7 @@ func (m *machine) Network(files map[string]string, _ []render.Link) error {
 }
 func (m *machine) OpenVPN(ctx context.Context, _ string) error { <-ctx.Done(); return nil }
 func (m *machine) IPsec(ctx context.Context, _ string) error   { <-ctx.Done(); return nil }
+func (m *machine) Synchronised() (bool, error)                 { return m.synchronised, nil }
 func (m *machine) Shell() (ShellStatus, error) {
 	return ShellStatus{Installed: true, Users: []ShellUser{{Name: "ana"}}}, nil
 }
@@ -189,6 +193,50 @@ func TestRefresh(t *testing.T) {
 	m.fail = "load"
 	if err := a.Refresh(); err != nil {
 		t.Error("nothing changed, and it loaded again")
+	}
+}
+
+func TestPeriods(t *testing.T) {
+	m := &machine{}
+	a := start(t, m, t.TempDir())
+	now := time.Date(2026, 12, 28, 15, 0, 0, 0, time.UTC)
+	a.now = func() time.Time { return now }
+	d := withRule(document(t, "192.0.2.0/24"))
+	d.Objects = append(d.Objects, model.Object{ID: "work", Kind: "time_period", Name: "Work", Data: &model.TimePeriod{Type: model.PeriodRecurring, Weekdays: model.Weekdays, From: "08:00", To: "18:00"}})
+	d.Index()["r1"].Data.(*model.Rule).Period = "work"
+	d.Index()["system"].Data.(*model.System).TimeZone = "America/Sao_Paulo"
+	at := func(day, hour int) string {
+		return fmt.Sprint(time.Date(2026, 12, day, hour, 0, 0, 0, time.UTC).Unix(), "-", time.Date(2026, 12, day, hour+10, 0, 0, 0, time.UTC).Unix())
+	}
+	if _, err := a.Apply(1, d); err != nil || !strings.Contains(m.loaded, "meta time { "+at(27, 11)) {
+		t.Fatalf("%v\n%s", err, m.loaded)
+	}
+	m.loaded = strings.ReplaceAll(m.loaded, "meta time", "same") // a ruleset that is loaded again has it back
+	now = now.Add(11*time.Hour + 59*time.Minute)                 // of the same day in the zone, though not in UTC
+	if err := a.Refresh(); err != nil || strings.Contains(m.loaded, "meta time") {
+		t.Errorf("loaded again on the same day: %v", err)
+	}
+	now = now.Add(time.Minute)
+	if err := a.Refresh(); err != nil || !strings.Contains(m.loaded, "meta time { "+at(28, 11)) || a.Status().Revision != 1 {
+		t.Errorf("the next day: %v\n%s", err, m.loaded)
+	}
+	d = d.Clone()
+	d.Index()["system"].Data.(*model.System).TimeZone = "Europe/Berlin"
+	if _, err := a.Apply(2, d); err != nil || !strings.Contains(m.loaded, "meta time { "+at(28, 7)) {
+		t.Errorf("another zone: %v\n%s", err, m.loaded)
+	}
+	d = d.Clone()
+	d.Index()["system"].Data.(*model.System).TimeZone = "Mars/Base"
+	var is model.Issues
+	if _, err := a.Apply(3, d); !errors.As(err, &is) || is[0].Field != "time_zone" {
+		t.Errorf("a zone that does not exist: %v", err)
+	}
+	if a.askClock(); !a.Traffic().Adrift {
+		t.Error("the clock is not kept right")
+	}
+	m.synchronised = true
+	if a.askClock(); a.Traffic().Adrift {
+		t.Error("the clock is right")
 	}
 }
 

@@ -62,6 +62,9 @@ func Document() *model.Document {
 	for i := range 10 {
 		add(fmt.Sprintf("d%d", i), "nat", "", &model.NAT{Type: "dnat", Source: model.Internet, Service: services[i], Destination: "wan:address:web", NewDestination: hosts[i*8], AutoRule: true, Enabled: true, Group: "Published"})
 	}
+	add("work", "time_period", "Working hours", &model.TimePeriod{Type: model.PeriodRecurring, Weekdays: []string{"mon", "tue", "wed", "thu", "fri"}, From: "08:00", To: "18:00"})
+	add("move", "time_period", "Move of the office", &model.TimePeriod{Type: model.PeriodSingle, Start: "2040-05-10T22:00", End: "2040-05-11T02:00"})
+	d.Index()["r0"].Data.(*model.Rule).Period = "work"
 	d.Index()["console"].Data.(*model.Console).Networks = []model.ID{"lan:network"}
 	return d
 }

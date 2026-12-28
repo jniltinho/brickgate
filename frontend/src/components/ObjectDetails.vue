@@ -2,7 +2,7 @@
 // Everything about an object, under its line: what it has, who uses it, what it uses, and who changed it last.
 import { computed, ref, watch } from 'vue'
 import { api, byId, config, nameOf } from '../api'
-import { t, when } from '../i18n'
+import { t, weekday, when } from '../i18n'
 import { kinds, labelOf, toForm } from '../kinds'
 import { linkTo } from '../menu'
 import ObjectIcon from './ObjectIcon.vue'
@@ -21,6 +21,8 @@ function show(f, v) {
   if (f.type === 'checkbox') return v ? t('On') : t('Off')
   if (f.type === 'select') return t(f.options.find(([id]) => id === v)?.[1] || String(v))
   if (f.type === 'addresses') return v.map((a) => `${a.address} (${a.name})`).join(', ')
+  if (f.type === 'weekdays') return v.map((d) => weekday(d, 'long')).join(', ')
+  if (f.type === 'datetime-local') return v.replace('T', ' ')
   return [v].flat().join(', ')
 }
 const needs = computed(() => {

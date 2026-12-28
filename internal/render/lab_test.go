@@ -24,6 +24,7 @@ type lab struct {
 	*testing.T
 	doc *model.Document
 	n   int
+	now time.Time // for time periods
 }
 
 // newLab is the firewall of netlab with nothing allowed; the console is open to the LAN only.
@@ -114,7 +115,7 @@ func (l *lab) load() {
 	if err := l.doc.Validate(); err != nil {
 		l.Fatal(err)
 	}
-	text := Ruleset(l.doc, Facts{Counter: 7}, false)
+	text := Ruleset(l.doc, Facts{Counter: 7, Now: l.now}, false)
 	if out, failed := netlab.Run(netlab.FW, text, "nft", "-f", "-"); failed {
 		l.Fatalf("%s\n%s", out, text)
 	}
@@ -588,6 +589,76 @@ func TestLabLeak(t *testing.T) {
 	_ = far.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
 	if n, _ := far.Read(make([]byte, 1)); n != 0 {
 		t.Error("an open connection goes on in clear")
+	}
+}
+
+// The kernel starts and ends a time period by itself: nothing of go-astaro runs here.
+func TestLabPeriod(t *testing.T) {
+	l := newLab(t)
+	period := &model.TimePeriod{Type: model.PeriodSingle, Start: "2026-12-28T12:00", End: "2026-12-28T13:00"}
+	l.add("period", "time_period", period)
+	l.rule("drop", "lanhost", "p80", "wanhost").Period = "period"
+	l.rule("allow", "lanhost", "p80", "wanhost")
+	l.rule("allow", "lanhost", "p81", "wanhost").Period = "period"
+	l.rule("allow", "lanhost", "p8000", "wanhost").Period = "period"
+	l.add("p8000", "service", &model.Service{Protocol: "tcp", Destination: model.Ports{From: 8000, To: 8000}})
+	// the clock of a place where the hour comes in three seconds
+	soon := func(hour int) time.Time {
+		now := time.Now()
+		wall := time.Date(2026, 12, 28, hour, 0, 0, 0, time.UTC).Add(-3 * time.Second)
+		zone := time.FixedZone("lab", int(wall.Unix()-now.Unix()))
+		l.now = now.In(zone)
+		return now.Add(4 * time.Second)
+	}
+
+	begins := soon(12)
+	l.load()
+	l.see("before: the drop rule is as if it were off", netlab.LAN, netlab.WAN4, "80", "wan "+netlab.LAN4)
+	l.see("before: refused", netlab.LAN, netlab.WAN4, "81", "")
+	time.Sleep(time.Until(begins))
+	l.see("in it: dropped", netlab.LAN, netlab.WAN4, "80", "")
+	l.see("in it: allowed", netlab.LAN, netlab.WAN4, "81", "wan "+netlab.LAN4)
+
+	server := netlab.Listener(t, netlab.WAN, ":8000")
+	ends := soon(13)
+	l.load()
+	open := netlab.Conn(t, netlab.LAN, func() (net.Conn, error) { return net.DialTimeout("tcp", netlab.WAN4+":8000", 2*time.Second) })
+	far, err := server.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer far.Close()
+	time.Sleep(time.Until(ends))
+	l.see("after: refused", netlab.LAN, netlab.WAN4, "81", "")
+	l.see("after: no longer dropped", netlab.LAN, netlab.WAN4, "80", "wan "+netlab.LAN4)
+	_, _ = open.Write([]byte("x"))
+	_ = far.SetReadDeadline(time.Now().Add(2 * time.Second))
+	if n, err := far.Read(make([]byte, 1)); n != 1 {
+		t.Errorf("an open connection goes on: %v", err)
+	}
+}
+
+// The time zone of the process that loads a ruleset changes nothing in the kernel.
+func TestLabPeriodZones(t *testing.T) {
+	l := newLab(t)
+	l.now = time.Now()
+	l.add("period", "time_period", &model.TimePeriod{Type: model.PeriodRecurring, Weekdays: model.Weekdays, From: "08:00", To: "18:00"})
+	l.rule("allow", "lanhost", "p80", "wanhost").Period = "period"
+	text, first := Ruleset(l.doc, Facts{Counter: 7, Now: l.now}, false), ""
+	for _, zone := range []string{"UTC", "<-03>3", "CET-1CEST,M3.5.0,M10.5.0/3"} {
+		if out, failed := netlab.Run(netlab.FW, text, "env", "TZ="+zone, "nft", "-f", "-"); failed {
+			t.Fatal(out)
+		}
+		out, _ := netlab.Run(netlab.FW, "", "env", "TZ=UTC", "nft", "list", "table", "inet", Table)
+		if !strings.Contains(out, "meta time {") {
+			t.Fatal(out)
+		}
+		if first == "" {
+			first = out
+		}
+		if out != first {
+			t.Errorf("loaded in %s:\n%s\nand in UTC:\n%s", zone, out, first)
+		}
 	}
 }
 

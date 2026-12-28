@@ -31,6 +31,7 @@ const (
 type Load struct {
 	At       int64     `json:"at"`
 	Hostname string    `json:"hostname"`
+	System   string    `json:"system"` // Debian GNU/Linux 13.8 (trixie)
 	Uptime   float64   `json:"uptime"` // seconds
 	CPU      float64   `json:"cpu"`    // percent
 	Memory   [2]uint64 `json:"memory"` // bytes used, and in all
@@ -123,7 +124,7 @@ func since(now, before uint64) uint64 {
 
 func (s *Service) measure(now time.Time) error {
 	m := &s.monitor
-	l := Load{At: now.UnixMilli(), Links: []Rate{}, Features: []Feature{}, Warnings: []Warning{}}
+	l := Load{At: now.UnixMilli(), System: system(read("/etc/os-release")), Links: []Rate{}, Features: []Feature{}, Warnings: []Warning{}}
 	warn := func(page, format string, args ...any) {
 		l.Warnings = append(l.Warnings, Warning{fmt.Sprintf(format, args...), page})
 	}
@@ -285,6 +286,9 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 
 	l.Features = append(l.Features, Feature{Name: "Packet filter", State: "active"})
 	log := Feature{Name: "Firewall log", State: "active", Problem: traffic.LogProblem}
+	if traffic.Adrift {
+		warn("/management/time", "the clock is not synchronised: rules with a time period may start and end at the wrong time")
+	}
 	if log.Problem != "" {
 		log.State = "failed"
 		warn("", "the firewall log cannot be written: %s", log.Problem)
@@ -308,6 +312,14 @@ func (s *Service) Warnings(d *model.Document) model.Issues {
 	if s.Agent != nil {
 		if names, err := s.Agent.Names(); err == nil { // without the agent the dashboard says so
 			out = append(out, nameWarnings(d, names)...)
+		}
+	}
+	_, periods := s.Periods(d)
+	for _, o := range d.Objects {
+		if x, ok := o.Data.(*model.Rule); ok && x.Enabled {
+			if p, known := periods[x.Period]; known && p.ChangesIn == 0 && !p.Holds {
+				out = append(out, model.Issue{Object: o.ID, Field: "period", Message: "its time period is over: the rule will not match again"})
+			}
 		}
 	}
 	return out
@@ -450,6 +462,19 @@ func uptime() float64 {
 	first, _, _ := strings.Cut(read("/proc/uptime"), " ")
 	n, _ := strconv.ParseFloat(first, 64)
 	return n
+}
+
+// system is the name in an os-release, with the point release that Debian writes apart.
+func system(release string) string {
+	values := map[string]string{}
+	for line := range strings.Lines(release) {
+		key, value, _ := strings.Cut(strings.TrimSpace(line), "=")
+		values[key] = strings.Trim(value, `"`)
+	}
+	if full := values["DEBIAN_VERSION_FULL"]; full != "" {
+		return strings.Replace(values["PRETTY_NAME"], " "+values["VERSION_ID"]+" ", " "+full+" ", 1)
+	}
+	return values["PRETTY_NAME"]
 }
 
 func disk(dir string) (used, size uint64) {

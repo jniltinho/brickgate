@@ -69,6 +69,7 @@ export const pages = [
   '/definitions/users',
   '/definitions/networks',
   '/definitions/services',
+  '/definitions/time-periods',
   '/interfaces/interfaces',
   '/interfaces/hardware',
   '/interfaces/routes',

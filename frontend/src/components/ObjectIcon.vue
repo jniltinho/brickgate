@@ -63,6 +63,11 @@ const icon = computed(() => iconOf(props.kind ? { kind: props.kind, id: '' } : {
       <circle cx="10" cy="6" r="4.2" class="ic-blue" />
       <path d="M2 18c0-9 16-9 16 0z" class="ic-blue" />
     </g>
+    <g v-else-if="icon.shape === 'clock'">
+      <circle cx="10" cy="10" r="8.2" class="ic-blue" />
+      <circle cx="10" cy="10" r="6" class="ic-glass" />
+      <path d="M10 6v4l2.8 1.800" fill="none" class="is-blue" stroke-width="1.6" stroke-linecap="round" />
+    </g>
     <g v-if="icon.badge" class="ic-badge" :transform="`translate(${icon.badge.length > 1 ? 14.5 : 17} 10.5)`">
       <rect x="0" y="0" :width="icon.badge.length > 1 ? 13 : 7.5" height="9" rx="1.5" />
       <!-- the digits are drawn: a text this small depends on the typeface of the theme -->

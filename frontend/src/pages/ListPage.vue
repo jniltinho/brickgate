@@ -16,6 +16,8 @@ import DeleteManyDialog from '../dialogs/DeleteManyDialog.vue'
 import ObjectDialog from '../dialogs/ObjectDialog.vue'
 import ChooseAll from '../components/ChooseAll.vue'
 import FlowCell from '../components/FlowCell.vue'
+import ObjectIcon from '../components/ObjectIcon.vue'
+import PeriodState from '../components/PeriodState.vue'
 import LinkState from '../components/LinkState.vue'
 import ListTools from '../components/ListTools.vue'
 import ObjectDetails from '../components/ObjectDetails.vue'
@@ -229,6 +231,9 @@ const actions = (o) => [
               </td>
               <td class="text-fg-muted">
                 <div v-if="r.o.data.group" class="font-semibold">{{ t('Group: {name}', { name: r.o.data.group }) }}</div>
+                <div v-if="r.o.data.period" class="flex flex-wrap items-center gap-1.5">
+                  <ObjectIcon :id="r.o.data.period" />{{ nameOf(r.o.data.period) }}<PeriodState :id="r.o.data.period" />
+                </div>
                 {{ r.o.comment }}
                 <div v-for="w in r.warnings" :key="w" class="flex gap-1 text-warn">
                   <TriangleAlert class="mt-0.5 size-4 flex-none" />{{ w }}

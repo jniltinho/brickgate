@@ -53,4 +53,9 @@ export function serverText(text) {
 }
 
 export const locale = () => (lang.value === 'en' ? 'en-US' : 'pt-BR')
+// weekday is the name of a day: 'mon' is Monday
+export const weekday = (day, length = 'short') =>
+  new Intl.DateTimeFormat(locale(), { weekday: length, timeZone: 'UTC' }).format(
+    Date.UTC(2024, 0, ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].indexOf(day) + 1),
+  )
 export const when = (ms) => new Intl.DateTimeFormat(locale(), { dateStyle: 'short', timeStyle: 'medium' }).format(ms)

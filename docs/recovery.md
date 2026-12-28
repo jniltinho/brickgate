@@ -56,6 +56,7 @@ sudo systemctl restart go-astaro
 | The console stopped | Filters, translates and keeps the VPN. No change is possible |
 | The agent stopped | Filters and translates. The VPN is off until it returns, in seconds |
 | Both were killed | The same: the ruleset lives in the kernel |
+| Everything stayed stopped for over a week | Rules with a recurring time period stop matching after the eighth day, until the agent runs again: an allow rule stays closed, and a **drop rule stays open**. Single periods are not affected |
 | Power cut with a change waiting | Starts with the last confirmed configuration |
 | The last ruleset does not load at boot | Forwards nothing; the console and SSH answer their allowed networks. The agent makes the ruleset again as soon as it starts |
 | The file of the last configuration is damaged | Answers nobody until the console sends its copy to the agent, seconds after the start |

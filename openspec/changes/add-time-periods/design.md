@@ -70,8 +70,9 @@ each connection in, which the mark does not have room for. If it is asked for, i
 ### 6. State from the firewall
 
 `GET /api/config` tells for each period in use whether it holds and when that changes next, computed by the same function
-as the ruleset. The console refreshes at that moment. Whether the clock is synchronised comes from the kernel
-(`adjtimex`), read by the agent, without a command.
+as the ruleset. The console refreshes at that moment. Whether the clock is synchronised is asked by the
+agent of `timedatectl` once a minute, and only when an enabled rule has a period: the service may not call `adjtimex`
+(`ProtectClock`).
 
 ## Risks / Trade-offs
 
@@ -79,8 +80,8 @@ as the ruleset. The console refreshes at that moment. Whether the clock is synch
   the rules are right as soon as it is corrected.
 - [The text of the ruleset changes daily and the counters of the table begin again] → the agent already adds them up over
   loads, as with a change of address.
-- [Many rules share a period and repeat its set] → at most ten intervals each; the test with 5,000 rules says whether a chain
-  per period is needed.
+- [Many rules share a period and repeat its set] → at most ten intervals each; measured: 1,000 rules with a period over
+  5,000 definitions load in 1.7 seconds of the 5 allowed, so no chain per period is needed.
 - [The nftables of Debian 13 is older than the one checked] → the first task runs the check there.
 
 ## Migration Plan

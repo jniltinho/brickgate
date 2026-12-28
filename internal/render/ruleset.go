@@ -7,6 +7,7 @@ import (
 	"hash/fnv"
 	"net/netip"
 	"strings"
+	"time"
 
 	"go-astaro/internal/model"
 )
@@ -32,6 +33,7 @@ type Facts struct {
 	Names     map[string][]netip.Addr   // last answer of the name servers
 	Counter   uint8                     // of this apply, from 1
 	Accounts  map[model.ID][]netip.Addr // of the VPN: the fixed IPv4 and IPv6 address of each
+	Now       time.Time                 // in the time zone of the firewall; only for rules with a period
 }
 
 type renderer struct {
@@ -204,8 +206,12 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 			if !ok || !x.Enabled {
 				continue
 			}
+			when, ever := r.when(x.Period)
+			if !ever {
+				continue
+			}
 			from, to, services := r.places(x.Sources...), r.places(x.Destinations...), r.services(x.Services...)
-			verdict := r.sink(x.Action, "rule "+string(o.ID), x.Log)
+			verdict := when + r.sink(x.Action, "rule "+string(o.ID), x.Log)
 			forward.all(r.combine(from, only(to, func(p place) bool { return !p.own }), services), verdict)
 			// to open a port of the firewall its address must be named; to close it is enough to include it
 			input.all(r.combine(from, only(to, func(p place) bool { return p.own || x.Action != "allow" && p.dev == "" }), services), verdict)
@@ -275,6 +281,19 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 	hook("srcnat", "nat", "postrouting", "srcnat", "accept", "\t\tfib saddr type local accept\n", srcnat.String())
 	out.WriteString("}\n")
 	return out.String()
+}
+
+// when is the match of a period, and whether it holds at all in the next days. It has instants, because nftables knows no
+// time zones: it turns an hour of the day into UTC when it loads, and a day of the week not at all.
+func (r *renderer) when(period model.ID) (match string, ever bool) {
+	if period == "" {
+		return "", true
+	}
+	var spans []string
+	for _, m := range r.index[period].Data.(*model.TimePeriod).Occurrences(r.facts.Now) {
+		spans = append(spans, fmt.Sprintf("%d-%d", m.From.Unix(), m.To.Unix()))
+	}
+	return "meta time { " + strings.Join(spans, ", ") + " } ", spans != nil
 }
 
 // number identifies a translation in the connection mark. It comes from the ID, not from the position: a connection that

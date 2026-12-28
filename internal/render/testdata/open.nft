@@ -32,6 +32,10 @@ table inet go_astaro {
 		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop rule r3" group 44 snaplen 128
 		counter name "blocked" drop
 	}
+	chain drop_rule_r5 {
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop rule r5" group 44 snaplen 128
+		counter name "blocked" drop
+	}
 	chain drop_default {
 		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop default" group 44 snaplen 128
 		counter name "blocked" drop
@@ -102,6 +106,8 @@ table inet go_astaro {
 		ip daddr 192.0.2.1 goto drop_rule_r3
 		ip daddr 198.51.100.255 goto drop_rule_r3
 		ip6 daddr 2001:db8:7::1 goto drop_rule_r3
+		ip saddr 10.0.0.10 tcp dport 22 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto drop_rule_r5
+		ip6 saddr fd00:1::10 tcp dport 22 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto drop_rule_r5
 		udp dport 1195 accept
 		ip saddr 198.51.100.254 udp dport { 500, 4500 } accept
 		ip saddr 198.51.100.254 meta l4proto esp accept
@@ -132,6 +138,8 @@ table inet go_astaro {
 		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 udp sport 5060-5061 udp dport 5060 goto reject_rule_r2
 		ip daddr 192.0.2.1 goto drop_rule_r3
 		ip6 daddr 2001:db8:7::1 goto drop_rule_r3
+		ip saddr 10.0.0.10 tcp dport 22 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto drop_rule_r5
+		ip6 saddr fd00:1::10 tcp dport 22 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto drop_rule_r5
 		oifname "ga-o3" ip saddr 10.0.0.0-10.0.0.255 ip daddr 10.30.0.0-10.30.255.255 accept
 		iifname "ga-o3" ip saddr 10.30.0.0-10.30.255.255 ip daddr 10.0.0.0-10.0.0.255 accept
 		oifname "ga-s2" ip saddr 10.0.0.0-10.0.0.255 ip daddr 10.40.0.0-10.40.255.255 accept

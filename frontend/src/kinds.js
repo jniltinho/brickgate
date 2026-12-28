@@ -2,6 +2,7 @@
 import { byId, config, nameOf } from './api'
 import { t } from './i18n'
 import { cards, linkOf } from './links'
+import { describe } from './periods'
 
 const binding = {
   key: 'interface',
@@ -268,6 +269,14 @@ export const kinds = {
         ],
       },
       log,
+      {
+        key: 'period',
+        label: 'Time period',
+        type: 'ref',
+        of: 'time',
+        hint: 'Empty: always. Connections that are open when it ends go on; only new ones are refused.',
+        section: 'Advanced',
+      },
     ],
     columns: [
       {
@@ -275,6 +284,40 @@ export const kinds = {
         flow: (d) => ({ from: d.sources, via: d.services, to: d.destinations, action: d.action }),
       },
     ],
+  },
+  time_period: {
+    label: 'Time period',
+    create: 'New time period',
+    defaults: { type: 'recurring' },
+    fields: [
+      {
+        key: 'type',
+        label: 'Type',
+        type: 'select',
+        options: [
+          ['recurring', 'Recurring event'],
+          ['single', 'Single event'],
+        ],
+      },
+      { key: 'weekdays', label: 'Days', type: 'weekdays', when: (d) => d.type === 'recurring' },
+      { key: 'from', label: 'Start time', type: 'time', when: (d) => d.type === 'recurring' },
+      {
+        key: 'to',
+        label: 'End time',
+        type: 'time',
+        hint: 'In the time zone of the firewall: {zone}. An end that is not after the start is on the next day.',
+        when: (d) => d.type === 'recurring',
+      },
+      { key: 'start', label: 'Start', type: 'datetime-local', when: (d) => d.type === 'single' },
+      {
+        key: 'end',
+        label: 'End',
+        type: 'datetime-local',
+        hint: 'In the time zone of the firewall: {zone}',
+        when: (d) => d.type === 'single',
+      },
+    ],
+    summary: (d) => [describe(d)],
   },
   masquerading: {
     label: 'Masquerading rule',
@@ -704,6 +747,7 @@ export const classes = {
   network: ['host', 'network', 'range', 'dns_host', 'dns_group', 'network_group'],
   service: ['service', 'service_group'],
   interface: ['interface'],
+  time: ['time_period'],
   account: [], // they have a page of their own
 }
 
@@ -742,7 +786,7 @@ export const settings = {
     {
       kind: 'system',
       label: 'Time zone',
-      about: 'The logs and the daily backup follow it. The console shows the hours in the zone of your browser.',
+      about: 'The logs, the time periods of rules and the daily backup follow it. The console shows the hours in the zone of your browser.',
       fields: ['time_zone'],
     },
     {

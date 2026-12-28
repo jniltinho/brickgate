@@ -61,6 +61,8 @@ func (d *Document) Validate() error {
 			v.route(o, x)
 		case *Rule:
 			v.rule(o, x)
+		case *TimePeriod:
+			v.period(o, x)
 		case *NAT:
 			v.nat(o, x)
 		case *Masquerading:

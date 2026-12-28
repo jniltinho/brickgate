@@ -6,7 +6,7 @@ The pages were compared with a running UTM 9.5. **Not compared yet:** the Advanc
 IPsec and SSL VPN, which its licence had turned off
 ([refine-console-parity](../openspec/changes/refine-console-parity/tasks.md), task 3.3).
 
-What UTM has on the same pages, and is not here: time periods and source MAC addresses in a rule, country blocking,
+What UTM has on the same pages, and is not here: source MAC addresses in a rule, country blocking,
 policy routes, link aggregation, uplink balancing and multipath rules, proxy ARP, the default route metric, roles of
 administrators, and groups of users.
 
@@ -21,7 +21,7 @@ administrators, and groups of users.
 | Management › WebAdmin Settings › HTTPS Certificate | Management › Console settings › HTTPS certificate |
 | Management › Backup/Restore | Management › Backup/Restore |
 | WebAdmin changelog | Management › Changelog, and Access log |
-| Definitions & Users › Network Definitions, Service Definitions, Users & Groups | Definitions & Users, the same pages; no user groups |
+| Definitions & Users › Network Definitions, Service Definitions, Time Period Definitions, Users & Groups | Definitions & Users, the same pages; no user groups |
 | Interfaces & Routing › Interfaces, Static Routing | Interfaces & Routing, the same pages |
 | Network Protection › Firewall › Rules, ICMP, Advanced | Network Protection › Firewall, the same tabs |
 | Network Protection › NAT › Masquerading, NAT | Network Protection › NAT, the same tabs |
@@ -57,6 +57,19 @@ kinds of VPN do not exist here.
   search in the firewall log. The live log has none: it shows what arrives.
 - Settings are in boxes, each with its own **Apply**: what was typed in another box stays there, not saved.
 - Several lines can be chosen and turned on, turned off or deleted in one change. When one is in use, none is deleted.
+
+## Time periods
+
+A rule can hold only in a time period, chosen under **Advanced** in its form. The list shows it with *Holds now*, *Not
+now* or *Over*, by the clock and the time zone of the firewall, not those of the browser.
+
+- An end that is not after the start is on the next day, and belongs to the day it starts on: Friday from 22:00 to 06:00
+  ends on Saturday. From 00:00 to 00:00 is the whole day.
+- Outside its period a rule is as if it were off: the rules after it decide.
+- When a period ends, connections that are open go on; only new ones are refused.
+- Summer time counts. An hour that the clocks skip begins or ends at the moment of the change.
+- The kernel starts and ends the periods, also while go-astaro is stopped. The dashboard warns when rules have periods and no time server
+  keeps the clock right.
 
 ## Shell access
 

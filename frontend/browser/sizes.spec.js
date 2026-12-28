@@ -14,12 +14,17 @@ for (const [width, height, deviceScaleFactor] of [
       await page.route('**/api/status', async (route) => {
         const r = await route.fetch()
         const x = await r.json()
-        x.links = Array.from({ length: 10 }, (_, i) => ({ ...x.links[0], name: `eth${i}` }))
+        x.links = Array.from({ length: 10 }, (_, i) => ({
+          ...x.links[0],
+          name: `eth${i}`,
+          ...(i === 3 && { name: 'lan0.20', card: 'lan0', tag: 20 }),
+        }))
         x.warnings = [{ message: 'one' }, { message: 'two' }, { message: 'three' }]
         await route.fulfill({ json: x })
       })
       await page.goto('/')
       await expect(page.locator('main canvas')).toHaveCount(4)
+      await expect(page.getByRole('cell', { name: 'lan0 (VLAN 20)' })).toBeVisible()
       await page.screenshot({ path: `${process.env.RESULTS}/pages/${width}@${deviceScaleFactor}-dashboard.png` })
       const main = await page.locator('main').evaluate((e) => [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth])
       expect(main).toEqual([0, 0])
@@ -33,6 +38,30 @@ for (const [width, height, deviceScaleFactor] of [
       near(facts.bottom, features.bottom)
       near(facts.bottom, interfaces.bottom)
       expect(traffic.height).toBeGreaterThan(height / 6)
+    })
+    test('the settings fit the window', async ({ page }) => {
+      await page.setViewportSize({ width, height: height - Math.round(height / 9) })
+      const settings = pages.filter((p) => /^\/management\/(system|hostname|time|console|shell)$|advanced|icmp/.test(p))
+      for (const path of settings) {
+        await page.goto(path)
+        await expect(page.getByRole('button', { name: 'Apply' }).first()).toBeVisible()
+        if (path.endsWith('shell')) {
+          // with all its fields, as a machine whose sign-in is set here
+          await page.getByLabel('Sign-in of root').selectOption({ index: 1 })
+          await page.getByRole('button', { name: 'Add a key' }).click()
+          await page.screenshot({ path: `${process.env.RESULTS}/pages/${width}@${deviceScaleFactor}-shell-full.png` })
+        }
+        const over = await page.evaluate(() =>
+          [document.documentElement, document.querySelector('main')].map((e) => [
+            e.scrollHeight - e.clientHeight,
+            e.scrollWidth - e.clientWidth,
+          ]),
+        )
+        expect(over, path).toEqual([
+          [0, 0],
+          [0, 0],
+        ])
+      }
     })
     test('nothing is cut or overlaps', async ({ page }) => {
       test.setTimeout(90_000)
@@ -70,6 +99,7 @@ for (const [width, height, deviceScaleFactor] of [
         ['/protection/nat/rules', 'New NAT rule…'],
         ['/definitions/users', 'New user…'],
         ['/definitions/networks', 'New network definition…'],
+        ['/definitions/time-periods', 'New time period…'],
       ]) {
         await page.goto(path)
         await page.getByRole('button', { name: button }).click()

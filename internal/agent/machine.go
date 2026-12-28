@@ -100,11 +100,13 @@ func (l Linux) hostname(name string) error {
 	return errors.Join(replace("/etc/hosts", []byte(text), 0o644), replace("/etc/hostname", []byte(name+"\n"), 0o644), syscall.Sethostname([]byte(name)))
 }
 
+var unknownZone = model.Issues{{Object: "system", Field: "time_zone", Message: "this machine does not know this time zone"}}
+
 func (l Linux) clock(zone, servers string) error {
 	target := filepath.Join("/usr/share/zoneinfo", zone)
 	if now, _ := os.Readlink("/etc/localtime"); zone != "" && now != target {
 		if st, err := os.Stat(target); err != nil || !st.Mode().IsRegular() {
-			return model.Issues{{Object: "system", Field: "time_zone", Message: "this machine does not know this time zone"}}
+			return unknownZone
 		}
 		const next = "/etc/.localtime-go-astaro"
 		_ = os.Remove(next)
@@ -117,6 +119,12 @@ func (l Linux) clock(zone, servers string) error {
 		_, err = l.run("", "systemctl", "try-restart", "systemd-timesyncd.service")
 	}
 	return err
+}
+
+// Synchronised implements System.
+func (l Linux) Synchronised() (bool, error) {
+	out, err := l.run("", "timedatectl", "show", "--property=NTPSynchronized", "--value")
+	return strings.TrimSpace(out) == "yes", err
 }
 
 // shell gives the SSH server its settings: all of them, or those that it had.

@@ -99,7 +99,7 @@ func TestLabReplace(t *testing.T) {
 	l.see("closed", netlab.LAN, fwLAN4, "4444", "fw "+netlab.LAN4)
 }
 
-// The size target of the design: 1000 rules over 5000 definitions, in use within 5 seconds.
+// The size target of the design: 1000 rules, all with a time period, over 5000 definitions, in use within 5 seconds.
 func TestLabSize(t *testing.T) {
 	l := newLab(t)
 	all := &model.NetworkGroup{}
@@ -109,12 +109,15 @@ func TestLabSize(t *testing.T) {
 		all.Members = append(all.Members, id)
 	}
 	l.add("all", "network_group", all)
+	l.now = time.Now()
+	l.add("work", "time_period", &model.TimePeriod{Type: model.PeriodRecurring, Weekdays: model.Weekdays, From: "08:00", To: "18:00"})
 	for i := range 1000 {
 		from := model.ID(fmt.Sprintf("h%d", i))
 		if i%2 == 0 {
 			from = "all"
 		}
-		l.rule("allow", from, "p80", "wanhost").Log = i%3 == 0
+		x := l.rule("allow", from, "p80", "wanhost")
+		x.Log, x.Period = i%3 == 0, "work"
 	}
 	l.rule("allow", "lanhost", "p81", "wanhost")
 	start := time.Now()

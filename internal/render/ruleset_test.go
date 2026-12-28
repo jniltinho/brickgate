@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"go-astaro/internal/model"
 )
@@ -43,6 +44,11 @@ func office(t *testing.T) (*model.Document, Facts) {
 	rule("r2", "reject", true, ids("some"), ids("sip", "svc:esp"), ids("known"))
 	rule("r3", "drop", true, ids(model.Any), ids(model.AnyService), ids("wan:broadcast", "one"))
 	rule("r4", "allow", false, ids("never", "off:network"), ids(model.AnyService), ids(model.Any)) // matches nothing now
+	add("work", "time_period", "Work", &model.TimePeriod{Type: model.PeriodRecurring, Weekdays: []string{"mon", "wed"}, From: "08:00", To: "18:00"})
+	add("gone", "time_period", "Gone", &model.TimePeriod{Type: model.PeriodSingle, Start: "2026-01-01T00:00", End: "2026-01-02T00:00"})
+	rule("r5", "drop", true, ids("web"), ids("svc:ssh"), ids(model.Any))
+	rule("r6", "allow", false, ids("web"), ids("svc:ssh"), ids(model.Any)) // its time is over
+	d.Index()["r5"].Data.(*model.Rule).Period, d.Index()["r6"].Data.(*model.Rule).Period = "work", "gone"
 	add("n1", "nat", "", &model.NAT{Type: "none", Source: "web", Service: model.AnyService, Destination: "known", Enabled: true})
 	add("n2", "nat", "", &model.NAT{Type: "dnat", Source: model.Internet, Service: "p8443", Destination: "wan:address", NewDestination: "web", NewService: "svc:https", AutoRule: true, Log: true, Enabled: true})
 	add("router", "host", "Router", &model.Host{IPv4: addr("10.0.0.254"), IPv6: addr("fd00:1::fe")})
@@ -71,7 +77,7 @@ func office(t *testing.T) (*model.Document, Facts) {
 	if err := d.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	return d, Facts{Counter: 1,
+	return d, Facts{Counter: 1, Now: time.Date(2026, 12, 28, 12, 0, 0, 0, time.FixedZone("-03", -3*3600)),
 		Addresses: map[string][]netip.Prefix{"eth1": {prefix("198.51.100.7/24"), prefix("2001:db8:5::7/64"), prefix("fe80::1/64")}},
 		Names:     map[string][]netip.Addr{"known.example": {addr("192.0.2.1"), addr("192.0.2.3"), addr("2001:db8:7::1")}}}
 }

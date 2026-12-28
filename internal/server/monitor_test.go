@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/netip"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -44,10 +45,12 @@ func TestMonitor(t *testing.T) {
 		if l := status(); l.Blocked != 40 || l.Allowed != 300 || l.Features[0].State != "active" || l.Memory[1] == 0 || len(l.Links) != 1 {
 			t.Errorf("%+v", l)
 		}
-		d.traffic = agent.Traffic{Allowed: 10, Blocked: 5} // the agent started again
+		d.traffic = agent.Traffic{Allowed: 10, Blocked: 5, Adrift: true} // the agent started again
 		time.Sleep(2 * time.Minute)
 		if l := status(); l.Blocked != 45 || l.Allowed != 310 {
 			t.Errorf("after a restart of the agent: %d and %d", l.Allowed, l.Blocked)
+		} else if !slices.ContainsFunc(l.Warnings, func(w service.Warning) bool { return strings.Contains(w.Message, "not synchronised") }) {
+			t.Errorf("rules depend on a clock that is not right: %+v", l.Warnings)
 		}
 		if x := chart("hour"); len(x.Points) < 2 || x.Step != 60000 || x.Points[0].Blocked <= 0 {
 			t.Errorf("%+v", x)
@@ -101,7 +104,7 @@ func TestNameWarnings(t *testing.T) {
 		model.Object{ID: "g", Kind: "network_group", Name: "Group", Data: &model.NetworkGroup{Members: []model.ID{"site"}}},
 		model.Object{ID: "r1", Kind: "rule", Data: &model.Rule{Sources: []model.ID{model.Any}, Services: []model.ID{model.Any}, Destinations: []model.ID{"g"}, Action: "drop", Enabled: true}})
 	x := &double{names: map[string]agent.Name{"www.example.com": {Problem: "no answer"}}}
-	s := &service.Service{Agent: x}
+	s := &service.Service{Now: time.Now, Agent: x}
 	list := s.Warnings(d)
 	if len(list) != 2 || list[0].Object != "site" || list[1].Object != "r1" {
 		t.Errorf("%+v", list)

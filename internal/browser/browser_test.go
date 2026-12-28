@@ -86,6 +86,7 @@ func (m *machine) Links() ([]agent.Link, error) {
 	wan.Gateways = []netip.Addr{netip.MustParseAddr("203.0.113.2")}
 	return []agent.Link{link("lan0", "02:00:00:00:00:01", "10.0.0.1/24"), wan, {Name: "spare0", MAC: "02:00:00:00:00:03", Addresses: []netip.Prefix{}}}, nil
 }
+func (m *machine) Synchronised() (bool, error)               { return true, nil }
 func (m *machine) IPsec(ctx context.Context, _ string) error { <-ctx.Done(); return nil }
 func (m *machine) Settings(s render.Machine) error {
 	m.mu.Lock()

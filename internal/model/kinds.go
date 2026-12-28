@@ -19,6 +19,7 @@ const (
 	classService   class = "service"
 	classInterface class = "interface"
 	classSettings  class = "settings"
+	classTime      class = "time"
 	classAccount   class = "account" // not in the document
 	classOther     class = "other"
 )
@@ -36,6 +37,7 @@ var kinds = map[Kind]struct {
 	"network_group":    {classNetwork, "Network group", func() any { return &NetworkGroup{} }},
 	"service":          {classService, "Service", func() any { return &Service{} }},
 	"service_group":    {classService, "Service group", func() any { return &ServiceGroup{} }},
+	"time_period":      {classTime, "Time period", func() any { return &TimePeriod{} }},
 	"interface":        {classInterface, "Interface", func() any { return &Interface{} }},
 	"route":            {classOther, "Route", func() any { return &Route{} }},
 	"rule":             {classOther, "Rule", func() any { return &Rule{} }},
@@ -187,7 +189,8 @@ type (
 		Sources      []ID   `json:"sources" ref:"network"`
 		Services     []ID   `json:"services" ref:"service"`
 		Destinations []ID   `json:"destinations" ref:"network"`
-		Action       string `json:"action"` // allow, drop, reject
+		Action       string `json:"action"`                      // allow, drop, reject
+		Period       ID     `json:"period,omitempty" ref:"time"` // always when empty
 		Log          bool   `json:"log,omitempty"`
 		Enabled      bool   `json:"enabled"`
 	}

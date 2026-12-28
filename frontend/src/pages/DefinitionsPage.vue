@@ -13,19 +13,19 @@ import ChooseAll from '../components/ChooseAll.vue'
 import ListTools from '../components/ListTools.vue'
 import ObjectDetails from '../components/ObjectDetails.vue'
 import ObjectIcon from '../components/ObjectIcon.vue'
+import PeriodState from '../components/PeriodState.vue'
 import RowStart from '../components/RowStart.vue'
 import SortHead from '../components/SortHead.vue'
 
 const props = defineProps({ of: String })
 const deleting = ref(null)
+const periodTypes = Object.fromEntries(kinds.time_period.fields[0].options)
+const fixed = computed(() => ({ network: config.automatic, service: config.predefined })[props.of] || [])
 const rows = computed(() =>
-  [
-    ...config.objects.filter((o) => classes[props.of].includes(o.kind)),
-    ...(props.of === 'service' ? config.predefined : config.automatic).map((o) => ({ ...o, fixed: true })),
-  ]
+  [...config.objects.filter((o) => classes[props.of].includes(o.kind)), ...fixed.value.map((o) => ({ ...o, fixed: true }))]
     .map((o) => {
       const summary = o.data ? kinds[o.kind].summary(o.data).filter(Boolean).join(', ') : ''
-      const type = o.kind ? t(kinds[o.kind].label) : t('Automatic')
+      const type = o.kind ? t(o.kind === 'time_period' ? periodTypes[o.data.type] : kinds[o.kind].label) : t('Automatic')
       return {
         id: o.id,
         o,
@@ -57,9 +57,9 @@ const actions = (o) => [
     <ListTools :list="list" :actions="many">
       <button v-if="canChange()" type="button" class="btn btn-icon" @click="create">
         <Plus class="tone-add size-4" />
-        {{ of === 'service' ? t('New service definition…') : t('New network definition…') }}
+        {{ { network: t('New network definition…'), service: t('New service definition…'), time: t('New time period…') }[of] }}
       </button>
-      <select v-model="list.state.type" class="field" :aria-label="t('Type')">
+      <select v-if="of !== 'time'" v-model="list.state.type" class="field" :aria-label="t('Type')">
         <option value="">{{ t('All types') }}</option>
         <option v-for="k in classes[of]" :key="k" :value="k">{{ t(kinds[k].label) }}</option>
         <option value="fixed">{{ of === 'service' ? t('Predefined') : t('Automatic') }}</option>
@@ -94,7 +94,7 @@ const actions = (o) => [
                 <span class="flex items-center gap-1.5"><ObjectIcon :id="id" />{{ o.name }}</span>
               </td>
               <td>{{ type }}</td>
-              <td>{{ summary }}</td>
+              <td>{{ summary }} <PeriodState v-if="of === 'time'" :id="id" /></td>
               <td class="text-fg-muted">
                 {{ o.comment }}
                 <div v-for="w in warnings" :key="w" class="flex gap-1 text-warn">

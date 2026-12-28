@@ -435,3 +435,43 @@ func TestAccounts(t *testing.T) {
 	c.want(204, "DELETE", "/api/accounts/2", "")
 	c.want(404, "DELETE", "/api/accounts/2", "")
 }
+
+func TestPeriods(t *testing.T) {
+	c := console(t)
+	c.signIn("ana", password, 200)
+	version := map[string]uint64{}
+	id := func(body string) string {
+		var made struct {
+			ID       string
+			Revision store.Revision
+		}
+		if err := json.Unmarshal(c.want(200, "POST", "/api/objects", body).Body.Bytes(), &made); err != nil {
+			t.Fatal(err)
+		}
+		version[made.ID] = made.Revision.Number
+		return made.ID
+	}
+	c.want(422, "POST", "/api/objects", `{"kind":"time_period","name":"No day","data":{"type":"recurring","from":"08:00","to":"18:00"}}`)
+	day := func(d int) string { return c.now.UTC().AddDate(0, 0, d).Format("2006-01-02T15:04") }
+	single := func(name, from, to string) string {
+		return id(`{"kind":"time_period","name":"` + name + `","data":{"type":"single","start":"` + from + `","end":"` + to + `"}}`)
+	}
+	over, now, soon := single("Over", day(-9), day(-8)), single("Now", day(-1), day(1)), single("Soon", day(3), day(4))
+	rule := id(`{"kind":"rule","data":{"enabled":true,"action":"drop","sources":["net:any"],"services":["svc:any"],"destinations":["net:any"],"period":"` + over + `"}}`)
+	var got struct {
+		Periods  map[string]struct{ Holds bool }
+		Warnings []struct{ Object, Field, Message string }
+	}
+	if err := json.Unmarshal(c.want(200, "GET", "/api/config", "").Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Periods) != 3 || got.Periods[over].Holds || !got.Periods[now].Holds || got.Periods[soon].Holds {
+		t.Errorf("%+v", got.Periods)
+	}
+	if len(got.Warnings) != 1 || got.Warnings[0].Object != rule || got.Warnings[0].Field != "period" {
+		t.Errorf("%+v", got.Warnings)
+	}
+	if w := c.want(422, "DELETE", fmt.Sprintf("/api/objects/%s?version=%d", over, version[over]), ""); !strings.Contains(w.Body.String(), "Rule") {
+		t.Errorf("in use: %s", w.Body)
+	}
+}

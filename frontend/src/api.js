@@ -63,11 +63,23 @@ export const config = reactive({
   warnings: [],
   waiting: null,
   applied: true,
+  time_zone: '', // of the firewall
+  periods: {},
 })
 
-export async function loadConfig() {
-  Object.assign(config, await api('GET', '/config'), { loaded: true })
+// background: nobody asked for it, so it does not keep the session open
+export async function loadConfig(background = false) {
+  Object.assign(config, await api('GET', '/config', undefined, background), { loaded: true })
   config.warnings ||= []
+  const next = Object.values(config.periods).flatMap((p) => p.changes_in || [])
+  if (next.length) refresh(Math.min(...next))
+}
+
+// the state of the periods is asked for again when one starts or ends, by the clock of the firewall
+let turn
+function refresh(seconds) {
+  clearTimeout(turn)
+  turn = setTimeout(() => session.account && loadConfig(true).catch(() => refresh(30)), Math.min(seconds, 86400) * 1000)
 }
 
 export async function checkSession() {

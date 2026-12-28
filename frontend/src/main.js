@@ -43,6 +43,7 @@ const router = createRouter({
     { path: '/definitions', component: OverviewPage },
     { path: '/definitions/networks', component: DefinitionsPage, props: { of: 'network' } },
     { path: '/definitions/services', component: DefinitionsPage, props: { of: 'service' } },
+    { path: '/definitions/time-periods', component: DefinitionsPage, props: { of: 'time' } },
     { path: '/interfaces/interfaces', component: ListPage, props: { kind: 'interface' } },
     { path: '/interfaces/hardware', component: HardwarePage },
     { path: '/interfaces/routes', component: ListPage, props: { kind: 'route' } },

@@ -12,8 +12,10 @@ import (
 	"path/filepath"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"go-astaro/internal/clock"
 	"go-astaro/internal/fwlog"
 	"go-astaro/internal/model"
 	"go-astaro/internal/render"
@@ -41,6 +43,7 @@ type System interface {
 	Links() ([]Link, error)                                     // every device, for the console
 
 	Settings(render.Machine) error                // name, clock and SSH server of the machine; nothing when they are already so
+	Synchronised() (bool, error)                  // the clock, with a time server
 	Shell() (ShellStatus, error)                  // the SSH server now, and who may use it
 	SetShellPassword(user, password string) error // of a user of the machine
 
@@ -76,6 +79,8 @@ type Agent struct {
 	sites  *sites
 	ipsec  *ipsec
 	counts counts
+	now    func() time.Time
+	adrift atomic.Bool
 	Log    *fwlog.Writer // set before Serve; nil: no firewall log
 
 	mu      sync.Mutex
@@ -95,7 +100,7 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Agent{sys: sys, dir: dir, window: window, vpn: v, names: newNames(dir), sites: &sites{sys: sys, dir: filepath.Join(dir, "sites"), open: map[model.ID]*tunnel{}}, ipsec: newIPsec(sys, dir)}
+	a := &Agent{sys: sys, dir: dir, window: window, vpn: v, names: newNames(dir), sites: &sites{sys: sys, dir: filepath.Join(dir, "sites"), open: map[model.ID]*tunnel{}}, ipsec: newIPsec(sys, dir), now: time.Now}
 	b, err := os.ReadFile(a.file())
 	if errors.Is(err, os.ErrNotExist) {
 		// a new firewall: the first configuration comes from the server. One that waited when the agent stopped is gone
@@ -277,6 +282,13 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 func (a *Agent) facts(d *model.Document) (render.Facts, error) {
 	f, err := a.sys.Addresses()
 	f.Accounts, f.Names = a.vpn.accounts(d), a.names.addresses()
+	if d.HasPeriods() {
+		zone, bad := clock.Zone(d.Index()["system"].Data.(*model.System).TimeZone)
+		if bad != nil {
+			return f, unknownZone
+		}
+		f.Now = a.now().In(zone)
+	}
 	return f, err
 }
 
@@ -331,7 +343,7 @@ func (a *Agent) restore(undone uint8, again bool) error {
 	return a.forget(undone)
 }
 
-// Refresh renders again when an address that another machine gives has changed. It is not a new revision.
+// Refresh renders again when an address that another machine gives has changed, and each day for the periods of rules. It is not a new revision.
 func (a *Agent) Refresh() error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -351,7 +363,7 @@ func (a *Agent) Refresh() error {
 	if err != nil || render.Ruleset(now.Document, facts, false) == now.Ruleset && maps.Equal(files, render.Network(now.Document, facts)) {
 		return err
 	}
-	slog.Info("the addresses changed: rendering again", "revision", now.Revision)
+	slog.Info("the addresses or the date changed: rendering again", "revision", now.Revision)
 	if err := a.enter(now, facts, false); err != nil || now != a.good {
 		return err
 	}
@@ -363,7 +375,11 @@ func (a *Agent) Refresh() error {
 // shortcut: asks every 2 seconds instead of listening to netlink, change it when the delay matters
 func (a *Agent) Watch(ctx context.Context) {
 	last := ""
-	for tick := time.NewTicker(2 * time.Second); ; {
+	tick := time.NewTicker(2 * time.Second)
+	for n := 0; ; n++ {
+		if n%30 == 0 {
+			a.askClock()
+		}
 		select {
 		case <-ctx.Done():
 			tick.Stop()
@@ -379,6 +395,20 @@ func (a *Agent) Watch(ctx context.Context) {
 		}
 		last = text
 	}
+}
+
+// askClock notes whether rules depend on a clock that nothing keeps right. When that is not known there is no warning.
+func (a *Agent) askClock() {
+	a.mu.Lock()
+	matters := a.good != nil && a.good.Document.HasPeriods()
+	a.mu.Unlock()
+	right := true
+	if matters {
+		if ok, err := a.sys.Synchronised(); err == nil {
+			right = ok
+		}
+	}
+	a.adrift.Store(!right)
 }
 
 func (a *Agent) forget(counter uint8) error {

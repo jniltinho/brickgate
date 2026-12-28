@@ -25,7 +25,7 @@ paths:
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/config:
     get:
-      summary: "Current configuration, with who made the last change of each object (`changed`, by the version of the object), automatic and predefined definitions, warnings and the change that waits for confirmation"
+      summary: "Current configuration, with who made the last change of each object (`changed`, by the version of the object), automatic and predefined definitions, the time zone, whether each time period holds now and in how many seconds that changes (`periods`, by its identifier; `changes_in` is absent when it is over), warnings and the change that waits for confirmation"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/links:
     get:
@@ -211,7 +211,7 @@ paths:
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/status:
     get:
-      summary: "Measure of the last seconds: machine, network devices, features, packets of today and warnings"
+      summary: "Measure of the last seconds: machine and its operating system, network devices, features, packets of today and warnings"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/charts/{period}:
     parameters:

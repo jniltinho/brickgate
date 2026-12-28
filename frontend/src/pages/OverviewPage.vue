@@ -9,9 +9,10 @@ const boxes = computed(() =>
   [
     ['Network definitions', 'network', '/definitions/networks', config.automatic, 'Automatic'],
     ['Service definitions', 'service', '/definitions/services', config.predefined, 'Predefined'],
+    ['Time period definitions', 'time', '/definitions/time-periods'],
   ].map(([label, of, to, fixed, name]) => {
     const lines = classes[of].map((k) => ({ kind: k, label: kinds[k].label, n: config.objects.filter((o) => o.kind === k).length }))
-    lines.push({ kind: 'fixed', label: name, n: fixed.length })
+    if (fixed) lines.push({ kind: 'fixed', label: name, n: fixed.length })
     return { label, to, lines, total: lines.reduce((sum, l) => sum + l.n, 0) }
   }),
 )

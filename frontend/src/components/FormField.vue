@@ -1,10 +1,12 @@
 <script setup>
 // The input of one field of a kind, by its type; the message of the server or the hint goes under it.
+import { config } from '../api'
 import { t } from '../i18n'
 import AddressesField from './AddressesField.vue'
 import KeysField from './KeysField.vue'
 import PasswordField from './PasswordField.vue'
 import RefField from './RefField.vue'
+import WeekdaysField from './WeekdaysField.vue'
 
 defineProps({ field: Object, form: Object, self: String, inputId: String, issue: String, current: Boolean })
 defineEmits(['browse', 'current'])
@@ -30,6 +32,7 @@ const model = defineModel()
       <option v-for="[v, label] in field.options" :key="v" :value="v">{{ t(label) }}</option>
     </select>
     <AddressesField v-else-if="field.type === 'addresses'" v-model="model" :input-id="inputId" :invalid="!!issue" />
+    <WeekdaysField v-else-if="field.type === 'weekdays'" v-model="model" :input-id="inputId" :invalid="!!issue" />
     <KeysField v-else-if="field.type === 'keys'" v-model="model" :input-id="inputId" :invalid="!!issue" />
     <label v-else-if="field.type === 'checkbox'" class="flex min-h-[1.9rem] items-center gap-2">
       <input :id="inputId" v-model="model" type="checkbox" class="size-4" />
@@ -50,6 +53,7 @@ const model = defineModel()
       v-model="model"
       class="field w-full"
       :type="field.type"
+      :max="field.type === 'datetime-local' ? '2199-12-31T23:59' : undefined"
       :list="field.suggest && inputId + 'list'"
       :placeholder="field.example"
       :autocomplete="field.type === 'password' ? 'new-password' : undefined"
@@ -57,6 +61,8 @@ const model = defineModel()
     />
     <datalist v-if="field.suggest" :id="inputId + 'list'"><option v-for="x in field.suggest()" :key="x" :value="x" /></datalist>
     <p v-if="issue" class="text-err">{{ issue }}</p>
-    <p v-else-if="field.hint && field.type !== 'checkbox'" class="text-fg-muted">{{ t(field.hint) }}</p>
+    <p v-else-if="field.hint && field.type !== 'checkbox'" class="text-fg-muted">
+      {{ t(field.hint, { zone: config.time_zone || 'UTC' }) }}
+    </p>
   </div>
 </template>

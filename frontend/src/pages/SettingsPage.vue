@@ -18,8 +18,9 @@ const browsing = ref('') // one list of objects for all the boxes
 </script>
 
 <template>
-  <div class="max-w-5xl space-y-3">
-    <ShellState v-if="kind === 'shell'" />
+  <!-- the four boxes of the shell, one under the other, are higher than a Full HD window -->
+  <div :class="kind === 'shell' ? 'setpair' : 'max-w-5xl space-y-3'">
+    <ShellState v-if="kind === 'shell'" class="col-span-full" />
     <SettingsBox v-for="b in boxes" :key="b.label" :box="b" :browsing="browsing" @browse="browsing = $event">
       <VPNState v-if="kind === 'vpn'" />
     </SettingsBox>

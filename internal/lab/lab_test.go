@@ -194,7 +194,10 @@ func document() *model.Document {
 	add("pc", "host", "PC", &model.Host{IPv4: netip.MustParseAddr(lan4), IPv6: netip.MustParseAddr(lan6)})
 	add("publish", "nat", "", &model.NAT{Type: "dnat", Source: model.Internet, Service: "svc:http", Destination: "wan:address:web", NewDestination: "pc", AutoRule: true, Enabled: true})
 	add("pc6", "host", "PC, IPv6", &model.Host{IPv6: netip.MustParseAddr(lan6)})
-	add("inbound", "rule", "", &model.Rule{Sources: []model.ID{model.Internet}, Services: []model.ID{"svc:http"}, Destinations: []model.ID{"pc6"}, Action: "allow", Enabled: true})
+	add("always", "time_period", "Always", &model.TimePeriod{Type: model.PeriodRecurring, Weekdays: model.Weekdays, From: "00:00", To: "00:00"})
+	add("over", "time_period", "Over", &model.TimePeriod{Type: model.PeriodSingle, Start: "2020-01-01T00:00", End: "2020-01-02T00:00"})
+	add("closed", "rule", "", &model.Rule{Sources: []model.ID{model.Internet}, Services: []model.ID{"svc:http"}, Destinations: []model.ID{"pc6"}, Action: "drop", Enabled: true, Period: "over"})
+	add("inbound", "rule", "", &model.Rule{Sources: []model.ID{model.Internet}, Services: []model.ID{"svc:http"}, Destinations: []model.ID{"pc6"}, Action: "allow", Enabled: true, Period: "always"})
 	vpn := i["vpn"].Data.(*model.VPN)
 	vpn.Enabled, vpn.PublicHost = true, gate4
 	add("home", "vpn_profile", "Home office", &model.VPNProfile{Accounts: []model.ID{model.Account(2)}, Networks: []model.ID{"lan:network"}, AutoRule: true, Enabled: true})
