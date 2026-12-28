@@ -316,6 +316,34 @@ func TestObjects(t *testing.T) {
 	}
 }
 
+func TestPosition(t *testing.T) {
+	c := console(t)
+	c.signIn("ana", password, 200)
+	rule := func(comment string) string {
+		return `{"kind":"rule","comment":"` + comment + `","data":{"enabled":true,"action":"drop","sources":["net:any"],"services":["svc:any"],"destinations":["net:any"]}}`
+	}
+	order := func() (all []string) {
+		var d struct{ Objects []struct{ Kind, Comment string } }
+		if err := json.Unmarshal(c.want(200, "GET", "/api/config", "").Body.Bytes(), &d); err != nil {
+			t.Fatal(err)
+		}
+		for _, o := range d.Objects {
+			if o.Kind == "rule" && strings.HasPrefix(o.Comment, "p-") {
+				all = append(all, o.Comment)
+			}
+		}
+		return all
+	}
+	c.want(200, "POST", "/api/objects", rule("p-last"))
+	c.want(200, "POST", "/api/objects?position=0", rule("p-first"))
+	c.want(200, "POST", "/api/objects?position=1", rule("p-second"))
+	c.want(200, "POST", "/api/objects?position=999", rule("p-end"))
+	c.want(400, "POST", "/api/objects?position=x", rule("p-none"))
+	if got := order(); !slices.Equal(got, []string{"p-first", "p-second", "p-last", "p-end"}) {
+		t.Errorf("order %v", got)
+	}
+}
+
 func TestBatch(t *testing.T) {
 	c := console(t)
 	c.signIn("ana", password, 200)

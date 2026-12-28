@@ -10,7 +10,7 @@ test('every text of the console is translated', () => {
     k.label,
     k.create,
     ...(k.columns || []).map((c) => c.label),
-    ...k.fields.flatMap((f) => [f.label, f.hint, f.section, ...(f.options || []).map((o) => o[1])]),
+    ...k.fields.flatMap((f) => [f.label, f.hint, f.section, f.part, ...(f.options || []).map((o) => o[1])]),
   ])
   texts.push(...Object.values(settings).flatMap((boxes) => boxes.flatMap((b) => [b.label, b.about])))
   for (const f of readdirSync(new URL('.', import.meta.url), { recursive: true }).filter((f) =>

@@ -31,7 +31,10 @@ function browse(f) {
   browsing.value = !browsing.value || current.value !== f.key
   current.value = f.key
 }
-const typed = () => JSON.stringify([form, data])
+// a new rule may start at any place of the order; UTM offers the same
+const place = ref('')
+const places = !editing && kinds[form.kind].ordered ? config.objects.filter((o) => o.kind === form.kind).length : 0
+const typed = () => JSON.stringify([form, data, place.value])
 const before = typed()
 const dirty = () => typed() !== before
 
@@ -77,7 +80,7 @@ async function save() {
   try {
     const { id } = editing
       ? await api('PUT', `/objects/${props.object.id}`, { ...body, version: props.object.version })
-      : await api('POST', '/objects', body)
+      : await api('POST', '/objects' + (place.value && `?position=${place.value}`), body)
     await loadConfig()
     emit('saved', id)
     toast(t('{name} was saved', { name: labelOf({ ...byId(id), id, kind: form.kind }) }))
@@ -137,7 +140,16 @@ async function save() {
               <option v-for="k in choices" :key="k" :value="k">{{ t(kinds[k].label) }}</option>
             </select>
           </template>
-          <template v-for="f in main" :key="form.kind + f.key">
+          <template v-if="places">
+            <label :for="uid + 'position'" class="lbl">{{ t('Position') }}</label>
+            <select :id="uid + 'position'" v-model="place" class="field w-full">
+              <option value="">{{ t('Last') }}</option>
+              <option value="0">{{ t('First') }}</option>
+              <option v-for="n in places - 1" :key="n" :value="String(n)">{{ n + 1 }}</option>
+            </select>
+          </template>
+          <template v-for="(f, i) in main" :key="form.kind + f.key">
+            <h3 v-if="f.part && f.part !== main[i - 1]?.part" class="part">{{ t(f.part) }}</h3>
             <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
             <FormField
               v-model="data[f.key]"

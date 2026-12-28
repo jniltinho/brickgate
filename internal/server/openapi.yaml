@@ -33,7 +33,8 @@ paths:
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/objects:
     post:
-      summary: "Create an object"
+      summary: "Create an object, at the end of those of its kind unless `position` (from 0) is given"
+      parameters: [{ name: position, in: query, schema: { type: integer, minimum: 0 } }]
       requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Object" } } } }
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/objects/batch:

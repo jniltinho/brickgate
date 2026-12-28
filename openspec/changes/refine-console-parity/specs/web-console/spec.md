@@ -55,6 +55,11 @@ SHALL let several objects be enabled, disabled or deleted together.
 - **WHEN** a list has positions
 - **THEN** it is always in their order, and offers no other
 
+#### Scenario: New rule at a place
+
+- **WHEN** the user creates a rule and chooses its position
+- **THEN** it is there from its first revision, and never at another place first
+
 ### Requirement: Table that scrolls
 
 The system SHALL scroll a list inside its own panel, with the column titles, the search and the pages always in sight.

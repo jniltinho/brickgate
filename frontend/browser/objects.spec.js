@@ -94,6 +94,7 @@ test('a rule is made with search, drag, creation on the spot and the keyboard', 
   await page.goto('/protection/firewall/rules')
   await page.getByRole('button', { name: 'New rule…' }).click()
   const d = dialog(page)
+  await d.getByLabel('Position', { exact: true }).selectOption('3')
   await put(page, 'Sources', 'Offices host 001')
   // drag from the list at the side
   await d.getByLabel('Services', { exact: true }).focus()
@@ -112,6 +113,7 @@ test('a rule is made with search, drag, creation on the spot and the keyboard', 
   await save(page)
   await page.getByLabel('Find').fill('Printer of the office')
   await expect(row(page, 'Application 007')).toHaveCount(1)
+  await expect(row(page, 'Application 007').getByRole('spinbutton')).toHaveValue('3')
 })
 
 test('rules are searched, enabled and moved, by mouse and by keyboard', async ({ page }) => {

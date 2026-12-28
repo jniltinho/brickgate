@@ -527,6 +527,10 @@ export default {
   'Only on the interface that leads to the Internet': 'Só na interface que leva à Internet',
   'Optional: a name to filter the list by': 'Opcional: um nome para filtrar a lista',
   Position: 'Posição',
+  First: 'Primeira',
+  Last: 'Última',
+  'Matching condition': 'Condição',
+  'Open live log': 'Abrir registro ao vivo',
   'Position of {name}': 'Posição de {name}',
   Reject: 'Rejeitar',
   Route: 'Rota',
@@ -662,6 +666,7 @@ export default {
 
 // Messages of the server, with a {placeholder} where it puts a value.
 export const server = {
+  'the position is not a number': 'a posição não é um número',
   'one line of at most 200 characters': 'uma linha de no máximo 200 caracteres',
   'not a time zone such as Europe/Berlin': 'não é um fuso horário como Europe/Berlin',
   'this machine does not know this time zone': 'esta máquina não conhece este fuso horário',

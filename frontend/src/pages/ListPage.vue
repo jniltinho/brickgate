@@ -2,7 +2,7 @@
 // The list of one kind: interfaces, routes, firewall rules, translations. Kinds with an order are moved by dragging
 // their handle or by typing the position.
 import { computed, ref } from 'vue'
-import { Copy, FileDown, FileUp, GripVertical, KeyRound, Pencil, Plus, RefreshCw, Trash2, TriangleAlert } from 'lucide-vue-next'
+import { Copy, FileDown, FileUp, GripVertical, KeyRound, Pencil, Plus, RefreshCw, ScrollText, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { api, byId, canChange, config, loadConfig, nameOf } from '../api'
 import { serverText, t } from '../i18n'
 import { kinds, labelOf } from '../kinds'
@@ -145,6 +145,9 @@ const actions = (o) => [
       <button v-if="canChange()" type="button" class="btn btn-icon" @click="edit({ kind })">
         <Plus class="tone-add size-4" />{{ t(it.create) }}…
       </button>
+      <RouterLink v-if="kind === 'rule'" to="/logs/firewall/live" class="btn btn-icon">
+        <ScrollText class="size-4" aria-hidden="true" />{{ t('Open live log') }}
+      </RouterLink>
       <select v-if="groups.length" v-model="list.state.type" class="field" :aria-label="t('Group')">
         <option value="">{{ t('All groups') }}</option>
         <option v-for="g in groups" :key="g">{{ g }}</option>

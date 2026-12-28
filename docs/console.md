@@ -2,9 +2,13 @@
 
 The console follows the way of working of UTM 9 from its public manual. Logo, icons, images and texts are our own.
 
-**Not done yet:** the comparison of each page, side by side with an installed UTM, at the three resolutions. It needs a machine
-with the licence of its owner ([lab.md](lab.md) says how to make one) and belongs to the change
-[refine-console-parity](../openspec/changes/refine-console-parity/tasks.md).
+The pages were compared with a running UTM 9.5. **Not compared yet:** the Advanced tab of the firewall, and the forms of
+IPsec and SSL VPN, which its licence had turned off
+([refine-console-parity](../openspec/changes/refine-console-parity/tasks.md), task 3.3).
+
+What UTM has on the same pages, and is not here: time periods and source MAC addresses in a rule, country blocking,
+policy routes, link aggregation, uplink balancing and multipath rules, proxy ARP, the default route metric, roles of
+administrators, and groups of users.
 
 ## Where things are
 
@@ -44,6 +48,7 @@ kinds of VPN do not exist here.
 ## Lists and forms
 
 - A form that adds or edits opens in a dialog over the list, not beside it as in UTM. Leaving it with changes asks first. What is seldom needed is under **Advanced**.
+- A new rule is the last one, or goes to the **Position** chosen in its form, in the same change.
 - The search, the type, the order and the page of a list are in its address: Back and a copied address bring them. The
   lines per page (10 to 250) are remembered by the browser. Rules are always in their order.
 - The **i** of a line opens its details: content, who uses it with a link and the place in the menu, what it uses, and

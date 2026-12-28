@@ -308,6 +308,15 @@ func (a *api) putObject(c *echo.Context) error {
 		if err := d.Put(o); err != nil {
 			return err
 		}
+		if at := c.QueryParam("position"); !edit && at != "" {
+			n, err := strconv.Atoi(at)
+			if err != nil {
+				return refusal{400, "the position is not a number"}
+			}
+			if err := d.Move(o.ID, n); err != nil {
+				return err
+			}
+		}
 		return a.reached(c, before, d)
 	})
 	if err != nil {
