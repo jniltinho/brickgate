@@ -2,9 +2,8 @@
 
 The console follows the way of working of UTM 9 from its public manual. Logo, icons, images and texts are our own.
 
-The pages were compared with a running UTM 9.5. **Not compared yet:** the Advanced tab of the firewall, and the forms of
-IPsec and SSL VPN, which its licence had turned off
-([refine-console-parity](../openspec/changes/refine-console-parity/tasks.md), task 3.3).
+The pages were compared with a running UTM 9.5, and the Advanced tab of the firewall and the forms of IPsec and SSL VPN
+with a UTM 9.720. Its page has the same fixed width on every screen.
 
 What UTM has on the same pages, and is not here: source MAC addresses in a rule, country blocking,
 policy routes, link aggregation, uplink balancing and multipath rules, proxy ARP, the default route metric, roles of
@@ -48,6 +47,28 @@ kinds of VPN do not exist here.
 | The console says before saving when your own address, or the address of the console, goes away | |
 | A VPN client file is delivered once; a new one makes the old one stop | The firewall keeps no private key of a user |
 | Actions of a line are in one menu | Fewer buttons in long lists |
+
+## Firewall › Advanced, IPsec and SSL VPN
+
+| UTM 9 | Here |
+|---|---|
+| Connection tracking helpers: FTP, IRC, PPTP, TFTP; the first three on | FTP and TFTP, both off. IRC and PPTP do not exist |
+| TCP window scaling, strict TCP sessions, packet length | No setting: Linux decides |
+| Block invalid packets, off at first; log them in another box | *Block invalid packets*, on at first; what it drops is logged |
+| Spoof protection: a list, off at first | *Anti-spoofing*, on at first |
+| Log FTP data connections and unique DNS requests | Do not exist; a rule can log |
+| IPsec: a remote gateway and a policy are objects of their own | They are part of the connection. A policy that several connections use is chosen in each |
+| IPsec: the key is typed in the form of the gateway | It is set after saving, and never shown again |
+| IPsec: strict routing, bind to interface, compression, RSA key | Do not exist. A certificate takes the place of the RSA key |
+| IPsec: IKEv1 only | IKEv2, or IKEv1 |
+| IPsec: dead peer detection and NAT traversal can be turned off | Always on |
+| SSL site-to-site: one port, protocol and cipher for all | Each connection has its port and protocol; the ciphers are fixed, without compression |
+| SSL remote access: users and groups | Users |
+
+The policies that UTM brings use MD5, which is refused here. For a tunnel with a UTM 9 make a policy there that is equal
+to *Compatible*: AES 256, SHA2 256, group 14 and 28800 seconds for IKE; AES 256, SHA2 256 (not the one of 96 bit), group
+14 and 3600 seconds for IPsec. Here choose *IKEv1* and *Compatible*. This was
+read from the forms of both; such a tunnel was not made yet.
 
 ## Lists and forms
 

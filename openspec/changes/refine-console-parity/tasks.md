@@ -24,4 +24,4 @@
 - [x] 3.8 Complete the shell access: switch, allowed networks, password and public key authentication, root login, authorized keys and the passwords of the shell users; the agent validates and writes the settings of the SSH server, and a change that may lock out waits for confirmation; tests in the lab cover each option, a refused key and the undo
 - [x] 3.9 Make the package create loginuser, who signs in by SSH without being root; a lab test signs in as it, with no privilege
 - [x] 3.10 Fade from page to page, and turn an icon where something loads or is being saved; a browser test covers both and reduced motion
-- [ ] 3.3 Compare each page with the reference machine at the three resolutions, fix or explain each difference
+- [x] 3.3 Compare each page with the reference machine at the three resolutions, fix or explain each difference

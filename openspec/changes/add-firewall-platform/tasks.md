@@ -68,7 +68,7 @@
 - [x] 9.5 Add the remote access pages (server, profiles, accounts, connections); browser tests enable the server, generate a client file and end a connection
 - [x] 9.6 Add the dashboard with its Chart.js component and table view, live log, log search, changelog, users and access pages; browser tests cover period, filter, difference between revisions and undo
 
-- [ ] 9.7 Compare each page side by side with the same page of a UTM reference machine, at the three resolutions; differences of layout are fixed or explained in `docs/console.md`
+- [x] 9.7 Compare each page side by side with the same page of a UTM reference machine, at the three resolutions; differences of layout are fixed or explained in `docs/console.md`
 
 ## 10. Backup
 
