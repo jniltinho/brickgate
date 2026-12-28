@@ -1,0 +1,1 @@
+{"rsp":[{"value":147099,"label":"TLS","url":"/lua/flows_stats.lua?application=TLS"},{"value":28500,"label":"HTTP","url":"/lua/flows_stats.lua?application=HTTP"},{"value":196,"label":"ICMP","url":"/lua/flows_stats.lua?application=ICMP"},{"value":84,"label":"ARP"}],"rc":0,"rc_str":"OK","rc_str_hr":"Success"}

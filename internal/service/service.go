@@ -49,6 +49,9 @@ type Service struct {
 	monitor monitor
 	Agent   Agent // nil: the configuration is stored and nothing applies it
 
+	UsageAddress string // of ntopng, when it is another one than the usual
+	usage        usage
+
 	changing sync.Mutex // one change at a time, from its writing to the answer of the agent
 
 	failures throttle.Throttle
@@ -56,7 +59,7 @@ type Service struct {
 
 // New builds the service.
 func New(st *store.Store, idle time.Duration) *Service {
-	return &Service{Store: st, Idle: idle, Now: time.Now}
+	return &Service{Store: st, Idle: idle, Now: time.Now, usage: usage{wake: make(chan struct{}, 1)}}
 }
 
 // Record writes the access log; losing a line does not stop the request.

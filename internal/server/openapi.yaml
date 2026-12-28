@@ -219,6 +219,50 @@ paths:
     get:
       summary: "The last hour, day or week in equal parts; a part that was not measured is absent"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/usage:
+    get:
+      summary: "State of the network usage: off, missing (ntopng is not installed), starting, active or failed, and the interfaces that are measured"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/usage/{interface}/now:
+    parameters:
+      - { name: interface, in: path, required: true, schema: { type: string }, description: "ID of an interface that is measured" }
+    get:
+      summary: "Applications and hosts with most traffic now, in bits per second; measured while somebody asks"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/usage/{interface}/flows:
+    parameters:
+      - { name: interface, in: path, required: true, schema: { type: string }, description: "ID of an interface that is measured" }
+    get:
+      summary: "The 500 open flows with most traffic, and how many there are"
+      parameters:
+        - { name: host, in: query, schema: { type: string }, description: "Address; the look at it goes to the access log" }
+        - { name: application, in: query, schema: { type: string } }
+        - { name: direction, in: query, schema: { type: string, enum: [local, remote, out, in] } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/usage/{interface}/hosts/{address}:
+    parameters:
+      - { name: interface, in: path, required: true, schema: { type: string }, description: "ID of an interface that is measured" }
+      - { name: address, in: path, required: true, schema: { type: string } }
+    get:
+      summary: "One host now, with its applications and alerts; the look at it goes to the access log"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/usage/{interface}/history:
+    parameters:
+      - { name: interface, in: path, required: true, schema: { type: string }, description: "ID of an interface that is measured" }
+    get:
+      summary: "Bytes by hour or day, host and application, of at most 31 days in the time zone of the firewall"
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, description: "Included" }
+        - { name: host, in: query, schema: { type: string }, description: "Address; the look at it goes to the access log" }
+        - { name: application, in: query, schema: { type: string } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/usage/hosts/{address}:
+    parameters:
+      - { name: address, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: "Delete the history of a host"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/log:
     get:
       summary: "Search the firewall log, the newest first; `next` of an answer is `before` of the following page"

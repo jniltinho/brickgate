@@ -1,0 +1,380 @@
+{
+ "rc": 0,
+ "recordsFiltered": 9,
+ "recordsTotal": 9,
+ "rc_str_hr": "Success",
+ "rc_str": "OK",
+ "rsp": {
+  "records": [
+   {
+    "cli_port": {
+     "value": "58284",
+     "label": "58284"
+    },
+    "count": 1,
+    "alert_category": {
+     "icon": "fas fa-shield-alt",
+     "value": "1",
+     "label": "Cybersecurity"
+    },
+    "duration": 1,
+    "msg": {
+     "description": "Suspicious URL [/?id=1%27%20or%201=1]",
+     "value": 40,
+     "name": "Possible SQL Inj",
+     "fullname": "Possible SQL Inj",
+     "configset_ref": ""
+    },
+    "cli_ip": {
+     "label_long": "10.10.0.10",
+     "ip": "10.10.0.10",
+     "value": "10.10.0.10",
+     "label": "10.10.0.10",
+     "reference": "",
+     "country": "",
+     "location": "local",
+     "blacklisted": "0"
+    },
+    "score": {
+     "color": "#ff3231",
+     "value": 160,
+     "label": "160"
+    },
+    "row_id": "19",
+    "l7_proto": {
+     "l7_label": "HTTP",
+     "value": "7",
+     "label": "TCP:HTTP",
+     "l4_label": "TCP"
+    },
+    "family": "flow",
+    "total_bytes": {
+     "bytes_sent": 493,
+     "total_bytes": 1270,
+     "total_packets": 12,
+     "bytes_rcvd": 777
+    },
+    "srv_ip": {
+     "label_long": "203.0.113.2",
+     "ip": "203.0.113.2",
+     "value": "203.0.113.2",
+     "label": "203.0.113.2",
+     "reference": "",
+     "country": "",
+     "location": "remote",
+     "blacklisted": "0"
+    },
+    "proto": {
+     "value": "6",
+     "label": "TCP"
+    },
+    "severity": {
+     "color": "#ff3231",
+     "value": 5,
+     "label": "Error"
+    },
+    "additional_alerts": {
+     "descr": "HTTP/TLS/QUIC Numeric Hostname/SNI "
+    },
+    "mitre_data": {
+     "mitre_subtechnique_i18n": "",
+     "mitre_subtechnique": "",
+     "mitre_tactic_i18n": "",
+     "mitre_technique_i18n": "",
+     "mitre_id": "",
+     "mitre_tactic": "",
+     "mitre_technique": ""
+    },
+    "cli_network": {
+     "value": "2",
+     "label": "10.10.0.0/24"
+    },
+    "info": {
+     "value": "/?id=1%27%20or%201=1",
+     "label": "/?id=1%27%20or%201=1"
+    },
+    "srv_host_pool_id": {
+     "value": "0",
+     "label": "Default"
+    },
+    "tags": [],
+    "filter": {
+     "tag_filters": [
+      {
+       "value": "40",
+       "id": "alert_id",
+       "op": "eq"
+      },
+      {
+       "value": "10.10.0.10",
+       "id": "cli_ip",
+       "op": "eq"
+      },
+      {
+       "value": "203.0.113.2",
+       "id": "srv_ip",
+       "op": "eq"
+      },
+      {
+       "value": "58284",
+       "id": "cli_port",
+       "op": "eq"
+      },
+      {
+       "value": "80",
+       "id": "srv_port",
+       "op": "eq"
+      },
+      {
+       "value": "/?id=1%27%20or%201=1",
+       "id": "info",
+       "op": "eq"
+      }
+     ],
+     "epoch_end": 1798435886,
+     "bpf": "host 10.10.0.10 and host 203.0.113.2 and port 58284 and port 80",
+     "epoch_begin": 1798435884
+    },
+    "alert_id": {
+     "value": "40",
+     "label": "Possible SQL Inj"
+    },
+    "srv_network": {
+     "value": "",
+     "label": ""
+    },
+    "tstamp": {
+     "highlight": "#ff3231",
+     "title": "05:31:24 - 05:31:25",
+     "value": 1798435884,
+     "label": "05:31:24"
+    },
+    "srv_role": {
+     "tag_label": "Is Victim",
+     "value": "victim",
+     "label": "Is Victim"
+    },
+    "cli_host_pool_id": {
+     "value": "0",
+     "label": "Default"
+    },
+    "flow_related_info": {
+     "descr": {
+      "client_traffic": "493",
+      "server_traffic": "777"
+     }
+    },
+    "alert_name": "Possible SQL Inj",
+    "community_id": {
+     "value": "1:pvSX6S5VcizTelDxwbd8hLsr2jk=",
+     "name": "1:pvSX6S5VcizTelDxwbd8hLsr2jk="
+    },
+    "srv_port": {
+     "value": "80",
+     "label": "http"
+    },
+    "exporter_ip": {
+     "value": "",
+     "label": ""
+    },
+    "vlan_id": {
+     "value": 0,
+     "title": "",
+     "label": ""
+    },
+    "cli_role": {
+     "tag_label": "Is Attacker",
+     "value": "attacker",
+     "label": "Is Attacker"
+    }
+   },
+   {
+    "cli_port": {
+     "value": "58288",
+     "label": "58288"
+    },
+    "count": 1,
+    "alert_category": {
+     "icon": "fas fa-shield-alt",
+     "value": "1",
+     "label": "Cybersecurity"
+    },
+    "duration": 5,
+    "msg": {
+     "description": "Suspicious URL [/?id=1%27%20or%201=1]",
+     "value": 40,
+     "name": "Possible SQL Inj",
+     "fullname": "Possible SQL Inj",
+     "configset_ref": ""
+    },
+    "cli_ip": {
+     "label_long": "10.10.0.10",
+     "ip": "10.10.0.10",
+     "value": "10.10.0.10",
+     "label": "10.10.0.10",
+     "reference": "",
+     "country": "",
+     "location": "local",
+     "blacklisted": "0"
+    },
+    "score": {
+     "color": "#ff3231",
+     "value": 160,
+     "label": "160"
+    },
+    "row_id": "25",
+    "l7_proto": {
+     "l7_label": "HTTP",
+     "value": "7",
+     "label": "TCP:HTTP",
+     "l4_label": "TCP"
+    },
+    "family": "flow",
+    "total_bytes": {
+     "bytes_sent": 493,
+     "total_bytes": 1270,
+     "total_packets": 12,
+     "bytes_rcvd": 777
+    },
+    "srv_ip": {
+     "label_long": "203.0.113.2",
+     "ip": "203.0.113.2",
+     "value": "203.0.113.2",
+     "label": "203.0.113.2",
+     "reference": "",
+     "country": "",
+     "location": "remote",
+     "blacklisted": "0"
+    },
+    "proto": {
+     "value": "6",
+     "label": "TCP"
+    },
+    "severity": {
+     "color": "#ff3231",
+     "value": 5,
+     "label": "Error"
+    },
+    "additional_alerts": {
+     "descr": "HTTP/TLS/QUIC Numeric Hostname/SNI "
+    },
+    "mitre_data": {
+     "mitre_subtechnique_i18n": "",
+     "mitre_subtechnique": "",
+     "mitre_tactic_i18n": "",
+     "mitre_technique_i18n": "",
+     "mitre_id": "",
+     "mitre_tactic": "",
+     "mitre_technique": ""
+    },
+    "cli_network": {
+     "value": "2",
+     "label": "10.10.0.0/24"
+    },
+    "info": {
+     "value": "/?id=1%27%20or%201=1",
+     "label": "/?id=1%27%20or%201=1"
+    },
+    "srv_host_pool_id": {
+     "value": "0",
+     "label": "Default"
+    },
+    "tags": [],
+    "filter": {
+     "tag_filters": [
+      {
+       "value": "40",
+       "id": "alert_id",
+       "op": "eq"
+      },
+      {
+       "value": "10.10.0.10",
+       "id": "cli_ip",
+       "op": "eq"
+      },
+      {
+       "value": "203.0.113.2",
+       "id": "srv_ip",
+       "op": "eq"
+      },
+      {
+       "value": "58288",
+       "id": "cli_port",
+       "op": "eq"
+      },
+      {
+       "value": "80",
+       "id": "srv_port",
+       "op": "eq"
+      },
+      {
+       "value": "/?id=1%27%20or%201=1",
+       "id": "info",
+       "op": "eq"
+      }
+     ],
+     "epoch_end": 1798435892,
+     "bpf": "host 10.10.0.10 and host 203.0.113.2 and port 58288 and port 80",
+     "epoch_begin": 1798435886
+    },
+    "alert_id": {
+     "value": "40",
+     "label": "Possible SQL Inj"
+    },
+    "srv_network": {
+     "value": "",
+     "label": ""
+    },
+    "tstamp": {
+     "highlight": "#ff3231",
+     "title": "05:31:26 - 05:31:31",
+     "value": 1798435886,
+     "label": "05:31:26"
+    },
+    "srv_role": {
+     "tag_label": "Is Victim",
+     "value": "victim",
+     "label": "Is Victim"
+    },
+    "cli_host_pool_id": {
+     "value": "0",
+     "label": "Default"
+    },
+    "flow_related_info": {
+     "descr": {
+      "client_traffic": "493",
+      "server_traffic": "777"
+     }
+    },
+    "alert_name": "Possible SQL Inj",
+    "community_id": {
+     "value": "1:z+h1q/+HeUYVvDWYRObJin5VCsg=",
+     "name": "1:z+h1q/+HeUYVvDWYRObJin5VCsg="
+    },
+    "srv_port": {
+     "value": "80",
+     "label": "http"
+    },
+    "exporter_ip": {
+     "value": "",
+     "label": ""
+    },
+    "vlan_id": {
+     "value": 0,
+     "title": "",
+     "label": ""
+    },
+    "cli_role": {
+     "tag_label": "Is Attacker",
+     "value": "attacker",
+     "label": "Is Attacker"
+    }
+   }
+  ],
+  "stats": {
+   "query": " SELECT 4 entity_id, (tstamp_end - tstamp) duration, *, (srv2cli_bytes + cli2srv_bytes) total_bytes, hex(alerts_map) alerts_map FROM `flow_alerts` WHERE ((tstamp >= 1798435800 AND tstamp <= 1798435954)) AND ( (require_attention = 1 AND NOT alert_status = 1) ) AND ((cli_ip = ('10.10.0.10') OR srv_ip = ('10.10.0.10')))  LIMIT 2 ",
+   "query_duration_msec": 0.91814994812012,
+   "num_records_processed": "Processed 9 records [9,802 records/sec]"
+  }
+ }
+}

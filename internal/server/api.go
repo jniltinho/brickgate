@@ -23,6 +23,7 @@ import (
 	"go-astaro/internal/agent"
 	"go-astaro/internal/backup"
 	"go-astaro/internal/model"
+	"go-astaro/internal/ntopng"
 	"go-astaro/internal/render"
 	"go-astaro/internal/service"
 	"go-astaro/internal/store"
@@ -97,6 +98,12 @@ func (a *api) routes() []route {
 		{"DELETE", "/api/certificate", changer, a.deleteCertificate},
 		{"GET", "/api/status", reader, a.status},
 		{"GET", "/api/charts/:period", reader, a.chart},
+		{"GET", "/api/usage", reader, a.usage},
+		{"GET", "/api/usage/:interface/now", reader, a.usageNow},
+		{"GET", "/api/usage/:interface/flows", reader, a.usageFlows},
+		{"GET", "/api/usage/:interface/hosts/:address", reader, a.usageOne},
+		{"GET", "/api/usage/:interface/history", reader, a.usageHistory},
+		{"DELETE", "/api/usage/hosts/:address", changer, a.forgetUsage},
 		{"GET", "/api/log", reader, a.searchLog},
 		{"GET", "/api/log/live", reader, a.followLog},
 	}
@@ -198,6 +205,10 @@ func errorHandler(c *echo.Context, err error) {
 	case errors.Is(err, service.ErrOldConnection):
 		p.Status, p.Detail = http.StatusMisdirectedRequest, err.Error()
 		c.Response().Header().Set("Connection", "close") // the next request makes a new one
+	case errors.Is(err, service.ErrUsagePeriod):
+		p.Status, p.Detail = 400, err.Error()
+	case errors.Is(err, service.ErrUsage), errors.Is(err, ntopng.ErrSilent), errors.Is(err, ntopng.ErrNotUnderstood):
+		p.Status, p.Detail = 503, err.Error()
 	case errors.Is(err, agent.ErrAbsent), errors.Is(err, agent.ErrLost):
 		p.Status, p.Detail = 503, err.Error()
 	case errors.Is(err, driver.ErrBadConn), errors.Is(err, mysql.ErrInvalidConn), errors.As(err, &network):

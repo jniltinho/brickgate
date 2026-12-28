@@ -1,0 +1,15 @@
+{
+ "rsp": {
+  "stats": {
+   "query": " SELECT 1 entity_id, (tstamp_end - tstamp) duration, * FROM `host_alerts_view` WHERE (((tstamp >= 1798435054 AND tstamp <= 1798435954) OR (tstamp >= 1798348654 AND tstamp < 1798435054 AND alert_status = 2))) AND ( (require_attention = 1 AND NOT alert_status = 1) ) AND (ip = ('10.10.0.10'))  LIMIT 2 ",
+   "num_records_processed": "Processed 0 records [0 records/sec]",
+   "query_duration_msec": 0.12493133544922
+  },
+  "records": []
+ },
+ "recordsFiltered": 0,
+ "recordsTotal": 0,
+ "rc_str_hr": "Success",
+ "rc_str": "OK",
+ "rc": 0
+}

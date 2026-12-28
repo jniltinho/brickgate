@@ -27,13 +27,13 @@ In a clean Debian 13 virtual machine, never on a firewall in use, with invented 
 
 ## 4. Console process
 
-- [ ] 4.1 Add `internal/ntopng` with the fixed operations; tests with the answers of 1.2 cover each one, an unexpected answer, one too large, a redirect, a timeout, a name with markup, and the token absent from every error
-- [ ] 4.2 Compute usage now from two readings, one for all browsers, with the names of the definitions; tests cover a counter that begins again and nobody looking
-- [ ] 4.3 Add up the hour of now, read back after a restart; tests cover a restart of either process, a host that comes back, a flow between two local hosts, the 201st host, the 21st application and a zone with half hours
-- [ ] 4.4 Add the table to `internal/store`, with replacing an hour, reading, retention in small parts and deletion of a host; tests in both databases, a deletion while the hour is written, a year of rows, and none written with a full disk
-- [ ] 4.5 Add the routes for the state, usage now, flows, one host and history, and the deletion, with `openapi.yaml`; tests cover the roles, each refused parameter, and an operation not foreseen
-- [ ] 4.6 Record the look at one host in the access log before it is answered; tests cover a log that cannot be written, its page, both filters, a refreshing page, and the header of background requests
-- [ ] 4.7 Add the feature and its warnings to the monitor; tests cover off, active, not installed, failed and not understood
+- [x] 4.1 Add `internal/ntopng` with the fixed operations; tests with the answers of 1.2 cover each one, an unexpected answer, one too large, a redirect, a timeout, a name with markup, and the token absent from every error
+- [x] 4.2 Compute usage now from two readings, one for all browsers, with the names of the definitions; tests cover a counter that begins again and nobody looking
+- [x] 4.3 Add up the hour of now, read back after a restart; tests cover a restart of either process, a host that comes back, a flow between two local hosts, the 201st host, the 21st application and a zone with half hours
+- [x] 4.4 Add the table to `internal/store`, with replacing an hour, reading, retention in small parts and deletion of a host; tests in both databases, a deletion while the hour is written, a year of rows, and none written with a full disk
+- [x] 4.5 Add the routes for the state, usage now, flows, one host and history, and the deletion, with `openapi.yaml`; tests cover the roles, each refused parameter, and an operation not foreseen
+- [x] 4.6 Record the look at one host in the access log before it is answered; tests cover a log that cannot be written, its page, both filters, a refreshing page, and the header of background requests
+- [x] 4.7 Add the feature and its warnings to the monitor; tests cover off, active, not installed, failed and not understood
 
 ## 5. Pages
 

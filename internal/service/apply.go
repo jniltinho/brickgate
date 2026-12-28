@@ -29,6 +29,7 @@ type Agent interface {
 	VPN(seen uint64) (agent.VPNStatus, error)
 	EndConnection(id uint64) error
 	Sites() ([]agent.SiteStatus, error)
+	Usage() (agent.UsageStatus, error)
 	IssueSite(id model.ID) (string, error)
 	InstallSite(id model.ID, text string) error
 	SetSiteKey(id model.ID, key string) error

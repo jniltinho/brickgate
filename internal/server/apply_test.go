@@ -32,6 +32,7 @@ type double struct {
 	vpn     agent.VPNStatus
 	list    agent.Members
 	ended   uint64
+	usage   agent.UsageStatus
 }
 
 func (d *double) SetMembers(m agent.Members) error {
@@ -78,6 +79,7 @@ func (d *double) Confirm(uint64) (agent.Status, error)       { d.st.Waiting = fa
 func (d *double) Traffic() (agent.Traffic, error)            { return d.traffic, d.err }
 func (d *double) Names() (map[string]agent.Name, error)      { return d.names, d.err }
 func (d *double) Sites() ([]agent.SiteStatus, error)         { return d.sites, d.err }
+func (d *double) Usage() (agent.UsageStatus, error)          { return d.usage, d.err }
 func (d *double) IssueSite(id model.ID) (string, error)      { return "file for " + string(id), d.err }
 func (d *double) SetSiteKey(id model.ID, key string) error   { d.file = key; return d.err }
 func (d *double) Shell() (agent.ShellStatus, error)          { return agent.ShellStatus{}, d.err }

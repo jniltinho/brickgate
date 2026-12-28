@@ -188,6 +188,9 @@ func (s *Service) measure(now time.Time) error {
 	if err := s.daily(now); err != nil {
 		problem = errors.Join(problem, err)
 	}
+	if s.Agent != nil {
+		s.measureUsage(&l, warn)
+	}
 	if d != nil {
 		s.warnCertificates(now, warn)
 	}
@@ -309,6 +312,28 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 	}
 	l.Features = append(l.Features, server, site)
 	return nil
+}
+
+// measureUsage tells what FollowUsage found, so that ntopng never holds the monitor back.
+func (s *Service) measureUsage(l *Load, warn func(page, format string, args ...any)) {
+	st, err := s.Usage()
+	if err != nil {
+		return
+	}
+	f := Feature{Name: "Network usage", State: st.State, Problem: st.Problem}
+	switch st.State {
+	case agent.UsageStarting:
+		f.State = "off"
+	case agent.UsageMissing:
+		f.State, f.Problem = "failed", "ntopng is not installed"
+		warn("/reporting/usage-settings", "network usage does not run: ntopng is not installed")
+	case agent.UsageFailed:
+		warn("/reporting/usage-settings", "network usage does not run: %s", st.Problem)
+	}
+	if st.DiskFull && st.State != agent.UsageOff {
+		warn("/reporting/usage-settings", "the disk is nearly full: the history of the network usage is not written")
+	}
+	l.Features = append(l.Features, f)
 }
 
 // Warnings are those of the configuration, and of the names that the name servers do not answer.

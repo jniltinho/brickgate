@@ -74,11 +74,16 @@ func Usage(d *model.Document, f Facts, memory uint64) string {
 	if len(networks) == 0 {
 		networks = []string{"127.0.0.0/8"} // without any, ntopng takes every private network for a local one
 	}
-	hosts, flows := 4096, 32768
-	if memory >= 4e9 {
-		hosts, flows = 16384, 131072
-	}
+	hosts, flows := UsageSize(memory)
 	fmt.Fprintf(&b, "-m=%s\n-w=%s\n-W=0\n-r=%s\n-n=2\n-d=%s\n--offline\n--no-promisc\n-B=not vlan\n-x=%d\n-X=%d\n--limit-resources\n",
 		strings.Join(networks, ","), UsageAddress, UsageSocket, UsageDir, hosts, flows)
 	return b.String()
+}
+
+// UsageSize is how many hosts and flows ntopng holds on a machine with this memory. More are not counted.
+func UsageSize(memory uint64) (hosts, flows int) {
+	if memory >= 4e9 {
+		return 16384, 131072
+	}
+	return 4096, 32768
 }
