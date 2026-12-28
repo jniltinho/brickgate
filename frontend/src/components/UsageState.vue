@@ -36,7 +36,7 @@ const state = () => states[usage.state] || states.failed
           )
         }}
       </p>
-      <pre class="mt-1 overflow-x-auto rounded-(--radius) border border-line bg-field px-2 py-1.5 select-all">
+      <pre class="mt-1 rounded-(--radius) border border-line bg-field px-2 py-1.5 wrap-anywhere whitespace-pre-wrap select-all">
 wget -O /etc/apt/keyrings/ntop.asc https://packages.ntop.org/apt-stable/ntop.key
 echo 'deb [signed-by=/etc/apt/keyrings/ntop.asc] https://packages.ntop.org/apt-stable/trixie x64/' > /etc/apt/sources.list.d/ntop.list
 echo 'deb [signed-by=/etc/apt/keyrings/ntop.asc] https://packages.ntop.org/apt-stable/trixie all/' >> /etc/apt/sources.list.d/ntop.list

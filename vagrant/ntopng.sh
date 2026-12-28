@@ -1,5 +1,5 @@
 #!/bin/sh
-# ntopng on the machine "gate", as docs/network-usage.md says: vagrant provision gate --provision-with ntopng
+# ntopng on "fw" (make vm-ntopng) or "gate" (vagrant provision gate --provision-with ntopng), as docs/network-usage.md says
 set -eu
 export DEBIAN_FRONTEND=noninteractive
 # by the card of VirtualBox: the Internet of the lab leads nowhere

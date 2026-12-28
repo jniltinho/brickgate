@@ -63,6 +63,9 @@ test-iso: ## installs the newest image of dist/ in new VirtualBox machines (BIOS
 vm: deb ## Debian 13 firewall in VirtualBox, with this build: https://127.0.0.1:4445
 	cd vagrant && vagrant up fw --no-provision && vagrant provision fw
 
+vm-ntopng: ## installs ntopng there, from the repository of ntop.org; the machine restarts
+	cd vagrant && vagrant reload fw --provision-with ntopng
+
 vm-password: ## of the user "admin" of that machine
 	@cd vagrant && vagrant ssh fw -c 'sudo cat /root/console-password'
 

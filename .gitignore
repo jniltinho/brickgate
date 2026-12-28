@@ -2,6 +2,7 @@
 .env
 .env.*
 config.toml
+!/packaging/deb/config.toml
 /data/
 *.db
 *.db-wal
