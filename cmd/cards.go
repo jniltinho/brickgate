@@ -1,0 +1,107 @@
+package cmd
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+)
+
+// firstStart exists on a machine of the installer image until its setup is confirmed. SSH and the setup on the screen
+// look at it.
+const firstStart = "/var/lib/go-astaro-first-start"
+
+// leaveWhenDone ends the questions of this terminal when somebody finished the setup, or restored a backup, at another.
+func leaveWhenDone() {
+	for range time.Tick(time.Second) {
+		if _, err := os.Stat(firstStart); err != nil && !settingUp.Load() {
+			fmt.Println("\n\nThe setup was finished at another terminal.")
+			os.Exit(0)
+		}
+	}
+}
+
+type card struct {
+	name, mac, speed string
+	cable            bool
+}
+
+func (c card) String() string {
+	cable := "no cable"
+	if c.cable {
+		cable = "cable connected"
+	}
+	return strings.TrimRight(fmt.Sprintf("%-10s %s  %-15s  %s", c.name, c.mac, cable, c.speed), " ")
+}
+
+const netDevices = "/sys/class/net"
+
+// physical lists every card, configured or not. One that is off knows nothing of its cable: it is on for a moment,
+// without an address of any kind.
+func physical() ([]card, error) {
+	names, err := cardNames(netDevices)
+	if err != nil {
+		return nil, err
+	}
+	var off []string
+	for _, n := range names {
+		if _, err := os.ReadFile(filepath.Join(netDevices, n, "carrier")); err != nil {
+			off = append(off, n)
+		}
+	}
+	for _, n := range off {
+		v6 := "/proc/sys/net/ipv6/conf/" + n + "/disable_ipv6"
+		was, err := os.ReadFile(v6)
+		if err == nil {
+			err = os.WriteFile(v6, []byte("1"), 0)
+			defer func() { _ = os.WriteFile(v6, was, 0) }()
+		}
+		if err == nil || errors.Is(err, os.ErrNotExist) { // a kernel without IPv6
+			_ = exec.Command("ip", "link", "set", n, "up").Run()
+			defer func() { _ = exec.Command("ip", "link", "set", n, "down").Run() }()
+		}
+	}
+	if len(off) > 0 {
+		time.Sleep(4 * time.Second) // what a copper card needs to agree on a speed
+	}
+	var out []card
+	for _, n := range names {
+		out = append(out, readCard(filepath.Join(netDevices, n), n))
+	}
+	return out, nil
+}
+
+// cardNames are the devices with hardware behind them, in the order of their numbers.
+func cardNames(dir string) (out []string, _ error) {
+	all, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range all {
+		kind, _ := os.ReadFile(filepath.Join(dir, e.Name(), "type"))
+		_, real := os.Stat(filepath.Join(dir, e.Name(), "device"))
+		_, wireless := os.Stat(filepath.Join(dir, e.Name(), "wireless"))
+		if real == nil && wireless != nil && strings.TrimSpace(string(kind)) == "1" {
+			out = append(out, e.Name())
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int { return cmp.Or(cmp.Compare(len(a), len(b)), strings.Compare(a, b)) })
+	return out, nil
+}
+
+func readCard(path, name string) card {
+	read := func(file string) string {
+		b, _ := os.ReadFile(filepath.Join(path, file))
+		return strings.TrimSpace(string(b))
+	}
+	c := card{name: name, mac: read("address"), cable: read("carrier") == "1"}
+	if s := read("speed"); c.cable && s != "" && s != "-1" {
+		c.speed = s + " Mbit/s"
+	}
+	return c
+}

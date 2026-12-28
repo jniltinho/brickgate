@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""Installs the image in new VirtualBox machines and tries what comes out: make test-iso.
+
+  test.py IMAGE [bios] [efi] [secure] [untouched]
+
+Each name is a machine of its own, side by side. "efi" stands between the hosts "lan" and "wan" of the lab (vagrant up
+lan wan, with gate off) and gets the packets; the others see no network. "untouched" starts the image as it is and
+nobody answers: the disk must stay as it was. The rest starts a copy that has the answers a person gives (disk, password
+of root) and shows itself at the serial port.
+"""
+
+import concurrent.futures as pool
+import hashlib
+import os
+import re
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+VAGRANT = os.path.join(HERE, "../../vagrant")
+
+
+def run(*a, ok=True, **k):
+    p = subprocess.run(a, capture_output=True, text=True, **k)
+    if ok and p.returncode:
+        raise RuntimeError(f"{' '.join(a)}: {p.stdout}{p.stderr}")
+    return p.stdout
+
+
+def host(name, script):
+    """runs a script at a host of the lab"""
+    return run("vagrant", "ssh", name, "-c", "sudo bash -s", input=script, cwd=VAGRANT, ok=False)
+
+
+class Machine:
+    drive = threading.Lock()  # VirtualBox fails when two machines bring it the same new image
+
+    def __init__(self, mode, image, work):
+        self.mode, self.name = mode, f"go-astaro-iso-{mode}"
+        self.dir = os.path.join(work, mode)
+        self.log = open(os.path.join(work, mode + ".log"), "w", buffering=1)
+        os.makedirs(self.dir)
+        self.buf, self.s = "", None
+        run("VBoxManage", "controlvm", self.name, "poweroff", ok=False)
+        run("VBoxManage", "unregistervm", self.name, "--delete-all", ok=False)
+        nets = ("go-astaro-lab-lan", "go-astaro-lab-wan") if mode == "efi" else (f"go-astaro-{mode}-a", f"go-astaro-{mode}-b")
+        run("VBoxManage", "createvm", "--name", self.name, "--ostype", "Debian_64", "--basefolder", self.dir, "--register")
+        self.vm("modifyvm", "--memory", "2048", "--cpus", "2", "--graphicscontroller", "vmsvga", "--vram", "16", "--audio-enabled", "off",
+                "--firmware", "bios" if mode in ("bios", "untouched") else "efi", "--boot1", "disk", "--boot2", "dvd", "--boot3", "none",
+                "--nic1", "intnet", "--intnet1", nets[0], "--nictype1", "82540EM", "--nic2", "intnet", "--intnet2", nets[1], "--nictype2", "82540EM",
+                "--uart1", "0x3F8", "4", "--uartmode1", "server", self.sock())
+        if mode == "secure":
+            for c in (["inituefivarstore"], ["enrollmssignatures"], ["enrollorclpk"], ["secureboot", "--enable"]):
+                self.vm("modifynvram", *c)
+        self.disk = os.path.join(self.dir, "disk.vdi")
+        run("VBoxManage", "createmedium", "disk", "--filename", self.disk, "--size", "20480")
+        self.vm("storagectl", "--name", "SATA", "--add", "sata", "--portcount", "2")
+        self.vm("storageattach", "--storagectl", "SATA", "--port", "0", "--type", "hdd", "--medium", self.disk)
+        with Machine.drive:
+            self.vm("storageattach", "--storagectl", "SATA", "--port", "1", "--type", "dvddrive", "--medium", image)
+
+    def sock(self):
+        return os.path.join(tempfile.gettempdir(), f"{self.name}-{os.getpid()}.sock")
+
+    def vm(self, what, *a, ok=True):
+        return run("VBoxManage", what, self.name, *a, ok=ok)
+
+    def start(self):
+        self.vm("startvm", "--type", "headless")
+        self.s = socket.socket(socket.AF_UNIX)
+        self.s.connect(self.sock())
+        self.s.settimeout(1)
+
+    def expect(self, what, seconds=30):
+        """waits for a text and forgets what came before it"""
+        end = time.time() + seconds
+        while time.time() < end:
+            if m := re.search(what, self.buf):
+                self.buf = self.buf[m.end():]
+                return m
+            try:
+                text = self.s.recv(65536).decode(errors="replace")
+            except TimeoutError:
+                continue
+            text = re.sub(r"\x1b(\[[0-9;?]*[a-zA-Z]|[()][A-Z0-9]|[=>])", "", text).replace("\r", "")
+            self.buf += text
+            self.log.write(text)
+        raise RuntimeError(f"{self.mode}: waited for {what!r}, the end is: {self.buf[-600:]!r}")
+
+    def say(self, line):
+        self.s.sendall(line.encode() + b"\r")
+
+    def answer(self, *pairs):
+        for question, line in pairs:
+            self.expect(question + r"[^\n]*: ", 60)
+            self.say(line)
+
+    def shell(self, command, seconds=60):
+        """runs a command in the session of root at the serial port"""
+        mark = secrets.token_hex(4)  # written in two parts: the terminal also shows what is typed
+        self.say(f"echo; echo a{mark[:4]}''{mark[4:]}; {command}; echo z{mark[:4]}''{mark[4:]}")
+        return self.expect(rf"(?s)a{mark}\n(.*?)z{mark}", seconds).group(1)
+
+    def login(self, password):
+        self.say("")
+        self.expect("login: ", 120)
+        self.say("root")
+        self.expect("Password: ")
+        self.say(password)
+        self.expect(r"# $", 60)
+        self.shell("stty -echo cols 200; bind 'set enable-bracketed-paste off'; PS1='# '; export PAGER=cat SYSTEMD_COLORS=0")
+
+    def remove(self):
+        self.vm("controlvm", "poweroff", ok=False)
+        time.sleep(2)
+        self.vm("unregistervm", "--delete-all", ok=False)
+
+
+def answered(image, work, password):
+    """a copy of the image with the answers of a person, at the serial port"""
+    x, out = os.path.join(work, "x"), os.path.join(work, "answered.iso")
+    os.makedirs(x)
+    files = {"/boot/grub/grub.cfg": "grub.cfg", "/isolinux/isolinux.cfg": "isolinux.cfg", "/simple-cdd/default.preseed": "p"}
+    run("xorriso", "-indev", image, "-osirrox", "on", *(w for a, b in files.items() for w in ("-extract", a, os.path.join(x, b))))
+    for f in files.values():
+        os.chmod(os.path.join(x, f), 0o600)
+    kernel = "/install.amd/vmlinuz"
+    line = "preseed/file=/cdrom/simple-cdd/default.preseed simple-cdd/profiles=go-astaro auto=true priority=critical --- console=ttyS0,115200n8"
+    with open(os.path.join(x, "grub.cfg"), "w") as f:
+        f.write(f"set timeout=1\nmenuentry test {{\n linux {kernel} {line}\n initrd /install.amd/initrd.gz\n}}\n")
+    with open(os.path.join(x, "isolinux.cfg"), "w") as f:
+        f.write(f"path\nprompt 0\ntimeout 10\ndefault test\nlabel test\n kernel {kernel}\n append initrd=/install.amd/initrd.gz {line}\n")
+    with open(os.path.join(x, "p"), "a") as f:
+        f.write(f"""
+d-i debian-installer/locale string en_US.UTF-8
+d-i keyboard-configuration/xkb-keymap select us
+d-i time/zone string UTC
+d-i passwd/root-password password {password}
+d-i passwd/root-password-again password {password}
+d-i partman-auto/disk string /dev/sda
+d-i partman-partitioning/confirm_write_new_label boolean true
+d-i partman/choose_partition select finish
+d-i partman/confirm boolean true
+d-i partman/confirm_nooverwrite boolean true
+d-i grub-installer/bootdev string /dev/sda
+""")
+    run("xorriso", "-indev", image, "-outdev", out, "-boot_image", "any", "replay",
+        *(w for a, b in files.items() for w in ("-update", os.path.join(x, b), a)))
+    return out
+
+
+def want(ok, text):
+    if not ok:
+        raise RuntimeError(text)
+
+
+def installed(mode, image, work, root):
+    m = Machine(mode, image, work)
+    admin, t = secrets.token_hex(12), time.time()
+    m.start()
+    first = "first setup of this firewall"
+    m.expect(first, 1500)
+    took = time.time() - t
+    if mode == "efi":  # closed: nobody answers at either card, also not to what every IPv6 machine answers
+        for h in ("lan", "wan"):
+            seen = host(h, "ip link set eth1 up; sleep 2; ping -c 3 -W 1 ff02::1%eth1; echo; cat /sys/class/net/eth1/address")
+            want("DUP" not in seen, f"before the setup {h} sees: {seen}")  # the only answer is its own
+    m.answer(("Card of the internal", ""), ("Address of the firewall", ""))
+    m.vm("controlvm", "reset")  # the power is cut in the middle
+    m.buf = ""
+    m.expect(first, 240)
+
+    def network():
+        m.expect(r"(?s)Network cards:\n(.*?)Card of", 60)
+        m.buf = "Card of" + m.buf
+        m.answer(("Card of the internal", "enp0s3"), ("Address of the firewall", ""), ("network outside", "enp0s3"))
+        m.expect("cannot also be the one outside")
+        m.answer(("network outside", ""), ("Address of the firewall there", "192.168.100.9/24"))
+        m.expect("overlaps the internal network")
+        m.answer(("Address of the firewall there", "203.0.113.1/24"), ("Gateway", "203.0.113.2"), ("Name servers", "203.0.113.2"),
+                 ("may do outside", ""), ("reaches the console", ""), ("reaches SSH", ""), ("administrator", ""), ("Password", "short"), ("Again", "short"))
+        m.expect("at least")
+        m.answer(("administrator", ""), ("Password", admin), ("Again", admin), ("Apply this", ""))
+
+    network()
+    m.expect(first, 150)  # nobody confirmed: undone, and offered again
+    network()
+    m.expect(r"Keep it\? \[yes\] ", 60)
+    m.say("yes")
+    text = m.expect(r"(?s)Console +(https://\S+).*?SHA-256 ([0-9A-F:]+)\s+([0-9A-F:]+)", 90)
+    print_ = (text.group(2) + text.group(3)).replace("::", ":")
+    want(text.group(1) == "https://192.168.100.1:4444", text.group(1))
+    m.login(root)
+
+    def healthy():
+        state = m.shell("systemctl is-system-running --wait; systemctl --failed --no-legend --plain", 180)
+        want(re.search(r"(?m)^running$", state), f"services: {state}")
+
+    healthy()
+    boot = m.shell("[ -d /sys/firmware/efi ] && echo uefi; mokutil --sb-state 2>/dev/null || od -An -tu1 /sys/firmware/efi/efivars/SecureBoot-*")
+    want(("uefi" in boot) == (mode != "bios"), boot)
+    if mode == "secure":
+        want("enabled" in boot or re.search(r"\b1$", boot.strip()), "Secure Boot is off: " + boot)
+    ids = m.shell("cat /etc/machine-id; ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub; "
+                  "openssl s_client -connect 127.0.0.1:4444 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256")
+    want(print_ in ids, f"the screen shows {print_}, the console has {ids}")
+    shadow = m.shell("awk -F: '$2 !~ /^[!*]/ {print $1}' /etc/shadow | tr '\\n' ' '")
+    want(shadow.split()[:1] == ["root"] and len(shadow.split()) == 1, "accounts with a password: " + shadow)
+    sources = m.shell("cat /etc/apt/sources.list /etc/apt/sources.list.d/*; systemctl is-enabled unattended-upgrades apt-daily-upgrade.timer")
+    want("security.debian.org" in sources and "cdrom" not in sources and "disabled" not in sources, sources)
+    if mode == "efi":
+        packets()
+    m.say("reboot")
+    text = m.expect(r"(?s)^(.*?)https://192\.168\.100\.1:4444", 240).group(1)
+    want(first not in text, "the setup is offered after it was done")
+    m.login(root)
+    healthy()
+    if mode == "efi":
+        packets()
+    m.remove()
+    return f"installed in {took:.0f} s", ids
+
+
+def packets():
+    """what the choice "web" lets through, and that nothing comes in"""
+    host("wan", "ip addr replace 203.0.113.2/24 dev eth1; ip link set eth1 up; pkill -f 'http.serve[r]'; "
+                "for p in 80 81; do setsid python3 -m http.server $p --directory /etc/apt >/tmp/web$p 2>&1 </dev/null & done; sleep 1")
+    host("lan", "ip addr replace 192.168.100.10/24 dev eth1; ip link set eth1 up; ip route replace 203.0.113.0/24 via 192.168.100.1; "
+                "pkill -f 'http.serve[r]'; setsid python3 -m http.server 80 --directory /etc/apt >/dev/null 2>&1 </dev/null & sleep 1")
+    get = "curl -sk -m 4 -o /dev/null -w '%{http_code}\\n' "
+    out = host("lan", get + "https://192.168.100.1:4444/; " + get + "http://203.0.113.2/; " + get + "http://203.0.113.2:81/; timeout 3 bash -c '</dev/tcp/192.168.100.1/22' && echo ssh")
+    want(out.split()[:3] == ["200", "200", "000"] and "ssh" not in out, "from inside: " + out)
+    want("203.0.113.1 " in host("wan", "cat /tmp/web80"), "the address outside is not the one of the firewall")
+    out = host("wan", "ip route replace 192.168.100.0/24 via 203.0.113.1; " + get + "https://203.0.113.1:4444/; " + get + "https://192.168.100.1:4444/; " +
+               get + "http://192.168.100.10/; timeout 3 bash -c '</dev/tcp/203.0.113.1/22' && echo ssh")
+    want(out.split() == ["000", "000", "000"], "from outside: " + out)
+
+
+def untouched(image, work):
+    m = Machine("untouched", image, work)
+    raw = os.path.join(m.dir, "before")
+    run("VBoxManage", "storageattach", m.name, "--storagectl", "SATA", "--port", "0", "--medium", "none")
+    with open(raw, "wb") as f:
+        f.write(secrets.token_bytes(1 << 20))
+        f.truncate(1 << 30)
+    disk = os.path.join(m.dir, "data.vdi")
+    run("VBoxManage", "convertfromraw", raw, disk)
+    m.vm("storageattach", "--storagectl", "SATA", "--port", "0", "--type", "hdd", "--medium", disk)
+    m.vm("startvm", "--type", "headless")
+    time.sleep(8)
+    m.vm("controlvm", "keyboardputscancode", "1c", "9c")  # as if somebody leant on Enter at the menu
+    time.sleep(60)
+    m.vm("controlvm", "screenshotpng", os.path.join(work, "untouched.png"))
+    m.vm("controlvm", "poweroff")
+    time.sleep(2)
+    after = os.path.join(m.dir, "after")
+    run("VBoxManage", "clonemedium", "disk", disk, after, "--format", "RAW")
+    sums = [hashlib.sha256(open(f, "rb").read()).hexdigest() for f in (raw, after)]
+    m.remove()
+    want(sums[0] == sums[1], "the disk was changed and nobody had confirmed it")
+    return "the disk is as before", ""
+
+
+def main():
+    image, modes = os.path.abspath(sys.argv[1]), sys.argv[2:] or ["bios", "efi", "secure", "untouched"]
+    work = tempfile.mkdtemp(prefix="go-astaro-iso-", dir=os.environ.get("WORK"))
+    root = secrets.token_hex(12)
+    copy = answered(image, work, root)
+    seen, failed = {}, False
+    with pool.ThreadPoolExecutor() as p:
+        jobs = {p.submit(untouched, image, work) if m == "untouched" else p.submit(installed, m, copy, work, root): m for m in modes}
+        for j in pool.as_completed(jobs):
+            try:
+                text, ids = j.result()
+                seen.update({x: jobs[j] for x in re.findall(r"\b[0-9a-f]{32}\b|SHA256:\S+|(?:[0-9A-F]{2}:){31}[0-9A-F]{2}", ids)})
+                print("ok  ", jobs[j], text, flush=True)
+            except Exception as e:  # the machine stays, to be looked at
+                failed = True
+                print("FAIL", jobs[j], e, flush=True)
+    good = [m for m in modes if m != "untouched"]
+    if not failed and len(seen) != 3 * len(good):
+        failed = True
+        print("FAIL two machines share a secret:", seen)
+    if failed:
+        sys.exit("logs in " + work)
+    for i in (image, copy):  # VirtualBox remembers them
+        run("VBoxManage", "closemedium", "dvd", i, ok=False)
+    shutil.rmtree(work)
+
+
+main()

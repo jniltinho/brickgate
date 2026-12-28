@@ -1,0 +1,15 @@
+# what is installed besides the smallest Debian; their dependencies come by themselves
+go-astaro
+openssh-server
+unattended-upgrades
+openssl
+# firmware of the common network cards
+firmware-bnx2
+firmware-bnx2x
+firmware-misc-nonfree
+firmware-realtek
+intel-microcode
+amd64-microcode
+# debian-cd stops without these two
+tasksel
+tasksel-data

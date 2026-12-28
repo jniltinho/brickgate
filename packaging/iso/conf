@@ -1,0 +1,11 @@
+# of simple-cdd; build.sh adds the mirrors
+dist=trixie
+profiles="go-astaro"
+auto_profiles="go-astaro"
+local_packages="/w/go-astaro_amd64.deb"
+mirror_components="main non-free-firmware"
+# of debian-cd: all packages on one image, which is for a USB stick
+export DISKTYPE=DVD
+export OMIT_MANUAL=1
+export OMIT_RELEASE_NOTES=1
+export OMIT_DOC_TOOLS=1

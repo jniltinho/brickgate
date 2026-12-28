@@ -1,5 +1,7 @@
 # Installation
 
+The [installer image](iso.md) puts Debian 13 and go-astaro on an empty machine. This page is for a Debian that is there.
+
 go-astaro needs a Debian 13 (amd64) machine of its own: it takes over the network cards, the routes and the packet
 filter. Two cards are the minimum of a firewall between two networks; one is enough to try the console.
 
@@ -39,6 +41,12 @@ allow = "192.0.2.0/24"      # reaches the console
 ssh = "192.0.2.0/24"        # reaches SSH; leave it out to close it
 internal = "eth1"
 address = "192.0.2.1/24"
+# the rest only when the setup is to configure the network outside too
+external = "eth0"
+external_address = "203.0.113.2/24"   # or "dhcp"
+gateway = "203.0.113.1"
+name_servers = "203.0.113.53"         # separated by commas; leave it out for those that the machine has now
+rules = "web"                         # what the internal network may do outside: web (web and DNS), all, none
 ```
 
 ```bash

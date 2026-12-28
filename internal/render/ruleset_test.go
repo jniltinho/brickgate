@@ -127,3 +127,21 @@ func TestMerge(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestConsoleAddresses(t *testing.T) {
+	d, f := office(t)
+	for _, x := range []struct {
+		from []model.ID
+		want []string
+	}{
+		{[]model.ID{"lan:network"}, []string{"10.0.0.1", "fd00:1::1"}},
+		{[]model.ID{"phones"}, []string{"10.0.0.1"}},
+		{[]model.ID{"never"}, nil}, // nobody near: every address
+	} {
+		d.Index()["console"].Data.(*model.Console).Networks = x.from
+		got := ConsoleAddresses(d, f)
+		if x.want == nil && len(got) <= 2 || x.want != nil && !slices.Equal(got, x.want) {
+			t.Errorf("%v: %v", x.from, got)
+		}
+	}
+}

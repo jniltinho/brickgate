@@ -44,7 +44,8 @@ Alternatives:
 
 ### 2. The build is a container without privileges
 
-`make iso` runs `simple-cdd` in a Debian 13 container as an ordinary user: it mounts nothing. The mirror is a date of
+`make iso` runs `simple-cdd` in a Debian 13 container as an ordinary user: it sees nothing of the machine. A volume of Docker
+keeps the packages of earlier builds, whose checksums are compared with the signed index again. The mirror is a date of
 `snapshot.debian.org`, written in the repository, with the security archive of the same date, so that two builds of
 one commit have the same packages. Byte for byte equality is not promised. `apt` checks the signatures of Debian as always. Changing the date is a commit.
 
@@ -61,12 +62,20 @@ Firmware of network cards comes from the `non-free-firmware` section of Debian, 
 
 ### 4. The setup runs at the first start, on the screen
 
-`go-astaro-first.service` belongs to the image and not to the package. It holds the first virtual terminal, and a serial
-one when the kernel has it, runs `go-astaro setup --first`, and disables itself when the account of the administrator
-exists. Interrupted, or cut by a power failure, it starts again at the next start. The login on the other terminals works,
-with the password of root.
+The image, and not the package, leaves the file `/var/lib/go-astaro-first-start` and two small additions to the units of
+Debian. The login of the first terminal, and of a serial one when the kernel has it, runs `go-astaro setup --first` before it
+asks for a name; `ssh.service` does not start while the file is there. The setup removes the file when it was confirmed,
+starts SSH, and from then on ends at once. Interrupted, or cut by a power failure, it is offered again. When it is
+answered at one terminal, the other goes on to its login. The login on the other terminals works, with the password of
+root.
 
-Until the setup is confirmed no card has an address, SSH does not run and no port is open. So there is no moment in which
+A service of its own was the first idea. It would have to take the terminal from the login and give it back; as a step
+of the login there is nothing to order.
+
+The trial of 60 seconds is already the configuration of the person at the screen, with its rules; without a confirmation
+the machine is closed again. A lock keeps two terminals from trying at the same time.
+
+Until the setup is applied no card has an address, SSH does not run and no port is open. So there is no moment in which
 whoever comes first over the network takes the firewall, as with a wizard in the browser.
 
 Alternatives: asking inside the installer — its questions need a package of another format (`udeb`), and the packet filter
@@ -106,13 +115,15 @@ router announces it. No rule lets anything in from outside.
 ### 7. What the screen shows afterwards
 
 The first terminal has the usual login, below the address of the console, its certificate fingerprint and `go-astaro access reset`.
-It names no user and no password. The text is written again when the address changes.
+It names no user and no password. The agent asks the console itself for the certificate, writes the text to
+`/run/issue.d/go-astaro.issue` again when an address or the certificate changes, and tells the waiting logins. This is so on
+every machine with go-astaro, also without the image.
 
 ### 8. An image is tested by installing it
 
 A test installs the image in VirtualBox machines that exist only for it, once with BIOS and once with UEFI, with no network
-that leads anywhere, and answers at the serial terminal. Then it checks the console, the rules with packets, a restart, and that no
-service failed. The disk question is answered by the test and never by the image.
+that leads anywhere, and answers at the serial terminal. Then it checks the console, the rules with packets between the hosts of the lab, a restart, and that no
+service failed (`make test-iso`). The disk question is answered by the test and never by the image.
 
 ## Risks / Trade-offs
 
@@ -136,4 +147,5 @@ Nothing to migrate: machines installed before are the same package. A backup of 
 
 ## Open Questions
 
-- Where the images are published, and who signs their checksums. Until this is decided `make iso` leaves them in `dist/`, with a checksum and no signature.
+- Who signs the checksums. `make iso` leaves the image in `dist/`, and the workflow *release* attaches it to the release of a tag
+  when it is asked to; both with a checksum and no signature.

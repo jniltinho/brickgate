@@ -4,7 +4,7 @@ LDFLAGS := -X go-astaro/internal/server.Version=$(VERSION)
 export VITE_VERSION := $(VERSION)
 NETLAB  := go-astaro-netlab
 
-.PHONY: deps frontend build deb test check test-integration test-mariadb test-browser vm vm-password vm-test lab
+.PHONY: deps frontend build deb test check test-integration test-mariadb test-browser iso test-iso vm vm-password vm-test lab
 
 deps: ## Go modules and the frontend's packages
 	go mod download
@@ -52,6 +52,13 @@ test-mariadb:
 DEB_VERSION = $(shell echo "$(VERSION)" | sed -E 's/^v//; s/-([0-9]+)-g/+\1.g/; s/-dirty$$/.dirty/')
 deb: build ## dist/go-astaro_amd64.deb (needs nfpm)
 	mkdir -p dist && DEB_VERSION="$(DEB_VERSION)" nfpm package -f packaging/nfpm.yaml -p deb -t dist/go-astaro_amd64.deb
+
+iso: deb ## dist/go-astaro-VERSION-amd64.iso: Debian 13 with go-astaro, to install on an empty machine (needs docker)
+	sh packaging/iso/make.sh "$(DEB_VERSION)"
+
+test-iso: ## installs the newest image of dist/ in new VirtualBox machines (BIOS, UEFI, Secure Boot) and tries it
+	cd vagrant && vagrant halt gate && vagrant up lan wan
+	python3 packaging/iso/test.py "$$(ls -t dist/go-astaro-*-amd64.iso | head -n 1)"
 
 vm: deb ## Debian 13 firewall in VirtualBox, with this build: https://127.0.0.1:4445
 	cd vagrant && vagrant up fw --no-provision && vagrant provision fw

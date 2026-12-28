@@ -3,15 +3,19 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"net"
 	"net/netip"
 	"os"
 	"os/exec"
 	"os/signal"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
+	"golang.org/x/sys/unix"
 	"golang.org/x/term"
 
 	"go-astaro/internal/agent"
@@ -31,6 +35,9 @@ type first struct {
 
 const confirmTime = time.Minute
 
+// settingUp tells that this process is the one that removes the mark of the first start.
+var settingUp atomic.Bool
+
 // run puts it in use. With somebody at the terminal it is undone unless they answer: who works over the network and
 // is cut off gets the machine back as it was.
 func (f first) run() error {
@@ -40,6 +47,20 @@ func (f first) run() error {
 	}
 	asked := term.IsTerminal(int(os.Stdin.Fd()))
 	signal.Ignore(syscall.SIGHUP, syscall.SIGPIPE) // the connection may be lost now; the undo must still happen
+	// two terminals may ask at once: the second one must not touch what the first is trying
+	lock, err := os.OpenFile("/run/go-astaro-setup.lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		return errors.New("another terminal is trying its answers now")
+	}
+	if a, err := f.s.Store.Accounts(); err != nil {
+		return err
+	} else if len(a) > 0 {
+		return errors.New("the setup was already done")
+	}
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 
@@ -95,7 +116,23 @@ func (f first) run() error {
 	if err := f.done(); err != nil {
 		return err
 	}
-	return systemctl("enable", "--now", "systemd-networkd.service", "go-astaro-boot.service", "go-astaro-agent.service", "go-astaro.service")
+	return finish()
+}
+
+// finish is what follows the account. A power cut may have come between them, so it can be done again.
+func finish() error {
+	if err := systemctl("enable", "--now", "systemd-networkd.service", "go-astaro-boot.service", "go-astaro-agent.service", "go-astaro.service"); err != nil {
+		return err
+	}
+	settingUp.Store(true)
+	if err := os.Remove(firstStart); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // not of the installer image
+		}
+		return err
+	}
+	// it waited for this; the filter says who reaches it
+	return systemctl("start", "ssh.service")
 }
 
 // startAgent starts it, or again: it reads the keys of the VPN when it starts.
@@ -107,6 +144,35 @@ func (f first) startAgent(client *agent.Client) error {
 		return err
 	}
 	return client.WaitSocket(20 * time.Second)
+}
+
+// leaseServers gives the name servers that DHCP offered to a card, once there is a lease. The firewall does not follow
+// them by itself: the setup makes them its own.
+func leaseServers(card string) (out []netip.Addr) {
+	n, err := net.InterfaceByName(card)
+	if err != nil {
+		return nil
+	}
+	for range 20 {
+		if b, err := os.ReadFile(fmt.Sprintf("/run/systemd/netif/leases/%d", n.Index)); err == nil {
+			return leaseDNS(string(b))
+		}
+		time.Sleep(time.Second)
+	}
+	return nil
+}
+
+func leaseDNS(lease string) (out []netip.Addr) {
+	for line := range strings.Lines(lease) {
+		if list, ok := strings.CutPrefix(strings.TrimSpace(line), "DNS="); ok {
+			for _, text := range strings.Fields(list) {
+				if a, err := netip.ParseAddr(text); err == nil && len(out) < 3 {
+					out = append(out, a)
+				}
+			}
+		}
+	}
+	return out
 }
 
 func systemctl(args ...string) error {

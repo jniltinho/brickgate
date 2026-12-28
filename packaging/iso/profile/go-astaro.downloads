@@ -1,0 +1,15 @@
+# on the image and not installed by us: what the installer itself installs, by the machine that it finds
+zstd
+grub-pc
+grub-efi-amd64
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
+mokutil
+os-prober
+installation-report
+discover
+laptop-detect
+eject
+apparmor
+busybox

@@ -358,3 +358,36 @@ func Within(d *model.Document, f Facts, a netip.Addr, ids ...model.ID) bool {
 		})
 	})
 }
+
+// ConsoleAddresses are those of the firewall in the networks that reach the console. When none of its own networks is
+// one of them (the administrators are behind a router) all are given.
+func ConsoleAddresses(d *model.Document, f Facts) []string {
+	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}}
+	from := r.places(r.index["console"].Data.(*model.Console).Networks...)
+	var some, all []string
+	for _, o := range d.Objects {
+		n, ok := o.Data.(*model.Interface)
+		if !ok || !n.Enabled {
+			continue
+		}
+		own := append(r.addresses(n, false), r.addresses(n, true)...)
+		for _, x := range n.Additional {
+			own = append(own, x.Address)
+		}
+		for _, p := range own {
+			near, a := prefixSpan(p), p.Addr().String()
+			all = append(all, a)
+			if slices.ContainsFunc(from, func(x place) bool {
+				return (x.dev == "" || x.dev == n.Link()) && slices.ContainsFunc(x.spans, func(s span) bool {
+					return s.from.Is6() == near.from.Is6() && s.from.Compare(near.to) <= 0 && near.from.Compare(s.to) <= 0
+				})
+			}) {
+				some = append(some, a)
+			}
+		}
+	}
+	if some == nil {
+		return all
+	}
+	return some
+}

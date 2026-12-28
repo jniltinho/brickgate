@@ -4,6 +4,7 @@
 
 - [ ] 1.1 Add `packaging/iso/` (package list, answers, late script) and `make iso`, in a container without privileges, with `simple-cdd` 0.6.10 by its checksum and the date of the mirror in the repository; the build fails when a package is missing
 - [ ] 1.2 Write the checksum and the list of packages beside the image; a test builds twice and compares the lists
+- [ ] 1.5 Add a workflow that makes the image of a tag and attaches it to its release, by hand or when a release is published
 - [ ] 1.3 Configure the sources of Debian and its security archive in the installed machine; check them after an installation without a network
 - [ ] 1.4 Check that nothing in the image is a shared secret: host keys, machine identity, certificates and passwords of two installed machines
 
@@ -16,7 +17,7 @@
 
 ## 3. First start
 
-- [ ] 3.1 Add `go-astaro-first.service` to the image only, on the first terminal and a serial one; tests cover interrupted, not confirmed, power cut and done
+- [ ] 3.1 Add the setup to the login of the first terminal and of a serial one, in the image only; tests cover interrupted, not confirmed, power cut and done
 - [ ] 3.2 Keep the machine closed until the confirmation: no address, no SSH, no port; scan it from both cards
 - [ ] 3.3 Show the address of the console and its certificate fingerprint above the login; a test changes the address
 

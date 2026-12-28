@@ -39,8 +39,8 @@ The image SHALL contain no password, key or certificate that two installed machi
 
 ### Requirement: Closed until the setup
 
-A machine installed from the image SHALL accept no connection from the network and forward nothing until its first setup
-is confirmed.
+A machine installed from the image SHALL accept no connection from the network and forward nothing until a person at its
+screen applied the first setup, and again when that setup is not confirmed.
 
 #### Scenario: Before the setup
 
@@ -72,6 +72,21 @@ without a confirmation within 60 seconds.
 
 - **WHEN** nobody confirms within 60 seconds
 - **THEN** the machine is closed as before and the setup is offered again
+
+#### Scenario: Two terminals
+
+- **WHEN** the setup is answered at the screen and at the serial terminal at the same time
+- **THEN** one of them is applied and the other is refused without disturbing it
+
+#### Scenario: Power cut at the end
+
+- **WHEN** the power is cut after the confirmation and before the services are enabled
+- **THEN** the next start completes the setup without asking again
+
+#### Scenario: Name servers of DHCP
+
+- **WHEN** the external card is set by DHCP and no name server is given
+- **THEN** those that DHCP offers become the name servers of the firewall
 
 #### Scenario: Done once
 
