@@ -29,6 +29,8 @@ make lab           # the package between two hosts: power cuts, full disk, flood
 cd vagrant && vagrant halt        # turns them off; "vagrant destroy" deletes them
 ```
 
+For an empty machine there is an image that installs Debian and go-astaro: [docs/iso.md](docs/iso.md).
+
 On a Debian 13 machine of its own, installing the package changes nothing; the setup does, and is undone unless you
 confirm it within a minute:
 
@@ -44,7 +46,7 @@ The console is always HTTPS: with your certificate (`tls_cert_file`, `tls_key_fi
 first start. See [config.toml.example](config.toml.example).
 
 Documentation: [installation](docs/installation.md), [recovery](docs/recovery.md), [architecture](docs/architecture.md),
-[lab](docs/lab.md), [the console for who knows UTM 9](docs/console.md).
+[lab](docs/lab.md), [network usage](docs/network-usage.md), [the console for who knows UTM 9](docs/console.md).
 
 The changes, in order:
 
@@ -64,6 +66,14 @@ The changes, in order:
 8. [add-time-periods](openspec/changes/add-time-periods/proposal.md) — rules of the firewall that hold only at certain
    times
 9. [add-installer-iso](openspec/changes/add-installer-iso/proposal.md) — an image that installs Debian 13 with go-astaro
+
+Proposed, to be decided, after looking at what [OPNsense](https://docs.opnsense.org/) has:
+
+- [add-uplink-failover](openspec/changes/add-uplink-failover/proposal.md) — the second link takes over when the first fails
+- [add-address-lists](openspec/changes/add-address-lists/proposal.md) — definitions from published lists of addresses
+- [add-mail-alerts](openspec/changes/add-mail-alerts/proposal.md) — the warnings of the dashboard by mail
+- [add-second-factor](openspec/changes/add-second-factor/proposal.md) — one-time codes for the console and the VPN
+- [add-wireguard](openspec/changes/add-wireguard/proposal.md) — remote access with WireGuard
 
 Independent project, not affiliated with or endorsed by Sophos. "Astaro" and "Sophos" are trademarks of their owner;
 the working name must be reviewed before the repository becomes public.
