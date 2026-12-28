@@ -147,5 +147,5 @@ Nothing to migrate: machines installed before are the same package. A backup of 
 
 ## Open Questions
 
-- Who signs the checksums. `make iso` leaves the image in `dist/`, and the workflow *release* attaches it to the release of a tag
+- Who signs the checksums. `make iso` leaves the image in `dist/`, and the workflow *iso* attaches it to the release of a tag
   when it is asked to; both with a checksum and no signature.

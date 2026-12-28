@@ -7,7 +7,7 @@ filter. Two cards are the minimum of a firewall between two networks; one is eno
 
 ## The package
 
-Build it, or take it from a release:
+Build it, or take it from a release (publishing one makes the package and attaches it):
 
 ```bash
 make deps deb        # Go 1.27, Node 24, nfpm; the result is dist/go-astaro_amd64.deb

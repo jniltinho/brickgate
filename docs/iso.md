@@ -15,14 +15,14 @@ It is made in a container without privileges from the packages of one day of `sn
 corrections of Debian. The packages stay in the volume `go-astaro-iso-packages` of Docker, for the next image to take less
 time; `docker volume rm go-astaro-iso-packages` frees that gigabyte. Beside the image are its checksum and the list of every package in it.
 
-For a release, let GitHub do it. This makes the image of a tag and attaches it to the release; without a release it
+The workflow of a release makes only the package. When the image is wanted too, ask for it. This makes the image of a tag and attaches it to the release; without a release it
 makes a draft, which only you see until you publish it:
 
 ```bash
-gh workflow run release.yml -f tag=v0.2.0
+gh workflow run iso.yml -f tag=v0.2.0
 ```
 
-The same happens by itself when a release is published. The checksums are not signed.
+It never runs by itself. The checksums are not signed.
 
 ## Write it to a stick
 

@@ -1,5 +1,5 @@
-# The installer image and the package of a tag, attached to its release: by hand (Actions > release > Run workflow, or
-# "gh workflow run release.yml -f tag=v0.2.0"), and whenever a release is published. Without a release it makes a draft.
+# The package of a tag, attached to its release: whenever a release is published, or by hand (Actions > release > Run
+# workflow, or "gh workflow run release.yml -f tag=v0.2.0"). Without a release it makes a draft. The image is iso.yml.
 name: release
 
 on:
@@ -14,7 +14,7 @@ on:
 permissions:
   contents: read
 
-# two runs for one tag would mix their files
+# the same group as in iso.yml: only one at a time makes the release of a tag
 concurrency:
   group: release-${{ inputs.tag || github.event.release.tag_name }}
   cancel-in-progress: false
@@ -25,7 +25,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,13 +42,15 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0
       - run: make deps
-      - run: make iso
+      - run: make deb
+      - run: sha256sum go-astaro_amd64.deb >go-astaro_amd64.deb.sha256
+        working-directory: dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
           path: |
             dist/go-astaro_amd64.deb
-            dist/go-astaro-*-amd64.*
+            dist/go-astaro_amd64.deb.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
