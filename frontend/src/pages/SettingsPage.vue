@@ -1,6 +1,7 @@
 <script setup>
 // The form of a settings object, which exists once.
 import { computed, reactive, ref, useId } from 'vue'
+import { Check } from 'lucide-vue-next'
 import { api, byId, canChange, loadConfig } from '../api'
 import { t } from '../i18n'
 import { clean, kinds, toForm } from '../kinds'
@@ -64,7 +65,7 @@ async function save() {
         </p>
       </div>
       <div v-if="canChange()" class="col-start-2">
-        <button type="submit" class="btn btn-main" :disabled="busy">{{ t('Save') }}</button>
+        <button type="submit" class="btn btn-main btn-icon" :disabled="busy"><Check class="size-4" />{{ t('Save') }}</button>
       </div>
     </form>
   </section>

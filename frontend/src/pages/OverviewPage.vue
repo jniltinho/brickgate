@@ -20,7 +20,7 @@ const boxes = computed(() =>
 <template>
   <div class="grid grid-cols-2 items-start gap-3">
     <section v-for="b in boxes" :key="b.to" class="section">
-      <h1 class="section-title">{{ t(b.label) }}</h1>
+      <h2 class="section-title">{{ t(b.label) }}</h2>
       <table class="list">
         <thead>
           <tr>

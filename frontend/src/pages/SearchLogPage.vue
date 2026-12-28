@@ -41,7 +41,7 @@ onMounted(() => search(false))
 </script>
 
 <template>
-  <section class="section">
+  <section class="section fill">
     <form class="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-line p-2" @submit.prevent="search(false)">
       <label class="grid">{{ t('Since') }}<input v-model="form.from" type="datetime-local" class="field" /></label>
       <label class="grid">{{ t('Until') }}<input v-model="form.to" type="datetime-local" class="field" /></label>
@@ -71,7 +71,7 @@ onMounted(() => search(false))
       <button type="submit" class="btn btn-main" :disabled="busy">{{ t('Search') }}</button>
     </form>
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
-    <LogTable :entries="list" />
+    <div class="scroller"><LogTable :entries="list" /></div>
     <p v-if="done && !list.length && !next && !busy" class="p-4 text-fg-muted">{{ t('Nothing found.') }}</p>
     <p v-if="next" class="p-2">
       <button type="button" class="linkbtn" :disabled="busy" @click="search(true)">{{ t('Search further back') }}</button>

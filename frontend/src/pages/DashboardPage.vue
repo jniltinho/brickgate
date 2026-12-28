@@ -108,29 +108,34 @@ const states = {
 </script>
 
 <template>
-  <div class="space-y-3">
+  <div class="flex min-h-0 flex-1 flex-col gap-2">
     <p v-if="error" class="border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
     <template v-if="now">
-      <ul v-if="now.warnings.length" class="border border-warn bg-warn-soft px-3 py-2 text-fg" role="status">
+      <ul
+        v-if="now.warnings.length"
+        class="border border-warn bg-warn-soft max-h-20 flex-none overflow-auto px-3 py-1 text-fg"
+        role="status"
+      >
         <li v-for="w in now.warnings" :key="w.message" class="flex items-center gap-2 py-0.5">
           <TriangleAlert class="size-4 flex-none" />{{ serverText(w.message) }}
           <RouterLink v-if="w.page" :to="w.page" class="linkbtn">{{ t('Open') }}</RouterLink>
         </li>
       </ul>
-      <div class="grid grid-cols-[5fr_7fr] items-start gap-3">
-        <div class="space-y-3">
-          <section class="section">
-            <h1 class="section-title">{{ t('Dashboard') }}</h1>
-            <dl class="grid grid-cols-[13rem_1fr] gap-y-1.5 px-3 py-2.5">
-              <template v-for="[label, value] in facts" :key="label">
-                <dt class="text-fg-muted">{{ label }}</dt>
-                <dd>{{ value }}</dd>
-              </template>
-            </dl>
-          </section>
+      <!-- the charts take the height that is left: the whole page fits the window -->
+      <div class="grid flex-none grid-cols-4 gap-2">
+        <section class="section">
+          <h2 class="section-title">{{ t('This firewall') }}</h2>
+          <dl class="grid grid-cols-[11rem_1fr] gap-y-1 px-3 py-2">
+            <template v-for="[label, value] in facts" :key="label">
+              <dt class="text-fg-muted">{{ label }}</dt>
+              <dd>{{ value }}</dd>
+            </template>
+          </dl>
+        </section>
+        <div class="flex flex-col gap-2">
           <section class="section">
             <h2 class="section-title">{{ t('Resources') }}</h2>
-            <dl class="grid grid-cols-[13rem_1fr_3.5rem] items-center gap-x-2 gap-y-2 px-3 py-2.5">
+            <dl class="grid grid-cols-[5rem_1fr_auto_3rem] items-center gap-x-2 gap-y-1 px-3 py-2">
               <template v-for="[label, value, detail] in meters" :key="label">
                 <dt class="text-fg-muted">{{ label }}</dt>
                 <dd>
@@ -141,17 +146,28 @@ const states = {
                       :style="{ width: Math.min(value, 100) + '%' }"
                     />
                   </span>
-                  <span v-if="detail" class="text-fg-muted">{{ detail }}</span>
                 </dd>
+                <dd class="whitespace-nowrap text-fg-muted">{{ detail }}</dd>
                 <dd class="text-right font-semibold">{{ percent(value) }}</dd>
               </template>
             </dl>
           </section>
+          <section v-if="now.features.length" class="section flex-1">
+            <h2 class="section-title">{{ t('Features') }}</h2>
+            <ul>
+              <li v-for="f in now.features" :key="f.name" class="flex items-center gap-2 border-b border-line px-3 py-1 last:border-0">
+                <component :is="states[f.state][0]" class="size-4" :class="states[f.state][1]" aria-hidden="true" />
+                <span class="w-48">{{ t(f.name) }}</span>
+                <b :class="states[f.state][1]">{{ t(states[f.state][2]) }}</b>
+                <span v-if="f.problem" class="text-err">{{ serverText(f.problem) }}</span>
+              </li>
+            </ul>
+          </section>
         </div>
-        <div class="space-y-3">
-          <section class="section">
-            <h2 class="section-title">{{ t('Interfaces') }}</h2>
-            <table v-if="links.length" class="list">
+        <section class="section fill col-span-2 [contain:size]">
+          <h2 class="section-title">{{ t('Interfaces') }}</h2>
+          <div v-if="links.length" class="scroller">
+            <table class="list">
               <thead>
                 <tr>
                   <th>{{ t('Interface') }}</th>
@@ -171,22 +187,11 @@ const states = {
                 </tr>
               </tbody>
             </table>
-            <p v-else class="p-3 text-fg-muted">{{ t('The cards are shown when the agent of the firewall is running.') }}</p>
-          </section>
-          <section v-if="now.features.length" class="section">
-            <h2 class="section-title">{{ t('Features') }}</h2>
-            <ul>
-              <li v-for="f in now.features" :key="f.name" class="flex items-center gap-2 border-b border-line px-3 py-1.5 last:border-0">
-                <component :is="states[f.state][0]" class="size-4" :class="states[f.state][1]" aria-hidden="true" />
-                <span class="w-48">{{ t(f.name) }}</span>
-                <b :class="states[f.state][1]">{{ t(states[f.state][2]) }}</b>
-                <span v-if="f.problem" class="text-err">{{ serverText(f.problem) }}</span>
-              </li>
-            </ul>
-          </section>
-        </div>
+          </div>
+          <p v-else class="p-3 text-fg-muted">{{ t('The cards are shown when the agent of the firewall is running.') }}</p>
+        </section>
       </div>
-      <div class="flex items-center gap-1" role="group" :aria-label="t('Period')">
+      <div class="tabs" role="group" :aria-label="t('Period')">
         <button
           v-for="[id, label] in [
             ['hour', t('Last hour')],
@@ -195,15 +200,15 @@ const states = {
           ]"
           :key="id"
           type="button"
-          class="btn"
-          :class="{ 'btn-main': period === id }"
+          class="tab"
+          :class="{ on: period === id }"
           :aria-pressed="period === id"
           @click="period = id"
         >
           {{ label }}
         </button>
       </div>
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid min-h-80 flex-1 grid-cols-2 grid-rows-2 gap-2">
         <TimeChart :title="t('Traffic')" :times="times" :series="traffic" :format="bits">
           <select v-if="devices.length" v-model="device" class="field font-normal" :aria-label="t('Interface')">
             <option v-for="[id, label] in devices" :key="id" :value="id">{{ label }}</option>

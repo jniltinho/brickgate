@@ -10,32 +10,34 @@ const used = (card) => config.objects.filter((o) => o.kind === 'interface' && o.
 </script>
 
 <template>
-  <section class="section">
-    <table v-if="links.known" class="list">
-      <thead>
-        <tr>
-          <th>{{ t('Network card') }}</th>
-          <th>{{ t('State') }}</th>
-          <th>{{ t('MAC address') }}</th>
-          <th>{{ t('Interfaces') }}</th>
-          <th>{{ t('Received') }}</th>
-          <th>{{ t('Sent') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="c in cards()" :key="c.name">
-          <td class="font-semibold">{{ c.name }}</td>
-          <td><LinkState :link="c" /></td>
-          <td>{{ c.mac }}</td>
-          <td>
-            <template v-if="used(c.name).length">{{ used(c.name).join(', ') }}</template>
-            <span v-else class="text-fg-muted">{{ t('Unused') }}</span>
-          </td>
-          <td>{{ bytes(c.received) }}</td>
-          <td>{{ bytes(c.sent) }}</td>
-        </tr>
-      </tbody>
-    </table>
+  <section class="section fill">
+    <div class="scroller" v-if="links.known">
+      <table class="list">
+        <thead>
+          <tr>
+            <th>{{ t('Network card') }}</th>
+            <th>{{ t('State') }}</th>
+            <th>{{ t('MAC address') }}</th>
+            <th>{{ t('Interfaces') }}</th>
+            <th>{{ t('Received') }}</th>
+            <th>{{ t('Sent') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="c in cards()" :key="c.name">
+            <td class="font-semibold">{{ c.name }}</td>
+            <td><LinkState :link="c" /></td>
+            <td>{{ c.mac }}</td>
+            <td>
+              <template v-if="used(c.name).length">{{ used(c.name).join(', ') }}</template>
+              <span v-else class="text-fg-muted">{{ t('Unused') }}</span>
+            </td>
+            <td>{{ bytes(c.received) }}</td>
+            <td>{{ bytes(c.sent) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <p v-else class="p-4 text-fg-muted">{{ t('The cards are shown when the agent of the firewall is running.') }}</p>
   </section>
 </template>

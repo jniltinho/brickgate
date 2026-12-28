@@ -2,6 +2,7 @@
 // The input of one field of a kind, by its type; the message of the server or the hint goes under it.
 import { t } from '../i18n'
 import AddressesField from './AddressesField.vue'
+import PasswordField from './PasswordField.vue'
 import RefField from './RefField.vue'
 
 defineProps({ field: Object, form: Object, self: String, inputId: String, issue: String, current: Boolean })
@@ -23,6 +24,7 @@ const model = defineModel()
       @browse="$emit('browse')"
       @current="$emit('current')"
     />
+    <PasswordField v-else-if="field.generate" v-model="model" :input-id="inputId" :invalid="!!issue" />
     <select v-else-if="field.type === 'select'" :id="inputId" v-model="model" class="field w-full">
       <option v-for="[v, label] in field.options" :key="v" :value="v">{{ t(label) }}</option>
     </select>

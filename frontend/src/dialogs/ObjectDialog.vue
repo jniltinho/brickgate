@@ -1,6 +1,7 @@
 <script setup>
 // Creates or edits one object, with the fields of its kind. A refusal of the server stays on its field.
 import { computed, reactive, ref, useId, useTemplateRef } from 'vue'
+import { Check } from 'lucide-vue-next'
 import { api, byId, config, loadConfig } from '../api'
 import { t } from '../i18n'
 import { clean, kinds, labelOf, toForm } from '../kinds'
@@ -133,7 +134,7 @@ async function save() {
           </p>
         </div>
         <div class="col-span-2 flex justify-end gap-2">
-          <button type="submit" class="btn btn-main" :disabled="busy">{{ t('Save') }}</button>
+          <button type="submit" class="btn btn-main btn-icon" :disabled="busy"><Check class="size-4" />{{ t('Save') }}</button>
           <button type="button" class="btn" @click="dialog.close()">{{ t('Cancel') }}</button>
         </div>
       </form>

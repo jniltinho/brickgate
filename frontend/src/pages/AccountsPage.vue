@@ -1,7 +1,7 @@
 <script setup>
 // The people: who signs in to the console, who connects to the VPN, and their client files.
 import { computed, onMounted, ref } from 'vue'
-import { FileDown, FileX, Pencil, Trash2, TriangleAlert } from 'lucide-vue-next'
+import { FileDown, FileX, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { api, canChange, config, download, loadConfig, nameOf } from '../api'
 import { t, when } from '../i18n'
 import { toast } from '../toast'
@@ -62,46 +62,52 @@ async function act() {
 </script>
 
 <template>
-  <section class="section">
+  <section class="section fill">
     <div class="flex items-center gap-2 border-b border-line p-2">
-      <button v-if="canChange()" type="button" class="btn btn-main" @click="editing = {}">{{ t('New user') }}…</button>
+      <button v-if="canChange()" type="button" class="btn btn-icon" @click="editing = {}">
+        <Plus class="tone-add size-4" />{{ t('New user') }}…
+      </button>
       <input v-model="search" type="search" class="field w-72" :placeholder="t('Find')" :aria-label="t('Find')" />
       <span class="ml-auto text-fg-muted" aria-live="polite">{{ t('{n} of {total}', { n: rows.length, total: list.length }) }}</span>
     </div>
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
-    <table class="list">
-      <thead>
-        <tr>
-          <th class="w-28">{{ t('Actions') }}</th>
-          <th>{{ t('User') }}</th>
-          <th>{{ t('Full name') }}</th>
-          <th>{{ t('Console') }}</th>
-          <th>{{ t('VPN') }}</th>
-          <th>{{ t('Client file valid until') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="a in rows" :key="a.id" :class="{ 'row-off': !a.enabled }">
-          <td><ActionsMenu :of="a.username" :actions="actions(a)" /></td>
-          <td class="font-semibold">{{ a.username }}<span v-if="!a.enabled" class="font-normal text-fg-muted"> ({{ t('off') }})</span></td>
-          <td>{{ a.full_name }}</td>
-          <td>{{ t(roles[a.role]) }}</td>
-          <td>
-            <template v-if="!a.vpn">{{ t('No access') }}</template>
-            <template v-else-if="profiles(a).length">{{ profiles(a).join(', ') }}</template>
-            <span v-else class="text-warn">{{ t('No profile: cannot connect yet') }}</span>
-          </td>
-          <td>
-            <template v-if="a.vpn_expires">
-              <span :class="{ 'text-warn': a.vpn_expires - Date.now() < month }">
-                <TriangleAlert v-if="a.vpn_expires - Date.now() < month" class="mr-1 inline size-4" />{{ when(a.vpn_expires) }}
-              </span>
-            </template>
-            <span v-else-if="a.vpn" class="text-fg-muted">{{ t('None issued') }}</span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="scroller">
+      <table class="list">
+        <thead>
+          <tr>
+            <th class="w-28">{{ t('Actions') }}</th>
+            <th>{{ t('User') }}</th>
+            <th>{{ t('Full name') }}</th>
+            <th>{{ t('Console') }}</th>
+            <th>{{ t('VPN') }}</th>
+            <th>{{ t('Client file valid until') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="a in rows" :key="a.id" :class="{ 'row-off': !a.enabled }">
+            <td><ActionsMenu :of="a.username" :actions="actions(a)" /></td>
+            <td class="font-semibold">
+              {{ a.username }}<span v-if="!a.enabled" class="font-normal text-fg-muted"> ({{ t('off') }})</span>
+            </td>
+            <td>{{ a.full_name }}</td>
+            <td>{{ t(roles[a.role]) }}</td>
+            <td>
+              <template v-if="!a.vpn">{{ t('No access') }}</template>
+              <template v-else-if="profiles(a).length">{{ profiles(a).join(', ') }}</template>
+              <span v-else class="text-warn">{{ t('No profile: cannot connect yet') }}</span>
+            </td>
+            <td>
+              <template v-if="a.vpn_expires">
+                <span :class="{ 'text-warn': a.vpn_expires - Date.now() < month }">
+                  <TriangleAlert v-if="a.vpn_expires - Date.now() < month" class="mr-1 inline size-4" />{{ when(a.vpn_expires) }}
+                </span>
+              </template>
+              <span v-else-if="a.vpn" class="text-fg-muted">{{ t('None issued') }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <AccountDialog v-if="editing" :account="editing" @saved="load" @close="editing = null" />
     <ConfirmDialog
       v-if="asking"

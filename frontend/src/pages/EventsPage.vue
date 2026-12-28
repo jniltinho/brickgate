@@ -21,32 +21,33 @@ const rows = computed(() => {
 </script>
 
 <template>
-  <section class="section">
-    <h1 class="section-title">{{ t('Access log') }}</h1>
+  <section class="section fill">
     <div class="flex items-center gap-2 border-b border-line p-2">
       <input v-model="search" type="search" class="field w-72" :placeholder="t('Find')" :aria-label="t('Find')" />
       <span class="ml-auto text-fg-muted" aria-live="polite">{{ t('{n} of {total}', { n: rows.length, total: list.length }) }}</span>
     </div>
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
-    <table class="list">
-      <thead>
-        <tr>
-          <th>{{ t('Date') }}</th>
-          <th>{{ t('User') }}</th>
-          <th>{{ t('From') }}</th>
-          <th>{{ t('Action') }}</th>
-          <th>{{ t('Result') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="e in rows" :key="e.id">
-          <td class="whitespace-nowrap">{{ when(e.at) }}</td>
-          <td class="font-semibold">{{ e.username }}</td>
-          <td>{{ e.source }}</td>
-          <td>{{ e.action }}</td>
-          <td :class="{ 'text-err': e.result.startsWith('refused') }">{{ e.result }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="scroller">
+      <table class="list">
+        <thead>
+          <tr>
+            <th>{{ t('Date') }}</th>
+            <th>{{ t('User') }}</th>
+            <th>{{ t('From') }}</th>
+            <th>{{ t('Action') }}</th>
+            <th>{{ t('Result') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="e in rows" :key="e.id">
+            <td class="whitespace-nowrap">{{ when(e.at) }}</td>
+            <td class="font-semibold">{{ e.username }}</td>
+            <td>{{ e.source }}</td>
+            <td>{{ e.action }}</td>
+            <td :class="{ 'text-err': e.result.startsWith('refused') }">{{ e.result }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 </template>

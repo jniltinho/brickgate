@@ -3,7 +3,7 @@
 // their handle or by typing the position.
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Copy, FileDown, FileUp, GripVertical, KeyRound, Link2, Pencil, RefreshCw, Trash2, TriangleAlert } from 'lucide-vue-next'
+import { Copy, FileDown, FileUp, GripVertical, KeyRound, Link2, Pencil, Plus, RefreshCw, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { api, byId, canChange, config, loadConfig, nameOf } from '../api'
 import { serverText, t } from '../i18n'
 import { kinds, labelOf } from '../kinds'
@@ -137,9 +137,11 @@ const actions = (o) => [
 </script>
 
 <template>
-  <section class="section">
+  <section class="section fill">
     <div class="flex items-center gap-2 border-b border-line p-2">
-      <button v-if="canChange()" type="button" class="btn btn-main" @click="editing = { kind }">{{ t(it.create) }}…</button>
+      <button v-if="canChange()" type="button" class="btn btn-icon" @click="editing = { kind }">
+        <Plus class="tone-add size-4" />{{ t(it.create) }}…
+      </button>
       <select v-if="groups.length" v-model="group" class="field" :aria-label="t('Group')">
         <option value="">{{ t('All groups') }}</option>
         <option v-for="g in groups" :key="g">{{ g }}</option>
@@ -147,76 +149,78 @@ const actions = (o) => [
       <input v-model="search" type="search" class="field w-72" :placeholder="t('Find')" :aria-label="t('Find')" />
       <span class="ml-auto text-fg-muted" aria-live="polite">{{ t('{n} of {total}', { n: rows.length, total: all.length }) }}</span>
     </div>
-    <table class="list">
-      <thead>
-        <tr>
-          <th class="w-28">{{ t('Actions') }}</th>
-          <th v-if="it.ordered" class="w-24">{{ t('Position') }}</th>
-          <th class="w-16">{{ t('On') }}</th>
-          <th v-if="!it.nameless">{{ t('Name') }}</th>
-          <th v-for="c in it.columns" :key="c.label" :class="c.flow ? 'w-2/5 !text-center' : c.wide && 'w-1/5'">{{ t(c.label) }}</th>
-          <th>{{ t('Comment') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="r in rows.slice(0, limit)"
-          :key="r.o.id"
-          :class="{ 'row-off': !r.o.data.enabled, 'row-over': over === r.o.id && dragged }"
-          @dragover="dragged && ($event.preventDefault(), (over = r.o.id))"
-          @drop.prevent="drop(r)"
-        >
-          <td><ActionsMenu :of="labelOf(r.o)" :actions="actions(r.o)" /></td>
-          <td v-if="it.ordered" class="whitespace-nowrap">
-            <span v-if="canChange()" class="flex items-center gap-1">
-              <span
-                class="cursor-grab text-fg-muted"
-                draggable="true"
-                :title="t('Drag to move')"
-                @dragstart="((dragged = r), $event.dataTransfer.setData('text/plain', r.position))"
-                @dragend="dragged = over = null"
-                ><GripVertical class="size-4"
-              /></span>
-              <input
-                type="number"
-                class="field w-14"
-                min="1"
-                :max="all.length"
-                :value="r.position"
-                :disabled="busy"
-                :aria-label="t('Position of {name}', { name: labelOf(r.o) })"
-                @change="typed(r, $event.target)"
+    <div class="scroller">
+      <table class="list">
+        <thead>
+          <tr>
+            <th class="w-28">{{ t('Actions') }}</th>
+            <th v-if="it.ordered" class="w-24">{{ t('Position') }}</th>
+            <th class="w-16">{{ t('On') }}</th>
+            <th v-if="!it.nameless">{{ t('Name') }}</th>
+            <th v-for="c in it.columns" :key="c.label" :class="c.flow ? 'w-2/5 !text-center' : c.wide && 'w-1/5'">{{ t(c.label) }}</th>
+            <th>{{ t('Comment') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="r in rows.slice(0, limit)"
+            :key="r.o.id"
+            :class="{ 'row-off': !r.o.data.enabled, 'row-over': over === r.o.id && dragged }"
+            @dragover="dragged && ($event.preventDefault(), (over = r.o.id))"
+            @drop.prevent="drop(r)"
+          >
+            <td><ActionsMenu :of="labelOf(r.o)" :actions="actions(r.o)" /></td>
+            <td v-if="it.ordered" class="whitespace-nowrap">
+              <span v-if="canChange()" class="flex items-center gap-1">
+                <span
+                  class="cursor-grab text-fg-muted"
+                  draggable="true"
+                  :title="t('Drag to move')"
+                  @dragstart="((dragged = r), $event.dataTransfer.setData('text/plain', r.position))"
+                  @dragend="dragged = over = null"
+                  ><GripVertical class="size-4"
+                /></span>
+                <input
+                  type="number"
+                  class="field w-14"
+                  min="1"
+                  :max="all.length"
+                  :value="r.position"
+                  :disabled="busy"
+                  :aria-label="t('Position of {name}', { name: labelOf(r.o) })"
+                  @change="typed(r, $event.target)"
+                />
+              </span>
+              <template v-else>{{ r.position }}</template>
+            </td>
+            <td>
+              <ToggleSwitch
+                :on="r.o.data.enabled"
+                :disabled="busy || !canChange()"
+                :label="r.o.data.enabled ? t('Turn off {name}', { name: labelOf(r.o) }) : t('Turn on {name}', { name: labelOf(r.o) })"
+                @click="toggle(r.o)"
               />
-            </span>
-            <template v-else>{{ r.position }}</template>
-          </td>
-          <td>
-            <ToggleSwitch
-              :on="r.o.data.enabled"
-              :disabled="busy || !canChange()"
-              :label="r.o.data.enabled ? t('Turn off {name}', { name: labelOf(r.o) }) : t('Turn on {name}', { name: labelOf(r.o) })"
-              @click="toggle(r.o)"
-            />
-          </td>
-          <td v-if="!it.nameless" class="font-semibold">{{ r.o.name }}</td>
-          <td v-for="(c, i) in it.columns" :key="c.label">
-            <FlowCell v-if="c.flow" v-bind="c.flow(r.o.data)" />
-            <template v-else-if="c.state"><LinkState v-if="links.known" :link="linkOf(r.o.data)" :enabled="r.o.data.enabled" /></template>
-            <SiteState v-else-if="c.tunnel" :id="r.o.id" />
-            <template v-else>
-              <div v-for="(line, j) in r.cells[i]" :key="j">{{ line }}</div>
-            </template>
-          </td>
-          <td class="text-fg-muted">
-            <div v-if="r.o.data.group" class="font-semibold">{{ t('Group: {name}', { name: r.o.data.group }) }}</div>
-            {{ r.o.comment }}
-            <div v-for="w in r.warnings" :key="w" class="flex gap-1 text-warn">
-              <TriangleAlert class="mt-0.5 size-4 flex-none" />{{ w }}
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+            </td>
+            <td v-if="!it.nameless" class="font-semibold">{{ r.o.name }}</td>
+            <td v-for="(c, i) in it.columns" :key="c.label">
+              <FlowCell v-if="c.flow" v-bind="c.flow(r.o.data)" />
+              <template v-else-if="c.state"><LinkState v-if="links.known" :link="linkOf(r.o.data)" :enabled="r.o.data.enabled" /></template>
+              <SiteState v-else-if="c.tunnel" :id="r.o.id" />
+              <template v-else>
+                <div v-for="(line, j) in r.cells[i]" :key="j">{{ line }}</div>
+              </template>
+            </td>
+            <td class="text-fg-muted">
+              <div v-if="r.o.data.group" class="font-semibold">{{ t('Group: {name}', { name: r.o.data.group }) }}</div>
+              {{ r.o.comment }}
+              <div v-for="w in r.warnings" :key="w" class="flex gap-1 text-warn">
+                <TriangleAlert class="mt-0.5 size-4 flex-none" />{{ w }}
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <p v-if="!rows.length" class="p-4 text-fg-muted">{{ all.length ? t('Nothing found.') : t('There is nothing here yet.') }}</p>
     <p v-if="rows.length > limit" class="p-2">
       <button type="button" class="linkbtn" @click="limit += 200">{{ t('Show more') }}</button>

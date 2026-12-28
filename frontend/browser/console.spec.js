@@ -1,5 +1,5 @@
 import ptBR from '../src/pt-BR.js'
-import { expect, pages, test, toast } from './console.js'
+import { dialog, expect, pages, test, toast } from './console.js'
 
 const choose = async (page, menu, name) => {
   await page.getByRole('button', { name: menu, exact: true }).click()
@@ -13,6 +13,50 @@ test('menu search', async ({ page }) => {
   await expect(menu.getByRole('link')).toHaveCount(1)
   await menu.getByRole('link').click()
   await expect(page).toHaveURL(/masquerading$/)
+})
+
+test('the menu folds, collapses to icons and stays so, by mouse and by keyboard', async ({ page }) => {
+  await page.goto('/')
+  for (const theme of ['Classic', 'Graphite']) {
+    await choose(page, 'Theme', theme)
+    const menu = page.getByRole('navigation', { name: 'Main menu' })
+    await menu.getByRole('button', { name: 'Network Protection' }).click()
+    await menu.getByRole('link', { name: 'NAT' }).click()
+    await expect(menu.getByRole('link', { name: 'NAT' })).toHaveAttribute('aria-current', 'page')
+    // one group at a time
+    await menu.getByRole('button', { name: 'Management' }).click()
+    await expect(menu.getByRole('link', { name: 'NAT' })).toBeHidden()
+    await menu.getByRole('button', { name: 'Only the icons' }).click()
+    await page.reload()
+    await expect(menu.getByRole('button', { name: 'Show the whole menu' })).toBeVisible()
+    await expect(menu.getByRole('button', { name: 'Management' })).toHaveAttribute('title', 'Management')
+    await menu.getByRole('button', { name: 'Definitions & Users' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(menu.getByRole('link', { name: 'Overview' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/definitions.networks$/)
+    await menu.getByRole('button', { name: 'Remote Access' }).click()
+    await expect(menu.getByRole('link', { name: 'OpenVPN' })).toBeVisible()
+    await page.screenshot({ path: `${process.env.RESULTS}/menu-${theme}.png`, animations: 'disabled' })
+    await page.keyboard.press('Escape')
+    await expect(menu.getByRole('link', { name: 'OpenVPN' })).toBeHidden()
+    await menu.getByRole('button', { name: 'Show the whole menu' }).click()
+  }
+  await choose(page, 'Theme', 'Classic')
+})
+
+test('a password is generated, seen and copied', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/definitions/users')
+  await page.getByRole('button', { name: 'New user…' }).click()
+  const field = dialog(page).getByLabel('Password', { exact: true })
+  await dialog(page).getByRole('button', { name: 'Generate a password' }).click()
+  await expect(field).toHaveAttribute('type', 'text')
+  await dialog(page).getByRole('button', { name: 'Copy' }).click()
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  expect(copied).toHaveLength(20)
+  await expect(field).toHaveValue(copied)
 })
 
 test('a risky change is confirmed, or undone', async ({ page }) => {

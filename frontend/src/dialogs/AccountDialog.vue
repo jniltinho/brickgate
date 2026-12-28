@@ -1,6 +1,7 @@
 <script setup>
 // Creates or edits an account of the console, of the VPN or of both.
 import { reactive, ref, useId, useTemplateRef } from 'vue'
+import { Check } from 'lucide-vue-next'
 import { api, loadConfig } from '../api'
 import { t } from '../i18n'
 import { toast } from '../toast'
@@ -13,7 +14,13 @@ const editing = !!props.account.id
 const fields = [
   { key: 'username', label: 'User name', type: 'text', hint: 'Lower-case letters, digits, dot, dash and underscore' },
   { key: 'full_name', label: 'Full name', type: 'text' },
-  { key: 'password', label: 'Password', type: 'password', hint: editing ? 'Empty: the password stays' : 'At least 10 characters' },
+  {
+    key: 'password',
+    label: 'Password',
+    type: 'password',
+    generate: true,
+    hint: editing ? 'Empty: the password stays' : 'At least 10 characters',
+  },
   {
     key: 'role',
     label: 'Access to the console',
@@ -86,7 +93,7 @@ async function save() {
         </p>
       </div>
       <div class="col-span-2 flex justify-end gap-2">
-        <button type="submit" class="btn btn-main" :disabled="busy">{{ t('Save') }}</button>
+        <button type="submit" class="btn btn-main btn-icon" :disabled="busy"><Check class="size-4" />{{ t('Save') }}</button>
         <button type="button" class="btn" @click="dialog.close()">{{ t('Cancel') }}</button>
       </div>
     </form>

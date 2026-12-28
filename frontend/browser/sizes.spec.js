@@ -8,6 +8,32 @@ for (const [width, height, deviceScaleFactor] of [
 ]) {
   test.describe(`${width}x${height} at ${deviceScaleFactor * 100}%`, () => {
     test.use({ viewport: { width, height }, deviceScaleFactor })
+    test('the dashboard fits the window, with its cards aligned', async ({ page }) => {
+      // what the bars of a browser leave, with ten interfaces and warnings
+      await page.setViewportSize({ width, height: height - Math.round(height / 9) })
+      await page.route('**/api/status', async (route) => {
+        const r = await route.fetch()
+        const x = await r.json()
+        x.links = Array.from({ length: 10 }, (_, i) => ({ ...x.links[0], name: `eth${i}` }))
+        x.warnings = [{ message: 'one' }, { message: 'two' }, { message: 'three' }]
+        await route.fulfill({ json: x })
+      })
+      await page.goto('/')
+      await expect(page.locator('main canvas')).toHaveCount(4)
+      await page.screenshot({ path: `${process.env.RESULTS}/pages/${width}@${deviceScaleFactor}-dashboard.png` })
+      const main = await page.locator('main').evaluate((e) => [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth])
+      expect(main).toEqual([0, 0])
+      const box = await page.locator('main section.section').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().toJSON()))
+      const [facts, , features, interfaces, traffic, packets] = box
+      const near = (a, b) => expect(Math.abs(a - b)).toBeLessThan(1.5)
+      near(facts.left, traffic.left)
+      near(features.right, traffic.right)
+      near(interfaces.left, packets.left)
+      near(interfaces.right, packets.right)
+      near(facts.bottom, features.bottom)
+      near(facts.bottom, interfaces.bottom)
+      expect(traffic.height).toBeGreaterThan(height / 6)
+    })
     test('nothing is cut or overlaps', async ({ page }) => {
       test.setTimeout(90_000)
       const wrong = []
@@ -25,7 +51,7 @@ for (const [width, height, deviceScaleFactor] of [
             const boxes = [...document.querySelectorAll('main button, main input, main select, header button')]
               .slice(0, 300)
               .map((e) => [e, e.getBoundingClientRect()])
-              .filter(([, r]) => r.width && r.height)
+              .filter(([e, r]) => r.width && r.height && !(r.bottom > (e.closest('.scroller')?.getBoundingClientRect().bottom ?? Infinity)))
             for (const [i, [a, x]] of boxes.entries())
               for (const [b, y] of boxes.slice(i + 1))
                 if (!a.contains(b) && x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1)

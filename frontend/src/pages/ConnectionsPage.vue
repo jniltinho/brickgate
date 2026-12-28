@@ -22,35 +22,37 @@ const actions = (c) => (canChange() ? [{ label: t('End the connection'), icon: U
 </script>
 
 <template>
-  <section class="section">
+  <section class="section fill">
     <VPNState><template v-if="vpn.known">{{ t('Connected: {n}', { n: vpn.connections.length }) }}</template></VPNState>
-    <table v-if="vpn.connections.length" class="list">
-      <thead>
-        <tr>
-          <th class="w-28">{{ t('Actions') }}</th>
-          <th>{{ t('User') }}</th>
-          <th>{{ t('From') }}</th>
-          <th>{{ t('VPN addresses') }}</th>
-          <th>{{ t('Since') }}</th>
-          <th>{{ t('Received') }}</th>
-          <th>{{ t('Sent') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="c in vpn.connections" :key="c.id">
-          <td><ActionsMenu :of="c.username" :actions="actions(c)" /></td>
-          <td class="font-semibold">{{ c.username }}</td>
-          <td>{{ c.source }}</td>
-          <td>
-            <div>{{ c.ipv4 }}</div>
-            <div>{{ c.ipv6 }}</div>
-          </td>
-          <td class="whitespace-nowrap">{{ when(Date.parse(c.since)) }}</td>
-          <td>{{ bytes(c.received) }}</td>
-          <td>{{ bytes(c.sent) }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="scroller" v-if="vpn.connections.length">
+      <table class="list">
+        <thead>
+          <tr>
+            <th class="w-28">{{ t('Actions') }}</th>
+            <th>{{ t('User') }}</th>
+            <th>{{ t('From') }}</th>
+            <th>{{ t('VPN addresses') }}</th>
+            <th>{{ t('Since') }}</th>
+            <th>{{ t('Received') }}</th>
+            <th>{{ t('Sent') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="c in vpn.connections" :key="c.id">
+            <td><ActionsMenu :of="c.username" :actions="actions(c)" /></td>
+            <td class="font-semibold">{{ c.username }}</td>
+            <td>{{ c.source }}</td>
+            <td>
+              <div>{{ c.ipv4 }}</div>
+              <div>{{ c.ipv6 }}</div>
+            </td>
+            <td class="whitespace-nowrap">{{ when(Date.parse(c.since)) }}</td>
+            <td>{{ bytes(c.received) }}</td>
+            <td>{{ bytes(c.sent) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <p v-else class="p-4 text-fg-muted">{{ t('Nobody is connected.') }}</p>
     <ConfirmDialog
       v-if="ending"

@@ -47,33 +47,34 @@ async function remove() {
 </script>
 
 <template>
-  <section class="section">
-    <h1 class="section-title">{{ t('Backup and restore') }}</h1>
+  <section class="section fill">
     <div v-if="canChange()" class="flex items-center gap-2 border-b border-line p-2">
       <button type="button" class="btn btn-main" @click="ask('new')">{{ t('New backup') }}…</button>
       <button type="button" class="btn" @click="ask('restore')">{{ t('Restore from a file') }}…</button>
     </div>
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
-    <table class="list">
-      <thead>
-        <tr>
-          <th class="w-28">{{ t('Actions') }}</th>
-          <th>{{ t('Date') }}</th>
-          <th>{{ t('Author') }}</th>
-          <th>{{ t('Comment') }}</th>
-          <th>{{ t('Version') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="b in list" :key="b.id">
-          <td><ActionsMenu :of="when(b.at)" :actions="actions(b)" /></td>
-          <td class="font-semibold whitespace-nowrap">{{ when(b.at) }}</td>
-          <td>{{ b.author }}</td>
-          <td>{{ b.auto ? t('Automatic, daily') : b.comment }}</td>
-          <td>{{ b.version }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="scroller">
+      <table class="list">
+        <thead>
+          <tr>
+            <th class="w-28">{{ t('Actions') }}</th>
+            <th>{{ t('Date') }}</th>
+            <th>{{ t('Author') }}</th>
+            <th>{{ t('Comment') }}</th>
+            <th>{{ t('Version') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="b in list" :key="b.id">
+            <td><ActionsMenu :of="when(b.at)" :actions="actions(b)" /></td>
+            <td class="font-semibold whitespace-nowrap">{{ when(b.at) }}</td>
+            <td>{{ b.author }}</td>
+            <td>{{ b.auto ? t('Automatic, daily') : b.comment }}</td>
+            <td>{{ b.version }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <div class="space-y-1 p-3 text-fg-muted">
       <p>{{ t('A backup has the configuration, the accounts and the certificate of the console. The last 14 daily ones are kept.') }}</p>
       <p>

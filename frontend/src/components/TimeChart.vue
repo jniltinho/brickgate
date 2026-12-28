@@ -106,7 +106,7 @@ onBeforeUnmount(() => chart?.destroy())
 </script>
 
 <template>
-  <section class="section flex flex-col">
+  <section class="section flex min-h-0 flex-col">
     <header class="section-title flex items-center gap-4">
       <h2>{{ title }}</h2>
       <ul v-if="series.length > 1" class="flex gap-3 font-normal">
@@ -129,7 +129,7 @@ onBeforeUnmount(() => chart?.destroy())
         <Table2 class="size-4" />
       </button>
     </header>
-    <div v-if="table" class="h-56 overflow-auto">
+    <div v-if="table" class="min-h-0 flex-1 overflow-auto">
       <table class="list">
         <thead>
           <tr>
@@ -145,7 +145,7 @@ onBeforeUnmount(() => chart?.destroy())
         </tbody>
       </table>
     </div>
-    <div v-else class="relative h-56 bg-field p-2">
+    <div v-else class="relative min-h-0 flex-1 bg-field p-2">
       <canvas ref="canvas" role="img" :aria-label="t('{name}: the same values are in the table', { name: title })" />
       <p v-if="!rows.length" class="absolute inset-0 grid place-content-center text-fg-muted">{{ t('No measure in this period yet.') }}</p>
     </div>

@@ -36,7 +36,7 @@ const shown = computed(() => list.value.filter((e) => matches(e, words.value)))
 </script>
 
 <template>
-  <section class="section">
+  <section class="section fill">
     <div class="flex items-center gap-2 border-b border-line p-2">
       <button type="button" class="btn flex items-center gap-1.5" :class="{ 'btn-main': paused }" @click="paused = !paused">
         <component :is="paused ? Play : Pause" class="size-4" />{{ paused ? t('Continue') : t('Pause') }}
@@ -53,7 +53,7 @@ const shown = computed(() => list.value.filter((e) => matches(e, words.value)))
       <span class="ml-auto text-fg-muted">{{ t('{n} of {total}', { n: shown.length, total: list.length }) }}</span>
     </div>
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
-    <LogTable :entries="shown" />
+    <div class="scroller"><LogTable :entries="shown" /></div>
     <p v-if="!shown.length" class="p-4 text-fg-muted">{{ t('Nothing yet. Rules with "Log" on, and what no rule allows, appear here.') }}</p>
   </section>
 </template>

@@ -2,7 +2,7 @@
 // A box of references to other objects. They are dragged from the list that the folder opens, found by typing, or
 // created on the spot with the plus.
 import { computed, ref, useId } from 'vue'
-import { FolderOpen, Plus, X } from 'lucide-vue-next'
+import { FolderOpen, Plus, Trash2 } from 'lucide-vue-next'
 import { canChange, nameOf } from '../api'
 import { candidates, dragged, put } from '../assets'
 import { t } from '../i18n'
@@ -60,7 +60,9 @@ const create = () => (creating.value = { kind: classes[props.field.of][0], name:
       <ul v-if="chosen.length" class="p-1">
         <li v-for="id in chosen" :key="id" class="flex items-center gap-2 px-1 py-0.5">
           <ObjectIcon :id="id" /><span class="min-w-0 flex-1 truncate" :title="nameOf(id)">{{ nameOf(id) }}</span>
-          <button type="button" :aria-label="t('Remove {name}', { name: nameOf(id) })" @click="remove(id)"><X class="size-4" /></button>
+          <button type="button" :aria-label="t('Remove {name}', { name: nameOf(id) })" @click="remove(id)">
+            <Trash2 class="tone-delete size-3.5" />
+          </button>
         </li>
       </ul>
       <div class="flex items-center border-t border-line first:border-t-0">
@@ -76,7 +78,7 @@ const create = () => (creating.value = { kind: classes[props.field.of][0], name:
           @keydown.enter.prevent="add(true)"
         />
         <button type="button" class="refbtn" :title="t('Show the objects')" :aria-label="t('Show the objects')" @click="emit('browse')">
-          <FolderOpen class="size-4" />
+          <FolderOpen class="tone-edit size-4" />
         </button>
         <button
           v-if="canChange() && !field.only && classes[field.of].length"
@@ -86,7 +88,7 @@ const create = () => (creating.value = { kind: classes[props.field.of][0], name:
           :aria-label="t('Create')"
           @click="create"
         >
-          <Plus class="size-4" />
+          <Plus class="tone-add size-4" />
         </button>
       </div>
     </div>

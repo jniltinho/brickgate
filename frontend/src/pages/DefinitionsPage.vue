@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Copy, Link2, Pencil, Trash2, TriangleAlert } from 'lucide-vue-next'
+import { Copy, Link2, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { canChange, config } from '../api'
 import { serverText, t } from '../i18n'
 import { classes, kinds } from '../kinds'
@@ -57,10 +57,10 @@ const actions = (o) => [
 </script>
 
 <template>
-  <section class="section">
-    <h1 class="section-title">{{ of === 'service' ? t('Service definitions') : t('Network definitions') }}</h1>
+  <section class="section fill">
     <div class="flex items-center gap-2 border-b border-line p-2">
-      <button v-if="canChange()" type="button" class="btn btn-main" @click="create">
+      <button v-if="canChange()" type="button" class="btn btn-icon" @click="create">
+        <Plus class="tone-add size-4" />
         {{ of === 'service' ? t('New service definition…') : t('New network definition…') }}
       </button>
       <select v-model="kind" class="field" :aria-label="t('Type')">
@@ -71,33 +71,35 @@ const actions = (o) => [
       <input v-model="search" type="search" class="field w-72" :placeholder="t('Find')" :aria-label="t('Find')" />
       <span class="ml-auto text-fg-muted" aria-live="polite">{{ t('{n} of {total}', { n: rows.length, total: all.length }) }}</span>
     </div>
-    <table class="list">
-      <thead>
-        <tr>
-          <th class="w-28">{{ t('Actions') }}</th>
-          <th>{{ t('Name') }}</th>
-          <th>{{ t('Type') }}</th>
-          <th>{{ t('Content') }}</th>
-          <th>{{ t('Comment') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="o in rows.slice(0, limit)" :key="o.id">
-          <td><ActionsMenu :of="o.name" :actions="actions(o)" /></td>
-          <td class="font-semibold">
-            <span class="flex items-center gap-1.5"><ObjectIcon :id="o.id" />{{ o.name }}</span>
-          </td>
-          <td>{{ o.kind ? t(kinds[o.kind].label) : t('Automatic') }}</td>
-          <td>{{ o.summary }}</td>
-          <td class="text-fg-muted">
-            {{ o.comment }}
-            <div v-for="w in o.warnings" :key="w" class="flex gap-1 text-warn">
-              <TriangleAlert class="mt-0.5 size-4 flex-none" />{{ w }}
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="scroller">
+      <table class="list">
+        <thead>
+          <tr>
+            <th class="w-28">{{ t('Actions') }}</th>
+            <th class="w-1/4">{{ t('Name') }}</th>
+            <th class="w-40">{{ t('Type') }}</th>
+            <th>{{ t('Content') }}</th>
+            <th class="w-1/4">{{ t('Comment') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="o in rows.slice(0, limit)" :key="o.id">
+            <td><ActionsMenu :of="o.name" :actions="actions(o)" /></td>
+            <td class="font-semibold">
+              <span class="flex items-center gap-1.5"><ObjectIcon :id="o.id" />{{ o.name }}</span>
+            </td>
+            <td>{{ o.kind ? t(kinds[o.kind].label) : t('Automatic') }}</td>
+            <td>{{ o.summary }}</td>
+            <td class="text-fg-muted">
+              {{ o.comment }}
+              <div v-for="w in o.warnings" :key="w" class="flex gap-1 text-warn">
+                <TriangleAlert class="mt-0.5 size-4 flex-none" />{{ w }}
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <p v-if="!rows.length" class="p-4 text-fg-muted">{{ t('Nothing found.') }}</p>
     <p v-if="rows.length > limit" class="p-2">
       <button type="button" class="linkbtn" @click="limit += 200">{{ t('Show more') }}</button>
