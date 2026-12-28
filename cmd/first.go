@@ -1,0 +1,183 @@
+package cmd
+
+import (
+	"errors"
+	"fmt"
+	"net/netip"
+	"os"
+	"os/exec"
+	"os/signal"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"golang.org/x/term"
+
+	"go-astaro/internal/agent"
+	"go-astaro/internal/model"
+	"go-astaro/internal/service"
+	"go-astaro/internal/store"
+)
+
+// first is the first configuration of a machine, from the setup or from a backup.
+type first struct {
+	s           *service.Service
+	state       string
+	keepNetwork bool // the cards stay with whoever configures them now
+	apply       func() (store.Revision, error)
+	done        func() error // after the confirmation
+}
+
+const confirmTime = time.Minute
+
+// run puts it in use. With somebody at the terminal it is undone unless they answer: who works over the network and
+// is cut off gets the machine back as it was.
+func (f first) run() error {
+	client, ok := f.s.Agent.(*agent.Client)
+	if !ok {
+		return errors.New("the settings name no agent_socket: this machine cannot be configured")
+	}
+	asked := term.IsTerminal(int(os.Stdin.Fd()))
+	signal.Ignore(syscall.SIGHUP, syscall.SIGPIPE) // the connection may be lost now; the undo must still happen
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+
+	_ = systemctl("disable", "--now", "nftables.service") // it would empty the ruleset
+	if err := f.startAgent(client); err != nil {
+		return err
+	}
+	undo := func(r store.Revision) error {
+		var err error
+		if r.State == store.Pending {
+			err = f.s.Undo(r.Number)
+		}
+		return errors.Join(err, systemctl("stop", "go-astaro-agent.service"), agent.GiveBack(agent.Linux{}, f.state), systemctl("disable", "go-astaro-boot.service"))
+	}
+	// a power cut before the confirmation: the boot returns the network
+	if err := systemctl("enable", "go-astaro-boot.service"); err != nil {
+		return errors.Join(err, undo(store.Revision{}))
+	}
+	if !f.keepNetwork {
+		if err := agent.TakeNetwork(agent.Linux{}, f.state); err != nil {
+			return errors.Join(err, undo(store.Revision{}))
+		}
+	}
+	r, err := f.apply()
+	if err != nil {
+		return errors.Join(err, undo(r))
+	}
+	if asked {
+		fmt.Printf("\nIn use. Without an answer in %d seconds everything returns to how it was.\nKeep it? [yes] ", int(confirmTime.Seconds()))
+		answer := make(chan string, 1)
+		go func() {
+			line, err := lines.ReadString('\n')
+			if err != nil {
+				line = "no"
+			}
+			answer <- strings.TrimSpace(line)
+		}()
+		text := "no"
+		select {
+		case text = <-answer:
+		case <-time.After(confirmTime):
+		case <-stop:
+		}
+		if text != "" && !strings.EqualFold(text, "yes") && !strings.EqualFold(text, "y") {
+			return errors.Join(errors.New("not confirmed: everything is as it was before"), undo(r))
+		}
+	}
+	if r.State == store.Pending {
+		if err := f.s.Confirm(r.Number, time.Now()); err != nil {
+			return errors.Join(err, undo(r))
+		}
+	}
+	if err := f.done(); err != nil {
+		return err
+	}
+	return systemctl("enable", "--now", "systemd-networkd.service", "go-astaro-boot.service", "go-astaro-agent.service", "go-astaro.service")
+}
+
+// startAgent starts it, or again: it reads the keys of the VPN when it starts.
+func (f first) startAgent(client *agent.Client) error {
+	if err := agent.NotTaken(f.state); err != nil {
+		return err
+	}
+	if err := systemctl("restart", "go-astaro-agent.service"); err != nil {
+		return err
+	}
+	return client.WaitSocket(20 * time.Second)
+}
+
+func systemctl(args ...string) error {
+	if out, err := exec.Command("systemctl", args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("systemctl %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// detect describes the network of now as interfaces, so that taking the cards over changes nothing.
+func detect() ([]model.Object, error) {
+	links, err := agent.Linux{}.Links()
+	if err != nil {
+		return nil, err
+	}
+	var out []model.Object
+	for _, l := range links {
+		var routable []netip.Prefix
+		for _, a := range l.Addresses {
+			if !a.Addr().IsLoopback() && !a.Addr().IsLinkLocalUnicast() {
+				routable = append(routable, a)
+			}
+		}
+		if len(routable) == 0 {
+			continue
+		}
+		if l.Kind != "" || l.MAC == "" {
+			return nil, fmt.Errorf("%s (%s) has an address and is not a plain network card: configure it after a setup with --keep-network", l.Name, l.Kind)
+		}
+		x := &model.Interface{Device: l.Name, Enabled: true}
+		for _, a := range routable {
+			family, dynamic := &x.IPv4, model.ModeDHCP
+			if a.Addr().Is6() {
+				family, dynamic = &x.IPv6, model.ModeAuto
+			}
+			switch {
+			case family.Mode != "" && (family.Mode != model.ModeStatic || slices.Contains(l.Dynamic, a)):
+			case family.Mode == model.ModeStatic:
+				x.Additional = append(x.Additional, model.ExtraAddress{ID: model.ID(fmt.Sprintf("%s-extra-%d", l.Name, len(x.Additional)+1)), Name: fmt.Sprintf("extra %d", len(x.Additional)+1), Address: a})
+			case slices.Contains(l.Dynamic, a):
+				*family = model.Addressing{Mode: dynamic, DefaultRoute: true}
+			default:
+				*family = model.Addressing{Mode: model.ModeStatic, Address: a}
+				for _, g := range l.Gateways {
+					if g.Is4() == a.Addr().Is4() {
+						family.Gateway = g
+					}
+				}
+			}
+		}
+		name := l.Name
+		if len(l.Gateways) > 0 {
+			name = "External"
+		}
+		if slices.ContainsFunc(out, func(o model.Object) bool { return o.Name == name }) {
+			name = l.Name
+		}
+		out = append(out, model.Object{ID: model.ID("card-" + strings.ToLower(l.Name)), Kind: "interface", Name: name, Data: x})
+	}
+	return out, nil
+}
+
+// nameServers are those of the machine now.
+func nameServers() (out []netip.Addr) {
+	b, _ := os.ReadFile("/etc/resolv.conf")
+	for line := range strings.Lines(string(b)) {
+		if f := strings.Fields(line); len(f) == 2 && f[0] == "nameserver" {
+			if a, err := netip.ParseAddr(f[1]); err == nil && a.Zone() == "" && len(out) < 3 {
+				out = append(out, a)
+			}
+		}
+	}
+	return out
+}

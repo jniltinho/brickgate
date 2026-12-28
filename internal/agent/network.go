@@ -29,6 +29,8 @@ type Link struct {
 	Gateways  []netip.Addr   `json:"gateways,omitempty"` // of its default routes
 	Received  uint64         `json:"received"`           // bytes since the start
 	Sent      uint64         `json:"sent"`
+	Kind      string         `json:"-"` // bridge, bond, vlan...; empty for a card
+	Dynamic   []netip.Prefix `json:"-"` // the addresses that another machine gave
 	usable    []netip.Prefix
 }
 
@@ -63,6 +65,7 @@ func (l Linux) Links() ([]Link, error) {
 		Addrs []struct {
 			Local      netip.Addr `json:"local"`
 			Length     int        `json:"prefixlen"`
+			Dynamic    bool       `json:"dynamic"`
 			Tentative  bool       `json:"tentative"`
 			Temporary  bool       `json:"temporary"`
 			Deprecated bool       `json:"deprecated"`
@@ -74,7 +77,7 @@ func (l Linux) Links() ([]Link, error) {
 	links := make([]Link, len(in))
 	for i, n := range in {
 		x := Link{Name: n.Name, Up: slices.Contains(n.Flags, "UP"), Carrier: slices.Contains(n.Flags, "LOWER_UP"),
-			Received: n.Stats.RX.Bytes, Sent: n.Stats.TX.Bytes, Addresses: []netip.Prefix{}}
+			Kind: n.Info.Kind, Received: n.Stats.RX.Bytes, Sent: n.Stats.TX.Bytes, Addresses: []netip.Prefix{}}
 		if n.Type == "ether" {
 			x.MAC = n.MAC
 		}
@@ -87,6 +90,9 @@ func (l Linux) Links() ([]Link, error) {
 			}
 			p := netip.PrefixFrom(a.Local, a.Length)
 			x.Addresses = append(x.Addresses, p)
+			if a.Dynamic {
+				x.Dynamic = append(x.Dynamic, p)
+			}
 			if !a.Tentative && !a.Temporary && !a.Deprecated {
 				x.usable = append(x.usable, p)
 			}
@@ -151,19 +157,8 @@ func (l Linux) Network(files map[string]string, want []render.Link) error {
 			}
 		}
 	}
-	for name, text := range files {
-		if have[name] != text {
-			if err := replace(filepath.Join(l.dir(), name), []byte(text), 0o644); err != nil {
-				return err
-			}
-		}
-	}
-	for name := range have {
-		if _, ok := files[name]; !ok {
-			if err := os.Remove(filepath.Join(l.dir(), name)); err != nil {
-				return err
-			}
-		}
+	if err := l.write(files); err != nil {
+		return err
 	}
 	if _, err := l.run("", "networkctl", "reload"); err != nil {
 		return err
@@ -190,6 +185,29 @@ func (l Linux) Network(files map[string]string, want []render.Link) error {
 			return errors.New("the network did not get " + missing)
 		}
 	}
+}
+
+// write replaces the files, without telling networkd.
+func (l Linux) write(files map[string]string) error {
+	have, err := l.Files()
+	if err != nil {
+		return err
+	}
+	for name, text := range files {
+		if have[name] != text {
+			if err := replace(filepath.Join(l.dir(), name), []byte(text), 0o644); err != nil {
+				return err
+			}
+		}
+	}
+	for name := range have {
+		if _, ok := files[name]; !ok {
+			if err := os.Remove(filepath.Join(l.dir(), name)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // missing names the first device or fixed address that is not there. A card that the machine does not have is no

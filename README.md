@@ -5,12 +5,12 @@ NAT for IPv4 and IPv6, OpenVPN, one web console. One Go binary (Cobra, Echo v5) 
 of nftables. Data in SQLite or MariaDB.
 
 **Status: in development.** Definitions, users, interfaces, static routes, firewall, NAT and the OpenVPN server are
-configured in the console and applied by the agent; dashboard and firewall log show what happens. There is no package yet.
+configured in the console and applied by the agent; dashboard and firewall log show what happens.
 
 ```bash
 make deps build                    # Go 1.27, Node 24
 export GO_ASTARO_DATA_DIR=data
-./bin/go-astaro setup --allow 127.0.0.0/8   # once: asks the password of "admin"
+./bin/go-astaro setup --store-only --allow 127.0.0.0/8   # once: asks the password of "admin"
 ./bin/go-astaro server                      # https://127.0.0.1:4444
 make check test test-integration   # the last one needs Docker (network lab, MariaDB)
 ```
@@ -21,9 +21,21 @@ virtual machines (Vagrant and VirtualBox, Debian 13):
 ```bash
 make vm            # builds, installs and starts it: https://127.0.0.1:4445, user "admin". Again: updates it
 make vm-password   # of that user, made on the first start
+make deb           # the package, dist/go-astaro_amd64.deb
 make vm-test       # the packet tests, in a second machine
 cd vagrant && vagrant halt        # turns them off; "vagrant destroy" deletes them
 ```
+
+On a Debian 13 machine of its own, installing the package changes nothing; the setup does, and is undone unless you
+confirm it within a minute:
+
+```bash
+sudo apt install ./go-astaro_amd64.deb
+sudo go-astaro setup     # asks for the cards, who reaches the console and SSH, and the administrator
+```
+
+At the machine, `go-astaro status`, `confirm`, `rollback`, `access reset`, `user`, `backup` and `restore` get you out of
+trouble. Removing the package returns the network to how it was, without a filter.
 
 The console is always HTTPS: with your certificate (`tls_cert_file`, `tls_key_file`) or a self-signed one made on the
 first start. See [config.toml.example](config.toml.example).
@@ -38,6 +50,8 @@ The changes, in order:
    finish of the console
 4. [add-ipsec-vpn](openspec/changes/add-ipsec-vpn/proposal.md) — site-to-site tunnels
 5. [add-utm-import](openspec/changes/add-utm-import/proposal.md) — import of an Astaro / UTM 9 backup (`.abf`)
+6. [add-traffic-insight](openspec/changes/add-traffic-insight/proposal.md) — who uses the network and for what, with
+   ntopng
 
 Independent project, not affiliated with or endorsed by Sophos. "Astaro" and "Sophos" are trademarks of their owner;
 the working name must be reviewed before the repository becomes public.

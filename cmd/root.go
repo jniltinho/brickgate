@@ -26,11 +26,23 @@ var root = &cobra.Command{
 
 // Execute runs the command line.
 func Execute() {
-	root.PersistentFlags().StringVarP(&configFile, "config", "c", os.Getenv("GO_ASTARO_CONFIG"), "settings file (TOML); GO_ASTARO_* variables override it")
+	root.PersistentFlags().StringVarP(&configFile, "config", "c", defaultConfig(), "settings file (TOML); GO_ASTARO_* variables override it")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
+}
+
+// defaultConfig is the file of the package, where there is one.
+func defaultConfig() string {
+	const file = "/etc/go-astaro/config.toml"
+	if f, ok := os.LookupEnv("GO_ASTARO_CONFIG"); ok {
+		return f
+	}
+	if _, err := os.Stat(file); err == nil {
+		return file
+	}
+	return ""
 }
 
 func loadConfig() (config.Config, error) { return config.Load(configFile) }

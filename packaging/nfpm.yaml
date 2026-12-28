@@ -1,0 +1,25 @@
+# The Debian 13 package: make deb
+name: go-astaro
+arch: amd64
+platform: linux
+version: ${DEB_VERSION}
+maintainer: jniltinho <jniltinho@users.noreply.github.com>
+description: |
+  Network firewall with a web console
+  Packet filter, address translation, interfaces and remote access with OpenVPN for IPv4 and IPv6, over nftables and
+  systemd-networkd. Installing it changes nothing: go-astaro setup does.
+homepage: https://github.com/jniltinho/go-astaro
+section: net
+priority: optional
+depends: [nftables, conntrack, iproute2, kmod, "openvpn (>= 2.6)", passwd, procps, "systemd (>= 257)"]
+contents:
+  - { src: bin/go-astaro, dst: /usr/bin/go-astaro, file_info: { mode: 0755 } }
+  - { src: packaging/systemd/go-astaro.service, dst: /usr/lib/systemd/system/go-astaro.service, file_info: { mode: 0644 } }
+  - { src: packaging/systemd/go-astaro-agent.service, dst: /usr/lib/systemd/system/go-astaro-agent.service, file_info: { mode: 0644 } }
+  - { src: packaging/systemd/go-astaro-boot.service, dst: /usr/lib/systemd/system/go-astaro-boot.service, file_info: { mode: 0644 } }
+  - { src: packaging/deb/config.toml, dst: /etc/go-astaro/config.toml, type: config|noreplace, file_info: { mode: 0640 } }
+scripts:
+  preinstall: packaging/deb/preinst
+  postinstall: packaging/deb/postinst
+  preremove: packaging/deb/prerm
+  postremove: packaging/deb/postrm

@@ -77,9 +77,9 @@
 
 ## 11. Package and lab
 
-- [ ] 11.1 Add `setup`, interactive and from a file, with undo; tests cover refused answers and that the password reaches no log or argument
-- [ ] 11.2 Add `status`, `confirm`, `rollback`, `backup`, `access reset` and `user`; tests cover each and an ordinary user refused
-- [ ] 11.3 Add the `.deb` (nfpm, `make deb`), the units with sandboxing, the boot ruleset and the maintainer scripts; checked in a clean virtual machine: install changes nothing, upgrade keeps filtering, removal gives the network back
+- [x] 11.1 Add `setup`, interactive and from a file, with undo; tests cover refused answers and that the password reaches no log or argument
+- [x] 11.2 Add `status`, `confirm`, `rollback`, `backup`, `access reset` and `user`; tests cover each and an ordinary user refused
+- [x] 11.3 Add the `.deb` (nfpm, `make deb`), the units with sandboxing, the boot ruleset and the maintainer scripts; checked in a clean virtual machine: install changes nothing, upgrade keeps filtering, removal gives the network back
 - [ ] 11.4 Add the Vagrant lab (firewall, LAN client, WAN host); `make lab` ends with the reachability check passing in both directions, over IPv4 and IPv6, and a VPN client on the WAN host reaching the LAN
 - [ ] 11.5 Write `docs/` (installation, recovery, architecture, lab with an optional UTM reference machine from the user's own ISO); each documented command is run as written
 

@@ -59,8 +59,11 @@ func (l Linux) Load(ruleset string) error {
 		// nft loads the helpers but not their part for translated connections; built into some kernels
 		_, _ = l.run("", "modprobe", "-a", "nf_nat_ftp", "nf_nat_tftp")
 	}
-	_, err := l.run(ruleset, "nft", "-f", "-")
-	return err
+	if _, err := l.run(ruleset, "nft", "-f", "-"); err != nil {
+		return err
+	}
+	// only behind a ruleset may packets go through this machine
+	return l.forward(ruleset != render.None)
 }
 
 var loadedMark = regexp.MustCompile(`ct mark set 0x([0-9a-f]{8})`)

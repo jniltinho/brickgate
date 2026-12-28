@@ -116,7 +116,16 @@ func (s *Service) Current() (*model.Document, store.Revision, *Waiting, error) {
 
 // Change edits the configuration and puts it in use. A risky change comes back pending: Confirm makes it final.
 func (s *Service) Change(author, source string, edit func(*model.Document) error) (store.Revision, error) {
-	return s.apply(false, func() (store.Revision, error) {
+	return s.change(false, author, source, edit)
+}
+
+// ChangeHeld waits for a confirmation in any case, also as the first configuration of a machine.
+func (s *Service) ChangeHeld(author, source string, edit func(*model.Document) error) (store.Revision, error) {
+	return s.change(true, author, source, edit)
+}
+
+func (s *Service) change(held bool, author, source string, edit func(*model.Document) error) (store.Revision, error) {
+	return s.apply(held, func() (store.Revision, error) {
 		return s.Store.Change(author, source, func(d *model.Document) error {
 			if err := edit(d); err != nil {
 				return err

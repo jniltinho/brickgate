@@ -191,11 +191,12 @@ this; the console says so.
 
 ### 7. Boot and failure
 
-`go-astaro-boot.service` runs before `network-pre.target`, networkd and OpenVPN. It copies every generated file of
-`last-good` into place, discarding those of a change that was waiting, and loads its ruleset with `nft` alone. If that
-fails it loads a built-in ruleset that forwards nothing and allows only console and shell from their allowed networks.
-`net.ipv4.ip_forward` and its IPv6 counterpart are enabled by that unit, after a ruleset is in place; the package
-ships them disabled. The ruleset stays in the kernel if the agent or the server stops.
+`go-astaro-boot.service` runs before `network-pre.target`, networkd and OpenVPN. It puts the network files of
+`last-good` in place, discarding those of a change that was waiting, and loads its ruleset with `nft` alone. If that
+fails it loads the closed ruleset, which forwards nothing and allows only console and shell from their allowed networks;
+if `last-good` itself cannot be read, one that answers nobody. The agent alone switches forwarding on, always after a
+whole ruleset is loaded, and off when there is none; the package does not touch it. The ruleset stays in the kernel if
+the agent or the server stops.
 
 ### 8. Console access
 
@@ -208,6 +209,11 @@ bytes, sign-in throttled per account and address.
 
 First setup is a console command, not a web page: there is never a moment in which whoever arrives first on the
 network becomes administrator.
+
+Setup adopts the cards as they are configured at that moment and takes them over from ifupdown, whose files are kept in
+`before-setup` of the agent's directory; NetworkManager is refused. The first configuration waits for a confirmation at
+the terminal like any risky change. Without it, after a lost connection or after a power cut, everything returns, and
+the same operation gives the network back when the package is removed. A restore on an empty machine follows the same way.
 
 ### 9. Dynamic names and addresses
 

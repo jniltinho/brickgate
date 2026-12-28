@@ -6,19 +6,31 @@ Wants=go-astaro-agent.service
 [Service]
 User=go-astaro
 Group=go-astaro
-Environment=GO_ASTARO_AGENT_SOCKET=/run/go-astaro/agent.sock
-EnvironmentFile=-/etc/default/go-astaro
-ExecStart=/usr/bin/go-astaro server
+ExecStart=/usr/bin/go-astaro server --config /etc/go-astaro/config.toml
 Restart=on-failure
+RestartSec=2
 StateDirectory=go-astaro
 StateDirectoryMode=0750
+UMask=0077
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
+ProtectClock=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
 
 [Install]
 WantedBy=multi-user.target

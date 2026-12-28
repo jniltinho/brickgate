@@ -146,9 +146,10 @@ type AccountInput struct {
 	Password string `json:"password"`
 }
 
-// SaveAccount creates (id 0) or edits an account. A new password or role, or disabling it, ends its sessions.
-func (s *Service) SaveAccount(id uint, in AccountInput, source string) (*store.Account, error) {
-	in.Username, in.FullName = strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.FullName)
+// CheckAccount refuses a new account that SaveAccount would not take.
+func (s *Service) CheckAccount(in AccountInput) error { return checkAccount(in, true) }
+
+func checkAccount(in AccountInput, isNew bool) error {
 	var issues model.Issues
 	check := func(ok bool, field, message string) {
 		if !ok {
@@ -159,12 +160,21 @@ func (s *Service) SaveAccount(id uint, in AccountInput, source string) (*store.A
 	check(in.Role == store.Admin || in.Role == store.Auditor || in.Role == store.NoRole, "role", "the role is admin, auditor or none")
 	check(in.Role != store.NoRole || in.VPN, "vpn", "the account has access to nothing: give it a role or the VPN")
 	check(len(in.FullName) <= 100, "full_name", "longer than 100 bytes")
-	if in.Password != "" || id == 0 {
+	if in.Password != "" || isNew {
 		check(len(in.Password) >= MinPassword, "password", "at least 10 characters are needed")
 		check(len(in.Password) <= 72, "password", "longer than 72 bytes")
 	}
 	if issues != nil {
-		return nil, issues
+		return issues
+	}
+	return nil
+}
+
+// SaveAccount creates (id 0) or edits an account. A new password or role, or disabling it, ends its sessions.
+func (s *Service) SaveAccount(id uint, in AccountInput, source string) (*store.Account, error) {
+	in.Username, in.FullName = strings.ToLower(strings.TrimSpace(in.Username)), strings.TrimSpace(in.FullName)
+	if err := checkAccount(in, id == 0); err != nil {
+		return nil, err
 	}
 	a := &store.Account{}
 	if id != 0 {

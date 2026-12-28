@@ -1,18 +1,25 @@
 [Unit]
 Description=go-astaro agent: applies the configuration to this machine
-After=systemd-networkd.service
+After=systemd-networkd.service go-astaro-boot.service
 Wants=systemd-networkd.service
 
 [Service]
+# without --config: the settings of the console may have the password of a database
 ExecStart=/usr/bin/go-astaro agent
-# the agent makes its socket after the ruleset is in place: only then may packets go through this machine
-ExecStartPost=/bin/sh -c 'until [ -S /run/go-astaro/agent.sock ]; do sleep 0.1; done; sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1'
-TimeoutStartSec=60
 Restart=on-failure
+RestartSec=2
 RuntimeDirectory=go-astaro
 RuntimeDirectoryPreserve=restart
 StateDirectory=go-astaro-agent
 StateDirectoryMode=0700
+ProtectHome=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectKernelLogs=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target

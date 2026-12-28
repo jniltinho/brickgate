@@ -47,10 +47,11 @@ type System interface {
 
 // saved is a configuration with what was rendered from it.
 type saved struct {
-	Revision uint64          `json:"revision"`
-	Counter  uint8           `json:"counter"`
-	Document *model.Document `json:"document"`
-	Ruleset  string          `json:"ruleset"`
+	Revision uint64            `json:"revision"`
+	Counter  uint8             `json:"counter"`
+	Document *model.Document   `json:"document"`
+	Ruleset  string            `json:"ruleset"`
+	Files    map[string]string `json:"files"` // of networkd, for the next boot
 }
 
 // Status is what the agent has in use.
@@ -90,7 +91,15 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 	a := &Agent{sys: sys, dir: dir, window: window, vpn: v}
 	b, err := os.ReadFile(a.file())
 	if errors.Is(err, os.ErrNotExist) {
-		return a, nil // a new firewall: the first configuration comes from the server
+		// a new firewall: the first configuration comes from the server. One that waited when the agent stopped is gone
+		files, err := sys.Files()
+		if err != nil {
+			return nil, err
+		}
+		if n, err := sys.Loaded(); err != nil || n != 0 || len(files) > 0 {
+			return a, a.empty()
+		}
+		return a, nil
 	}
 	if err != nil {
 		return nil, err
@@ -155,15 +164,11 @@ func (a *Agent) apply(revision uint64, d *model.Document, held bool) (Status, er
 	if facts.Counter, err = a.counter(); err != nil {
 		return a.status(), err
 	}
-	next := &saved{revision, facts.Counter, d, render.Ruleset(d, facts, false)}
+	next := &saved{Revision: revision, Counter: facts.Counter, Document: d, Ruleset: render.Ruleset(d, facts, false)}
 	if err := a.sys.Check(next.Ruleset); err != nil {
 		return a.status(), err
 	}
-	before, err := a.sys.Files()
-	if err != nil {
-		return a.status(), err
-	}
-	risky := a.good != nil && (held || a.risky(d, facts))
+	risky := held || a.good != nil && a.risky(d, facts)
 	err = a.enter(next, facts, false)
 	if err == nil && !risky {
 		err = a.save(next)
@@ -172,11 +177,7 @@ func (a *Agent) apply(revision uint64, d *model.Document, held bool) (Status, er
 		if a.good != nil {
 			err = errors.Join(err, a.restore(next.Counter, false))
 		} else { // a new firewall is again without a configuration
-			if after, e := a.sys.Files(); e != nil || !maps.Equal(before, after) {
-				err = errors.Join(err, e, a.sys.Network(before, nil))
-			}
-			err = errors.Join(err, a.swap(render.None))
-			a.vpn.close()
+			err = errors.Join(err, a.empty())
 		}
 		return a.status(), err
 	}
@@ -241,6 +242,7 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 			f = now
 		}
 	}
+	s.Files = files
 	old := s.Ruleset
 	s.Ruleset = render.Ruleset(s.Document, f, false)
 	if err := a.load(s); err != nil {
@@ -407,7 +409,20 @@ func (a *Agent) Undo(revision uint64) (Status, error) {
 func (a *Agent) undo() error {
 	counter := a.waiting.Counter
 	a.waiting = nil
+	if a.good == nil {
+		return errors.Join(a.empty(), a.sys.Forget(counter))
+	}
 	return a.restore(counter, false)
+}
+
+// empty leaves the machine without a configuration.
+func (a *Agent) empty() error {
+	files, err := a.sys.Files()
+	if err != nil || len(files) > 0 {
+		err = errors.Join(err, a.sys.Network(map[string]string{}, nil))
+	}
+	a.vpn.close()
+	return errors.Join(err, a.swap(render.None))
 }
 
 // save writes the last good configuration: complete, or not at all.

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+# a copy of the configuration before a newer version touches the database; the old binary makes it
+if [ "$1" = upgrade ] && systemctl -q is-enabled go-astaro.service 2>/dev/null; then
+	go-astaro backup --stored --comment "before the upgrade from $2" || echo "go-astaro: no copy was made before the upgrade" >&2
+fi

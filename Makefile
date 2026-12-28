@@ -4,7 +4,7 @@ LDFLAGS := -X go-astaro/internal/server.Version=$(VERSION)
 export VITE_VERSION := $(VERSION)
 NETLAB  := go-astaro-netlab
 
-.PHONY: deps frontend build test check test-integration test-mariadb vm vm-password vm-test
+.PHONY: deps frontend build deb test check test-integration test-mariadb vm vm-password vm-test
 
 deps: ## Go modules and the frontend's packages
 	go mod download
@@ -42,7 +42,12 @@ test-mariadb:
 	for i in $$(seq 60); do docker exec $$id healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && break; sleep 0.5; done; \
 	GO_ASTARO_TEST_MARIADB="root:test@tcp(127.0.0.1:$$port)/test" go test -v -count=1 -run MariaDB ./internal/store
 
-vm: build ## Debian 13 firewall in VirtualBox, with this build: https://127.0.0.1:4445
+# 0.1.0 of a tag; 0.1.0+12.gc2ebe14 after it
+DEB_VERSION = $(shell echo "$(VERSION)" | sed -E 's/^v//; s/-([0-9]+)-g/+\1.g/; s/-dirty$$/.dirty/')
+deb: build ## dist/go-astaro_amd64.deb (needs nfpm)
+	mkdir -p dist && DEB_VERSION="$(DEB_VERSION)" nfpm package -f packaging/nfpm.yaml -p deb -t dist/go-astaro_amd64.deb
+
+vm: deb ## Debian 13 firewall in VirtualBox, with this build: https://127.0.0.1:4445
 	cd vagrant && vagrant up fw --no-provision && vagrant provision fw
 
 vm-password: ## of the user "admin" of that machine

@@ -195,11 +195,14 @@ var (
 )
 
 // Client calls the agent from the web process.
-type Client struct{ http http.Client }
+type Client struct {
+	http   http.Client
+	socket string
+}
 
 // NewClient makes a client of the socket.
 func NewClient(socket string) *Client {
-	return &Client{http.Client{Timeout: time.Minute, Transport: &http.Transport{
+	return &Client{socket: socket, http: http.Client{Timeout: time.Minute, Transport: &http.Transport{
 		DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			c, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", socket)

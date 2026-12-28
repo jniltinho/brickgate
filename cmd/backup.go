@@ -12,14 +12,16 @@ import (
 
 	"go-astaro/internal/agent"
 	"go-astaro/internal/backup"
+	"go-astaro/internal/store"
 )
 
 const stateDir = "/var/lib/go-astaro-agent"
 
 func init() {
 	var state, comment string
+	var stored bool
 	save := &cobra.Command{
-		Use: "backup FILE", Short: "Write a complete backup, with the keys of the VPN (root)", Args: cobra.ExactArgs(1),
+		Use: "backup FILE", Short: "Write a complete backup, with the keys of the VPN (root)", Args: cobra.MaximumNArgs(1),
 		Long: "Writes a complete backup, encrypted with a passphrase: a machine restored from it accepts the VPN client files that were\ndelivered before. The console cannot make one, because it never has the keys of the VPN.\nThe passphrase is asked, or read from the first line of the standard input; it is never an argument.",
 		RunE: func(_ *cobra.Command, args []string) error {
 			if os.Geteuid() != 0 {
@@ -30,6 +32,13 @@ func init() {
 				return err
 			}
 			defer s.Store.Close()
+			if stored {
+				_, err := s.CreateBackup("root", comment, false)
+				return err
+			}
+			if len(args) == 0 {
+				return errors.New("the name of the file is missing")
+			}
 			c, err := s.BackupContent("root", comment)
 			if err != nil {
 				return err
@@ -64,15 +73,17 @@ func init() {
 			return nil
 		},
 	}
+	save.Flags().BoolVar(&stored, "stored", false, "only add a copy to the list of the console, without the keys of the VPN")
 	save.Flags().StringVar(&comment, "comment", "", "what the backup is for")
 
 	var cards []string
+	var keepNetwork bool
 	restore := &cobra.Command{
 		Use: "restore FILE", Short: "Build this machine again from a backup (root)", Args: cobra.ExactArgs(1),
 		Long: "Builds a new machine again from a backup, instead of the setup. On a machine in use, restore in the console.\nThe passphrase is asked, or read from the first line of the standard input; it is never an argument.",
 		RunE: func(_ *cobra.Command, args []string) error {
-			if os.Geteuid() != 0 {
-				return errors.New("only root can build the machine again")
+			if err := asRoot(); err != nil {
+				return err
 			}
 			names := map[string]string{}
 			for _, x := range cards {
@@ -111,6 +122,20 @@ func init() {
 			if err != nil {
 				return err
 			}
+			// the plan asks the agent for the cards; without a configuration it changes nothing
+			client, ok := s.Agent.(*agent.Client)
+			if !ok {
+				return errors.New("the settings name no agent_socket: this machine cannot be configured")
+			}
+			if err := (first{state: state}).startAgent(client); err != nil {
+				return err
+			}
+			used := false
+			defer func() {
+				if !used {
+					_ = systemctl("stop", "go-astaro-agent.service")
+				}
+			}()
 			// first a plan as if there were no keys: nothing is written for a backup that cannot be used
 			plan, err := s.PlanRestore(c, names)
 			if err != nil {
@@ -127,7 +152,10 @@ func init() {
 					return err
 				}
 			}
-			if _, err := s.RestoreBackup("root", "command line", plan); err != nil {
+			f := first{s: s, state: state, keepNetwork: keepNetwork, done: func() error { return nil },
+				apply: func() (store.Revision, error) { return s.RestoreBackup("root", "command line", plan) }}
+			used = true // from here on, it stops the agent itself
+			if err := f.run(); err != nil {
 				return err
 			}
 			if plan.NewFiles {
@@ -138,6 +166,7 @@ func init() {
 		},
 	}
 	restore.Flags().StringArrayVar(&cards, "card", nil, "OLD=NEW: the network card that replaces one of the backup")
+	restore.Flags().BoolVar(&keepNetwork, "keep-network", false, "take no card over that the backup does not configure")
 	for _, c := range []*cobra.Command{save, restore} {
 		c.Flags().StringVar(&state, "state-dir", stateDir, "directory of the agent")
 		root.AddCommand(c)

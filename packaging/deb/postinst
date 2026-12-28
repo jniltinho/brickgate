@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+[ "$1" = configure ] || exit 0
+getent passwd go-astaro >/dev/null || useradd --system --user-group --home-dir /var/lib/go-astaro --no-create-home --shell /usr/sbin/nologin go-astaro
+chgrp go-astaro /etc/go-astaro /etc/go-astaro/config.toml
+chmod 0750 /etc/go-astaro
+chmod 0640 /etc/go-astaro/config.toml
+install -d -o go-astaro -g go-astaro -m 0750 /var/lib/go-astaro
+systemctl daemon-reload || true
+if systemctl -q is-enabled go-astaro.service 2>/dev/null; then
+	# the ruleset stays in the kernel while both start again
+	systemctl enable -q go-astaro-boot.service
+	systemctl restart go-astaro-agent.service go-astaro.service
+else
+	echo "go-astaro is installed and changes nothing yet. Run: go-astaro setup"
+fi

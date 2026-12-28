@@ -108,13 +108,49 @@ func card(id model.ID, device string) model.Object {
 // The first configuration of a machine fails: it is again as it was.
 func TestFirstFailure(t *testing.T) {
 	for _, step := range []string{"network", "load", "verify"} {
-		m := &machine{fail: step}
+		m := &machine{}
 		a := start(t, m, t.TempDir())
+		m.fail = step
 		d := document(t, "192.0.2.0/24")
 		d.Objects = append(d.Objects, card("lan", "eth0"))
 		if st, err := a.Apply(1, d); err == nil || st.Revision != 0 || m.loaded != render.None || len(m.files) != 0 {
 			t.Errorf("%s: %+v, %v, %d files", step, st, err, len(m.files))
 		}
+	}
+}
+
+// The first configuration may wait too: without a confirmation, or when the agent stops, the machine is again as it was.
+func TestFirstHeld(t *testing.T) {
+	m, dir := &machine{}, t.TempDir()
+	a := start(t, m, dir)
+	d := document(t, "192.0.2.0/24")
+	d.Objects = append(d.Objects, card("lan", "eth0"))
+	held := func() {
+		t.Helper()
+		if st, err := a.ApplyHeld(1, d); err != nil || !st.Waiting || len(m.files) != 1 {
+			t.Fatalf("%+v, %v", st, err)
+		}
+	}
+	clean := func(what string) {
+		t.Helper()
+		if st := a.Status(); st.Revision != 0 || m.loaded != render.None || len(m.files) != 0 {
+			t.Errorf("%s: %+v, files %v", what, st, m.files)
+		}
+	}
+	held()
+	if _, err := a.Undo(1); err != nil {
+		t.Fatal(err)
+	}
+	clean("undone")
+	held()
+	a = start(t, m, dir)
+	clean("restarted")
+	held()
+	if _, err := a.Confirm(1); err != nil {
+		t.Fatal(err)
+	}
+	if again := start(t, m, dir); again.good.Files["10-go-astaro-eth0.network"] == "" {
+		t.Error("the boot has no files of the network")
 	}
 }
 

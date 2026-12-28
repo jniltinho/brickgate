@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+[ "$1" = remove ] || exit 0
+if systemctl -q is-enabled go-astaro-agent.service 2>/dev/null || [ -e /var/lib/go-astaro-agent/before-setup ]; then
+	systemctl disable -q --now go-astaro.service go-astaro-agent.service go-astaro-boot.service
+	go-astaro give-back || echo "go-astaro: the network could not be returned completely: see above" >&2
+	echo "go-astaro is removed: THIS MACHINE NO LONGER FILTERS OR FORWARDS PACKETS."
+fi
