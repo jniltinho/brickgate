@@ -596,6 +596,23 @@ assert got == "`+want+`", "port `+port+` behind an extension header: " + got`)
 
 // What belongs to the other end of a tunnel never leaves in clear, whatever route there is to it and however it began.
 func TestLabLeak(t *testing.T) {
+	// the validator refuses these networks, which are on an interface: here they stand for a route that a machine there offers
+	v4, v6 := netip.MustParsePrefix(netlab.WAN4+"/32"), netip.MustParsePrefix(netlab.WAN6+"/128")
+	for name, start := range map[string]func(*lab){
+		"site": func(l *lab) {
+			l.add("behind", "network", &model.Network{IPv4: v4, IPv6: v6})
+			l.add("branch", "vpn_site", &model.Site{Slot: 1, Role: model.SiteServer, Local: []model.ID{"lan:network"}, Remote: []model.ID{"behind"}, AutoRule: true, Enabled: true, Protocol: "udp", Port: 1195, PublicHost: "fw.example"})
+		},
+		"clients": func(l *lab) {
+			x := l.settings("vpn").(*model.VPN)
+			x.Enabled, x.PoolIPv4, x.PoolIPv6 = true, v4, v6 // its device is not there, as while OpenVPN starts again
+		},
+	} {
+		t.Run(name, func(t *testing.T) { leak(t, start) })
+	}
+}
+
+func leak(t *testing.T, start func(*lab)) {
 	l := newLab(t)
 	l.rule("allow", model.Any, model.AnyService, model.Any)
 	l.load()
@@ -608,14 +625,15 @@ func TestLabLeak(t *testing.T) {
 	}
 	defer far.Close()
 
-	// the validator refuses this network, which is on an interface: here it stands for a route that a machine there offers
-	l.add("behind", "network", &model.Network{IPv4: netip.MustParsePrefix(netlab.WAN4 + "/32"), IPv6: netip.MustParsePrefix(netlab.WAN6 + "/128")})
-	l.add("branch", "vpn_site", &model.Site{Slot: 1, Role: model.SiteServer, Local: []model.ID{"lan:network"}, Remote: []model.ID{"behind"}, AutoRule: true, Enabled: true, Protocol: "udp", Port: 1195, PublicHost: "fw.example"})
+	l.see("the firewall itself, before", netlab.FW, netlab.WAN4, "80", "wan "+fwWAN4)
+	start(l)
 	if out, failed := netlab.Run(netlab.FW, Ruleset(l.doc, Facts{Counter: 8}, false), "nft", "-f", "-"); failed {
 		t.Fatal(out)
 	}
 	l.see("a new connection", netlab.LAN, netlab.WAN4, "80", "")
 	l.see("a new connection", netlab.LAN, netlab.WAN6, "80", "")
+	l.see("the firewall itself", netlab.FW, netlab.WAN4, "80", "")
+	l.see("the firewall itself", netlab.FW, netlab.WAN6, "80", "")
 	_, _ = open.Write([]byte("x"))
 	_ = far.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
 	if n, _ := far.Read(make([]byte, 1)); n != 0 {

@@ -67,8 +67,9 @@ func (m *machine) Counters() (map[string]uint64, error) {
 	n := uint64(time.Since(m.start).Milliseconds())
 	return map[string]uint64{render.CountAllowed: 10 * n, render.CountBlocked: n}, nil
 }
-func (m *machine) InUse(uint8) (bool, error) { return false, nil }
-func (m *machine) Forget(uint8) error        { return nil }
+func (m *machine) InUse(uint8) (bool, error)        { return false, nil }
+func (m *machine) Forget(uint8) error               { return nil }
+func (m *machine) ForgetNetwork(netip.Prefix) error { return nil }
 func (m *machine) Files() (map[string]string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

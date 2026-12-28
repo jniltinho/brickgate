@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -38,6 +39,7 @@ type System interface {
 	Counters() (map[string]uint64, error) // packets, by name, since the ruleset was loaded
 	InUse(counter uint8) (bool, error)    // by a connection
 	Forget(counter uint8) error           // ends the connections that an apply let in
+	ForgetNetwork(netip.Prefix) error     // ends the connections of a network that is no longer behind a tunnel
 
 	Files() (map[string]string, error)                          // of networkd, only those of go-astaro
 	Network(files map[string]string, links []render.Link) error // replaces them, and waits for the fixed addresses

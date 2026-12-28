@@ -166,10 +166,28 @@ func (v *vpn) authority() (*authority, error) {
 	return v.ca, nil
 }
 
+// pools are the networks of the clients; none when the VPN is off.
+func pools(d *model.Document) []netip.Prefix {
+	if d != nil {
+		if x := d.Index()["vpn"].Data.(*model.VPN); x.Enabled {
+			return []netip.Prefix{x.PoolIPv4, x.PoolIPv6}
+		}
+	}
+	return nil
+}
+
 // use follows the configuration in use: it starts, restarts or stops the server and ends what is no longer allowed.
 func (v *vpn) use(d *model.Document) {
 	v.mu.Lock()
+	old := pools(v.doc)
 	v.doc = d
+	for _, n := range old { // the rules guard only the networks of now: no connection may go on without the tunnel
+		if !slices.Contains(pools(d), n) {
+			if err := v.sys.ForgetNetwork(n); err != nil {
+				slog.Error("the connections of the old network of the VPN go on", "network", n, "err", err)
+			}
+		}
+	}
 	conf := render.VPNServer(d, v.dir)
 	if conf == v.conf {
 		v.review()

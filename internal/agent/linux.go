@@ -109,6 +109,21 @@ func (l Linux) Forget(counter uint8) error {
 	return nil
 }
 
+// ForgetNetwork implements System.
+// shortcut: a connection published to a client by a translation has another destination and goes on; upgrade when conntrack takes a network for --reply-src
+func (l Linux) ForgetNetwork(n netip.Prefix) error {
+	family := "ipv4"
+	if n.Addr().Is6() {
+		family = "ipv6"
+	}
+	for _, side := range []string{"--orig-src", "--orig-dst"} {
+		if _, err := l.run("", "conntrack", "-D", "-f", family, side, n.String()); err != nil && !strings.Contains(err.Error(), "0 flow entries") {
+			return err
+		}
+	}
+	return nil
+}
+
 // OpenVPN implements System.
 func (l Linux) OpenVPN(ctx context.Context, config string) error {
 	return l.serve(ctx, nil, "openvpn", "--config", config)

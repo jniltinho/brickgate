@@ -123,6 +123,7 @@ func (m *machine) PrepareUsage(string) error                  { return nil }
 func (m *machine) StartUsage() error                          { return nil }
 func (m *machine) Offload(string, []int, bool) ([]int, error) { return nil, nil }
 func (m *machine) ClientKey(string) (string, error)           { return "key", nil }
+func (m *machine) ForgetNetwork(netip.Prefix) error           { return nil }
 func (m *machine) Forget(n uint8) error                       { m.forgot = append(m.forgot, n); return nil }
 
 // document is a firewall whose console is open to one network.

@@ -280,7 +280,16 @@ func TestLabVPN(t *testing.T) {
 		t.Errorf("the server still is %s", out)
 	}
 
-	// off: nothing runs
+	// off: nothing runs, and no connection of a client is left to go on in clear
+	netlab.Run(netlab.FW, "", "sh", "-ec", `for n in "10.242.2.77 10.0.0.2" "10.0.0.2 10.242.2.77" "10.0.0.2 192.0.2.77"; do
+		set -- $n; conntrack -I -p tcp -s $1 -d $2 --sport 4000 --dport 80 --state ESTABLISHED -t 300; done`)
+	known := func(addr string) bool {
+		out, _ := netlab.Run(netlab.FW, "", "conntrack", "-L")
+		return strings.Contains(out, addr)
+	}
+	if !known("10.242.2.77") || !known("192.0.2.77") {
+		t.Fatal("the connections of the test were not made")
+	}
 	d = d.Clone()
 	d.Index()["vpn"].Data.(*model.VPN).Enabled = false
 	apply(d)
@@ -289,6 +298,9 @@ func TestLabVPN(t *testing.T) {
 	}
 	if _, failed := netlab.Run(netlab.FW, "", "ip", "link", "show", "tun-ga0"); !failed {
 		t.Error("the device of the VPN is still there")
+	}
+	if known("10.242.2.77") || !known("192.0.2.77") {
+		t.Error("the connections of the clients, and only those, had to end")
 	}
 }
 

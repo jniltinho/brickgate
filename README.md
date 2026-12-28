@@ -114,6 +114,7 @@ export GO_ASTARO_DATA_DIR=data
 
 Each feature is specified in [openspec/changes](openspec/changes) before it is written. Proposed and not begun:
 [setup wizard in the browser](openspec/changes/add-setup-wizard/proposal.md),
+[tests of real traffic](openspec/changes/add-traffic-tests/proposal.md),
 [second uplink](openspec/changes/add-uplink-failover/proposal.md),
 [address lists](openspec/changes/add-address-lists/proposal.md),
 [alerts by mail](openspec/changes/add-mail-alerts/proposal.md),

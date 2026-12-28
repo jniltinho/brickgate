@@ -148,6 +148,13 @@ table inet go_astaro {
 		iifname "ga-s2" ip6 saddr fd00:40::-fd00:40:0:ffff:ffff:ffff:ffff:ffff ip6 daddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff accept
 		goto drop_default
 	}
+	chain c_output {
+		type filter hook output priority filter; policy accept;
+		oifname "lo" accept
+		oifname != "ga-o3" ip daddr { 10.30.0.0/16 } counter name "blocked" drop
+		oifname != "ga-s2" ip daddr { 10.40.0.0/16 } counter name "blocked" drop
+		oifname != "ga-s2" ip6 daddr { fd00:40::/48 } counter name "blocked" drop
+	}
 	chain c_allowed_in {
 		type filter hook input priority 10; policy accept;
 		iifname != "lo" counter name "allowed"

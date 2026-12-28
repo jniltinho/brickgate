@@ -100,6 +100,20 @@ The system SHALL send all client traffic, IPv4 and IPv6, through the tunnel when
 - **WHEN** the client has IPv6 at home and the firewall has no IPv6 Internet
 - **THEN** the client's IPv6 traffic enters the tunnel and is dropped, and none leaves directly
 
+### Requirement: Nothing in clear
+
+While the VPN is on, the system SHALL NOT send packets for the networks of its clients outside of the tunnel.
+
+#### Scenario: Server that starts again
+
+- **WHEN** a client has a connection open and the VPN server stops or starts again
+- **THEN** no packet for its address leaves by another interface, over IPv4 or IPv6, also when the firewall itself answers
+
+#### Scenario: Other network for the clients
+
+- **WHEN** the VPN is turned off or its network changes
+- **THEN** the connections of the old network end
+
 ### Requirement: Fixed addresses
 
 The system SHALL give each account a fixed address of each pool and an automatic definition "name (VPN)" usable in

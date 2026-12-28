@@ -125,6 +125,11 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 	for _, x := range tunnels(d) {
 		r.tunnelRules(x, &raw, &away, &siteInput, &siteForward)
 	}
+	if vpn.Enabled { // while OpenVPN starts again its device and its route are gone
+		for _, pool := range []netip.Prefix{vpn.PoolIPv4, vpn.PoolIPv6} {
+			away.add("oifname != %q %s daddr %s %s", VPNDevice, ipWord[pool.Addr().Is6()], pool, r.sink("drop", "", false))
+		}
+	}
 	if advanced.AntiSpoofing {
 		raw.add(`iifname "lo" accept`)
 		raw.add("ip saddr 0.0.0.0 accept")
@@ -287,6 +292,9 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 		hook("forward", "filter", "forward", "filter", "drop") // not even what is established: its way may be another one
 	} else {
 		hook("forward", "filter", "forward", "filter", "drop", away.String(), first.String(), forward.String(), "\t\t"+last+"\n")
+	}
+	if s := away.String(); s != "" { // the answers of the firewall itself; what it says to itself goes by lo
+		hook("output", "filter", "output", "filter", "accept", "\t\toifname \"lo\" accept\n", s)
 	}
 	// what gets here was accepted before
 	hook("allowed_in", "filter", "input", "10", "accept", "\t\tiifname != \"lo\" counter name \"allowed\"\n")
