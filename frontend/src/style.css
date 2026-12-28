@@ -585,6 +585,25 @@ dialog::backdrop {
   background: color-mix(in srgb, currentColor 16%, transparent);
 }
 
+/* numbers are typed, or changed with the arrow keys: the little arrows of the browser are left out */
+input[type='number'] {
+  appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button {
+  appearance: none;
+}
+/* the position of a rule reads as a number of the list, and is a field when somebody goes to it */
+.field.position {
+  width: 2.6rem;
+  padding-inline: 0.25rem;
+  text-align: center;
+  font-weight: 600;
+}
+.field.position:not(:hover, :focus) {
+  background: transparent;
+  border-color: transparent;
+}
+
 /* the on/off switch: a silver handle over a track, green with a bar or grey with a ring. The state is the side and the
  * sign, not only the colour; it looks the same in every theme */
 .switch {

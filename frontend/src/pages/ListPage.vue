@@ -200,7 +200,7 @@ const actions = (o) => [
                 @details="details(r.id)"
               />
               <td v-if="it.ordered" class="whitespace-nowrap">
-                <span v-if="canChange()" class="flex items-center gap-1">
+                <span v-if="canChange()" class="flex items-center gap-0.5">
                   <span
                     class="cursor-grab text-fg-muted"
                     draggable="true"
@@ -211,7 +211,7 @@ const actions = (o) => [
                   /></span>
                   <input
                     type="number"
-                    class="field w-16"
+                    class="field position"
                     min="1"
                     :max="all.length"
                     :value="r.position"
