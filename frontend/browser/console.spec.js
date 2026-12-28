@@ -188,18 +188,17 @@ test('a page fades into the next one, and what is slow shows that it loads', asy
     await new Promise((go) => (answer = go))
     await route.continue()
   })
-  const seen = page.evaluate(
-    () =>
-      new Promise((done) =>
-        new MutationObserver(() => document.querySelector('.page-enter-active') && done(true)).observe(document.body, {
-          subtree: true,
-          childList: true,
-          attributes: true,
-        }),
-      ),
-  )
+  await page.evaluate(() => {
+    window.faded = new Promise((done) =>
+      new MutationObserver(() => document.querySelector('.page-enter-active') && done(true)).observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+      }),
+    )
+  })
   await page.getByRole('link', { name: 'Access log' }).click()
-  expect(await seen).toBe(true)
+  expect(await page.evaluate(() => window.faded)).toBe(true)
   const turning = page.locator('main [role=status] svg')
   await expect(turning).toBeVisible()
   expect(await turning.evaluate((e) => getComputedStyle(e).animationName)).toBe('spin')

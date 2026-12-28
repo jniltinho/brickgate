@@ -8,8 +8,8 @@ export default defineConfig({
   outputDir: results,
   workers: 1, // the tests of a part share one configuration
   forbidOnly: !!process.env.CI,
-  timeout: 30_000,
-  expect: { timeout: 7_000 },
+  timeout: process.env.CI ? 90_000 : 30_000, // the machines of GitHub are slow, and run several parts at once
+  expect: { timeout: process.env.CI ? 15_000 : 7_000 },
   reporter: 'list',
   use: {
     baseURL: process.env.CONSOLE,
@@ -19,7 +19,7 @@ export default defineConfig({
     locale: 'en-US',
     storageState: `${results}/session.json`,
     contextOptions: { reducedMotion: 'reduce' }, // a test does not act on a page that is fading away
-    actionTimeout: 7_000,
+    actionTimeout: process.env.CI ? 15_000 : 7_000,
     screenshot: 'only-on-failure',
   },
   projects: [

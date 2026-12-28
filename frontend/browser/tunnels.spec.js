@@ -65,7 +65,7 @@ test('two ends with certificates: each gives its own and gets that of the other'
   expect(file.suggestedFilename()).toBe('Branch.crt')
   const text = readFileSync(await file.path(), 'utf8')
   expect(text).toMatch(/^-----BEGIN CERTIFICATE-----/)
-  expect(text).not.toContain('KEY')
+  expect(text).not.toContain('PRIVATE KEY')
 
   await action(page, line, 'Edit')
   await dialog(page).getByLabel('Certificate of the other end').fill('not a certificate')

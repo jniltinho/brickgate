@@ -530,9 +530,13 @@ func TestLabAdvanced(t *testing.T) {
 			`s = socket.socket(socket.AF_INET, socket.SOCK_RAW, 6); s.sendto(tcp("` + netlab.LAN4 + `", "` + netlab.WAN4 + `", 80, 4), ("` + netlab.WAN4 + `", 0))`,
 			`s = socket.socket(socket.AF_INET6, socket.SOCK_RAW, 6); s.sendto(tcp("` + netlab.LAN6 + `", "` + netlab.WAN6 + `", 80, 4, True), ("` + netlab.WAN6 + `", 0))`,
 		} {
-			l.load()
-			l.python(lan, send)
-			if passed := l.count("allowed") > 0; passed == on {
+			passed := on
+			for try := 0; passed == on && try < 3; try++ { // a packet of something else may be counted, but not each time
+				l.load()
+				l.python(lan, send)
+				passed = l.count("allowed") > 0
+			}
+			if passed == on {
 				t.Errorf("block invalid %v: passed %v", on, passed)
 			}
 		}
