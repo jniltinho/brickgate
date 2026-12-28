@@ -57,7 +57,7 @@ sudo go-astaro setup                     # asks for the cards, who reaches the c
 The setup is undone after a minute unless you confirm it. The console is then at `https://<address>:4444`, with a
 self-signed certificate until you give it yours. Details, upgrade and removal: [installation](docs/installation.md).
 
-For an empty machine there is an [image](docs/iso.md) that installs Debian and go-astaro together: `make iso`.
+For an empty machine there is an [image](docs/iso.md) that installs Debian and go-astaro together, attached to the [release](https://github.com/jniltinho/go-astaro/releases/latest) or made with `make iso`.
 
 **Only to look at it**, in a virtual machine (Vagrant and VirtualBox), without touching your computer:
 

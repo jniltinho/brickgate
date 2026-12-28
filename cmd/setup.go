@@ -101,7 +101,8 @@ first line of the standard input; it is never an argument.`,
 				return errors.New("the setup was already done")
 			}
 			if in.first {
-				if cards, err := physical(); err == nil && len(cards) == 0 {
+				// only the names: turning the cards on and off here would take the one that another terminal is using
+				if cards, err := cardNames(netDevices); err == nil && len(cards) == 0 {
 					return errNoCard
 				}
 				if there, err := question("Go on in the browser of another computer (browser), or here (text)", "browser"); err != nil {
