@@ -5,7 +5,7 @@ test.describe.configure({ mode: 'serial' })
 
 test('packets appear while they are captured, and the file is downloaded', async ({ page }) => {
   await page.goto('/support/capture')
-  await page.getByLabel('Interface', { exact: true }).selectOption({ label: 'LAN' })
+  await page.getByRole('combobox', { name: 'Interface', exact: true }).selectOption({ label: 'LAN' })
   await page.getByLabel('Address or network').fill('10.0.0.5 or port 22')
   await page.getByRole('button', { name: 'Start the capture' }).click()
   await expect(page.getByText('not a valid address or network')).toBeVisible()
