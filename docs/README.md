@@ -6,6 +6,7 @@ New here? Install, follow [First steps](first-steps.md), and keep [Recovery](rec
 
 | Read | To |
 |---|---|
+| [Which machine to use](hardware.md) | choose processor, memory, disk and network cards |
 | [Installer image](iso.md) | install on an empty machine |
 | [Installation](installation.md) | install on a Debian 13 that is there; upgrade, remove, MariaDB |
 | [First steps](first-steps.md) | let the inside out, publish a server, connect a person |
