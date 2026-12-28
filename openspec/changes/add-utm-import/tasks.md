@@ -17,4 +17,4 @@
 - [x] 3.1 Add the import page; a browser test goes from upload to confirmation with the keyboard only
 - [ ] 3.2 Import the backup of task 1.1 into the lab and send the same set of connections through both firewalls; every difference is explained in the report
 - [x] 3.3 Import a real backup outside the repository; numbers and order of the rules match the UTM, and nothing of it is committed
-- [ ] 3.4 Write `docs/import-from-utm.md`; each step is followed as written in the lab
+- [x] 3.4 Write `docs/import-from-utm.md`; each step is followed as written in the lab

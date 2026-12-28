@@ -203,8 +203,8 @@ func TestLabTime(t *testing.T) {
 	d.Index()["ntp"].Data.(*model.NTP).Networks = []model.ID{"admins"}
 	d.Index()["system"].Data.(*model.System).TimeServers = []string{netlab.WAN4}
 	// the clock of this container is the one of the machine: chronyd is told not to touch it
-	for ns, text := range map[string]string{netlab.WAN: "local stratum 5\nallow all\ncmdport 0\nbindcmdaddress /\npidfile /run/wan.pid\n",
-		netlab.FW: render.ServicesOf(d, render.Facts{}).Time + "bindcmdaddress /\npidfile /run/fw.pid\n"} {
+	for ns, text := range map[string]string{netlab.WAN: "local stratum 5\nallow all\ncmdport 0\nbindcmdaddress /\npidfile /\n",
+		netlab.FW: render.ServicesOf(d, render.Facts{}).Time + "bindcmdaddress /\npidfile /\n"} {
 		name := put(t, "/etc/chrony/"+ns+".conf", text)
 		if ns == netlab.FW {
 			put(t, timer.file, render.ServicesOf(d, render.Facts{}).Time)
