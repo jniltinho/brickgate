@@ -295,3 +295,16 @@ test('the charts rise for another period, stand still at a refresh, and for who 
   expect(refreshed).toBeGreaterThan(1)
   expect(refreshed).toBeLessThanOrEqual(3)
 })
+
+test('the charts of the dashboard have the same frame', async ({ page }) => {
+  await page.goto('/')
+  const cards = page.locator('.folder > .section')
+  await expect(cards).toHaveCount(4)
+  const frames = await cards.evaluateAll((all) =>
+    all.map((e) => {
+      const [card, head] = [getComputedStyle(e), getComputedStyle(e.firstElementChild)]
+      return [card.border, card.borderRadius, head.borderBottom, head.backgroundColor].join()
+    }),
+  )
+  expect(new Set(frames).size).toBe(1)
+})

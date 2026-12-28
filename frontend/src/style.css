@@ -726,14 +726,14 @@ dialog::backdrop {
 }
 /* the sheet has the line of the tabs, and its first row the colour of the chosen one */
 .tabs + .section,
-.tabs + * > .section:first-child {
+.tabs + :not(.folder) > .section:first-child {
   border-color: var(--color-line-strong);
   border-top-left-radius: 0;
 }
-:is(.tabs + .section, .tabs + * > .section:first-child) > :first-child {
+:is(.tabs + .section, .tabs + :not(.folder) > .section:first-child) > :first-child {
   background: var(--color-surface);
 }
-:is(.tabs + .section, .tabs + * > .section:first-child) > .section-title:first-child {
+:is(.tabs + .section, .tabs + :not(.folder) > .section:first-child) > .section-title:first-child {
   border-bottom: 1px solid var(--color-line);
 }
 .folder {
