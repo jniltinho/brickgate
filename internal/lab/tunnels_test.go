@@ -200,6 +200,10 @@ systemd-run -q --unit lab-wire tcpdump -Z root -Uni eth1 -w /tmp/w; sleep 1`)
 			}
 		}
 		mtu(1300, "1300")
+		l.until("the LAN again: the card goes off for a moment to change its MTU", 10*time.Second, func() bool {
+			_, err := l.try("wan", "ip netns exec pc ping -c 1 -W 1 "+lan4)
+			return err == nil
+		})
 		if out, err := l.try("wan", "ip netns exec pc ping -c 5 -i .3 -W 1 -M want -s 1322 "+lan4+" | grep ' bytes from "+lan4+"'"); err != nil {
 			l.Error("a datagram larger than the MTU of the LAN is lost: ", out)
 		}
