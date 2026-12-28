@@ -564,6 +564,9 @@ func (a *api) putObject(c *echo.Context) error {
 		if err := d.Put(o); err != nil {
 			return err
 		}
+		if o.Everywhere() { // one from before goes on until it is changed
+			return model.Issues{{Object: o.ID, Name: o.Name, Field: "address", Message: "choose the address of the firewall where the port opens"}}
+		}
 		if at := c.QueryParam("position"); !edit && at != "" {
 			n, err := strconv.Atoi(at)
 			if err != nil {

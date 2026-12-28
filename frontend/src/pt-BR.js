@@ -457,7 +457,7 @@ export default {
   'Public address': 'Endereço público',
   'The name or address that the clients connect to': 'O nome ou endereço em que os clientes se conectam',
   'Listen on': 'Escutar em',
-  'Empty: every address of the firewall': 'Vazio: todos os endereços do firewall',
+  'The only address of the firewall where the port opens': 'O único endereço do firewall em que a porta abre',
   'UDP is faster; TCP passes where only the web is open': 'UDP é mais rápido; TCP passa onde só a web é liberada',
   Port: 'Porta',
   'IPv4 addresses of the clients': 'Endereços IPv4 dos clientes',
@@ -1371,6 +1371,8 @@ export const server = {
   'the rule can never match: sources and destinations have no address family in common':
     'a regra nunca vai valer: origens e destinos não têm família de endereços em comum',
   'the server did not answer': 'o servidor não respondeu',
+  'choose the address of the firewall where the port opens': 'escolha o endereço do firewall em que a porta abre',
+  'the port is open on every address of the firewall: choose one': 'a porta está aberta em todos os endereços do firewall: escolha um',
   'the server listens on an address of the firewall': 'o servidor escuta em um endereço do firewall',
   'the settings object is missing': 'falta o objeto de configuração',
   'the version of the object is missing': 'falta a versão do objeto',

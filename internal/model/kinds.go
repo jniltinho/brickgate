@@ -262,6 +262,7 @@ type Site struct {
 	Protocol   string `json:"protocol,omitempty"`
 	Port       uint16 `json:"port,omitempty"`
 	PublicHost string `json:"public_host,omitempty"`
+	Address    ID     `json:"address,omitempty" ref:"network"` // where the port opens; empty only in what is from before: every address
 }
 
 // Policies of IPsec. The last has its parameters in the connection.
@@ -390,7 +391,7 @@ func (x *VPN) Entrance() (string, uint16, ID) { return x.Protocol, x.Port, x.Add
 func (x *WireGuard) Link() string                   { return "wg-ga0" }
 func (x *WireGuard) On() bool                       { return x.Enabled }
 func (x *WireGuard) MTU() int                       { return 1420 }
-func (x *WireGuard) Entrance() (string, uint16, ID) { return "udp", x.Port, "" }
+func (x *WireGuard) Entrance() (string, uint16, ID) { return "udp", x.Port, x.Address }
 
 // DevicePrefix begins the name of the devices that belong to go-astaro.
 const DevicePrefix = "ga-"
@@ -486,7 +487,7 @@ type (
 	// VPN is the remote access server.
 	VPN struct {
 		Enabled    bool   `json:"enabled"`
-		Address    ID     `json:"address,omitempty" ref:"network"` // every address when empty
+		Address    ID     `json:"address,omitempty" ref:"network"` // as that of a Site
 		Protocol   string `json:"protocol"`                        // udp, tcp
 		Port       uint16 `json:"port"`
 		PublicHost string `json:"public_host"`
@@ -497,6 +498,7 @@ type (
 	// WireGuard is the remote access server for devices that are known by their key.
 	WireGuard struct {
 		Enabled    bool   `json:"enabled"`
+		Address    ID     `json:"address,omitempty" ref:"network"` // as that of a Site
 		Port       uint16 `json:"port"`
 		PublicHost string `json:"public_host"`
 		Pool

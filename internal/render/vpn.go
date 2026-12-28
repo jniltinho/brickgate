@@ -200,16 +200,21 @@ func (r *renderer) vpnGuards(d *model.Document, raw, away, input, forward *chain
 	}
 }
 
+// entrance opens the port of a server on its address.
+func (r *renderer) entrance(input *chain, protocol string, port uint16, address model.ID) {
+	to := r.places(model.Any)
+	if address != "" {
+		to = r.places(address)
+	}
+	input.all(r.combine(r.places(model.Any), to, []traffic{{protocol, fmt.Sprintf("%s dport %d", protocol, port)}}), "accept")
+}
+
 // remoteRules opens the ports of the servers for the accounts, and lets these reach the networks of their profiles.
 func (r *renderer) remoteRules(d *model.Document, input, forward *chain) {
 	servers := remotes(d)
 	for _, x := range servers {
 		protocol, port, address := x.Entrance()
-		to := r.places(model.Any)
-		if address != "" {
-			to = r.places(address)
-		}
-		input.all(r.combine(r.places(model.Any), to, []traffic{{protocol, fmt.Sprintf("%s dport %d", protocol, port)}}), "accept")
+		r.entrance(input, protocol, port, address)
 	}
 	if servers == nil {
 		return

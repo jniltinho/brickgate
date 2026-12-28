@@ -61,7 +61,7 @@ func office(t *testing.T) (*model.Document, Facts) {
 	add("t4", "route", "", &model.Route{Type: "interface", Network: "branch", Interface: "guests", Metric: 60, Enabled: true})
 	add("plant", "network", "Plant", &model.Network{IPv4: prefix("10.30.0.0/16")})
 	add("t5", "vpn_site", "Plant", &model.Site{Role: model.SiteServer, Slot: 3, Local: ids("lan:network"), Remote: ids("plant"), AutoRule: true, Enabled: true,
-		Protocol: "udp", Port: 1195, PublicHost: "fw.example.com"})
+		Protocol: "udp", Port: 1195, PublicHost: "fw.example.com", Address: "wan:address"})
 	add("partner", "network", "Partner", &model.Network{IPv4: prefix("10.40.0.0/16"), IPv6: prefix("fd00:40::/48")})
 	add("t6", "ipsec_connection", "Partner", &model.IPsec{Slot: 2, Local: ids("lan:network"), Remote: ids("partner"), AutoRule: true, Enabled: true,
 		Gateway: "isp", Interface: "wan", IKE: "ikev2", Policy: model.PolicyStrong})
@@ -73,6 +73,7 @@ func office(t *testing.T) (*model.Document, Facts) {
 	add("backup", "interface", "Backup", &model.Interface{Device: "eth3", Enabled: true, IPv6: model.Addressing{Mode: model.ModeDHCP}})
 	add("m1", "masquerading", "", &model.Masquerading{Network: "lan:network", Interface: "wan", IPv4: true, Enabled: true})
 	wg := d.Index()["wireguard"].Data.(*model.WireGuard)
+	wg.Address = "wan:address"
 	wg.Enabled, wg.PublicHost, wg.PoolIPv6 = true, "vpn.example", prefix("fd00:51::/64")
 	add("p1", "vpn_profile", "Phones", &model.VPNProfile{Accounts: ids("account:1"), Networks: ids("lan:network"), AutoRule: true, Enabled: true})
 	d.Index()["console"].Data.(*model.Console).Networks = ids("lan:network")

@@ -214,7 +214,7 @@ systemd-run -q --unit lab-wire tcpdump -Z root -Uni eth1 -w /tmp/w; sleep 1`)
 
 	t.Run("openvpn", func(t *testing.T) {
 		g, b := gate.of(t), branch.of(t)
-		x := g.add("vpn_site", "Branch", &model.Site{Role: model.SiteServer, Local: lan, Remote: far, Protocol: "udp", Port: 1195, PublicHost: gate4, AutoRule: true, Enabled: true})
+		x := g.add("vpn_site", "Branch", &model.Site{Role: model.SiteServer, Local: lan, Remote: far, Protocol: "udp", Port: 1195, PublicHost: gate4, Address: "wan:address", AutoRule: true, Enabled: true})
 		y := b.add("vpn_site", "Office", &model.Site{Role: model.SiteClient, Local: lan, Remote: far, AutoRule: true, Enabled: true})
 		file := g.want("POST", "/api/sites/"+x+"/file", struct{}{})
 		b.want("PUT", "/api/sites/"+y+"/file", map[string]string{"text": string(file)})

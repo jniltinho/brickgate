@@ -94,7 +94,8 @@ three kinds: OpenVPN between offices, IPsec, and the clients of remote access.
 
 - The port of an OpenVPN server between offices is open to every zone on every address of the firewall, also to `server`, to the clients of the
   VPN and to the other office. Remote access has an address for this, and IPsec only listens to its gateway. Seen on `gate` with port 1195, in
-  the counter after the filter: `eth3 . 198.51.100.1 . udp . 1195`, `tun-ga0 . 10.0.0.1 . udp . 1195`. The table of the test has it as it is.
+  the counter after the filter: `eth3 . 198.51.100.1 . udp . 1195`, `tun-ga0 . 10.0.0.1 . udp . 1195`.
+  Corrected: it opens on the one address that is chosen, and the table wants it closed on the others.
 - With 1400 as MTU of the LAN of `gate`, a datagram of 1450 bytes that the other office sends through the tunnel is lost over IPv4, and
   uploads stop. The device of a tunnel has no address, so the kernel answers with one of another card (`ga-o1 Out IP 10.0.2.15 > 10.9.0.2:
   ICMP 10.0.0.2 unreachable - need to frag (mtu 1400)`), and `branch` drops that as spoofed. IPv6 answers with an address of the LAN, and works.

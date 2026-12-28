@@ -9,9 +9,9 @@ import (
 func siteTunnel(x *model.Site) tunnel {
 	return tunnel{
 		device: func(dev *unit) { dev.section("NetDev", "Name="+x.Link(), "Kind=tun") },
-		open: func(_ *renderer, input *chain) {
+		open: func(r *renderer, input *chain) {
 			if x.Role == model.SiteServer {
-				input.add("%s dport %d accept", x.Protocol, x.Port)
+				r.entrance(input, x.Protocol, x.Port, x.Address)
 			}
 		},
 	}
@@ -25,7 +25,7 @@ type SiteRemote struct {
 }
 
 // SiteTunnel is the configuration of OpenVPN for one tunnel, with its files in dir and the fingerprint of the
-// certificate of the other end. When the connection is lost the program ends, and the agent starts it again.
+// certificate of the other end. The packet filter opens only its address. When the connection is lost the program ends, and the agent starts it again.
 func SiteTunnel(x *model.Site, dir, peer string, to SiteRemote) string {
 	lines := []string{"dev " + x.Link(), "dev-type tun", "mode p2p"}
 	if x.Role == model.SiteServer {

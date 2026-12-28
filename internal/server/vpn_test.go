@@ -77,9 +77,23 @@ func TestVPNAccounts(t *testing.T) {
 	}
 
 	// the settings of a new firewall have the version 0, and can be edited
-	settings := `{"kind":"vpn","name":"VPN server","version":%d,"data":{"enabled":true,"public_host":"vpn.example","protocol":"udp","port":1194,"pool_ipv4":"10.242.2.0/24","pool_ipv6":"fd00:9::/64"}}`
-	c.want(200, "PUT", "/api/objects/vpn", fmt.Sprintf(settings, 0))
-	c.want(409, "PUT", "/api/objects/vpn", fmt.Sprintf(settings, 0))
+	settings := `{"kind":"vpn","name":"VPN server","version":%d,"data":{"enabled":true,%s"public_host":"vpn.example","protocol":"udp","port":1194,"pool_ipv4":"10.242.2.0/24","pool_ipv6":"fd00:9::/64"}}`
+	if _, err := c.s.Change("ana", "", func(d *model.Document) error {
+		d.Objects = append(d.Objects, model.Object{ID: "lan", Kind: "interface", Name: "LAN", Data: &model.Interface{Device: "eth7", Enabled: true,
+			IPv4: model.Addressing{Mode: model.ModeStatic, Address: netip.MustParsePrefix("10.0.0.1/24")}}})
+		return d.Put(model.Object{ID: "far", Kind: "network", Name: "Far", Data: &model.Network{IPv4: netip.MustParsePrefix("10.77.0.0/24")}})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	const one = `"address":"lan:address",`
+	if out := c.want(422, "PUT", "/api/objects/vpn", fmt.Sprintf(settings, 0, "")).Body.String(); !strings.Contains(out, "choose the address") {
+		t.Error(out)
+	}
+	c.want(200, "PUT", "/api/objects/vpn", fmt.Sprintf(settings, 0, one))
+	c.want(409, "PUT", "/api/objects/vpn", fmt.Sprintf(settings, 0, one))
+	site := `{"kind":"vpn_site","name":"Branch","data":{"enabled":true,"role":"server",%s"public_host":"vpn.example","protocol":"udp","port":1195,"local":["lan:network"],"remote":["far"]}}`
+	c.want(422, "POST", "/api/objects", fmt.Sprintf(site, ""))
+	c.want(200, "POST", "/api/objects", fmt.Sprintf(site, one))
 	c.want(409, "PUT", "/api/objects/nothing", fmt.Sprintf(rule, bia))
 
 	// a pool that ends

@@ -25,5 +25,5 @@
 
 ## 4. Close
 
-- [ ] 4.1 Write down what was found, each as a change of its own
+- [x] 4.1 Write down what was found, each as a change of its own
 - [x] 4.2 `docs/lab.md`: what is proved, how to run one part, what is not proved

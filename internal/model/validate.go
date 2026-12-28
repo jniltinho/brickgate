@@ -744,16 +744,33 @@ func (v *validator) addresses(o Object, field string, as []netip.Addr) {
 	}
 }
 
+func (v *validator) listens(o Object, address ID) {
+	if address != "" {
+		l := v.networks[address]
+		v.check(l.own && l.single && !strings.HasSuffix(string(address), suffixBroadcast), o, "address", "the server listens on an address of the firewall")
+	}
+}
+
+// Everywhere tells whether a server of a VPN is open on every address of the firewall, as those from before may be.
+func (o *Object) Everywhere() bool {
+	switch x := o.Data.(type) {
+	case *VPN:
+		return x.Enabled && x.Address == ""
+	case *WireGuard:
+		return x.Enabled && x.Address == ""
+	case *Site:
+		return x.Enabled && x.Role == SiteServer && x.Address == ""
+	}
+	return false
+}
+
 func (v *validator) vpn(o Object, x *VPN) {
 	v.check(x.Protocol == "udp" || x.Protocol == "tcp", o, "protocol", "the protocol is udp or tcp")
 	v.check(x.Port != 0, o, "port", "a port is needed")
 	v.pool(o, x)
 	v.check(x.Domain == "" || hostname(x.Domain), o, "domain", "not a valid domain")
 	v.addresses(o, "dns", x.DNS)
-	if x.Address != "" {
-		l := v.networks[x.Address]
-		v.check(l.own && l.single && !strings.HasSuffix(string(x.Address), suffixBroadcast), o, "address", "the server listens on an address of the firewall")
-	}
+	v.listens(o, x.Address)
 	if x.PublicHost != "" || x.Enabled {
 		v.check(PublicHost(x.PublicHost), o, "public_host", "the name or address that clients use is needed")
 	}
@@ -777,6 +794,7 @@ func (v *validator) vpn(o Object, x *VPN) {
 func (v *validator) wireguard(o Object, x *WireGuard) {
 	v.check(x.Port != 0, o, "port", "a port is needed")
 	v.pool(o, x)
+	v.listens(o, x.Address)
 	v.addresses(o, "dns", x.DNS)
 	if x.PublicHost != "" || x.Enabled {
 		v.check(PublicHost(x.PublicHost), o, "public_host", "the name or address that clients use is needed")
@@ -918,6 +936,7 @@ func (v *validator) site(o Object, x *Site) {
 	v.check(x.Protocol == "udp" || x.Protocol == "tcp", o, "protocol", "the protocol is udp or tcp")
 	v.check(x.Port != 0, o, "port", "a port is needed")
 	v.check(PublicHost(x.PublicHost), o, "public_host", "the name or address that the other end uses is needed")
+	v.listens(o, x.Address)
 	for _, other := range v.d.Objects {
 		port, protocol, on := uint16(0), "tcp", x.Enabled
 		switch y := other.Data.(type) {
@@ -1029,6 +1048,9 @@ func (d *Document) Warnings() Issues {
 	v.definitions()
 	v.issues = nil
 	for _, o := range d.Objects {
+		if o.Everywhere() {
+			v.fail(o, "address", "the port is open on every address of the firewall: choose one")
+		}
 		if x, ok := o.Data.(*IPsec); ok {
 			p := x.Parameters()
 			if weak := []string{"sha1", "modp1024", "modp1536"}; slices.ContainsFunc([]string{p.IKEIntegrity, p.IKEGroup, p.ESPIntegrity, p.ESPGroup}, func(s string) bool { return slices.Contains(weak, s) }) {

@@ -35,6 +35,21 @@ with all that the client needs, and the client SHALL import it.
 - **WHEN** the port of a server is that of the console, the shell, the VPN server or another connection
 - **THEN** the change is refused with the name of the other
 
+### Requirement: One address for a server of OpenVPN
+
+The port of a server of OpenVPN, between firewalls or for accounts, SHALL open on the one address of the firewall that its
+settings name. A change that turns a server on or keeps it on without an address SHALL be refused.
+
+#### Scenario: Another address of the firewall
+
+- **WHEN** somebody asks another address of the firewall at that port, over IPv4 or IPv6
+- **THEN** nothing answers
+
+#### Scenario: Server from before
+
+- **WHEN** a configuration from before, or a backup of it, has a server that is on without an address
+- **THEN** it goes on as it was, and the console warns until an address is chosen
+
 ### Requirement: Remote gateway
 
 The system SHALL describe the other end by its address or host name, or as one without a fixed address, whether this

@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -55,8 +56,17 @@ func TestWireGuard(t *testing.T) {
 		return uint64(now.Index()[model.ID(id)].Version)
 	}
 	add(409, bia, "telephone") // off
-	settings := `{"kind":"wireguard","name":"WireGuard","version":%d,"data":{"enabled":true,"public_host":"vpn.example","port":51820,"pool_ipv4":"10.242.3.0/%d","pool_ipv6":"fd00:9::/64"}}`
-	c.want(200, "PUT", "/api/objects/wireguard", fmt.Sprintf(settings, 0, 29))
+	settings := `{"kind":"wireguard","name":"WireGuard","version":%d,"data":{"enabled":true%s,"public_host":"vpn.example","port":51820,"pool_ipv4":"10.242.3.0/%d","pool_ipv6":"fd00:9::/64"}}`
+	const one = `,"address":"lan:address"`
+	if _, err := c.s.Change("ana", "", func(d *model.Document) error {
+		d.Objects = append(d.Objects, model.Object{ID: "lan", Kind: "interface", Name: "LAN", Data: &model.Interface{Device: "eth7", Enabled: true,
+			IPv4: model.Addressing{Mode: model.ModeStatic, Address: netip.MustParsePrefix("10.0.0.1/24")}}})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	c.want(422, "PUT", "/api/objects/wireguard", fmt.Sprintf(settings, 0, "", 29)) // every address
+	c.want(200, "PUT", "/api/objects/wireguard", fmt.Sprintf(settings, 0, one, 29))
 	add(422, bia, "telephone") // no profile
 	w := c.want(200, "POST", "/api/objects", fmt.Sprintf(`{"kind":"vpn_profile","name":"P","data":{"accounts":["account:%d"],"networks":["net:any"],"enabled":true}}`, bia))
 	var profile struct{ ID string }
@@ -132,7 +142,7 @@ func TestWireGuard(t *testing.T) {
 		add(200, bia, fmt.Sprint("n", i))
 	}
 	add(422, bia, "full")
-	c.want(422, "PUT", "/api/objects/wireguard", fmt.Sprintf(settings, versionOf("wireguard"), 30))
+	c.want(422, "PUT", "/api/objects/wireguard", fmt.Sprintf(settings, versionOf("wireguard"), one, 30))
 	c.want(204, "DELETE", path, "")
 	if x := add(200, bia, "again"); x.Device.Slot != 0 {
 		t.Errorf("the place that got free: %+v", x.Device)
@@ -150,7 +160,7 @@ func TestWireGuard(t *testing.T) {
 	// a backup brings them back; with another key of the server their files are of no use, and that is said
 	restore := func(more string) (p plan) {
 		t.Helper()
-		w := c.want(200, "POST", "/api/restore", fmt.Sprintf(`{"file":%q,"passphrase":"a long passphrase"%s}`, base64.StdEncoding.EncodeToString(copied), more))
+		w := c.want(200, "POST", "/api/restore", fmt.Sprintf(`{"file":%q,"passphrase":"a long passphrase","cards":{"eth7":"eth0"}%s}`, base64.StdEncoding.EncodeToString(copied), more))
 		_ = json.Unmarshal(w.Body.Bytes(), &p)
 		return
 	}

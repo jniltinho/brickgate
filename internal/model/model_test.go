@@ -61,7 +61,7 @@ func office(t *testing.T) *Document {
 		obj("n1", "nat", "", &NAT{Type: "dnat", Source: Any, Service: "svc:https", Destination: "wan:address:web", NewDestination: "srv", NewService: "alt1", AutoRule: true, Enabled: true}),
 		obj("n2", "nat", "", &NAT{Type: "map_source", Source: "branch", Service: AnyService, Destination: Any, MapTo: "mapped", Enabled: true}),
 		obj("m1", "masquerading", "", &Masquerading{Network: "lan:network", Interface: "wan", IPv4: true, Enabled: true}),
-		obj("s1", "vpn_site", "Plant", &Site{Role: SiteServer, Local: []ID{"lan:network"}, Remote: []ID{"small"}, Protocol: "udp", Port: 1195, PublicHost: "fw.example.com", Enabled: true}),
+		obj("s1", "vpn_site", "Plant", &Site{Role: SiteServer, Local: []ID{"lan:network"}, Remote: []ID{"small"}, Protocol: "udp", Port: 1195, PublicHost: "fw.example.com", Address: "wan:address", Enabled: true}),
 		obj("partner", "network", "Partner", &Network{IPv4: prefix("10.6.0.0/24")}),
 		obj("i1", "ipsec_connection", "Partner", &IPsec{Local: []ID{"lan:network"}, Remote: []ID{"partner"}, Gateway: "bound", Interface: "wan", IKE: "ikev2", Policy: PolicyCustom, Enabled: true,
 			Proposal: Proposal{"aes256", "sha256", "modp2048", 28800, "aes256gcm16", "", "", 3600}}),
@@ -73,6 +73,7 @@ func office(t *testing.T) *Document {
 	}
 	get[Console](d, "console").Networks = []ID{"lan:network"}
 	vpn := get[VPN](d, "vpn")
+	vpn.Address = "wan:address"
 	vpn.Enabled, vpn.PublicHost = true, "vpn.example.com"
 	if err := d.Validate(); err != nil {
 		t.Fatal(err)
@@ -240,6 +241,11 @@ func TestAccepted(t *testing.T) {
 	r.Sources, r.Destinations = []ID{"pcs"}, []ID{"srv6"}
 	if w := d.Warnings(); len(w) != 1 || w[0].Object != "r1" || d.Validate() != nil {
 		t.Errorf("an IPv4 source with an IPv6 destination is a warning, not an error: %v", w)
+	}
+	d = office(t)
+	get[Site](d, "s1").Address = ""
+	if w := d.Warnings(); len(w) != 1 || w[0].Object != "s1" || w[0].Field != "address" || d.Validate() != nil {
+		t.Errorf("a server from before that is open everywhere is a warning, not an error: %v", w)
 	}
 	d = office(t)
 	get[IPsec](d, "i1").IKEGroup = "modp1024"

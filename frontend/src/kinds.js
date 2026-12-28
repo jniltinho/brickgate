@@ -504,6 +504,15 @@ export const kinds = {
         when: (d) => d.role === 'server',
       },
       {
+        key: 'address',
+        label: 'Listen on',
+        type: 'ref',
+        of: 'network',
+        only: (o) => /:address/.test(o.id),
+        hint: 'The only address of the firewall where the port opens',
+        when: (d) => d.role === 'server',
+      },
+      {
         key: 'protocol',
         label: 'Protocol',
         type: 'select',
@@ -884,7 +893,7 @@ export const kinds = {
         type: 'ref',
         of: 'network',
         only: (o) => /:address/.test(o.id),
-        hint: 'Empty: every address of the firewall',
+        hint: 'The only address of the firewall where the port opens',
       },
       {
         key: 'protocol',
@@ -913,6 +922,14 @@ export const kinds = {
         type: 'text',
         example: 'vpn.example.com',
         hint: 'The name or address that the clients connect to',
+      },
+      {
+        key: 'address',
+        label: 'Listen on',
+        type: 'ref',
+        of: 'network',
+        only: (o) => /:address/.test(o.id),
+        hint: 'The only address of the firewall where the port opens',
       },
       {
         key: 'port',

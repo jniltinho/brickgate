@@ -250,7 +250,7 @@ func TestTrafficTunnels(t *testing.T) {
 	siteOver := func(l *lab, host string) (x, y string) {
 		l.Helper()
 		b := branch.of(l.T)
-		x = l.add("vpn_site", "Branch", &model.Site{Role: model.SiteServer, Local: local, Remote: []model.ID{"far"}, Protocol: "udp", Port: 1195, PublicHost: host, Enabled: true})
+		x = l.add("vpn_site", "Branch", &model.Site{Role: model.SiteServer, Local: local, Remote: []model.ID{"far"}, Protocol: "udp", Port: 1195, PublicHost: host, Address: "wan:address", Enabled: true})
 		y = b.add("vpn_site", "Office", &model.Site{Role: model.SiteClient, Local: []model.ID{"lan:network"}, Remote: remote, Enabled: true})
 		file := l.want("POST", "/api/sites/"+x+"/file", struct{}{})
 		b.want("PUT", "/api/sites/"+y+"/file", map[string]string{"text": string(file)})
@@ -309,12 +309,6 @@ func TestTrafficTunnels(t *testing.T) {
 					}
 					lines = append(lines, x)
 				}
-			}
-		}
-		// observed: the port of a server between offices is open to everybody, on every address, also from inside the tunnels
-		for _, from := range []string{"lan", "server", "pc", "bia", "caio"} {
-			for _, to := range []string{"gate.lan", "gate.server"} {
-				lines = append(lines, table(from+" "+to+" 4 udp/1195 passes\n"+from+" "+to+" 6 udp/1195 passes")...)
 			}
 		}
 		l.all("tunnels of OpenVPN", l.follows(lines, []string{"lan", "server", "pc", "bia", "caio"}, []string{"lan", "server", "pc", "bia", "caio", "gate.lan", "gate.server"}))

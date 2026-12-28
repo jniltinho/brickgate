@@ -112,11 +112,12 @@ table inet go_astaro {
 		ip6 daddr 2001:db8:7::1 goto drop_rule_r3
 		ip saddr 10.0.0.10 tcp dport 22 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto drop_rule_r5
 		ip6 saddr fd00:1::10 tcp dport 22 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto drop_rule_r5
-		udp dport 1195 accept
+		ip daddr 198.51.100.7 udp dport 1195 accept
+		ip6 daddr 2001:db8:5::7 udp dport 1195 accept
 		ip saddr 198.51.100.254 udp dport { 500, 4500 } accept
 		ip saddr 198.51.100.254 meta l4proto esp accept
-		meta nfproto ipv4 udp dport 51820 accept
-		meta nfproto ipv6 udp dport 51820 accept
+		ip daddr 198.51.100.7 udp dport 51820 accept
+		ip6 daddr 2001:db8:5::7 udp dport 51820 accept
 		fib daddr type { broadcast, multicast } drop
 		goto drop_default
 	}

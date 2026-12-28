@@ -66,7 +66,7 @@ func TestLabWireGuard(t *testing.T) {
 	if out := fw("ip", "link", "show", "wg-ga0"); !strings.Contains(out, "does not exist") {
 		t.Fatalf("the leftover is still there: %s", out)
 	}
-	x.Enabled = true
+	x.Enabled, x.Address = true, "wan:address"
 	apply()
 
 	members := Members{Version: 1}

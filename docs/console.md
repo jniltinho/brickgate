@@ -65,6 +65,7 @@ kinds of VPN do not exist here.
 | IPsec: IKEv1 only | IKEv2, or IKEv1 |
 | IPsec: dead peer detection and NAT traversal can be turned off | Always on |
 | SSL site-to-site: one port, protocol and cipher for all | Each connection has its port and protocol; the ciphers are fixed, without compression |
+| SSL: the server listens on every address, or one | On one, as WireGuard does, chosen in *Listen on*. A server from before that has none goes on, with a warning, until it is changed |
 | SSL remote access: users and groups | Users |
 
 The policies that UTM brings use MD5, which is refused here. For a tunnel with a UTM 9 make a policy there that is equal

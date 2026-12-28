@@ -30,12 +30,18 @@ The system SHALL close the devices of an account at once when the account is tur
 
 ### Requirement: Closed by default
 
-The system SHALL open the port only while it is on, and answer nothing to who has no known key.
+The system SHALL open the port only while it is on and only on the one address of the firewall that its settings name, and answer
+nothing to who has no known key. A change that turns it on without an address SHALL be refused.
 
 #### Scenario: Scan
 
 - **WHEN** a stranger sends packets to the port
 - **THEN** no answer leaves
+
+#### Scenario: Another address of the firewall
+
+- **WHEN** a device with a known key asks another address of the firewall
+- **THEN** the packet is dropped
 
 ### Requirement: Private keys
 

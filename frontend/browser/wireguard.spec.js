@@ -5,6 +5,8 @@ test('a device is added, gets another file and is deleted', async ({ page }) => 
   await page.goto('/remote-access/wireguard-settings')
   await page.getByLabel('Server on').check()
   await page.getByLabel('Public address').fill('vpn.example.com')
+  await page.getByLabel('Listen on').fill('Internet (Address)')
+  await page.getByLabel('Listen on').press('Enter')
   await page.getByRole('button', { name: 'Apply', exact: true }).click()
   await keep(page)
   await expect(page.getByText('The VPN server is running')).toBeVisible()
