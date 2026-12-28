@@ -82,7 +82,7 @@ const tone = (s) => (['error', 'critical', 'emergency'].includes(s) ? 'text-err'
     <p v-if="!address" class="text-fg-muted">
       {{ t('Type an address, or choose a host in another list. Each look at a host is written in the access log.') }}
     </p>
-    <template v-else>
+    <div v-else class="flex min-h-0 flex-1 flex-col">
       <nav class="tabs" :aria-label="t('Parts of the host')">
         <button
           v-for="[id, label] in views"
@@ -96,73 +96,75 @@ const tone = (s) => (['error', 'critical', 'emergency'].includes(s) ? 'text-err'
           {{ t(label) }}
         </button>
       </nav>
-      <div v-if="view === 'now' && host" class="pair-of-lists">
-        <section class="section fill">
-          <h2 class="section-title">{{ t('Applications') }}</h2>
+      <div class="folder flex min-h-0 flex-1 flex-col">
+        <div v-if="view === 'now' && host" class="pair-of-lists">
+          <section class="section fill">
+            <h2 class="section-title">{{ t('Applications') }}</h2>
+            <div class="scroller">
+              <table class="list">
+                <thead>
+                  <tr>
+                    <th>{{ t('Application') }}</th>
+                    <th>{{ t('Bytes') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="a in host.applications" :key="a.name">
+                    <td>{{ a.name }}</td>
+                    <td class="w-36">
+                      <UsageBar :part="sum(a) / most">{{ bytes(sum(a)) }}</UsageBar>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-if="!host.applications.length" class="p-3 text-fg-muted">{{ t('Nothing found.') }}</p>
+          </section>
+          <section class="section fill">
+            <ListTools :list="list" :title="t('Flows')" />
+            <div class="scroller"><FlowTable :list="list" :inter="chosen" /></div>
+            <p v-if="!list.found.value.length" class="p-3 text-fg-muted">{{ t('It has no open flow.') }}</p>
+          </section>
+        </div>
+        <section v-else-if="view === 'alerts' && host" class="section fill">
           <div class="scroller">
-            <table class="list">
+            <table v-if="host.alerts.length" class="list">
               <thead>
                 <tr>
+                  <th>{{ t('Date') }}</th>
+                  <th>{{ t('Severity') }}</th>
+                  <th>{{ t('Alert') }}</th>
+                  <th>{{ t('Other end') }}</th>
                   <th>{{ t('Application') }}</th>
-                  <th>{{ t('Bytes') }}</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="a in host.applications" :key="a.name">
-                  <td>{{ a.name }}</td>
-                  <td class="w-36">
-                    <UsageBar :part="sum(a) / most">{{ bytes(sum(a)) }}</UsageBar>
+                <tr v-for="(a, i) in host.alerts" :key="i">
+                  <td class="whitespace-nowrap">{{ when(a.at * 1000) }}</td>
+                  <td class="font-semibold" :class="tone(a.severity)">{{ serverText(a.severity) }}</td>
+                  <td>
+                    <b>{{ a.name }}</b>
+                    <div class="break-all text-fg-muted">{{ a.text }}</div>
                   </td>
+                  <td>{{ a.with }}</td>
+                  <td>{{ a.application }}</td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <p v-if="!host.applications.length" class="p-3 text-fg-muted">{{ t('Nothing found.') }}</p>
+          <p v-if="!host.alerts.length" class="p-3 text-fg-muted">{{ t('No alert since ntopng started.') }}</p>
         </section>
-        <section class="section fill">
-          <ListTools :list="list" :title="t('Flows')" />
-          <div class="scroller"><FlowTable :list="list" :inter="chosen" /></div>
-          <p v-if="!list.found.value.length" class="p-3 text-fg-muted">{{ t('It has no open flow.') }}</p>
-        </section>
+        <UsageHistory
+          v-else-if="view === 'history'"
+          :inter="chosen"
+          :host="address"
+          :period="route.query.period"
+          :from="route.query.from"
+          :to="route.query.to"
+          :application="route.query.application"
+          @choose="set"
+        />
       </div>
-      <section v-else-if="view === 'alerts' && host" class="section fill">
-        <div class="scroller">
-          <table v-if="host.alerts.length" class="list">
-            <thead>
-              <tr>
-                <th>{{ t('Date') }}</th>
-                <th>{{ t('Severity') }}</th>
-                <th>{{ t('Alert') }}</th>
-                <th>{{ t('Other end') }}</th>
-                <th>{{ t('Application') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(a, i) in host.alerts" :key="i">
-                <td class="whitespace-nowrap">{{ when(a.at * 1000) }}</td>
-                <td class="font-semibold" :class="tone(a.severity)">{{ serverText(a.severity) }}</td>
-                <td>
-                  <b>{{ a.name }}</b>
-                  <div class="break-all text-fg-muted">{{ a.text }}</div>
-                </td>
-                <td>{{ a.with }}</td>
-                <td>{{ a.application }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p v-if="!host.alerts.length" class="p-3 text-fg-muted">{{ t('No alert since ntopng started.') }}</p>
-      </section>
-      <UsageHistory
-        v-else-if="view === 'history'"
-        :inter="chosen"
-        :host="address"
-        :period="route.query.period"
-        :from="route.query.from"
-        :to="route.query.to"
-        :application="route.query.application"
-        @choose="set"
-      />
-    </template>
+    </div>
   </div>
 </template>
