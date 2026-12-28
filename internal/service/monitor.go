@@ -136,6 +136,9 @@ func (s *Service) measure(now time.Time) error {
 	d, _, problem := s.Store.Current()
 	if problem == nil {
 		l.Hostname = d.Index()["system"].Data.(*model.System).Hostname
+		if d.Index()["console"].Data.(*model.Console).Opened() {
+			l.Warnings = append(l.Warnings, Warning{Message: "the console is open to every address, also from the Internet: return to the restriction", Page: "/management/console", Urgent: true})
+		}
 	}
 	busy, total := cpu()
 	if !first && total > m.total {

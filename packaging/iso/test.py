@@ -10,6 +10,7 @@ of root) and shows itself at the serial port. "wizard" is set up in the browser:
 VirtualBox translates, with another address server on both, and this program is the computer inside.
 """
 
+import base64
 import concurrent.futures as pool
 import hashlib
 import json
@@ -26,6 +27,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VAGRANT = os.path.join(HERE, "../../vagrant")
+ENTER, ESC, UP, DOWN, CLEAR = "\r", "\x1b", "\x1b[A", "\x1b[B", "\x15"
 
 
 def run(*a, ok=True, **k):
@@ -97,7 +99,8 @@ class Machine:
                 text = self.s.recv(65536).decode(errors="replace")
             except TimeoutError:
                 continue
-            text = re.sub(r"\x1b(\[[0-9;?]*[a-zA-Z]|[()][A-Z0-9]|[=>])", "", text).replace("\r", "")
+            text = re.sub(r"\x1b\[(\d+)C", lambda m: " " * int(m.group(1)), text)  # the pages skip over spaces
+            text = re.sub(r"\x1b(\[[0-9;?<=>]*\$?[a-zA-Z]|[()][A-Z0-9]|[=>])", "", text).replace("\r", "")
             self.buf += text
             self.log.write(text)
         raise RuntimeError(f"{self.mode}: waited for {what!r}, the end is: {self.buf[-600:]!r}")
@@ -105,10 +108,12 @@ class Machine:
     def say(self, line):
         self.s.sendall(line.encode() + b"\r")
 
-    def answer(self, *pairs):
-        for question, line in pairs:
-            self.expect(question + r"[^\n]*: ", 60)
-            self.say(line)
+    def page(self, title, *keys, seconds=60):
+        """waits for a page of the terminal wizard and presses keys there, as slowly as a fast person"""
+        self.expect(title, seconds)
+        for k in keys:
+            time.sleep(0.4)
+            self.s.sendall(k.encode())
 
     def shell(self, command, seconds=60):
         """runs a command in the session of root at the serial port"""
@@ -122,6 +127,8 @@ class Machine:
         self.say("root")
         self.expect("Password: ")
         self.say(password)
+        self.expect("Choose a number", 60)
+        self.say("8")
         self.expect(r"# $", 60)
         self.shell("stty -echo cols 200; bind 'set enable-bracketed-paste off'; PS1='# '; export PAGER=cat SYSTEMD_COLORS=0")
 
@@ -180,24 +187,26 @@ def installed(mode, image, work, root):
         for h in ("lan", "wan"):
             seen = host(h, "ip link set eth1 up; sleep 2; ping -c 3 -W 1 ff02::1%eth1; echo; cat /sys/class/net/eth1/address")
             want("DUP" not in seen, f"before the setup {h} sees: {seen}")  # the only answer is its own
-    m.answer(("Go on in the browser", "text"), ("Card of the internal", ""), ("Address of the firewall", ""))
+    m.page("Where do you want to set it up", DOWN, ENTER)
+    m.page("Card of the internal", ENTER, ENTER)
     m.vm("controlvm", "reset")  # the power is cut in the middle
     m.buf = ""
     m.expect(first, 240)
 
     def network():
-        m.answer(("Go on in the browser", "text"))
-        m.expect(r"(?s)Network cards:\n(.*?)Card of", 60)
-        m.buf = "Card of" + m.buf
-        m.answer(("Card of the internal", "enp0s3"), ("Address of the firewall", ""),
-                 ("Addresses for the computers", ""), ("Answer their questions", ""), ("network outside", "enp0s3"))
-        m.expect("cannot also be the one outside")
-        m.answer(("network outside", ""), ("Address of the firewall there", "192.168.100.9/24"))
-        m.expect("overlaps the internal network")
-        m.answer(("Address of the firewall there", "203.0.113.1/24"), ("Gateway", "203.0.113.2"), ("Name servers", "203.0.113.2"),
-                 ("may do outside", ""), ("reaches the console", ""), ("reaches SSH", ""), ("administrator", ""), ("Password", "short"), ("Again", "short"))
-        m.expect("at least")
-        m.answer(("administrator", ""), ("Password", admin), ("Again", admin), ("Apply this", ""))
+        m.page("Where do you want to set it up", DOWN, ENTER)
+        m.page("Card of the internal", UP, ENTER, ENTER)  # enp0s3
+        m.page("Addresses for the computers", ENTER, ENTER)
+        m.page("Card of the network outside", ENTER, DOWN, ENTER)
+        m.page("Address of the firewall outside", "192.168.100.9/24", ENTER)
+        m.page("overlaps the internal", CLEAR, "203.0.113.1/24", ENTER, "203.0.113.2", ENTER, "203.0.113.2", ENTER)
+        m.page("What the internal network may do", ENTER)
+        m.page("Network that reaches the console", ESC)
+        m.page("What the internal network may do", ENTER)
+        m.page("Network that reaches the console", ENTER, ENTER)
+        m.page("Name of the administrator", ENTER, "short", ENTER)
+        m.page("at least 10", CLEAR, admin, ENTER, admin, ENTER)
+        m.page("Apply this", ENTER)
 
     if mode == "efi":
         by_lease(m, admin)
@@ -237,8 +246,83 @@ def installed(mode, image, work, root):
     healthy()
     if mode == "efi":
         packets()
+    if mode == "bios":
+        menu(m, admin)
     m.remove()
     return f"installed in {took:.0f} s", ids
+
+
+def menu(m, admin):
+    """the menu of root: another address, not confirmed and confirmed, the console open and restricted, a lost password, and everything erased"""
+    def signs_in(password):
+        body = json.dumps({"username": "admin", "password": password}).replace('"', '\\"')
+        out = m.shell(f"b=\"{body}\"; printf 'POST /api/session HTTP/1.1\\r\\nHost: 127.0.0.1:4444\\r\\nX-Requested-With: brickgate\\r\\nContent-Type: application/json\\r\\n"
+                      f"Content-Length: %d\\r\\nConnection: close\\r\\n\\r\\n%s' ${{#b}} \"$b\" | openssl s_client -quiet -connect 127.0.0.1:4444 2>/dev/null | head -1")
+        return out.split()[1] if len(out.split()) > 1 else out
+
+    def leave():
+        m.say("exit")
+        m.expect("Choose a number")
+
+    def shell():
+        m.say("8")
+        m.expect(r"# $", 60)
+        m.shell("stty -echo cols 200; bind 'set enable-bracketed-paste off'; PS1='# '; export PAGER=cat")
+
+    def address(a):
+        m.say("2")
+        m.page("Which interface", ENTER)
+        m.page("How does it get", ENTER)
+        m.page("with the length of the network", CLEAR, a, ENTER, ENTER)
+        m.expect(r"Keep it\? \[yes\] ", 60)
+
+    missing = m.shell("for x in ping watch conntrack tail passwd apt-get usermod; do command -v $x >/dev/null || echo $x; done")
+    want(not missing.strip(), "the menu needs " + missing)
+    want(signs_in(admin) in ("200", "204"), "admin does not sign in")
+    leave()
+    address("192.168.66.1/24")
+    m.expect("not confirmed: everything is as it was", 90)
+    m.expect(r"Internal +enp0s3 +192\.168\.100\.1/24")
+    m.expect("Choose a number")
+    address("192.168.77.1/24")
+    m.say("yes")
+    m.expect(r"Internal +enp0s3 +192\.168\.77\.1/24", 60)
+    m.expect("Choose a number")
+    m.say("14")
+    m.page("Who may open the web console", ENTER)
+    m.expect("IS OPEN TO EVERY ADDRESS", 60)
+    m.expect("Choose a number")
+    shell()
+    want("192.168.77.100" in m.shell("cat /etc/kea/*.conf /run/brickgate*/*kea* /var/lib/brickgate-agent/* 2>/dev/null"), "DHCP gives addresses of the old network")
+    rules = m.shell("nft list ruleset | grep 'dport 4444'")
+    want("192.168" not in rules, "the console is not open to everybody: " + rules)
+    leave()
+    m.say("14")
+    m.page("Who may open the web console", ENTER)
+    m.expect("Only the networks of before", 60)
+    seen = m.expect(r"(?s)(.*?)Choose a number").group(1)
+    want("192.168.77.1:4444" in seen and "203.0.113" not in re.sub(r"External.*", "", seen), "the menu names an address where the console does not answer: " + seen)
+    new = secrets.token_hex(12)
+    m.say("3")
+    m.page("Whose password", ENTER)
+    m.page("New password", new, ENTER)
+    m.page("Again", new, ENTER)
+    m.expect("Choose a number")
+    shell()
+    rules = m.shell("nft list ruleset")
+    want("192.168.77.0/24" in rules, "the console does not answer in the new network")
+    want(signs_in(admin) == "401" and signs_in(new) in ("200", "204"), "the new password is not in use")
+    m.shell("truncate -s 0 /var/lib/unbound/root.key")  # as after a power cut: Debian's own unbound does not start with it
+    leave()
+    m.say("4")
+    m.page("Type ERASE", "no", ENTER)
+    m.expect("nothing was changed")
+    m.expect("Choose a number")
+    m.say("4")
+    m.page("Type ERASE", "ERASE", ENTER)
+    m.expect("Erased. The machine starts again", 90)
+    m.expect("first setup of this firewall", 240)
+    m.page("Where do you want to set it up")
 
 
 def call(url, jar, method, path, body=None, at=None):
@@ -267,9 +351,10 @@ def wizard(image, work, root):
     def code():
         return m.expect(r"Setup code +(\w{4}-\w{4})", 60).group(1)
 
-    def screen():
+    def screen(*move):
         m.expect(first, 240)
-        m.answer(("Go on in the browser", ""), ("Card of the internal", "enp0s3"), ("Address of the firewall", ""))
+        m.page("Where do you want to set it up", ENTER)
+        m.page("Card where that computer is", *move, ENTER, ENTER)
         c = code()
         text = m.expect(r"(?s)SHA-256 ([0-9A-F:]{48})\s+([0-9A-F:]{47})(.*?)Enter makes a new one", 60)
         want("192.168.100.2 gives the addresses there" in text.group(3), "the other address server is not named: " + text.group(3))
@@ -280,7 +365,7 @@ def wizard(image, work, root):
     m.start()
     m.expect(first, 1500)
     m.buf = first + m.buf
-    old = screen()
+    old = screen(UP)
     want(ask("GET", "/session", status=401).get("need") == "setup", "the console does not say that it waits")
     ask("GET", "/setup", status=401)
     ask("POST", "/setup/session", {"code": "AAAA-AAAA"}, 401)
@@ -288,7 +373,7 @@ def wizard(image, work, root):
     want(ask("GET", "/setup")["other"] == "192.168.100.2", "the wizard does not know the other server")
     m.vm("controlvm", "reset")  # the power is cut
     m.buf = ""
-    new = screen()
+    new = screen()  # the card of before is offered
     ask("GET", "/setup", status=401)
     ask("POST", "/setup/session", {"code": old}, 401)
     ask("POST", "/setup/session", {"code": new}, 204)
@@ -344,7 +429,8 @@ def wizard(image, work, root):
 
 def by_lease(m, admin):
     """the host "lan" gets its address from the new firewall and sets it up in the browser, with all that is offered"""
-    m.answer(("Go on in the browser", ""), ("Card of the internal", "enp0s3"), ("Address of the firewall", ""))
+    m.page("Where do you want to set it up", ENTER)
+    m.page("Card where that computer is", UP, ENTER, ENTER)
     code = m.expect(r"Setup code +(\w{4}-\w{4})", 90).group(1)
 
     def lease():
@@ -374,15 +460,28 @@ def by_lease(m, admin):
     lease()
 
 
+WEB = """import http.server, threading
+class Who(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200); self.end_headers(); self.wfile.write(self.client_address[0].encode())
+    def log_message(self, *a): pass
+for port in 80, 81:
+    threading.Thread(target=http.server.ThreadingHTTPServer(("0.0.0.0", port), Who).serve_forever).start()
+"""
+
+
 def packets():
     """what the choice "web" lets through, and that nothing comes in"""
-    host("wan", "ip addr replace 203.0.113.2/24 dev eth1; ip link set eth1 up; ip neigh flush dev eth1; systemctl restart lab-web; sleep 1")
+    out = host("wan", "ip addr replace 203.0.113.2/24 dev eth1; ip link set eth1 up; ip neigh flush dev eth1; systemctl stop lab-web iso-web 2>/dev/null; "
+                      f"echo {base64.b64encode(WEB.encode()).decode()} | base64 -d >/tmp/iso-web.py; systemd-run -q --collect --unit iso-web python3 /tmp/iso-web.py; sleep 2; "
+                      "curl -s -m 4 http://203.0.113.2/ && curl -s -m 4 http://203.0.113.2:81/")
+    want("203.0.113.2" in out, "the web server outside does not answer: " + out)  # else the closed port below proves nothing
     host("lan", "ip addr replace 192.168.100.10/24 dev eth1; ip link set eth1 up; ip neigh flush dev eth1; ip route replace 203.0.113.0/24 via 192.168.100.1; "
                 "pkill -f 'http.serve[r]'; setsid python3 -m http.server 80 --directory /etc/apt >/dev/null 2>&1 </dev/null & sleep 1")
     get = "curl -sk -m 4 -o /dev/null -w '%{http_code}\\n' "
     out = host("lan", get + "https://192.168.100.1:4444/; " + get + "http://203.0.113.2/; " + get + "http://203.0.113.2:81/; timeout 3 bash -c '</dev/tcp/192.168.100.1/22' && echo ssh")
     want(out.split()[:3] == ["200", "200", "000"] and "ssh" not in out, "from inside: " + out)
-    seen = host("lan", "curl -s -m 4 http://203.0.113.2/")  # lab-web of the lab says who asked
+    seen = host("lan", "curl -s -m 4 http://203.0.113.2/")  # it says who asked
     want(seen.split()[-1:] == ["203.0.113.1"], "the address outside is not the one of the firewall: " + seen)
     out = host("wan", "ip route replace 192.168.100.0/24 via 203.0.113.1; " + get + "https://203.0.113.1:4444/; " + get + "https://192.168.100.1:4444/; " +
                get + "http://192.168.100.10/; timeout 3 bash -c '</dev/tcp/203.0.113.1/22' && echo ssh")

@@ -19,17 +19,22 @@ At the firewall:
 sudo apt install ./brickgate_amd64.deb
 ```
 
-That changes nothing in the network. The setup does:
+That changes nothing in the network, and until the setup is done the screen of the machine says above its login what to do. The setup does:
 
 ```bash
 sudo brickgate setup
 ```
+
+It is a wizard at the terminal: one subject on each page, *Esc* to go back, and a review at the end. `TERM=dumb brickgate setup` asks the same in plain lines,
+for a terminal or a screen reader that needs that.
 
 It takes the cards as they are configured at that moment, asks for the card and address of the internal network, what
 its computers get by DHCP and DNS, who reaches the console and SSH, and the administrator. The result is shown, applied, and **undone after 60 seconds unless
 you confirm it at the terminal**: if your connection falls, wait a minute and the machine is as it was.
 
 SSH is closed to every network that you do not name, also to the one you are connected from.
+
+Afterwards `sudo brickgate menu` is the [menu of the machine](recovery.md#the-menu-at-the-machine).
 
 Without a terminal nothing is asked. The answers go in a file, and the password in the first line of the standard
 input, never in an argument:

@@ -20,6 +20,7 @@ contents:
   - { src: packaging/apt/brickgate.sources, dst: /etc/apt/sources.list.d/brickgate.sources, type: config|noreplace, file_info: { mode: 0644 } }
   - { src: packaging/apt/brickgate.asc, dst: /usr/share/keyrings/brickgate.asc, file_info: { mode: 0644 } }
   - { src: bin/brickgate, dst: /usr/bin/brickgate, file_info: { mode: 0755 } }
+  - { src: packaging/deb/setup.issue, dst: /usr/share/brickgate/setup.issue, file_info: { mode: 0644 } }
   - { src: packaging/systemd/brickgate.service, dst: /usr/lib/systemd/system/brickgate.service, file_info: { mode: 0644 } }
   - { src: packaging/systemd/brickgate-agent.service, dst: /usr/lib/systemd/system/brickgate-agent.service, file_info: { mode: 0644 } }
   - { src: packaging/systemd/brickgate-boot.service, dst: /usr/lib/systemd/system/brickgate-boot.service, file_info: { mode: 0644 } }

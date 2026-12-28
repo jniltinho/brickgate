@@ -17,7 +17,7 @@ func TestIssue(t *testing.T) {
 		t.Errorf("%s, want %s", print, want)
 	}
 	text := issueText([]string{"192.0.2.1", "2001:db8::1"}, 4444, print)
-	for _, want := range []string{"https://192.0.2.1:4444\n", "https://[2001:db8::1]:4444\n", print[:48] + "\n", print[48:] + "\n", "access reset"} {
+	for _, want := range []string{"https://192.0.2.1:4444\n", "https://[2001:db8::1]:4444\n", print[:48] + "\n", print[48:] + "\n", "brickgate menu"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("without %q:\n%s", want, text)
 		}

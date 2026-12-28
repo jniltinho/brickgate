@@ -99,22 +99,7 @@ func (f first) run() error {
 		return errors.Join(err, undo(r))
 	}
 	if asked {
-		fmt.Printf("\nIn use. Without an answer in %d seconds everything returns to how it was.\nKeep it? [yes] ", int(confirmTime.Seconds()))
-		answer := make(chan string, 1)
-		go func() {
-			line, err := lines.ReadString('\n')
-			if err != nil {
-				line = "no"
-			}
-			answer <- strings.TrimSpace(line)
-		}()
-		text := "no"
-		select {
-		case text = <-answer:
-		case <-time.After(confirmTime):
-		case <-stop:
-		}
-		if text != "" && !strings.EqualFold(text, "yes") && !strings.EqualFold(text, "y") {
+		if !kept(stop) {
 			return errors.Join(errors.New("not confirmed: everything is as it was before"), undo(r))
 		}
 	}
@@ -127,6 +112,28 @@ func (f first) run() error {
 		return err
 	}
 	return finish()
+}
+
+// kept asks whether what is in use now may stay. No answer in time, or a signal, means no.
+func kept(stop <-chan os.Signal) bool {
+	fmt.Printf("\nIn use. Without an answer in %d seconds everything returns to how it was.\nKeep it? [yes] ", int(confirmTime.Seconds()))
+	in := []unix.PollFd{{Fd: int32(os.Stdin.Fd()), Events: unix.POLLIN}}
+	for end := time.Now().Add(confirmTime); time.Now().Before(end); {
+		select {
+		case <-stop:
+			return false
+		default:
+		}
+		// the terminal gives whole lines
+		if n, err := unix.Poll(in, 500); n < 1 && lines.Buffered() == 0 || err != nil && !errors.Is(err, unix.EINTR) {
+			continue
+		}
+		text, err := lines.ReadString('\n')
+		text = strings.ToLower(strings.TrimSpace(text))
+		return err == nil && (text == "" || text == "y" || text == "yes")
+	}
+	fmt.Println()
+	return false
 }
 
 // lockSetup keeps two terminals from touching the cards at once. It waits for one that only looks at them, which takes
@@ -170,11 +177,15 @@ func unfinished(s *service.Service, state string) (bool, error) {
 	return err == nil && len(list) == 0, err
 }
 
+// howToSetUp is what the package shows above the login while there was no setup.
+const howToSetUp = "/etc/issue.d/brickgate-setup.issue"
+
 // finish is what follows the account. A power cut may have come between them, so it can be done again.
 func finish() error {
 	if err := systemctl("enable", "--now", "systemd-networkd.service", "brickgate-boot.service", "brickgate-agent.service", "brickgate.service"); err != nil {
 		return err
 	}
+	_ = os.Remove(howToSetUp)
 	settingUp.Store(true)
 	if err := os.Remove(firstStart); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {

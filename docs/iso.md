@@ -43,8 +43,8 @@ passes through it.
 
 1. Start from the stick and choose *Install*. The installer asks for the language, the keyboard, the time zone, the
    password of `root`, and the disk. **The chosen disk is erased after you confirm it**, never before.
-2. The machine starts again. Press Enter to go on in the browser, and say which card is the internal one and which address
-   the firewall has there; Enter takes what is offered.
+2. The machine starts again and asks where you want to set it up. For the browser press Enter, and say which card is the internal one and which address
+   the firewall has there; Enter takes what is offered. Without another computer choose *Here*: see [below](#without-a-second-computer).
 3. Connect a computer to that card. It gets its address from the firewall, unless something else on the cable gives
    addresses already: the screen then says so, and which network the computer needs an address of.
 4. Open the address that the screen shows. The browser warns about the certificate: compare its fingerprint with the one on
@@ -58,9 +58,19 @@ Until step 2 the machine has no address and no port open. Until step 5 only the 
 nothing is forwarded and SSH does not run. The code is good once and for an hour: Enter at the screen makes a new one, and
 ends the session of whoever used the last. If the power fails, the setup is offered again.
 
-**Without a second computer** answer `text` in step 2. The same questions follow at the screen, and the result is undone after 60 seconds
-unless you confirm it there. With a serial port, add `console=ttyS0,115200n8` to the end of the line of the kernel at the menu: the
-setup is asked there too.
+### Without a second computer
+
+![The setup at the screen of the machine](screenshots/terminal-setup.png)
+
+Choose *Here, at this screen* in step 2. The same subjects follow, one on each page: internal network, DHCP and DNS, Internet, what may go out, who reaches
+the console, administrator, and a review. The arrows choose, *Tab* goes to the next field, *Esc* to the page before with what you typed still there, and *Ctrl+C*
+starts over. The result is undone after 60 seconds unless you confirm it. With a serial port, add
+`console=ttyS0,115200n8` to the end of the line of the kernel at the menu: the setup is asked there too.
+
+### Afterwards
+
+The screen shows the address of the console and the fingerprint of its certificate above the login. Whoever signs in as `root` gets the
+[menu](recovery.md#the-menu-at-the-machine).
 
 ## Another machine from a backup
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -429,6 +430,8 @@ type (
 		AllowAny bool `json:"allow_any,omitempty"`
 		// SecondFactor demands one from every account that signs in.
 		SecondFactor bool `json:"second_factor,omitempty"`
+		// Before are the networks that reached it until it was opened to every address at the machine.
+		Before []ID `json:"before,omitempty" ref:"network"`
 	}
 	// Usage says which interfaces are watched for who uses the network and for what.
 	Usage struct {
@@ -505,3 +508,22 @@ type (
 		DNS []netip.Addr `json:"dns,omitempty"`
 	}
 )
+
+// Open lets every address reach the console, and keeps who did before.
+func (c *Console) Open() {
+	if !c.Opened() {
+		c.Before = c.Networks
+	}
+	c.Networks, c.AllowAny = []ID{Any}, true
+}
+
+// Opened tells whether every address reaches the console for now, and Restrict has where to return.
+func (c *Console) Opened() bool { return len(c.Before) > 0 && slices.Contains(c.Networks, Any) }
+
+// Restrict returns to who reached the console before it was opened.
+func (c *Console) Restrict() {
+	if c.Opened() {
+		c.Networks, c.AllowAny = c.Before, slices.Contains(c.Before, Any)
+	}
+	c.Before = nil
+}

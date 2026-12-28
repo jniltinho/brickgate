@@ -40,3 +40,13 @@ cat >/etc/systemd/system/ssh.service.d/brickgate-first.conf <<'EOF'
 [Unit]
 ConditionPathExists=!/var/lib/brickgate-first-start
 EOF
+
+# an appliance: root gets the menu, and the shell from it. Also when the menu fails, and for a command without a terminal
+cat >/etc/profile.d/brickgate.sh <<'EOT'
+case $- in *i*)
+	if [ "$(id -u)" = 0 ] && [ -t 0 ] && [ -t 1 ] && command -v brickgate >/dev/null; then
+		brickgate menu && exit
+	fi
+	;;
+esac
+EOT

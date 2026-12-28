@@ -152,7 +152,7 @@ func init() {
 				}
 				switch x := d.Index()[model.ID(name)].Data.(type) {
 				case *model.Console:
-					x.Networks, x.AllowAny = []model.ID{id}, false
+					x.Networks, x.AllowAny, x.Before = []model.ID{id}, false, nil
 				case *model.Shell:
 					x.Networks, x.Off = []model.ID{id}, false
 				}
@@ -167,7 +167,29 @@ func init() {
 	reset.Flags().StringVar(&allow, "allow", "", "network that reaches the console, such as 192.0.2.0/24")
 	reset.Flags().StringVar(&ssh, "ssh", "", "network that reaches SSH")
 	access := &cobra.Command{Use: "access", Short: "Who reaches this machine"}
-	access.AddCommand(reset)
+	access.AddCommand(reset, local("open", "Let every address on every card reach the console, until access restrict", cobra.NoArgs, func(s *service.Service, _ []string) error {
+		r, err := s.Change("root", "command line", func(d *model.Document) error {
+			d.Index()["console"].Data.(*model.Console).Open()
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		return keep(s, r, "Every address reaches the console now, also from the Internet. Return with: brickgate access restrict")
+	}), local("restrict", "Return to who reached the console before access open", cobra.NoArgs, func(s *service.Service, _ []string) error {
+		r, err := s.Change("root", "command line", func(d *model.Document) error {
+			c := d.Index()["console"].Data.(*model.Console)
+			if !c.Opened() {
+				return errors.New("the console was not opened with access open")
+			}
+			c.Restrict()
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		return keep(s, r, "Only the networks of before reach the console again.")
+	}))
 
 	user := &cobra.Command{Use: "user", Short: "Accounts of the console and the VPN"}
 	user.AddCommand(local("list", "List the accounts", cobra.NoArgs, func(s *service.Service, _ []string) error {

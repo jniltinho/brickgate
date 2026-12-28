@@ -1063,6 +1063,11 @@ export default {
   Remove: 'Remover',
   'Until it is set up again the password alone is enough. Be sure of who asks for it.':
     'Até ser configurado de novo, basta a senha. Tenha certeza de quem está pedindo.',
+  'This console is open to every address, also from the Internet': 'Este console está aberto a qualquer endereço, inclusive da Internet',
+  'It was opened at the machine. Before that only these networks reached it: {names}':
+    'Ele foi aberto na própria máquina. Antes disso só estas redes chegavam a ele: {names}',
+  'Return to the restriction': 'Voltar à restrição',
+  'The console is restricted again': 'O console está restrito de novo',
   'Demand a second factor': 'Exigir segundo fator',
   'Who has none sets it up at the next page. Yours comes first: click your name at the top':
     'Quem não tem configura na próxima página. O seu vem primeiro: clique no seu nome no topo',
@@ -1170,6 +1175,8 @@ export const server = {
   'what to update is needed': 'é preciso dizer o que atualizar',
   'the DNS resolver is not running': 'o resolvedor DNS não está rodando',
   'the DHCP server is not running': 'o servidor DHCP não está rodando',
+  'the console is open to every address, also from the Internet: return to the restriction':
+    'o console está aberto a qualquer endereço, inclusive da Internet: volte à restrição',
   'chrony, which keeps the clock, is not running': 'o chrony, que acerta o relógio, não está rodando',
   'a capture is running already': 'já há uma captura em andamento',
   'there is no capture': 'não há captura',

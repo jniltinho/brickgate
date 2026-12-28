@@ -1,13 +1,14 @@
 <script setup>
 // The boxes of a settings page.
 import { onMounted, ref } from 'vue'
-import { canChange } from '../api'
+import { byId, canChange } from '../api'
 import { settings } from '../kinds'
 import { loadShell } from '../shell'
 import { every, loadUsage } from '../usage'
 import { useVPN, vpn } from '../openvpn'
 import { useWireGuard, wireguard } from '../wireguard'
 import SettingsBox from '../components/SettingsBox.vue'
+import OpenAccess from '../components/OpenAccess.vue'
 import ResolverCache from '../components/ResolverCache.vue'
 import ShellPasswords from '../components/ShellPasswords.vue'
 import ShellState from '../components/ShellState.vue'
@@ -27,7 +28,14 @@ const browsing = ref('') // one list of objects for all the boxes
   <!-- the four boxes of the shell, one under the other, are higher than a Full HD window -->
   <div :class="kind === 'shell' ? 'setpair' : 'max-w-5xl space-y-3'">
     <ShellState v-if="kind === 'shell'" class="col-span-full" />
-    <SettingsBox v-for="b in boxes" :key="b.label" :box="b" :browsing="browsing" @browse="browsing = $event">
+    <SettingsBox
+      v-for="b in boxes"
+      :key="kind === 'console' ? byId(kind).version : b.label"
+      :box="b"
+      :browsing="browsing"
+      @browse="browsing = $event"
+    >
+      <OpenAccess v-if="kind === 'console'" />
       <VPNState v-if="kind === 'vpn'" kind="vpn" :state="vpn" />
       <VPNState v-if="kind === 'wireguard'" kind="wireguard" :state="wireguard" />
       <UsageState v-if="kind === 'usage'" guide />

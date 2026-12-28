@@ -1,0 +1,7 @@
+
+BrickGate is installed and not set up yet: it filters nothing.
+  Set it up     Sign in here as root, then: brickgate setup
+                It asks for the cards, who reaches the console, and its user
+  Restore       brickgate restore FILE, with a backup of another BrickGate
+  Guide         https://jniltinho.github.io/brickgate/guide.html
+

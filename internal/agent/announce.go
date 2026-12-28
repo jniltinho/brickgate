@@ -15,6 +15,7 @@ import (
 	"brickgate/internal/render"
 )
 
+// issueFile is what the login of the machine shows above itself.
 const issueFile = "/run/issue.d/brickgate.issue"
 
 // Announce writes the address of the console above the login of the machine, with the fingerprint of its certificate,
@@ -61,15 +62,19 @@ func (a *Agent) issue(ctx context.Context) (string, error) {
 }
 
 func issueText(addresses []string, port uint16, print string) string {
+	return "\nBrickGate\n" + ConsoleLines(addresses, port, print) +
+		"  Menu          Sign in here as root, then: brickgate menu\n                Passwords, addresses, who reaches the console, updates\n\n"
+}
+
+// ConsoleLines is the way to the console, and what its certificate has to be.
+func ConsoleLines(addresses []string, port uint16, print string) string {
 	var b strings.Builder
-	b.WriteString("\nBrickGate\n")
 	for _, x := range addresses {
 		fmt.Fprintf(&b, "  Console       https://%s\n", net.JoinHostPort(x, fmt.Sprint(port)))
 	}
 	if print != "" {
 		fmt.Fprintf(&b, "  Certificate   SHA-256 %s\n                %s\n", print[:48], print[48:])
 	}
-	b.WriteString("  No access?    Sign in here as root: brickgate access reset --help\n\n")
 	return b.String()
 }
 

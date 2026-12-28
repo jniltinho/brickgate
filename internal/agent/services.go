@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -116,6 +117,10 @@ func (l Linux) runs(p program, text string, again, own bool) error {
 	switch on := l.active(p.unit); {
 	case text != "" && (changed || again || !on), text == "" && again && !own: // or as Debian runs it, when nothing is ours
 		_, err = l.run("", "systemctl", "restart", p.unit+".service")
+		if err != nil && !own { // ours is gone, which is what was asked: what Debian itself cannot start holds nothing up
+			slog.Warn("a service of the system, given back", "err", err)
+			err = nil
+		}
 	case text == "" && own: // also one that failed as Debian started it, or is about to be tried again
 		if _, err = l.run("", "systemctl", "stop", p.unit+".service"); !on {
 			err = nil

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/term"
+
 	"brickgate/internal/agent"
 )
 
@@ -21,8 +23,13 @@ const firstStart = "/var/lib/brickgate-first-start"
 
 // leaveWhenDone ends the questions of this terminal when somebody finished the setup, or restored a backup, at another.
 func leaveWhenDone() {
+	terminalBefore, _ := term.GetState(int(os.Stdin.Fd())) // the pages change it
 	for range time.Tick(time.Second) {
 		if _, err := os.Stat(firstStart); err != nil && !settingUp.Load() {
+			if terminalBefore != nil {
+				_ = term.Restore(int(os.Stdin.Fd()), terminalBefore)
+				fmt.Print("\x1b[H\x1b[2J\x1b[?25h")
+			}
 			fmt.Println("\n\nThe setup was finished at another terminal.")
 			os.Exit(0)
 		}
@@ -37,9 +44,9 @@ type card struct {
 func (c card) String() string {
 	cable := "no cable"
 	if c.cable {
-		cable = "cable connected"
+		cable = strings.TrimSpace("cable " + c.speed)
 	}
-	return strings.TrimRight(fmt.Sprintf("%-10s %s  %-15s  %s", c.name, c.mac, cable, c.speed), " ")
+	return fmt.Sprintf("%-8s %s  %s", c.name, c.mac, cable)
 }
 
 const netDevices = "/sys/class/net"

@@ -1,5 +1,5 @@
 import ptBR, { server } from '../src/pt-BR.js'
-import { dialog, expect, pages, test, toast } from './console.js'
+import { dialog, expect, keep, pages, test, toast } from './console.js'
 
 const choose = async (page, menu, name) => {
   await page.getByRole('button', { name: menu, exact: true }).click()
@@ -307,4 +307,33 @@ test('the charts of the dashboard have the same frame', async ({ page }) => {
     }),
   )
   expect(new Set(frames).size).toBe(1)
+})
+
+test('a console that was opened at the machine returns to its restriction', async ({ page }) => {
+  await page.goto('/management/console')
+  const back = page.getByRole('button', { name: 'Return to the restriction' })
+  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeVisible()
+  await expect(back).toBeHidden()
+  const read = () => page.evaluate(async () => (await (await fetch('/api/config')).json()).objects.find((o) => o.id === 'console'))
+  const was = await read()
+  const status = await page.evaluate(async (o) => {
+    const data = { ...o.data, before: o.data.networks, networks: ['net:any'], allow_any: true }
+    const r = await fetch('/api/objects/console', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'brickgate' },
+      body: JSON.stringify({ ...o, data }),
+    })
+    return r.status
+  }, was)
+  expect(status).toBeLessThan(300)
+  await page.reload()
+  await expect(page.getByText('This console is open to every address, also from the Internet')).toBeVisible()
+  await keep(page)
+  await back.click()
+  await toast(page, 'The console is restricted again')
+  await keep(page)
+  await expect(back).toBeHidden()
+  const now = await read()
+  expect(now.data.networks).toEqual(was.data.networks)
+  expect(now.data.before || []).toEqual([])
 })

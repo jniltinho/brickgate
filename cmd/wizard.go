@@ -64,30 +64,20 @@ func inBrowser(s *service.Service, cfg config.Config, state string) error {
 	if len(cards) == 0 {
 		return errNoCard
 	}
-	fmt.Println("\nNetwork cards:")
-	usual, address := cards[min(1, len(cards)-1)].name, firstAddress
-	for _, c := range cards {
-		fmt.Println("  " + c.String())
-	}
+	card, address := cards[min(1, len(cards)-1)].name, firstAddress
 	if d, _, err := s.Store.Current(); err == nil {
 		if o := d.Index()[service.InternalID]; o != nil {
 			x := o.Data.(*model.Interface)
-			usual, address = x.Device, x.IPv4.Address.String()
+			card, address = x.Device, x.IPv4.Address.String()
 		}
 	}
-	card, err := insist("Card of the internal network, where that computer is", usual, func(text string) error {
-		return (&service.Answers{Internal: text}).Check(true)
-	})
-	if err != nil {
-		return err
-	}
-	address, err = insist("Address of the firewall there", address, func(text string) error {
-		if p, err := netip.ParsePrefix(text); err == nil && service.UsualPool(p) == "" {
-			return errors.New("the wizard needs an IPv4 network of at least 8 addresses")
-		}
-		return (&service.Answers{Internal: card, Address: text}).Check(false)
-	})
-	if err != nil {
+	if err := one("The computer with the browser", choice("Card where that computer is", "It becomes the internal network.", &card, options(cards)...),
+		text("Address of the firewall there", "Such as "+firstAddress, &address, func(text string) error {
+			if p, err := netip.ParsePrefix(text); err == nil && service.UsualPool(p) == "" {
+				return errors.New("the wizard needs an IPv4 network of at least 8 addresses")
+			}
+			return onField((&service.Answers{Internal: card, Address: text}).Check(false), "address")
+		})); err != nil {
 		return err
 	}
 	lower := raise([]string{card})
@@ -126,20 +116,6 @@ func inBrowser(s *service.Service, cfg config.Config, state string) error {
 		return err
 	}
 	return errors.Join(finish(), leaseNames(s))
-}
-
-// insist asks until the answer can be.
-func insist(text, usual string, check func(string) error) (string, error) {
-	for {
-		line, err := question(text, usual)
-		if err != nil {
-			return "", err
-		}
-		if err = check(line); err == nil {
-			return line, nil
-		}
-		fmt.Println("  " + err.Error())
-	}
 }
 
 // waitForBrowser shows the way in, with a new code whenever somebody asks here, until there is an administrator.

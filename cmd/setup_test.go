@@ -173,7 +173,7 @@ func TestCards(t *testing.T) {
 	if err != nil || !slices.Equal(got, []string{"eth2", "eth10"}) {
 		t.Fatal(got, err)
 	}
-	if s := readCard(filepath.Join(dir, "eth2"), "eth2").String(); !strings.Contains(s, "02:00:00:00:00:02  cable connected  1000 Mbit/s") {
+	if s := readCard(filepath.Join(dir, "eth2"), "eth2").String(); !strings.Contains(s, "02:00:00:00:00:02  cable 1000 Mbit/s") {
 		t.Error(s)
 	}
 	if s := readCard(filepath.Join(dir, "eth10"), "eth10").String(); !strings.HasSuffix(s, "no cable") {

@@ -15,5 +15,8 @@ if systemctl -q is-enabled brickgate.service 2>/dev/null; then
 	systemctl enable -q brickgate-boot.service
 	systemctl restart brickgate-agent.service brickgate.service
 else
+	# above the login, until the setup is done
+	mkdir -p /etc/issue.d
+	ln -sf /usr/share/brickgate/setup.issue /etc/issue.d/brickgate-setup.issue
 	echo "BrickGate is installed and changes nothing yet. Run: brickgate setup"
 fi

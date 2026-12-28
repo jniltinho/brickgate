@@ -2,6 +2,25 @@
 
 Everything here is done as root at the machine, by its keyboard or by SSH. None of it needs the console.
 
+## The menu at the machine
+
+![The menu at the machine](screenshots/terminal-menu.png)
+
+```bash
+sudo brickgate menu
+```
+
+On a machine of the installer image it opens by itself when `root` signs in, at the screen, over serial or by SSH; `8` gives the shell. Who knows OPNsense finds the
+same numbers.
+
+- **2** gives a card another IPv4 address. The range of its DHCP server follows, and so does the access to the console of who had it from that network. As
+  with **1**, which puts another card in the place of one, everything returns after 60 seconds unless you confirm it.
+- **3** sets a new password for an administrator who lost it, or for root.
+- **4** erases the configuration, the accounts, the keys of the VPN, the stored backups and the logs, once `ERASE` is typed. The machine then asks for its first
+  setup. Make a [backup](#a-new-machine) before.
+- **13** returns to one of the last configurations.
+- **14** says who reaches the console: see [below](#nobody-reaches-the-console).
+
 ## What is going on
 
 ```bash
@@ -31,6 +50,16 @@ sudo brickgate access reset --allow 192.0.2.0/24 --ssh 192.0.2.0/24
 ```
 
 It replaces the networks that reach the console and SSH, and applies that at once. Without `--ssh`, SSH stays as it is.
+
+Who does not know from which address the browser comes opens the console to every address on every card, and returns to the restriction afterwards:
+
+```bash
+sudo brickgate access open
+sudo brickgate access restrict
+```
+
+Both are **14** in the menu too. **The whole Internet can try passwords while it is open**, and it does not close by itself: the dashboard warns until somebody returns to the restriction, with
+the button in *Management › Console access* or here. SSH is not opened.
 
 ## I lost the password
 
