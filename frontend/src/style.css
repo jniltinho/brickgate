@@ -687,8 +687,6 @@ dialog::backdrop {
   cursor: pointer;
 }
 
-/* the tabs over a page are those of folders: the chosen one lies in front and is open towards what it shows, the
- * others stand behind it, a little lower */
 .page-title {
   flex: none;
   padding: 0.55rem 0 0.45rem;
@@ -696,56 +694,53 @@ dialog::backdrop {
   font-size: 1.1rem;
   font-weight: 600;
 }
+/* the tabs over a page are boxes in line with the sheet under them. The chosen one is taller, has the bar of the theme and
+ * the colour of the sheet, into which it opens without a line */
 .tabs {
   display: flex;
   flex: none;
   align-items: flex-end;
-  padding: 0.15rem 0.9rem 0;
+  gap: 2px;
 }
 .tab {
   position: relative;
-  z-index: 0;
-  margin-right: 0.35rem;
-  padding: 0.3rem 1.1rem;
+  padding: 0.38rem 1rem;
   color: var(--color-fg);
-  cursor: pointer;
-}
-/* the sides lean inwards */
-.tab::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
   background: var(--color-surface-2);
   border: 1px solid var(--color-line-strong);
   border-bottom: 0;
-  border-radius: calc(var(--radius) * 2) calc(var(--radius) * 2) 0 0;
-  transform: perspective(2rem) rotateX(8deg);
-  transform-origin: bottom;
+  border-radius: var(--radius) var(--radius) 0 0;
+  cursor: pointer;
 }
-.tab:hover::before {
+.tab:hover {
   background: var(--color-row-hover);
 }
 .tab:is(.router-link-exact-active, .on) {
   z-index: 1;
   margin-bottom: -1px;
-  padding-block: 0.42rem calc(0.38rem + 1px);
-  font-weight: 600;
+  padding-block: 0.42rem calc(0.42rem + 1px);
   color: var(--color-fg-strong);
-}
-.tab:is(.router-link-exact-active, .on)::before {
   background: var(--color-surface);
-  border-top: 2px solid var(--color-header-bar);
+  box-shadow: inset 0 3px var(--color-header-bar);
+  font-weight: 600;
 }
-/* the sheet under them has the line of the folder; over separate boxes it is only its upper edge */
-.tabs + .section {
+/* the sheet has the line of the tabs, and its first row the colour of the chosen one */
+.tabs + .section,
+.tabs + * > .section:first-child {
   border-color: var(--color-line-strong);
+  border-top-left-radius: 0;
+}
+:is(.tabs + .section, .tabs + * > .section:first-child) > :first-child {
+  background: var(--color-surface);
+}
+:is(.tabs + .section, .tabs + * > .section:first-child) > .section-title:first-child {
+  border-bottom: 1px solid var(--color-line);
 }
 .folder {
   padding-top: var(--pad);
   border-top: 1px solid var(--color-line-strong);
 }
-.tabs:has(+ .folder) .tab.on::before {
+.tabs:has(+ .folder) .tab.on {
   background: var(--color-page);
 }
 

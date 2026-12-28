@@ -8,7 +8,7 @@ const enabled = () => byId('vpn')?.data.enabled
 </script>
 
 <template>
-  <p class="flex items-center gap-2 border-b border-line bg-surface-2 px-3 py-2">
+  <p class="flex items-center gap-2 border-b border-line px-3 py-2">
     <span
       class="size-2.5 flex-none rounded-full"
       :class="!enabled() ? 'bg-fg-muted' : vpn.running ? 'bg-ok' : 'bg-err'"

@@ -16,7 +16,7 @@ const state = () => states[usage.state] || states.failed
 </script>
 
 <template>
-  <div v-if="usage.known" class="border-b border-line bg-surface-2 px-3 py-2">
+  <div v-if="usage.known" class="border-b border-line px-3 py-2">
     <p class="flex flex-wrap items-center gap-2">
       <span class="size-2.5 flex-none rounded-full" :class="state()[0]" aria-hidden="true" />
       <b>{{ t(state()[1]) }}</b>
