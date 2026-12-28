@@ -327,6 +327,10 @@ func TestLab(t *testing.T) {
 		if out := l.run("gate", "ip -4 -br addr show eth1"); !strings.Contains(out, "10.0.0.254/24") {
 			t.Fatal("not applied: ", out)
 		}
+		// the screen of the machine says where the console is now, and with which certificate
+		if out := l.run("gate", "for i in $(seq 30); do grep -s 10.0.0.254 /run/issue.d/go-astaro.issue && break; sleep 1; done; cat /run/issue.d/go-astaro.issue"); !strings.Contains(out, "https://10.0.0.254:4444") || strings.Contains(out, "https://10.0.0.1:") || !strings.Contains(out, "SHA-256") {
+			t.Error("above the login: ", out)
+		}
 		l.reboot()
 		if out := l.run("gate", "ip -4 -br addr show eth1; nft list table inet go_astaro | grep -c 10.0.0.254 || true"); !strings.Contains(out, "10.0.0.1/24") || !strings.HasSuffix(out, "\n0") {
 			t.Error("the network and the ruleset are not of the confirmed configuration: ", out)
@@ -660,7 +664,10 @@ ip netns del c`)
 			t.Skip("ntopng is not installed on gate")
 		}
 		is("active", time.Minute)
-		time.Sleep(5 * time.Second) // it begins to capture
+		l.until("it captures", time.Minute, func() bool {
+			l.run("lan", "ping -c 1 -W 1 "+wan4+" >/dev/null || true")
+			return strings.Contains(string(l.want("GET", "/api/usage/lan/now", nil)), `"`+lan4+`"`)
+		})
 		l.run("lan", "curl -s --limit-rate 20M -o /dev/null http://"+wan4+"/large")
 		said := []byte{}
 		defer func() {
@@ -668,13 +675,14 @@ ip netns del c`)
 				t.Logf("the last answer: %.1000s", said)
 			}
 		}()
-		l.until("the download is seen", 15*time.Second, func() bool {
+		l.until("the download is seen", 30*time.Second, func() bool {
 			var now struct {
 				List []struct {
 					Address  string
 					Received uint64
 				}
 			}
+			l.run("lan", "ping -c 3 -i 0.3 -W 1 "+wan4+" >/dev/null || true") // ntopng counts the end of a flow when another packet passes
 			said = l.want("GET", "/api/usage/lan/now", nil)
 			_ = json.Unmarshal(said, &now)
 			return slices.ContainsFunc(now.List, func(h struct {
@@ -686,7 +694,7 @@ ip netns del c`)
 		})
 		// at a gigabit it may not see every packet, and says so
 		l.run("lan", "curl -s -o /dev/null http://"+wan4+"/large")
-		l.until("the second one is seen, or how much of it was lost", 20*time.Second, func() bool {
+		l.until("the second one is seen, or how much of it was lost", 30*time.Second, func() bool {
 			var now struct {
 				Dropped uint64
 				List    []struct {
@@ -694,6 +702,7 @@ ip netns del c`)
 					Received uint64
 				}
 			}
+			l.run("lan", "ping -c 3 -i 0.3 -W 1 "+wan4+" >/dev/null || true")
 			said = l.want("GET", "/api/usage/lan/now", nil)
 			_ = json.Unmarshal(said, &now)
 			return now.Dropped > 0 || slices.ContainsFunc(now.List, func(h struct {

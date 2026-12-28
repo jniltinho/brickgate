@@ -127,3 +127,9 @@ journalctl -u go-astaro-usage -u go-astaro-usage-redis -u go-astaro-agent --sinc
 ```
 
 A change of the configuration is never refused or undone because of ntopng.
+
+## What the numbers may miss for a moment
+
+- On a network with no other traffic, ntopng adds the end of a transfer to its host only when another packet passes, so
+  a total may stay behind for a while. Nothing is lost.
+- At bursts of about a gigabit ntopng may not see every packet; the page then says how many were lost.
