@@ -592,7 +592,7 @@ func (in *answers) summary(d *model.Document) string {
 		fmt.Fprintln(&b, "Everything else is dropped until there are rules.")
 	}
 	if in.first {
-		fmt.Fprintln(&b, "The computers of the internal network get no address from this firewall yet: give them one by hand.")
+		fmt.Fprintln(&b, "The computers of the internal network get no address from this firewall yet: make a DHCP server in the console, under Network Services, or give them one by hand.")
 	}
 	return b.String()
 }
