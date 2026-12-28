@@ -238,6 +238,11 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 		}
 		l.Links = append(l.Links, r)
 	}
+	if d != nil {
+		for _, w := range linkWarnings(d, links) {
+			l.Warnings = append(l.Warnings, Warning{w, "/interfaces/interfaces"})
+		}
+	}
 	l.Clients = len(vpn.Connections)
 	tunnels, err := s.Agent.Sites()
 	if err != nil {
@@ -320,6 +325,31 @@ func (s *Service) Warnings(d *model.Document) model.Issues {
 			if p, known := periods[x.Period]; known && p.ChangesIn == 0 && !p.Holds {
 				out = append(out, model.Issue{Object: o.ID, Field: "period", Message: "its time period is over: the rule will not match again"})
 			}
+		}
+	}
+	return out
+}
+
+// linkWarnings are the enabled interfaces that carry nothing: without their card, or without a cable. A VLAN is told
+// by its card, unless the card is no interface itself.
+func linkWarnings(d *model.Document, links []agent.Link) (out []string) {
+	told := map[string]bool{}
+	for _, vlan := range []bool{false, true} {
+		for _, o := range d.Objects {
+			x, ok := o.Data.(*model.Interface)
+			if !ok || !x.Enabled || x.VLAN != 0 != vlan || told[x.Device] {
+				continue
+			}
+			i := slices.IndexFunc(links, func(l agent.Link) bool { return l.Name == x.Device })
+			switch {
+			case i < 0:
+				out = append(out, fmt.Sprintf("the interface %s has no card: this machine has no %s", o.Name, x.Device))
+			case !links[i].Carrier:
+				out = append(out, fmt.Sprintf("the interface %s is disconnected: %s has no cable, or the other end is off", o.Name, x.Device))
+			default:
+				continue
+			}
+			told[x.Device] = true
 		}
 	}
 	return out

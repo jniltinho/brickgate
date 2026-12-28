@@ -87,6 +87,10 @@ for (const [width, height, deviceScaleFactor] of [
         // the first button over the list, and what is under it, start on one line
         const left = (await page.locator('main .section .btn').first().boundingBox()).x
         expect(Math.abs((await page.locator('thead th').first().evaluate(edge)) - left), path).toBeLessThan(1)
+        // the arrow of a button stands beside its text
+        const actions = await page.locator('main tbody .actions-btn').first().boundingBox()
+        const arrow = await page.locator('main tbody .actions-btn svg').first().boundingBox()
+        expect(arrow.y + arrow.height, 'the arrow of the actions').toBeLessThanOrEqual(actions.y + actions.height)
         // the actions of the chosen lines stand beside the search
         const choose = page.locator('main tbody input[type=checkbox]')
         if (await choose.count()) await choose.first().check()

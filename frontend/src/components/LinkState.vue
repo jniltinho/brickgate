@@ -8,7 +8,7 @@ const state = computed(() => {
   if (!props.enabled) return [t('Off'), 'text-fg-muted']
   if (!props.link) return [t('Not in this machine'), 'text-err']
   if (!props.link.up) return [t('Off'), 'text-fg-muted']
-  return props.link.carrier ? [t('Up'), 'text-ok'] : [t('No link'), 'text-err']
+  return props.link.carrier ? [t('Up'), 'text-ok'] : [t('Disconnected'), 'text-err']
 })
 </script>
 

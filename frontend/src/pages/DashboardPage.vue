@@ -205,32 +205,34 @@ const states = {
           <p v-else class="p-3 text-fg-muted">{{ t('The cards are shown when the agent of the firewall is running.') }}</p>
         </section>
       </div>
-      <div class="tabs" role="group" :aria-label="t('Period')">
-        <button
-          v-for="[id, label] in [
-            ['hour', t('Last hour')],
-            ['day', t('Last day')],
-            ['week', t('Last week')],
-          ]"
-          :key="id"
-          type="button"
-          class="tab"
-          :class="{ on: period === id }"
-          :aria-pressed="period === id"
-          @click="period = id"
-        >
-          {{ label }}
-        </button>
-      </div>
-      <div class="grid min-h-80 flex-1 grid-cols-2 grid-rows-2 gap-3">
-        <TimeChart :of="chart?.period + device" :title="t('Traffic')" :times="times" :series="traffic" :format="bits">
-          <select v-if="devices.length" v-model="device" class="field font-normal" :aria-label="t('Interface')">
-            <option v-for="[id, label] in devices" :key="id" :value="id">{{ label }}</option>
-          </select>
-        </TimeChart>
-        <TimeChart :of="chart?.period" :title="t('Packets')" :times="times" :series="packets" :format="rate" />
-        <TimeChart :of="chart?.period" :title="t('CPU and memory')" :times="times" :series="machine" :format="percent" :max="100" />
-        <TimeChart :of="chart?.period" :title="t('VPN clients')" :times="times" :series="clients" :format="number" />
+      <div class="flex min-h-0 flex-1 flex-col">
+        <div class="tabs" role="group" :aria-label="t('Period')">
+          <button
+            v-for="[id, label] in [
+              ['hour', t('Last hour')],
+              ['day', t('Last day')],
+              ['week', t('Last week')],
+            ]"
+            :key="id"
+            type="button"
+            class="tab"
+            :class="{ on: period === id }"
+            :aria-pressed="period === id"
+            @click="period = id"
+          >
+            {{ label }}
+          </button>
+        </div>
+        <div class="folder grid min-h-80 flex-1 grid-cols-2 grid-rows-2 gap-3">
+          <TimeChart :of="chart?.period + device" :title="t('Traffic')" :times="times" :series="traffic" :format="bits">
+            <select v-if="devices.length" v-model="device" class="field font-normal" :aria-label="t('Interface')">
+              <option v-for="[id, label] in devices" :key="id" :value="id">{{ label }}</option>
+            </select>
+          </TimeChart>
+          <TimeChart :of="chart?.period" :title="t('Packets')" :times="times" :series="packets" :format="rate" />
+          <TimeChart :of="chart?.period" :title="t('CPU and memory')" :times="times" :series="machine" :format="percent" :max="100" />
+          <TimeChart :of="chart?.period" :title="t('VPN clients')" :times="times" :series="clients" :format="number" />
+        </div>
       </div>
     </template>
   </div>

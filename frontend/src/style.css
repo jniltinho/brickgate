@@ -687,7 +687,8 @@ dialog::backdrop {
   cursor: pointer;
 }
 
-/* the tabs over a page: the chosen one is open towards what it shows */
+/* the tabs over a page are those of folders: the chosen one lies in front and is open towards what it shows, the
+ * others stand behind it, a little lower */
 .page-title {
   flex: none;
   padding: 0.55rem 0 0.45rem;
@@ -698,30 +699,54 @@ dialog::backdrop {
 .tabs {
   display: flex;
   flex: none;
-  gap: 0.2rem;
-  padding-left: 0.5rem;
+  align-items: flex-end;
+  padding: 0.15rem 0.9rem 0;
 }
 .tab {
   position: relative;
-  padding: 0.3rem 0.95rem;
+  z-index: 0;
+  margin-right: 0.35rem;
+  padding: 0.3rem 1.1rem;
   color: var(--color-fg);
-  background: var(--color-surface-2);
-  border: 1px solid var(--color-line);
-  border-bottom: 0;
-  border-radius: var(--radius) var(--radius) 0 0;
   cursor: pointer;
 }
-.tab:hover {
+/* the sides lean inwards */
+.tab::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line-strong);
+  border-bottom: 0;
+  border-radius: calc(var(--radius) * 2) calc(var(--radius) * 2) 0 0;
+  transform: perspective(2rem) rotateX(8deg);
+  transform-origin: bottom;
+}
+.tab:hover::before {
   background: var(--color-row-hover);
 }
 .tab:is(.router-link-exact-active, .on) {
   z-index: 1;
   margin-bottom: -1px;
-  padding-bottom: calc(0.3rem + 1px);
+  padding-block: 0.42rem calc(0.38rem + 1px);
   font-weight: 600;
   color: var(--color-fg-strong);
+}
+.tab:is(.router-link-exact-active, .on)::before {
   background: var(--color-surface);
-  box-shadow: inset 0 2px var(--color-header-bar);
+  border-top: 2px solid var(--color-header-bar);
+}
+/* the sheet under them has the line of the folder; over separate boxes it is only its upper edge */
+.tabs + .section {
+  border-color: var(--color-line-strong);
+}
+.folder {
+  padding-top: var(--pad);
+  border-top: 1px solid var(--color-line-strong);
+}
+.tabs:has(+ .folder) .tab.on::before {
+  background: var(--color-page);
 }
 
 /* the menu: what the pointer is on is tinted, the keyboard has a ring, the page that is open has the bar */
@@ -1012,6 +1037,11 @@ a.menu-head.here {
   margin-block: -0.1rem;
 }
 /* the actions of a row */
+.actions-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
 .list td .actions-btn {
   height: 1.6rem;
   margin-block: -0.1rem;

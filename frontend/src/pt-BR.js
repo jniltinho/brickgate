@@ -420,7 +420,10 @@ export default {
   'Actions of {name}': 'Ações de {name}',
   Hardware: 'Hardware',
   'MAC address': 'Endereço MAC',
-  'No link': 'Sem link',
+  Disconnected: 'Desconectada',
+  'the interface {name} is disconnected: {device} has no cable, or the other end is off':
+    'a interface {name} está desconectada: {device} está sem cabo, ou o outro lado está desligado',
+  'the interface {name} has no card: this machine has no {device}': 'a interface {name} está sem placa: esta máquina não tem {device}',
   'Not in this machine': 'Não existe nesta máquina',
   Received: 'Recebido',
   Sent: 'Enviado',
