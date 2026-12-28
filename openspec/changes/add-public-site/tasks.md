@@ -5,4 +5,4 @@
 - [x] 1.3 Write the site in its three languages, with links to the last package and image
 - [x] 1.4 Build the signed repository in the workflow of the site
 - [x] 1.5 Try it in a virtual machine: an older version updates itself from a repository, and refuses one with another key
-- [ ] 1.6 Publish, and check the links from outside
+- [x] 1.6 Publish, and check the links from outside
