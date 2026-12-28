@@ -55,6 +55,7 @@ sudo apt install ./brickgate_amd64.deb   # changes nothing in the network yet
 sudo brickgate setup                     # asks for the cards, who reaches the console, and the administrator
 ```
 
+The setup is a wizard at the terminal, for a machine without a browser at hand too, and `sudo brickgate menu` is a numbered menu for addresses, passwords, access and updates.
 The setup is undone after a minute unless you confirm it. The console is then at `https://<address>:4444`, with a
 self-signed certificate until you give it yours. Details, upgrade and removal: [installation](docs/installation.md).
 

@@ -15,7 +15,7 @@ wget {{deb_url}}.sha256
 sha256sum -c brickgate_amd64.deb.sha256
 sudo apt install ./brickgate_amd64.deb
 sudo brickgate setup</code></pre>
-    <p>[[Setup asks you to select the internal network interface, specify which networks may access the console and SSH, and create an administrator account. Confirm the changes at the terminal within 60 seconds or they roll back. SSH is blocked from every network you leave out, including the one you are connecting from.]]</p>
+    <p>[[Setup is a wizard that runs entirely at the terminal, so no browser is needed. It asks you to select the internal network interface, specify which networks may access the console and SSH, and create an administrator account. Confirm the changes at the terminal within 60 seconds or they roll back. SSH is blocked from every network you leave out, including the one you are connecting from.]]</p>
     <p>[[The console is available at <code>https://ADDRESS:4444</code>. It initially uses a self-signed certificate, so your browser may show a warning. Verify the certificate before accepting it, or install a certificate your browser trusts.]]</p>
 
     <h2 id="names">[[Define hosts and networks]]</h2>
@@ -57,6 +57,8 @@ sudo brickgate setup</code></pre>
     <p>[[When BrickGate asks you to confirm a change, you normally have 60 seconds; restores and browser-based initial setup allow three minutes. Unconfirmed changes roll back automatically. Run these commands as root on the appliance:]]</p>
     <table>
       <tr><th><code>brickgate status</code></th><td>[[shows the active revision, pending changes, and agent and VPN status]]</td></tr>
+      <tr><th><code>brickgate menu</code></th><td>[[a numbered menu for network cards, addresses, passwords, updates and factory defaults]]</td></tr>
+      <tr><th><code>brickgate access open</code></th><td>[[opens the console to every address until <code>brickgate access restrict</code>, for when you are locked out]]</td></tr>
       <tr><th><code>brickgate rollback</code></th><td>[[undoes the last change]]</td></tr>
       <tr><th><code>brickgate access reset --allow 192.0.2.0/24</code></th><td>[[resets the networks allowed to access the console]]</td></tr>
       <tr><th><code>brickgate user password admin</code></th><td>[[a new password]]</td></tr>
