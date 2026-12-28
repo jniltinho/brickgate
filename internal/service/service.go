@@ -55,6 +55,7 @@ type Service struct {
 	changing sync.Mutex // one change at a time, from its writing to the answer of the agent
 
 	failures throttle.Throttle
+	factors  factors
 }
 
 // New builds the service.
@@ -79,8 +80,8 @@ func hashToken(token string) string {
 	return hex.EncodeToString(h[:])
 }
 
-// SignIn checks the credentials and opens a session.
-func (s *Service) SignIn(username, password, source string) (token string, a *store.Account, err error) {
+// SignIn checks the credentials and opens a session. The code is that of the second factor, for who has one.
+func (s *Service) SignIn(username, password, code, source string) (token string, a *store.Account, err error) {
 	username = strings.ToLower(strings.TrimSpace(username))
 	if !usernamePattern.MatchString(username) {
 		username = "?" // no account has this name, and what was sent may be of any size
@@ -103,13 +104,30 @@ func (s *Service) SignIn(username, password, source string) (token string, a *st
 		s.Record(username, source, "sign-in", "refused")
 		return "", nil, ErrSignIn
 	}
+	result := "accepted"
+	if a.SecondFactor {
+		if code == "" {
+			s.failures.Passed(username, source) // no guess: the page asks for the code now
+			return "", nil, ErrCodeNeeded
+		}
+		recovery, err := s.useCode(a, code)
+		if err != nil {
+			if errors.Is(err, ErrCode) {
+				s.Record(username, source, "sign-in", "refused: wrong code of the second factor")
+			}
+			return "", nil, err
+		}
+		if recovery {
+			result = "accepted, with a recovery code"
+		}
+	}
 	s.failures.Passed(username, source)
 	token = rand.Text()
 	now := s.Now()
 	if err := s.Store.AddSession(store.Session{TokenHash: hashToken(token), AccountID: a.ID, ActiveAt: now.UnixMilli()}, now.Add(-s.Idle).UnixMilli()); err != nil {
 		return "", nil, err
 	}
-	s.Record(username, source, "sign-in", "accepted")
+	s.Record(username, source, "sign-in", result)
 	return token, a, nil
 }
 

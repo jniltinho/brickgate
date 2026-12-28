@@ -12,7 +12,7 @@ import (
 func TestSeal(t *testing.T) {
 	zero := uint32(0)
 	in := &Content{Format: Format, Comment: "before the move", Document: model.NewDocument(),
-		Accounts: []store.Full{{Account: store.Account{ID: 3, Username: "ana"}, PasswordHash: "hash", VPNSlot: &zero, VPNSerial: "77"}}}
+		Accounts: []store.Full{{Account: store.Account{ID: 3, Username: "ana"}, PasswordHash: "hash", VPNSlot: &zero, VPNSerial: "77", Secret: "SECRET", Recovery: "a b"}}}
 	packed, err := Pack(in)
 	if err != nil {
 		t.Fatal(err)
@@ -26,7 +26,7 @@ func TestSeal(t *testing.T) {
 	if err != nil || out.Comment != in.Comment || len(out.Document.Objects) != len(in.Document.Objects) {
 		t.Fatalf("%+v, %v", out, err)
 	}
-	if a := store.Accounts(out.Accounts)[0]; a.ID != 3 || a.PasswordHash != "hash" || a.VPNSlot == nil || *a.VPNSlot != 0 || a.VPNSerial != "77" {
+	if a := store.Accounts(out.Accounts)[0]; a.ID != 3 || a.PasswordHash != "hash" || a.VPNSlot == nil || *a.VPNSlot != 0 || a.VPNSerial != "77" || a.Secret != "SECRET" || a.Recovery != "a b" {
 		t.Errorf("%+v", a)
 	}
 	if again, _ := Seal(packed, phrase); bytes.Equal(again, file) || bytes.Contains(file, []byte("ana")) {

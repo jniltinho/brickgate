@@ -43,7 +43,7 @@ export async function api(method, path, body, background = false) {
     throw new ApiError(text, 428)
   }
   const issues = (data?.issues || []).map((i) => ({ ...i, message: serverText(i.message) }))
-  throw new ApiError(serverText(data?.detail || data?.title || r.statusText), r.status, issues)
+  throw Object.assign(new ApiError(serverText(data?.detail || data?.title || r.statusText), r.status, issues), { need: data?.need })
 }
 
 // download gives a file to the browser.

@@ -1,17 +1,20 @@
 <script setup>
 import { nextTick, ref, useTemplateRef } from 'vue'
-import { CircleAlert, Eye, EyeOff, Lock, User } from 'lucide-vue-next'
+import { CircleAlert, Eye, EyeOff, Lock, ShieldCheck, User } from 'lucide-vue-next'
 import { api, checkSession } from '../api'
 import PreferenceMenus from '../components/PreferenceMenus.vue'
 import { t } from '../i18n'
 
 const username = ref('')
 const password = ref('')
+const code = ref('')
+const asked = ref(false) // the password is right, and the account has a second factor
 const visible = ref(false)
 const capsLock = ref(false)
 const error = ref('')
 const busy = ref(false)
 const secret = useTemplateRef('secret')
+const digits = useTemplateRef('digits')
 const host = location.hostname
 const version = import.meta.env.VITE_VERSION || 'dev' // set by the Makefile, as in the binary
 
@@ -19,13 +22,20 @@ async function signIn() {
   busy.value = true
   error.value = ''
   try {
-    await api('POST', '/session', { username: username.value, password: password.value })
+    await api('POST', '/session', { username: username.value, password: password.value, code: code.value })
     await checkSession()
   } catch (e) {
-    error.value = e.message
-    password.value = ''
+    if (e.need === 'code') {
+      if (asked.value) error.value = e.message
+      asked.value = true
+    } else {
+      error.value = e.message
+      asked.value = false
+      password.value = ''
+    }
+    code.value = ''
     await nextTick()
-    secret.value.focus()
+    ;(asked.value ? digits : secret).value.focus()
   } finally {
     busy.value = false
   }
@@ -41,38 +51,58 @@ async function signIn() {
       <img src="/favicon.svg" alt="" class="mx-auto size-16" />
       <h1 class="mt-3 mb-8 text-center text-[1.75rem] leading-tight font-semibold text-fg-strong">go-astaro</h1>
 
-      <label for="username" class="mb-1.5 block font-semibold">{{ t('User name') }}</label>
-      <div class="entry">
-        <User class="size-5" aria-hidden="true" />
-        <input id="username" v-model="username" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus required />
-      </div>
+      <template v-if="asked">
+        <label for="code" class="mb-1.5 block font-semibold">{{ t('Code of the application') }}</label>
+        <div class="entry">
+          <ShieldCheck class="size-5" aria-hidden="true" />
+          <input
+            id="code"
+            ref="digits"
+            v-model.trim="code"
+            autocomplete="one-time-code"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength="24"
+            required
+            :aria-invalid="!!error"
+            aria-describedby="sign-in-note"
+          />
+        </div>
+        <p class="mt-2 text-fg-muted">{{ t('Without the telephone type one of the recovery codes.') }}</p>
+      </template>
+      <template v-else>
+        <label for="username" class="mb-1.5 block font-semibold">{{ t('User name') }}</label>
+        <div class="entry">
+          <User class="size-5" aria-hidden="true" />
+          <input id="username" v-model="username" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus required />
+        </div>
 
-      <label for="password" class="mt-5 mb-1.5 block font-semibold">{{ t('Password') }}</label>
-      <div class="entry">
-        <Lock class="size-5" aria-hidden="true" />
-        <input
-          id="password"
-          ref="secret"
-          v-model="password"
-          :type="visible ? 'text' : 'password'"
-          autocomplete="current-password"
-          required
-          :aria-invalid="!!error"
-          aria-describedby="sign-in-note"
-          @keyup="capsLock = $event.getModifierState?.('CapsLock') ?? false"
-          @blur="capsLock = false"
-        />
-        <button
-          type="button"
-          class="icon-btn"
-          :aria-label="visible ? t('Hide password') : t('Show password')"
-          :title="visible ? t('Hide password') : t('Show password')"
-          @click="visible = !visible"
-        >
-          <component :is="visible ? EyeOff : Eye" class="size-5" />
-        </button>
-      </div>
-
+        <label for="password" class="mt-5 mb-1.5 block font-semibold">{{ t('Password') }}</label>
+        <div class="entry">
+          <Lock class="size-5" aria-hidden="true" />
+          <input
+            id="password"
+            ref="secret"
+            v-model="password"
+            :type="visible ? 'text' : 'password'"
+            autocomplete="current-password"
+            required
+            :aria-invalid="!!error"
+            aria-describedby="sign-in-note"
+            @keyup="capsLock = $event.getModifierState?.('CapsLock') ?? false"
+            @blur="capsLock = false"
+          />
+          <button
+            type="button"
+            class="icon-btn"
+            :aria-label="visible ? t('Hide password') : t('Show password')"
+            :title="visible ? t('Hide password') : t('Show password')"
+            @click="visible = !visible"
+          >
+            <component :is="visible ? EyeOff : Eye" class="size-5" />
+          </button>
+        </div>
+      </template>
       <div id="sign-in-note" class="min-h-12 py-2.5" aria-live="polite">
         <p v-if="error" class="flex items-center gap-2 text-err">
           <CircleAlert class="size-5 flex-none" /><span class="inline-block first-letter:uppercase">{{ error }}</span>
@@ -80,6 +110,9 @@ async function signIn() {
         <p v-else-if="capsLock" class="text-warn">{{ t('Caps Lock is on') }}</p>
       </div>
       <button type="submit" class="submit" :disabled="busy">{{ busy ? t('Signing in…') : t('Sign in') }}</button>
+      <button v-if="asked" type="button" class="mt-3 w-full text-link" @click="((asked = false), (password = ''), (error = ''))">
+        {{ t('Another user') }}
+      </button>
       <p class="foot">
         <span class="truncate">{{ host }}</span><span :title="`${t('Version')} ${version}`">{{ version.replace(/-\d+-g.*/, '') }}</span>
       </p>

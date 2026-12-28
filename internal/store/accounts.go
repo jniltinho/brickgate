@@ -23,6 +23,11 @@ type Account struct {
 	Enabled      bool   `json:"enabled"`
 	PasswordHash string `gorm:"size:72" json:"-"`
 
+	SecondFactor bool   `json:"second_factor"`
+	Secret       string `gorm:"size:32" json:"-"`  // of the codes, in base 32: it has to be readable to be compared
+	SecretStep   int64  `json:"-"`                 // time of the last code that was accepted
+	Recovery     string `gorm:"size:700" json:"-"` // hashes of the codes that are left
+
 	VPN bool `json:"vpn"`
 	// VPNSlot is the place of the account in the address pools; none without access to the VPN.
 	VPNSlot *uint32 `gorm:"uniqueIndex" json:"-"`
@@ -89,7 +94,7 @@ func (s *Store) SaveAccount(a *Account, endSessions bool, slots uint32) error {
 		if err := grown(tx); err != nil { // first: it is the lock that keeps two changes from taking one place
 			return err
 		}
-		if a.ID != 0 { // a certificate may have been issued or revoked since the account was read
+		if a.ID != 0 { // a certificate or a second factor may have come or gone since the account was read
 			var now Account
 			if err := tx.Take(&now, a.ID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 				return ErrNotFound
@@ -97,6 +102,7 @@ func (s *Store) SaveAccount(a *Account, endSessions bool, slots uint32) error {
 				return err
 			}
 			a.VPNSlot, a.VPNSerial, a.VPNExpires = now.VPNSlot, now.VPNSerial, now.VPNExpires
+			a.SecondFactor, a.Secret, a.SecretStep, a.Recovery = now.SecondFactor, now.Secret, now.SecretStep, now.Recovery
 		}
 		switch {
 		case !a.VPN:

@@ -1,8 +1,8 @@
 <script setup>
 // The people: who signs in to the console, who connects to the VPN, and their client files.
 import { computed, onMounted, ref } from 'vue'
-import { FileDown, FileX, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-vue-next'
-import { api, canChange, config, download, loadConfig, nameOf } from '../api'
+import { FileDown, FileX, Pencil, Plus, ShieldOff, Trash2, TriangleAlert } from 'lucide-vue-next'
+import { api, canChange, config, download, loadConfig, nameOf, session } from '../api'
 import { t, when } from '../i18n'
 import { useList } from '../list'
 import { useObjects } from '../objects'
@@ -16,7 +16,7 @@ import ConfirmDialog from '../dialogs/ConfirmDialog.vue'
 
 const accounts = ref(null)
 const error = ref('')
-const asking = ref(null) // { kind: 'issue' | 'revoke' | 'delete', account }
+const asking = ref(null) // { kind: 'issue' | 'revoke' | 'factor' | 'delete', account }
 const roles = { admin: 'Administrator', auditor: 'Auditor', none: 'No access' }
 
 async function load() {
@@ -50,6 +50,9 @@ const actions = (a) =>
         ...(a.vpn_expires
           ? [{ label: t('Revoke the client file'), icon: FileX, run: () => (asking.value = { kind: 'revoke', account: a }) }]
           : []),
+        ...(a.second_factor && a.id !== session.account.id
+          ? [{ label: t('Remove the second factor'), icon: ShieldOff, run: () => (asking.value = { kind: 'factor', account: a }) }]
+          : []),
         { label: t('Delete'), icon: Trash2, danger: true, run: () => (asking.value = { kind: 'delete', account: a }) },
       ]
 
@@ -61,6 +64,9 @@ async function act() {
   } else if (kind === 'revoke') {
     await api('DELETE', `/accounts/${a.id}/vpn-file`)
     toast(t('The client file of {name} was revoked', { name: a.username }))
+  } else if (kind === 'factor') {
+    await api('DELETE', `/accounts/${a.id}/second-factor`)
+    toast(t('The second factor of {name} was removed', { name: a.username }))
   } else {
     await api('DELETE', `/accounts/${a.id}`)
     await loadConfig()
@@ -87,6 +93,7 @@ async function act() {
             <SortHead :list="list" by="user">{{ t('User') }}</SortHead>
             <SortHead :list="list" by="name">{{ t('Full name') }}</SortHead>
             <SortHead :list="list" by="console">{{ t('Console') }}</SortHead>
+            <th>{{ t('Second factor') }}</th>
             <th>{{ t('VPN') }}</th>
             <SortHead :list="list" by="file">{{ t('Client file valid until') }}</SortHead>
           </tr>
@@ -99,6 +106,7 @@ async function act() {
             </td>
             <td>{{ a.full_name }}</td>
             <td>{{ t(roles[a.role]) }}</td>
+            <td>{{ a.second_factor ? t('On') : t('Off') }}</td>
             <td>
               <template v-if="!a.vpn">{{ t('No access') }}</template>
               <template v-else-if="profiles(a).length">{{ profiles(a).join(', ') }}</template>
@@ -123,10 +131,11 @@ async function act() {
         {
           issue: t('New client file for {name}', { name: asking.account.username }),
           revoke: t('Revoke the client file of {name}?', { name: asking.account.username }),
+          factor: t('Remove the second factor of {name}?', { name: asking.account.username }),
           delete: t('Delete {name}', { name: asking.account.username }),
         }[asking.kind]
       "
-      :confirm="{ issue: t('Issue and download'), revoke: t('Revoke'), delete: t('Delete') }[asking.kind]"
+      :confirm="{ issue: t('Issue and download'), revoke: t('Revoke'), factor: t('Remove'), delete: t('Delete') }[asking.kind]"
       :danger="asking.kind !== 'issue'"
       :action="act"
       @close="asking = null"
@@ -137,6 +146,9 @@ async function act() {
         </p>
         <p v-if="asking.account.vpn_expires">{{ t('The file that this user has stops working at once.') }}</p>
       </template>
+      <p v-else-if="asking.kind === 'factor'">
+        {{ t('Until it is set up again the password alone is enough. Be sure of who asks for it.') }}
+      </p>
       <p v-else>{{ t('An open VPN connection of this user ends.') }}</p>
     </ConfirmDialog>
   </section>

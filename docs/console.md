@@ -153,3 +153,16 @@ Removing the package takes these files away. The host name, the time zone and th
 configuration is also that of the machine, from this version on.
 
 For whoever changes the console: `npx vp dev` in `frontend/` has at `/components` every piece in every state.
+
+## Second factor
+
+Click your name at the top to turn yours on: read the picture with an application for codes, type a code, and keep the ten recovery
+codes. From then on the sign-in asks for a code after the password; each code and each recovery code works once.
+
+- *Management › Console settings › Console access › Demand a second factor* asks it from everybody. Who has none can do nothing
+  before setting it up, so yours has to come first. Until then who knows the password of such an account could set it up: the
+  list of users shows who has none.
+- An administrator removes the one of somebody else in the list of users. For the last administrator there is
+  [the command at the machine](recovery.md#i-lost-the-password).
+- The codes depend on the time: keep *Time* right. The recovery codes do not.
+- Tokens of the API are not asked for a code. The VPN does not ask for one yet.

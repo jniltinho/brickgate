@@ -39,7 +39,8 @@ sudo go-astaro user list
 sudo go-astaro user password admin
 ```
 
-The new password is asked, or read from the first line of the standard input. The sessions of the user end.
+The new password is asked, or read from the first line of the standard input. The sessions of the user end, and the second factor of
+the user is removed.
 
 ## Which packets arrive
 

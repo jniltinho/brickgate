@@ -764,6 +764,12 @@ export const kinds = {
     fields: [
       { key: 'networks', label: 'Allowed networks', type: 'refs', of: 'network', hint: 'Only they reach this console' },
       { key: 'allow_any', label: 'Open to everyone', type: 'checkbox', hint: everyone, when: open },
+      {
+        key: 'second_factor',
+        label: 'Demand a second factor',
+        type: 'checkbox',
+        hint: 'Who has none sets it up at the next page. Yours comes first: click your name at the top',
+      },
     ],
   },
   shell: {

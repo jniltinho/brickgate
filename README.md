@@ -118,7 +118,7 @@ Each feature is specified in [openspec/changes](openspec/changes) before it is w
 [second uplink](openspec/changes/add-uplink-failover/proposal.md),
 [address lists](openspec/changes/add-address-lists/proposal.md),
 [alerts by mail](openspec/changes/add-mail-alerts/proposal.md),
-[second factor](openspec/changes/add-second-factor/proposal.md) and
+[second factor for the VPN](openspec/changes/add-second-factor/proposal.md) (the console has it) and
 [WireGuard](openspec/changes/add-wireguard/proposal.md).
 
 ---

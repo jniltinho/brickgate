@@ -956,6 +956,36 @@ export default {
   'No automatic firewall rule': 'Sem regra automática de firewall',
   'The key is asked for after saving; the certificate of this end is downloaded in the list':
     'A chave é pedida depois de salvar; o certificado desta ponta é baixado na lista',
+  'The codes were copied': 'Os códigos foram copiados',
+  'The second factor is on. Keep these recovery codes:': 'O segundo fator está ligado. Guarde estes códigos de recuperação:',
+  'Each one is good for one sign-in without the telephone. They are shown only now.':
+    'Cada um serve para uma entrada sem o telefone. Eles só aparecem agora.',
+  'Save as a file': 'Salvar como arquivo',
+  'I kept them': 'Já guardei',
+  'Picture with the key': 'Imagem com a chave',
+  'Read the picture with an application for codes: Google Authenticator, Aegis, FreeOTP or another.':
+    'Leia a imagem com um aplicativo de códigos: Google Authenticator, Aegis, FreeOTP ou outro.',
+  'Without a camera type this key:': 'Sem câmera, digite esta chave:',
+  'Code of the application': 'Código do aplicativo',
+  'The second factor was turned off': 'O segundo fator foi desligado',
+  'Turn off the second factor': 'Desligar o segundo fator',
+  'The second factor is on. For another telephone turn it off and on again.':
+    'O segundo fator está ligado. Para usar outro telefone, desligue e ligue de novo.',
+  'Code of the application, or a recovery code': 'Código do aplicativo ou um código de recuperação',
+  'Second factor': 'Segundo fator',
+  'Without the telephone type one of the recovery codes.': 'Sem o telefone, digite um dos códigos de recuperação.',
+  'Another user': 'Outro usuário',
+  'This firewall demands one from every account: set it up to go on.':
+    'Este firewall exige um de todas as contas: configure para continuar.',
+  'Remove the second factor': 'Remover o segundo fator',
+  'The second factor of {name} was removed': 'O segundo fator de {name} foi removido',
+  'Remove the second factor of {name}?': 'Remover o segundo fator de {name}?',
+  Remove: 'Remover',
+  'Until it is set up again the password alone is enough. Be sure of who asks for it.':
+    'Até ser configurado de novo, basta a senha. Tenha certeza de quem está pedindo.',
+  'Demand a second factor': 'Exigir segundo fator',
+  'Who has none sets it up at the next page. Yours comes first: click your name at the top':
+    'Quem não tem configura na próxima página. O seu vem primeiro: clique no seu nome no topo',
 }
 
 // Messages of the server, with a {placeholder} where it puts a value.
@@ -1351,4 +1381,15 @@ export const server = {
   'this is not a day': 'isto não é um dia',
   'choose an account with access to the console': 'escolha uma conta com acesso à console',
   'this account changes nothing, so its token cannot either': 'esta conta não altera nada, então o token dela também não pode',
+  'the code of the second factor is needed': 'é preciso o código do segundo fator',
+  'this code is not valid, or was used before': 'este código não é válido ou já foi usado',
+  'the second factor is already on': 'o segundo fator já está ligado',
+  'this account has no second factor': 'esta conta não tem segundo fator',
+  'the set-up of the second factor has ended: start again': 'a configuração do segundo fator expirou: comece de novo',
+  'this code is not valid: look at the clock of the telephone and of the firewall':
+    'este código não é válido: confira o relógio do telefone e do firewall',
+  'set up the second factor first': 'configure o segundo fator primeiro',
+  'set up your own second factor before you demand it from everybody': 'configure o seu segundo fator antes de exigir de todos',
+  'no token may decide about the second factor': 'nenhum token pode decidir sobre o segundo fator',
+  'turn off your own second factor with a code': 'desligue o seu segundo fator com um código',
 }

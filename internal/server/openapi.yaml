@@ -21,6 +21,18 @@ paths:
     delete:
       summary: "Sign out"
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/second-factor:
+    post:
+      summary: "Start the set-up of one's own second factor: the secret, and the address for the application"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    put:
+      summary: "Turn it on with a first code; the answer has the recovery codes, which are shown only now"
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Code" } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    delete:
+      summary: "Turn it off, with a code or a recovery code"
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Code" } } } }
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/openapi.yaml:
     get:
       summary: "This document"
@@ -162,6 +174,12 @@ paths:
       responses: { "200": { description: Done, content: { application/x-openvpn-profile: { schema: { type: string } } } }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
     delete:
       summary: "Revoke the client file of an account"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/accounts/{id}/second-factor:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: "Remove the second factor of somebody else, who lost it"
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/tokens:
     get:
@@ -344,7 +362,11 @@ components:
     SignIn:
       type: object
       required: [username, password]
-      properties: { username: { type: string }, password: { type: string } }
+      properties: { username: { type: string }, password: { type: string }, code: { type: string, description: Of the second factor or a recovery code; the answer 401 with `need` = `code` asks for it } }
+    Code:
+      type: object
+      required: [code]
+      properties: { code: { type: string } }
     Object:
       type: object
       required: [kind, data]

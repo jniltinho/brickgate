@@ -1,21 +1,10 @@
 <script setup>
 // What can be done with a row of a list, behind one button. Each action is { label, icon, run, danger }.
 import { nextTick, onUnmounted, ref, useId, useTemplateRef } from 'vue'
-import { ChevronDown, Copy, FileDown, FileUp, Info, KeyRound, Pencil, Power, PowerOff, RefreshCw, Trash2 } from 'lucide-vue-next'
+import { ChevronDown } from 'lucide-vue-next'
 import { t } from '../i18n'
+import ActionIcon from './ActionIcon.vue'
 
-const tones = new Map([
-  [Pencil, 'edit'],
-  [Copy, 'link'],
-  [Info, 'link'],
-  [FileDown, 'add'],
-  [FileUp, 'add'],
-  [RefreshCw, 'add'],
-  [Power, 'add'],
-  [PowerOff, 'delete'],
-  [KeyRound, 'edit'],
-  [Trash2, 'delete'],
-])
 const props = defineProps({ of: String, label: String, actions: Array })
 const id = useId()
 const button = useTemplateRef('button')
@@ -73,10 +62,7 @@ function run(action) {
   >
     <template v-if="open">
       <button v-for="a in props.actions" :key="a.label" type="button" role="menuitem" :class="{ danger: a.danger }" @click="run(a)">
-        <component :is="a.icon" class="size-4 flex-none" :class="`tone-${tones.get(a.icon) || 'link'}`" aria-hidden="true" /><span
-          class="flex-1"
-          >{{ a.label }}</span
-        >
+        <ActionIcon :icon="a.icon" /><span class="flex-1">{{ a.label }}</span>
       </button>
     </template>
   </div>

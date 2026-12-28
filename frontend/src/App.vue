@@ -12,6 +12,8 @@ import MainMenu from './components/MainMenu.vue'
 import PreferenceMenus from './components/PreferenceMenus.vue'
 import PendingBar from './components/PendingBar.vue'
 import ConfirmDialog from './dialogs/ConfirmDialog.vue'
+import FactorDialog from './dialogs/FactorDialog.vue'
+import FactorSetUp from './components/FactorSetUp.vue'
 import ToastStack from './components/ToastStack.vue'
 import SignInPage from './pages/SignInPage.vue'
 
@@ -19,6 +21,7 @@ const route = useRoute()
 const place = computed(() => placeOf(route.path))
 const error = ref('')
 const loading = ref(false)
+const factor = ref(false) // the dialog of one's own second factor
 const turns = spinner(() => loading.value)
 const main = useTemplateRef('main')
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches // pages then follow each other at once
@@ -33,7 +36,7 @@ async function load() {
   loading.value = false
 }
 watch(
-  () => session.account?.id,
+  () => !session.account?.must_set_up && session.account?.id,
   (id) => {
     if (id) load()
     else config.loaded = false
@@ -55,6 +58,21 @@ async function signOut() {
 <template>
   <LoadingState v-if="!session.ready" />
   <SignInPage v-else-if="!session.account" />
+  <main v-else-if="session.account.must_set_up" class="h-screen overflow-auto" style="background: var(--paint-page)">
+    <section class="section mx-auto mt-[10vh] w-[42rem]">
+      <header class="dialog-head">
+        <div class="min-w-0 flex-1">
+          <h1 class="text-lg font-semibold">{{ t('Second factor') }}</h1>
+          <p class="text-fg-muted">{{ t('This firewall demands one from every account: set it up to go on.') }}</p>
+        </div>
+        <PreferenceMenus />
+      </header>
+      <FactorSetUp @done="checkSession">
+        <button type="button" class="btn" @click="signOut">{{ t('Sign out') }}</button>
+      </FactorSetUp>
+    </section>
+    <ToastStack />
+  </main>
   <div v-else class="flex h-screen flex-col">
     <header class="bar on-bar flex h-10 flex-none items-center justify-between border-b border-line bg-header px-3 text-on-header">
       <div class="flex items-center gap-2 text-base">
@@ -62,9 +80,14 @@ async function signOut() {
         <b>go-astaro</b>
       </div>
       <div class="flex items-center gap-0.5">
-        <span class="mr-1 flex items-center gap-1.5 border-r border-current/30 pr-3"
-          ><CircleUserRound class="size-4" aria-hidden="true" />{{ session.account.username }}</span
+        <button
+          type="button"
+          class="mr-1 flex items-center gap-1.5 border-r border-current/30 pr-3 hover:underline"
+          :title="t('Second factor')"
+          @click="factor = true"
         >
+          <CircleUserRound class="size-4" aria-hidden="true" />{{ session.account.username }}
+        </button>
         <PreferenceMenus />
         <button type="button" class="icon-btn" :title="t('Reload')" :aria-label="t('Reload')" @click="load">
           <RefreshCw class="size-4" :class="turns && 'motion-safe:animate-spin'" />
@@ -98,6 +121,7 @@ async function signOut() {
       </main>
     </div>
     <ToastStack />
+    <FactorDialog v-if="factor" @close="factor = false" />
     <ConfirmDialog
       v-if="question.answer"
       :title="t('This may cut you off')"
