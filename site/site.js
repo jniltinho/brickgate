@@ -58,73 +58,45 @@ if (wall) {
   say.textContent = words.start
 }
 
-// The pictures of the console: they pass by themselves until somebody takes over.
+// The pictures of the console pass by themselves, and wait while somebody is at them.
 const gallery = document.querySelector('.gallery')
 if (gallery) {
   const slides = [...gallery.children]
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
+  const steer = document.createElement('div')
   let now = 0
-  let hold = false
   let seen = false
+  let timer
 
-  const button = (kind, label, act) => {
+  const show = (i) => gallery.scrollTo({ left: slides[(i + slides.length) % slides.length].offsetLeft - slides[0].offsetLeft, behavior: calm.matches ? 'auto' : 'smooth' })
+  const busy = () => document.hidden || calm.matches || [gallery, steer].some((e) => e.matches(':hover') || e.querySelector(':focus-visible') || e.matches(':focus-visible'))
+  const wait = () => {
+    clearInterval(timer)
+    timer = setInterval(() => seen && !busy() && show(now + 1), 5000)
+  }
+  const marks = slides.map((s, i) => {
     const b = document.createElement('button')
     b.type = 'button'
-    b.className = kind
-    b.setAttribute('aria-label', label)
-    b.addEventListener('click', () => {
-      stop()
-      act()
-    })
+    b.setAttribute('aria-label', s.querySelector('figcaption').textContent)
+    b.addEventListener('click', () => show(i))
     return b
-  }
-  const show = (i) => {
-    const s = slides[(i + slides.length) % slides.length]
-    gallery.scrollTo({ left: s.offsetLeft - gallery.offsetLeft - (gallery.clientWidth - s.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' })
-  }
-  const arrow = (label, step, path) => {
-    const b = button('arrow', label, () => show(now + step))
-    b.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="${path}"/></svg>`
-    return b
-  }
-  const marks = slides.map((s, i) => button('mark', s.querySelector('figcaption').textContent, () => show(i)))
-  const steer = document.createElement('div')
+  })
   steer.className = 'steer'
-  steer.append(arrow(gallery.dataset.previous, -1, 'M15 5l-7 7 7 7'), ...marks, arrow(gallery.dataset.next, 1, 'M9 5l7 7-7 7'))
+  steer.append(...marks)
   gallery.after(steer)
-  gallery.classList.add('moves')
 
   const look = () => {
-    const middle = gallery.scrollLeft + gallery.clientWidth / 2
-    const far = slides.map((s) => Math.abs(s.offsetLeft - gallery.offsetLeft + s.offsetWidth / 2 - middle))
-    now = far.indexOf(Math.min(...far))
-    slides.forEach((s, i) => s.classList.toggle('now', i === now))
+    now = Math.round(gallery.scrollLeft / (slides[1].offsetLeft - slides[0].offsetLeft))
     marks.forEach((m, i) => (i === now ? m.setAttribute('aria-current', 'true') : m.removeAttribute('aria-current')))
+    wait() // each picture has its whole time, whoever brought it
   }
   gallery.addEventListener('scroll', look, { passive: true })
-  addEventListener('resize', look)
-  look()
-
-  const timer = setInterval(() => seen && !hold && !document.hidden && !calm.matches && show(now + 1), 5000)
-  const stop = () => clearInterval(timer)
-  slides.forEach((s, i) =>
-    s.addEventListener('click', () => {
-      stop()
-      if (i !== now) show(i)
-    }),
-  )
   gallery.addEventListener('keydown', (e) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
     if (!step) return
     e.preventDefault()
-    stop()
     show(now + step)
   })
-  for (const e of ['wheel', 'touchstart']) gallery.addEventListener(e, stop, { passive: true })
-  for (const e of [gallery, steer]) {
-    e.addEventListener('pointerenter', () => (hold = true))
-    e.addEventListener('pointerleave', () => (hold = false))
-    e.addEventListener('focusin', stop)
-  }
   new IntersectionObserver(([e]) => (seen = e.isIntersecting), { threshold: 0.5 }).observe(gallery)
+  look()
 }
