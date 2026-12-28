@@ -82,7 +82,20 @@ sudo apt install ./go-astaro_amd64.deb
 The ruleset stays in the kernel while the processes restart: connections go on, except those of the VPN, whose clients
 connect again within a minute. A copy of the configuration is made before (*Management › Backup and restore*).
 
-## Security updates of Debian
+## Updates of the system
+
+*Management › System updates* shows the packages of which Debian has a newer version, those of security first. Install one,
+several or all of them there, and follow what happens, with the output of `apt` when you want it.
+
+- The dashboard warns, in red when security waits.
+- It goes on when the page is closed. The rules stay in place; a service that is updated, such as the VPN, may stop for a moment.
+- Nothing is ever removed. What would remove a package is held back and counted: do it at the machine, with `apt full-upgrade`.
+- After an update of the kernel or of a library, the page says what still runs the old version: restart the machine when it suits you.
+- The firewall needs a way to the repositories, and name servers. When no check works for three days, the dashboard says so.
+
+go-astaro itself is not updated there: see above.
+
+## Security updates by themselves
 
 The package recommends `unattended-upgrades`, so `apt install` brings it: the security corrections of Debian are
 installed every day by themselves. go-astaro itself is not updated that way. To see that it works, and what it did:

@@ -1,0 +1,14 @@
+# Only of the lab: packages come by the card of VirtualBox, now and from System updates, because the Internet interface
+# of the configuration may lead nowhere.
+[Unit]
+Description=Way to the Internet of the lab
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'for half in 0.0.0.0/1 128.0.0.0/1; do ip route replace $half via 10.0.2.2 dev eth0; done'
+
+[Install]
+WantedBy=multi-user.target

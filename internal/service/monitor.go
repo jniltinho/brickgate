@@ -62,6 +62,7 @@ type Feature struct {
 type Warning struct {
 	Message string `json:"message"`
 	Page    string `json:"page,omitempty"` // of the console, where it is solved
+	Urgent  bool   `json:"urgent,omitempty"`
 }
 
 // Machine is what the monitor needs to know of the process.
@@ -126,7 +127,7 @@ func (s *Service) measure(now time.Time) error {
 	m := &s.monitor
 	l := Load{At: now.UnixMilli(), System: system(read("/etc/os-release")), Links: []Rate{}, Features: []Feature{}, Warnings: []Warning{}}
 	warn := func(page, format string, args ...any) {
-		l.Warnings = append(l.Warnings, Warning{fmt.Sprintf(format, args...), page})
+		l.Warnings = append(l.Warnings, Warning{Message: fmt.Sprintf(format, args...), Page: page})
 	}
 	seconds := now.Sub(m.at).Seconds()
 	first := m.at.IsZero() || seconds > 60 || seconds <= 0 // or the machine slept: nothing to compare with
@@ -190,6 +191,7 @@ func (s *Service) measure(now time.Time) error {
 	}
 	if s.Agent != nil {
 		s.measureUsage(&l, warn)
+		s.warnUpdates(&l, now, warn)
 	}
 	if d != nil {
 		s.warnCertificates(now, warn)
@@ -243,7 +245,7 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 	}
 	if d != nil {
 		for _, w := range append(linkWarnings(d, links), overlapWarnings(d, links)...) {
-			l.Warnings = append(l.Warnings, Warning{w, "/interfaces/interfaces"})
+			l.Warnings = append(l.Warnings, Warning{Message: w, Page: "/interfaces/interfaces"})
 		}
 	}
 	l.Clients = len(vpn.Connections)
@@ -287,7 +289,7 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 	if d != nil {
 		for _, w := range nameWarnings(d, names, time.Now()) {
 			if o := d.Index()[w.Object]; o != nil && w.Field == "hostname" {
-				l.Warnings = append(l.Warnings, Warning{o.Name + ": " + w.Message, "/definitions/networks"})
+				l.Warnings = append(l.Warnings, Warning{Message: o.Name + ": " + w.Message, Page: "/definitions/networks"})
 			}
 		}
 	}

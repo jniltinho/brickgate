@@ -24,6 +24,12 @@ import (
 
 // machine is a System in memory that fails where it is told to.
 type machine struct {
+	packages         []Package
+	changed, checked time.Time
+	asks             int
+	update           *Update
+	updating         bool
+
 	loaded    string
 	files     map[string]string
 	open      bool // the network changed under a ruleset that was not the closed one
@@ -117,6 +123,22 @@ func (m *machine) Capture(ctx context.Context, device, filter string, snap int, 
 	}
 	return 3, nil
 }
+func (m *machine) Packages() (Packages, error) {
+	m.asks++
+	return Packages{List: slices.Clone(m.packages), Restart: []string{"sshd"}}, nil
+}
+func (m *machine) PackagesChanged() (time.Time, time.Time) { return m.changed, m.checked }
+func (m *machine) PlanUpdate(names []string) ([]Package, error) {
+	return slices.DeleteFunc(slices.Clone(m.packages), func(p Package) bool { return len(names) > 0 && !slices.Contains(names, p.Name) }), nil
+}
+func (m *machine) StartUpdate(_ string, want Update) error {
+	if err := m.step("update"); err != nil {
+		return err
+	}
+	m.update, m.updating = &want, true
+	return nil
+}
+func (m *machine) Updating() bool                             { return m.updating }
 func (m *machine) Idle(s render.Services) []string            { return m.idle }
 func (m *machine) ForgetNames() error                         { return nil }
 func (m *machine) Leases() ([]Lease, error)                   { return m.leases, nil }

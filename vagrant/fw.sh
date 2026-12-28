@@ -5,10 +5,10 @@ deb=/tmp/go-astaro.deb
 if [ -e /etc/systemd/system/go-astaro.service ] && [ ! -L /etc/systemd/system/go-astaro.service ]; then # of the time before the package
 	rm -f /etc/systemd/system/go-astaro.service /etc/systemd/system/go-astaro-agent.service /etc/default/go-astaro /usr/bin/go-astaro
 fi
-# packages come by the card of VirtualBox: the Internet interface of the configuration may lead nowhere
-away() { for half in 0.0.0.0/1 128.0.0.0/1; do ip route "$1" "$half" via 10.0.2.2 dev eth0 || true; done; }
-trap 'away del' EXIT
-away replace
+install -o root -g root -m 644 /tmp/lab-internet.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable -q lab-internet
+systemctl restart lab-internet
 sh /tmp/upgrade.sh
 DEBIAN_FRONTEND=noninteractive apt-get install -qy --reinstall --allow-downgrades -o Dpkg::Options::=--force-confold "$deb"
 rm -f "$deb"

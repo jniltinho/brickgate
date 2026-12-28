@@ -1,0 +1,58 @@
+import { dialog, expect, row, test } from './console.js'
+
+test.describe.configure({ mode: 'serial' })
+const head = (page, text) => expect(page.getByRole('status').filter({ hasText: text })).toBeVisible()
+
+test('the dashboard warns of security first, and leads to the page', async ({ page }) => {
+  await page.goto('/')
+  const first = page.getByRole('listitem').filter({ hasText: 'security updates of the system to install: 2' })
+  await expect(first).toBeVisible()
+  await page.screenshot({ path: `${process.env.RESULTS}/dashboard.png` })
+  await first.getByRole('link', { name: 'Open' }).click()
+  await expect(page).toHaveURL(/\/management\/updates/)
+  await head(page, 'Security updates to install: 2')
+})
+
+test('updates are looked for', async ({ page }) => {
+  await page.goto('/management/updates')
+  await page.getByRole('button', { name: 'Check now' }).click()
+  await head(page, 'Looking for updates')
+  await expect(page.getByRole('progressbar')).toBeVisible()
+  await head(page, 'Security updates to install: 2')
+})
+
+test('the chosen ones are installed, with progress and output', async ({ page }) => {
+  await page.goto('/management/updates')
+  await expect(page.getByText('Held back')).toBeVisible()
+  await expect(row(page, 'libssl3t64')).toContainText('Debian security')
+  const chosen = page.getByRole('button', { name: /^Install the chosen ones/ })
+  await expect(chosen).toBeDisabled()
+  await page.getByRole('checkbox', { name: 'Choose tzdata' }).check()
+  await page.getByRole('checkbox', { name: 'Choose bash' }).check()
+  await page.screenshot({ path: `${process.env.RESULTS}/list.png` })
+  await chosen.click()
+  await expect(dialog(page)).toContainText('Packages: 2')
+  await dialog(page).getByRole('button', { name: 'Install', exact: true }).click()
+  await head(page, 'Installing updates')
+  await page.getByRole('button', { name: 'Show the output' }).click()
+  await expect(row(page, 'bash')).toContainText(/Unpacking|Configuring|Installed/)
+  await page.screenshot({ path: `${process.env.RESULTS}/installing.png` })
+  await expect(page.getByRole('log')).toContainText('Setting up tzdata')
+  await head(page, 'Security updates to install: 2')
+  await expect(row(page, 'tzdata')).toBeHidden()
+})
+
+test('all are installed, also when the page is closed meanwhile', async ({ page }) => {
+  await page.goto('/management/updates')
+  await page.getByRole('button', { name: 'Install all' }).click()
+  await dialog(page).getByRole('button', { name: 'Install', exact: true }).click()
+  await head(page, 'Installing updates')
+  await page.reload()
+  await head(page, 'Installing updates')
+  await head(page, 'The updates were installed')
+  await expect(page.getByText('Restart the machine when it suits you.')).toBeVisible()
+  await expect(page.getByText('the kernel, sshd')).toBeVisible()
+  await page.screenshot({ path: `${process.env.RESULTS}/done.png` })
+  await page.reload()
+  await head(page, 'The system is up to date')
+})

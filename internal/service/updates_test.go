@@ -1,0 +1,43 @@
+package service
+
+import (
+	"fmt"
+	"testing"
+	"time"
+
+	"go-astaro/internal/agent"
+)
+
+type updated struct {
+	Agent
+	st agent.UpdateStatus
+}
+
+func (u updated) Updates() (agent.UpdateStatus, error) { return u.st, nil }
+
+func TestUpdateWarnings(t *testing.T) {
+	now := time.Now()
+	look := func(st agent.UpdateStatus) (out []string, l Load) {
+		l.Warnings = []Warning{{Message: "first"}}
+		(&Service{Agent: updated{st: st}}).warnUpdates(&l, now, func(page, format string, args ...any) {
+			l.Warnings = append(l.Warnings, Warning{Message: fmt.Sprintf(format, args...), Page: page})
+		})
+		for _, w := range l.Warnings {
+			out = append(out, w.Message)
+		}
+		return
+	}
+	got, l := look(agent.UpdateStatus{Checked: now, Packages: []agent.Package{{Security: true}, {}, {}}, Restart: []string{"kernel"}})
+	if len(got) != 4 || got[0] != "security updates of the system to install: 1" || !l.Warnings[0].Urgent || got[2] != "other updates of the system to install: 2" {
+		t.Error(got)
+	}
+	if got, _ = look(agent.UpdateStatus{Checked: now.Add(-100 * time.Hour)}); len(got) != 2 || got[1] != "no updates of the system were looked for in 4 days: the repositories do not answer" {
+		t.Error(got)
+	}
+	if got, _ = look(agent.UpdateStatus{Job: &agent.UpdateJob{Check: true, Code: 100}}); len(got) != 2 {
+		t.Error(got)
+	}
+	if got, _ = look(agent.UpdateStatus{Checked: now}); len(got) != 1 {
+		t.Error(got)
+	}
+}

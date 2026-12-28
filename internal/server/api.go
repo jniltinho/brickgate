@@ -124,6 +124,10 @@ func (a *api) routes() []route {
 		{"DELETE", "/api/capture", changer, browser, a.stopCapture},
 		{"GET", "/api/capture/packets", changer, browser, a.packets},
 		{"GET", "/api/capture/file", changer, browser, a.captureFile},
+		{"GET", "/api/updates", reader, program, a.updates},
+		{"POST", "/api/updates/check", changer, browser, a.checkUpdates},
+		{"POST", "/api/updates/install", changer, browser, a.installUpdates},
+		{"GET", "/api/updates/output", reader, browser, a.updateOutput},
 		{"DELETE", "/api/dns/cache", changer, program, a.forgetNames},
 		{"GET", "/api/events", reader, program, a.events},
 		{"GET", "/api/backups", reader, browser, a.backups},
@@ -373,7 +377,7 @@ func errorHandler(c *echo.Context, err error) {
 		p.Status, p.Detail = 404, err.Error()
 	case errors.Is(err, model.ErrStale), errors.Is(err, model.ErrFixed), errors.Is(err, store.ErrConflict),
 		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin), errors.Is(err, agent.ErrWaiting), errors.Is(err, agent.ErrNotWaiting),
-		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, agent.ErrNoShellUser), errors.Is(err, agent.ErrShellPassword), errors.Is(err, agent.ErrCapturing), errors.Is(err, agent.ErrNoCapture), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent),
+		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, agent.ErrNoShellUser), errors.Is(err, agent.ErrShellPassword), errors.Is(err, agent.ErrCapturing), errors.Is(err, agent.ErrNoCapture), errors.Is(err, agent.ErrUpdating), errors.Is(err, agent.ErrNoUpdate), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent),
 		errors.Is(err, service.ErrCertificateFile), errors.Is(err, service.ErrFactorOn), errors.Is(err, service.ErrFactorOff), errors.Is(err, service.ErrFactorStart):
 		p.Status, p.Detail = 409, err.Error()
 	case errors.Is(err, backup.ErrNewer), errors.Is(err, backup.ErrFormat), errors.Is(err, backup.ErrPassphrase):

@@ -38,6 +38,7 @@ export const menu = [
           ['API', '/management/api'],
         ],
       ],
+      ['System updates', '/management/updates'],
       ['Backup/Restore', '/management/backups'],
       ['Import from UTM', '/management/import'],
       ['Changelog', '/management/changelog'],

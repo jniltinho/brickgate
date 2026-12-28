@@ -44,6 +44,7 @@ func init() {
 			go a.Watch(ctx)
 			go a.Resolve(ctx)
 			go a.Announce(ctx)
+			go a.FollowUpdates(ctx)
 			a.Log = &fwlog.Writer{Dir: logDir, Group: gid, Days: logDays, Size: logSize << 20}
 			go func() {
 				for ctx.Err() == nil {

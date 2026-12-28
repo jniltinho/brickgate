@@ -37,7 +37,7 @@
 | **Network** | interfaces, additional addresses, VLANs, static routes, DNS, DHCP and NTP |
 | **Protection** | ordered firewall rules, ICMP, masquerading, SNAT, DNAT, full and 1:1 NAT, automatic rules, spoof protection |
 | **VPN** | remote access with OpenVPN and WireGuard; site to site with OpenVPN and IPsec (key or certificate) |
-| **See** | dashboard, live and searchable log, packet capture, who uses the network with [ntopng](docs/network-usage.md) (optional) |
+| **See** | dashboard, updates of Debian, live and searchable log, packet capture, who uses the network with [ntopng](docs/network-usage.md) (optional) |
 | **Care** | backup and restore, list of changes, administrators and auditors, SSH access, commands for when the network is gone |
 | **Console** | English and Portuguese, 22 themes, from Full HD to 4K |
 

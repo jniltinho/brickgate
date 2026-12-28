@@ -319,6 +319,26 @@ paths:
     get:
       summary: "The file, in the format of Wireshark; recorded in the access log"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/updates:
+    get:
+      summary: "Packages of the system with a newer version (from is absent for one that is new), how many are held back, programs that still run an old version, the last check that worked, and the last job with its progress"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/updates/check:
+    post:
+      summary: "Ask the repositories for newer versions; goes on after the answer. Administrators only, no tokens"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/updates/install:
+    post:
+      summary: "Install listed updates, with what they need; goes on after the answer. Nothing is removed. Administrators only, no tokens"
+      requestBody: { content: { application/json: { schema: { type: object, properties: { all: { type: boolean }, packages: { type: array, items: { type: string }, description: "Names from the list; without all" } } } } } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/updates/output:
+    get:
+      summary: "What apt wrote after a place, and the next place"
+      parameters:
+        - { name: id, in: query, schema: { type: integer }, description: "Of the job that the place belongs to; that of another one is ignored" }
+        - { name: after, in: query, schema: { type: integer } }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/dns/cache:
     delete:
       summary: "Empty the cache of the resolver"

@@ -1,7 +1,7 @@
 <script setup>
 // The state of the firewall now, what needs attention, and how the last hour, day or week was.
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { CircleCheck, CircleMinus, CircleX, TriangleAlert } from 'lucide-vue-next'
+import { CircleCheck, CircleMinus, CircleX, ShieldAlert, TriangleAlert } from 'lucide-vue-next'
 import { api, config, session } from '../api'
 import { serverText, t, when } from '../i18n'
 import { bits, bytes, number } from '../links'
@@ -14,6 +14,7 @@ const error = ref('')
 const period = ref('hour')
 const device = ref('')
 const allWarnings = ref(false)
+const urgent = computed(() => now.value.warnings.some((w) => w.urgent)) // they come first
 
 const percent = (n) => `${number(n)}%`
 const rate = (n) => `${number(n)}/s`
@@ -111,13 +112,17 @@ const states = {
     <template v-if="now">
       <div
         v-if="now.warnings.length"
-        class="flex flex-none items-start gap-3 rounded-(--radius) border border-warn bg-warn-soft px-3 py-1.5 text-fg"
+        class="flex flex-none items-start gap-3 rounded-(--radius) border px-3 py-1.5 text-fg"
+        :class="urgent ? 'border-err bg-err-soft' : 'border-warn bg-warn-soft'"
       >
-        <TriangleAlert class="mt-0.5 size-4 flex-none text-warn" aria-hidden="true" />
+        <ShieldAlert v-if="urgent" class="mt-0.5 size-4 flex-none text-err motion-safe:animate-pulse" aria-hidden="true" />
+        <TriangleAlert v-else class="mt-0.5 size-4 flex-none text-warn" aria-hidden="true" />
         <!-- whole lines only: two, and the others when asked for -->
         <ul class="min-w-0 flex-1 space-y-0.5 overflow-auto" :class="{ 'max-h-40': allWarnings }" role="status">
           <li v-for="w in allWarnings ? now.warnings : now.warnings.slice(0, 2)" :key="w.message" class="flex items-baseline gap-2">
-            <span class="truncate" :title="serverText(w.message)">{{ serverText(w.message) }}</span>
+            <span class="truncate" :class="{ 'font-semibold text-err': w.urgent }" :title="serverText(w.message)">{{
+              serverText(w.message)
+            }}</span>
             <RouterLink v-if="w.page" :to="w.page" class="linkbtn flex-none">{{ t('Open') }}</RouterLink>
           </li>
         </ul>

@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -46,6 +47,95 @@ type machine struct {
 
 	settings render.Machine
 	outside  string // address of wan0; "-" for none
+
+	installed map[string]bool // of the updates
+	updating  bool
+}
+
+var newer = []agent.Package{
+	{Name: "bash", Summary: "GNU Bourne Again SHell", From: "5.2.37-2+b5", To: "5.2.37-2+b7", Origin: "Debian", Size: 1500000},
+	{Name: "libssl3t64", Summary: "Secure Sockets Layer toolkit - shared libraries", From: "3.5.9-1~deb13u1", To: "3.5.10-1~deb13u1", Origin: "Debian-Security", Security: true, Size: 2472404},
+	{Name: "openssl", Summary: "Secure Sockets Layer toolkit - cryptographic utility", From: "3.5.9-1~deb13u1", To: "3.5.10-1~deb13u1", Origin: "Debian-Security", Security: true, Size: 1524276},
+	{Name: "tzdata", Summary: "time zone and daylight-saving time data", From: "2026e-0+deb13u1", To: "2026f-0+deb13u1", Origin: "Debian", Size: 260000},
+}
+
+func (m *machine) Packages() (agent.Packages, error) {
+	list, _ := m.PlanUpdate(nil)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p := agent.Packages{List: list, Held: 1}
+	if m.installed["libssl3t64"] {
+		p.Restart = []string{"kernel", "sshd"}
+	}
+	return p, nil
+}
+func (m *machine) PackagesChanged() (time.Time, time.Time) {
+	return m.start, time.Now().Add(-time.Hour)
+}
+func (m *machine) PlanUpdate(names []string) (out []agent.Package, _ error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, p := range newer {
+		if !m.installed[p.Name] && (len(names) == 0 || slices.Contains(names, p.Name)) {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+func (m *machine) Updating() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.updating
+}
+
+// StartUpdate writes what apt does, a little faster than it.
+func (m *machine) StartUpdate(dir string, want agent.Update) error {
+	list, _ := m.PlanUpdate(want.Names)
+	m.mu.Lock()
+	m.updating = true
+	m.mu.Unlock()
+	add := func(file, format string, args ...any) {
+		f, err := os.OpenFile(filepath.Join(dir, "update."+file), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		if err == nil {
+			fmt.Fprintf(f, format+"\n", args...)
+			f.Close()
+		}
+	}
+	go func() {
+		pause := func() { time.Sleep(400 * time.Millisecond) }
+		if want.Check {
+			add("progress", "dlstatus:1:40.0000:Retrieving file 1 of 2")
+			add("log", "Hit:1 http://security.debian.org/debian-security trixie-security InRelease")
+			time.Sleep(time.Second)
+		} else {
+			add("log", "%d upgraded, 0 newly installed, 0 to remove and 1 not upgraded.", len(list))
+			add("progress", "dlstatus:1:60.0000:Retrieving file 1 of 1")
+			pause()
+			for i, p := range list {
+				at := func(part float64) float64 { return 100 * (float64(i) + part) / float64(len(list)) }
+				add("progress", "pmstatus:%s:%.4f:Unpacking %s (amd64)", p.Name, at(0.3), p.Name)
+				add("log", "Unpacking %s (%s) over (%s) ...", p.Name, p.To, p.From)
+				pause()
+				add("progress", "pmstatus:%s:%.4f:Configuring %s (amd64)", p.Name, at(0.6), p.Name)
+				add("log", "Setting up %s (%s) ...", p.Name, p.To)
+				pause()
+				add("progress", "pmstatus:%s:%.4f:Installed %s (amd64)", p.Name, at(1), p.Name)
+			}
+		}
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if !want.Check {
+			for _, p := range list {
+				if m.installed == nil {
+					m.installed = map[string]bool{}
+				}
+				m.installed[p.Name] = true
+			}
+		}
+		add("result", "0")
+		m.updating = false
+	}()
+	return nil
 }
 
 func (m *machine) Addresses() (render.Facts, error) { return render.Facts{}, nil }
@@ -304,6 +394,7 @@ func console(t *testing.T, d *model.Document) string {
 			t.Fatal(err)
 		}
 	}
+	go a.FollowUpdates(ctx)
 	go s.Monitor(ctx)
 	go s.FollowUsage(ctx)
 	go func() {

@@ -22,6 +22,7 @@ import OverviewPage from './pages/OverviewPage.vue'
 import SearchLogPage from './pages/SearchLogPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
 import TokensPage from './pages/TokensPage.vue'
+import UpdatesPage from './pages/UpdatesPage.vue'
 import UsageFlowsPage from './pages/UsageFlowsPage.vue'
 import UsageHistoryPage from './pages/UsageHistoryPage.vue'
 import UsageHostPage from './pages/UsageHostPage.vue'
@@ -32,6 +33,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: DashboardPage },
+    { path: '/management/updates', component: UpdatesPage },
     { path: '/management/changelog', component: ChangelogPage },
     { path: '/management/access-log', component: EventsPage },
     { path: '/management/backups', component: BackupsPage },

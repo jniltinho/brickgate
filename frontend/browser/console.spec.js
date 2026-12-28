@@ -1,4 +1,4 @@
-import ptBR from '../src/pt-BR.js'
+import ptBR, { server } from '../src/pt-BR.js'
 import { dialog, expect, pages, test, toast } from './console.js'
 
 const choose = async (page, menu, name) => {
@@ -212,7 +212,7 @@ test('a page fades into the next one, and what is slow shows that it loads', asy
 test('every text is translated', async ({ page }) => {
   await page.goto('/')
   await choose(page, 'Language', 'Português (Brasil)')
-  const known = Object.values(ptBR).map(
+  const known = Object.values({ ...ptBR, ...server }).map(
     (s) => new RegExp('^' + s.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+') + '…?$', 's'),
   )
   const missing = new Set()

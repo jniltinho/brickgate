@@ -29,6 +29,8 @@ type request struct {
 	Held     bool            `json:"held,omitempty"` // the change waits for a confirmation in any case
 	Members  *Members        `json:"members,omitempty"`
 	Capture  *Capture        `json:"capture,omitempty"`
+	Update   *Update         `json:"update,omitempty"`
+	After    int64           `json:"after,omitempty"`   // a place in the output of an update
 	Account  model.ID        `json:"account,omitempty"` // to issue a client file for
 	Text     string          `json:"text,omitempty"`    // the file of the other end of a tunnel, its key, or a password
 	User     string          `json:"user,omitempty"`    // of the machine, whose password it is
@@ -50,10 +52,12 @@ type answer struct {
 	Usage     *UsageStatus     `json:"usage,omitempty"`
 	Leases    []Lease          `json:"leases,omitempty"`
 	Capture   *CaptureStatus   `json:"capture,omitempty"`
+	Updates   *UpdateStatus    `json:"updates,omitempty"`
+	Text      string           `json:"text,omitempty"`
 }
 
 // refusals are answers, not failures: the client gives them back as they are.
-var refusals = []error{ErrWaiting, ErrNotWaiting, ErrOldAccounts, ErrVPNOff, ErrNoConnection, ErrNoSite, ErrNoShellUser, ErrShellPassword, ErrCapturing, ErrNoCapture}
+var refusals = []error{ErrWaiting, ErrNotWaiting, ErrOldAccounts, ErrVPNOff, ErrNoConnection, ErrNoSite, ErrNoShellUser, ErrShellPassword, ErrCapturing, ErrNoCapture, ErrUpdating, ErrNoUpdate}
 
 // Handler is the fixed set of operations. None of them carries a command, a path or the content of a file.
 func (a *Agent) Handler() http.Handler {
@@ -141,6 +145,26 @@ func (a *Agent) Handler() http.Handler {
 	})
 	capture("POST /capture/stop", func(request) (CaptureStatus, error) { return a.captures.end() })
 	mux.HandleFunc("GET /capture/file", a.captures.serve)
+	reply("GET /updates", func(_ request, out *answer) error {
+		st := a.updates.status()
+		out.Updates = &st
+		return nil
+	})
+	reply("POST /updates", func(in request, out *answer) error {
+		if in.Update == nil {
+			return model.Issues{{Message: "what to update is needed"}}
+		}
+		if !in.Update.Check && a.Status().Waiting {
+			return ErrWaiting
+		}
+		st, err := a.updates.start(*in.Update)
+		out.Updates = &st
+		return err
+	})
+	reply("POST /updates/output", func(in request, out *answer) (err error) {
+		out.Text, err = a.updates.output(in.After)
+		return err
+	})
 	reply("GET /shell", func(_ request, out *answer) error {
 		st, err := a.sys.Shell()
 		out.Shell = &st
@@ -426,6 +450,28 @@ func (c *Client) CaptureFile(from, to int64) (io.ReadCloser, int64, error) {
 		return nil, 0, ErrNoCapture
 	}
 	return res.Body, res.ContentLength, nil
+}
+
+func (c *Client) updates(method string, in request) (UpdateStatus, error) {
+	out, err := c.send(method, "updates", in)
+	if out.Updates == nil {
+		return UpdateStatus{Packages: []Package{}, Restart: []string{}}, err
+	}
+	return *out.Updates, err
+}
+
+// Updates tells which packages have a newer version, and how the last job went.
+func (c *Client) Updates() (UpdateStatus, error) { return c.updates("GET", request{}) }
+
+// StartUpdate looks for newer versions, or installs them.
+func (c *Client) StartUpdate(want Update) (UpdateStatus, error) {
+	return c.updates("POST", request{Update: &want})
+}
+
+// UpdateOutput gives what apt wrote after a place.
+func (c *Client) UpdateOutput(after int64) (string, error) {
+	out, err := c.send("POST", "updates/output", request{After: after})
+	return out.Text, err
 }
 
 // Sites asks for the state of the tunnels to other firewalls.

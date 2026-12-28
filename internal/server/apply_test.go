@@ -35,7 +35,16 @@ type double struct {
 	wireguard agent.WireGuardStatus
 	usage     agent.UsageStatus
 	capture   *agent.Capture
+	updates   agent.UpdateStatus
+	update    *agent.Update
 }
+
+func (d *double) Updates() (agent.UpdateStatus, error) { return d.updates, d.err }
+func (d *double) StartUpdate(u agent.Update) (agent.UpdateStatus, error) {
+	d.update = &u
+	return d.updates, d.err
+}
+func (d *double) UpdateOutput(after int64) (string, error) { return d.file[after:], d.err }
 
 func (d *double) Captured() (agent.CaptureStatus, error) {
 	if d.capture == nil {

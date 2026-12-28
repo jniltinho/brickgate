@@ -63,6 +63,11 @@ type System interface {
 	StartUsage() error
 	// Offload turns on or off what joins packets of a device (0, 1, 2: TSO, GSO, GRO), and gives those that it changed
 	Offload(device string, which []int, on bool) ([]int, error)
+	Packages() (Packages, error)                                                                          // that have a newer version, as the lists of the machine say
+	PackagesChanged() (changed, checked time.Time)                                                        // the lists or what is installed; and the daily check of Debian
+	PlanUpdate(names []string) ([]Package, error)                                                         // what installing them would install; none: all
+	StartUpdate(dir string, want Update) error                                                            // in a unit of its own, which writes its files there
+	Updating() bool                                                                                       // that unit runs
 	Capture(ctx context.Context, device, filter string, snap int, out io.Writer) (dropped int, err error) // until the context ends
 	ClientKey(server string) (string, error)                                                              // a new key of tls-crypt-v2, wrapped with the file of the server
 }
@@ -98,6 +103,7 @@ type Agent struct {
 	ipsec     *ipsec
 	usage     *usage
 	captures  *captures
+	updates   *updates
 	counts    counts
 	now       func() time.Time
 	adrift    atomic.Bool
@@ -122,7 +128,7 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Agent{sys: sys, dir: dir, window: window, accounts: list, openvpn: newOpenVPN(sys, dir, list), wireguard: newWireGuard(sys, dir, list), names: newNames(dir), sites: newSites(sys, dir), ipsec: newIPsec(sys, dir), usage: newUsage(sys), captures: newCaptures(sys, dir), now: time.Now}
+	a := &Agent{sys: sys, dir: dir, window: window, accounts: list, openvpn: newOpenVPN(sys, dir, list), wireguard: newWireGuard(sys, dir, list), names: newNames(dir), sites: newSites(sys, dir), ipsec: newIPsec(sys, dir), usage: newUsage(sys), captures: newCaptures(sys, dir), updates: newUpdates(sys, dir), now: time.Now}
 	a.vpns = []vpn{a.openvpn, a.wireguard, a.sites, a.ipsec}
 	b, err := os.ReadFile(a.file())
 	if errors.Is(err, os.ErrNotExist) {

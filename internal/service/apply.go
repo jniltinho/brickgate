@@ -31,6 +31,9 @@ type Agent interface {
 	Captured() (agent.CaptureStatus, error)
 	StartCapture(agent.Capture) (agent.CaptureStatus, error)
 	StopCapture() (agent.CaptureStatus, error)
+	Updates() (agent.UpdateStatus, error)
+	StartUpdate(agent.Update) (agent.UpdateStatus, error)
+	UpdateOutput(after int64) (string, error)
 	CaptureFile(from, to int64) (io.ReadCloser, int64, error)
 	SetMembers(agent.Members) error
 	VPN(seen uint64) (agent.VPNStatus, error)
