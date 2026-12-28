@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { LayoutDashboard, LogOut, Network, RefreshCw, Settings, ShieldCheck, Tags, UserRoundKey } from 'lucide-vue-next'
+import { LayoutDashboard, LogOut, ScrollText, Network, RefreshCw, Settings, ShieldCheck, Tags, UserRoundKey } from 'lucide-vue-next'
 import { api, checkSession, config, loadConfig, session } from './api'
 import { t } from './i18n'
 import PreferenceMenus from './components/PreferenceMenus.vue'
@@ -71,6 +71,20 @@ const menu = [
           ['Profiles', '/remote-access/profiles'],
           ['Connections', '/remote-access/connections'],
           ['Settings', '/remote-access/settings'],
+        ],
+      ],
+    ],
+  },
+  {
+    label: 'Logging and reporting',
+    icon: ScrollText,
+    items: [
+      [
+        'Firewall log',
+        '/logs/firewall/live',
+        [
+          ['Live log', '/logs/firewall/live'],
+          ['Search', '/logs/firewall/search'],
         ],
       ],
     ],
@@ -169,7 +183,10 @@ async function signOut() {
         <PendingBar v-if="config.waiting" :key="config.waiting.revision" />
         <p v-if="error" class="mb-3 border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
         <template v-if="config.loaded">
-          <h1 v-if="page && route.path.match(/^.(interfaces|protection|remote-access)/)" class="mb-2 text-lg font-semibold text-fg-strong">
+          <h1
+            v-if="page && route.path.match(/^.(interfaces|protection|remote-access|logs)/)"
+            class="mb-2 text-lg font-semibold text-fg-strong"
+          >
             {{ t(page[0]) }}
           </h1>
           <nav v-if="page?.[2]" class="tabs" :aria-label="t(page[0])">

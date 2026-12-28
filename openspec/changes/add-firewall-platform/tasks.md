@@ -55,8 +55,8 @@
 
 ## 8. Logs and monitoring
 
-- [ ] 8.1 Add the NFLOG reader, daily files, rate limit, retention by age and size; tests cover the suppressed notice and the oldest day removed first
-- [ ] 8.2 Add log search and the live stream; tests cover filters, exclusion and a client that disconnects
+- [x] 8.1 Add the NFLOG reader, daily files, rate limit, retention by age and size; tests cover the suppressed notice and the oldest day removed first
+- [x] 8.2 Add log search and the live stream; tests cover filters, exclusion, and nothing lost or repeated over several files
 - [ ] 8.3 Add the dashboard data, the minute samples with seven days of history, and warnings; tests cover a stopped service, a stopped agent, an unresolved name, a database out of reach and samples kept after a restart
 
 ## 9. Console

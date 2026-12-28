@@ -42,10 +42,12 @@ var (
 
 // Service is used by the web console and the command line.
 type Service struct {
-	Store *store.Store
-	Idle  time.Duration // a session without activity for this long ends
-	Now   func() time.Time
-	Agent Agent // nil: the configuration is stored and nothing applies it
+	Store   *store.Store
+	Idle    time.Duration // a session without activity for this long ends
+	Now     func() time.Time
+	Machine Machine
+	monitor monitor
+	Agent   Agent // nil: the configuration is stored and nothing applies it
 
 	changing sync.Mutex // one change at a time, from its writing to the answer of the agent
 

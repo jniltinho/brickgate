@@ -1,28 +1,218 @@
 <script setup>
-import { computed } from 'vue'
-import { config, session } from '../api'
-import { t, when } from '../i18n'
-import { classes } from '../kinds'
+// The state of the firewall now, what needs attention, and how the last hour, day or week was.
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { CircleCheck, CircleMinus, CircleX, TriangleAlert } from 'lucide-vue-next'
+import { api, config, session } from '../api'
+import { locale, serverText, t, when } from '../i18n'
+import { bytes } from '../links'
+import LinkState from '../components/LinkState.vue'
+import TimeChart from '../components/TimeChart.vue'
 
-const count = (kinds) => config.objects.filter((o) => kinds.includes(o.kind)).length
+const now = ref(null)
+const chart = ref(null)
+const error = ref('')
+const period = ref('hour')
+const device = ref('')
+
+const number = (n) => new Intl.NumberFormat(locale(), { maximumFractionDigits: n < 10 ? 1 : 0 }).format(n)
+function bits(n) {
+  const i = n < 1000 ? 0 : Math.min(Math.floor(Math.log10(n) / 3), 3)
+  return `${number(n / 1000 ** i)} ${['bit/s', 'kbit/s', 'Mbit/s', 'Gbit/s'][i]}`
+}
+const percent = (n) => `${number(n)}%`
+const rate = (n) => `${number(n)}/s`
+
+async function ask(set, path) {
+  try {
+    set(await api('GET', path, undefined, true))
+    error.value = ''
+  } catch (e) {
+    error.value = e.message
+  }
+}
+const loadNow = () => ask((x) => (now.value = x), '/status')
+function loadChart() {
+  const wanted = period.value
+  return ask((x) => wanted === period.value && (chart.value = x), `/charts/${wanted}`)
+}
+let timers = []
+onMounted(() => {
+  loadNow()
+  loadChart()
+  timers = [setInterval(loadNow, 5000), setInterval(loadChart, 60000)]
+})
+onUnmounted(() => timers.forEach(clearInterval))
+watch(period, loadChart)
+
+const uptime = computed(() => {
+  const s = now.value?.uptime || 0
+  return t('{d} days, {h} h {m} min', { d: Math.floor(s / 86400), h: Math.floor((s / 3600) % 24), m: Math.floor((s / 60) % 60) })
+})
 const facts = computed(() => [
+  [t('Host name'), now.value.hostname],
   [t('Version'), session.account.version],
-  [t('Host name'), config.objects.find((o) => o.kind === 'system')?.data.hostname],
-  [t('Revision'), config.revision.number],
+  [t('Running for'), uptime.value],
   [t('Last change'), config.revision.number ? `${when(config.revision.at)} — ${config.revision.author}` : '—'],
-  [t('Network definitions'), count(classes.network)],
-  [t('Service definitions'), count(classes.service)],
+  [t('Allowed packets today'), number(now.value.allowed)],
+  [t('Blocked packets today'), number(now.value.blocked)],
+  [t('VPN clients'), now.value.clients],
 ])
+const meters = computed(() => {
+  const part = ([used, all]) => (all ? (100 * used) / all : 0)
+  const of = ([used, all]) => t('{used} of {all}', { used: bytes(used), all: bytes(all) })
+  return [
+    [t('CPU'), now.value.cpu, ''],
+    [t('Memory'), part(now.value.memory), of(now.value.memory)],
+    [t('Disk'), part(now.value.disk), of(now.value.disk)],
+  ]
+})
+// an interface by its name; a device without one is shown too
+const nameOf = (l) =>
+  config.objects.find((o) => o.kind === 'interface' && o.data.device === (l.card || l.name) && (o.data.vlan || 0) === (l.tag || 0))?.name
+const links = computed(() => (now.value?.links || []).filter((l) => l.mac || l.name === 'tun-ga0' || nameOf(l)))
+
+const times = computed(() =>
+  chart.value ? Array.from({ length: Math.ceil(count()) }, (_, i) => chart.value.from + i * chart.value.step) : [],
+)
+const count = () => ({ hour: 60, day: 288, week: 336 })[period.value]
+const parts = computed(() => new Map((chart.value?.points || []).map((p) => [p.at, p])))
+const values = (get) => times.value.map((at) => (parts.value.has(at) ? get(parts.value.get(at)) : null))
+const devices = computed(() => {
+  const seen = new Set((chart.value?.points || []).flatMap((p) => Object.keys(p.traffic)))
+  return links.value.filter((l) => seen.has(l.name)).map((l) => [l.name, nameOf(l) ? `${nameOf(l)} (${l.name})` : l.name])
+})
+watch(devices, (list) => {
+  if (list.length && !list.some(([d]) => d === device.value)) {
+    // the way to the Internet says the most
+    device.value = links.value.find((l) => l.gateways?.length && list.some(([d]) => d === l.name))?.name || list[0][0]
+  }
+})
+const traffic = computed(() => [
+  { label: t('Received'), values: values((p) => p.traffic[device.value]?.[0] ?? null) },
+  { label: t('Sent'), values: values((p) => p.traffic[device.value]?.[1] ?? null) },
+])
+const packets = computed(() => [
+  { label: t('Allowed'), values: values((p) => p.allowed) },
+  { label: t('Blocked'), values: values((p) => p.blocked) },
+])
+const machine = computed(() => [
+  { label: t('CPU'), values: values((p) => p.cpu) },
+  { label: t('Memory'), values: values((p) => p.memory) },
+])
+const clients = computed(() => [{ label: t('VPN clients'), values: values((p) => p.clients) }])
+const states = {
+  active: [CircleCheck, 'text-ok', 'Active'],
+  failed: [CircleX, 'text-err', 'Failed'],
+  off: [CircleMinus, 'text-fg-muted', 'Off'],
+}
 </script>
 
 <template>
-  <section class="section max-w-3xl">
-    <h1 class="section-title">{{ t('Dashboard') }}</h1>
-    <dl class="grid grid-cols-[14rem_1fr] gap-y-1.5 p-4">
-      <template v-for="[label, value] in facts" :key="label">
-        <dt class="text-fg-muted">{{ label }}</dt>
-        <dd>{{ value }}</dd>
-      </template>
-    </dl>
-  </section>
+  <div class="space-y-3">
+    <p v-if="error" class="border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
+    <template v-if="now">
+      <ul v-if="now.warnings.length" class="border border-warn bg-warn-soft px-3 py-2 text-fg" role="status">
+        <li v-for="w in now.warnings" :key="w.message" class="flex items-center gap-2 py-0.5">
+          <TriangleAlert class="size-4 flex-none" />{{ serverText(w.message) }}
+          <RouterLink v-if="w.page" :to="w.page" class="linkbtn">{{ t('Open') }}</RouterLink>
+        </li>
+      </ul>
+      <div class="grid grid-cols-[5fr_7fr] items-start gap-3">
+        <div class="space-y-3">
+          <section class="section">
+            <h1 class="section-title">{{ t('Dashboard') }}</h1>
+            <dl class="grid grid-cols-[13rem_1fr] gap-y-1.5 px-3 py-2.5">
+              <template v-for="[label, value] in facts" :key="label">
+                <dt class="text-fg-muted">{{ label }}</dt>
+                <dd>{{ value }}</dd>
+              </template>
+            </dl>
+          </section>
+          <section class="section">
+            <h2 class="section-title">{{ t('Resources') }}</h2>
+            <dl class="grid grid-cols-[13rem_1fr_3.5rem] items-center gap-x-2 gap-y-2 px-3 py-2.5">
+              <template v-for="[label, value, detail] in meters" :key="label">
+                <dt class="text-fg-muted">{{ label }}</dt>
+                <dd>
+                  <span class="block h-2 bg-surface-2 outline outline-line-strong">
+                    <span
+                      class="block h-full"
+                      :class="value > 90 ? 'bg-err' : 'bg-action'"
+                      :style="{ width: Math.min(value, 100) + '%' }"
+                    />
+                  </span>
+                  <span v-if="detail" class="text-fg-muted">{{ detail }}</span>
+                </dd>
+                <dd class="text-right font-semibold">{{ percent(value) }}</dd>
+              </template>
+            </dl>
+          </section>
+        </div>
+        <div class="space-y-3">
+          <section class="section">
+            <h2 class="section-title">{{ t('Interfaces') }}</h2>
+            <table v-if="links.length" class="list">
+              <thead>
+                <tr>
+                  <th>{{ t('Interface') }}</th>
+                  <th>{{ t('Network card') }}</th>
+                  <th>{{ t('State') }}</th>
+                  <th class="!text-right">{{ t('Receiving') }}</th>
+                  <th class="!text-right">{{ t('Sending') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="l in links" :key="l.name">
+                  <td class="font-semibold">{{ nameOf(l) || (l.name === 'tun-ga0' ? 'OpenVPN' : '—') }}</td>
+                  <td>{{ l.name }}</td>
+                  <td><LinkState :link="l" /></td>
+                  <td class="!text-right tabular-nums">{{ bits(l.in) }}</td>
+                  <td class="!text-right tabular-nums">{{ bits(l.out) }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else class="p-3 text-fg-muted">{{ t('The cards are shown when the agent of the firewall is running.') }}</p>
+          </section>
+          <section v-if="now.features.length" class="section">
+            <h2 class="section-title">{{ t('Features') }}</h2>
+            <ul>
+              <li v-for="f in now.features" :key="f.name" class="flex items-center gap-2 border-b border-line px-3 py-1.5 last:border-0">
+                <component :is="states[f.state][0]" class="size-4" :class="states[f.state][1]" aria-hidden="true" />
+                <span class="w-48">{{ t(f.name) }}</span>
+                <b :class="states[f.state][1]">{{ t(states[f.state][2]) }}</b>
+                <span v-if="f.problem" class="text-err">{{ serverText(f.problem) }}</span>
+              </li>
+            </ul>
+          </section>
+        </div>
+      </div>
+      <div class="flex items-center gap-1" role="group" :aria-label="t('Period')">
+        <button
+          v-for="[id, label] in [
+            ['hour', t('Last hour')],
+            ['day', t('Last day')],
+            ['week', t('Last week')],
+          ]"
+          :key="id"
+          type="button"
+          class="btn"
+          :class="{ 'btn-main': period === id }"
+          :aria-pressed="period === id"
+          @click="period = id"
+        >
+          {{ label }}
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <TimeChart :title="t('Traffic')" :times="times" :series="traffic" :format="bits">
+          <select v-if="devices.length" v-model="device" class="field font-normal" :aria-label="t('Interface')">
+            <option v-for="[id, label] in devices" :key="id" :value="id">{{ label }}</option>
+          </select>
+        </TimeChart>
+        <TimeChart :title="t('Packets')" :times="times" :series="packets" :format="rate" />
+        <TimeChart :title="t('CPU and memory')" :times="times" :series="machine" :format="percent" :max="100" />
+        <TimeChart :title="t('VPN clients')" :times="times" :series="clients" :format="number" />
+      </div>
+    </template>
+  </div>
 </template>

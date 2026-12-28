@@ -31,7 +31,9 @@ func init() {
 			if err := s.Start(); err != nil {
 				slog.Error("the agent and the database could not be brought together", "err", err) // the console shows it at the first change
 			}
+			s.Machine.CertificateEnds = tlsConfig.Certificates[0].Leaf.NotAfter
 			go s.Watch(ctx)
+			go s.Monitor(ctx)
 			slog.Info("console started", "url", "https://"+cfg.Addr, "version", server.Version)
 			return echo.StartConfig{Address: cfg.Addr, HideBanner: true, HidePort: true, TLSConfig: tlsConfig, GracefulTimeout: 15 * time.Second, BeforeServeFunc: server.NoteAccepted}.Start(ctx, server.New(s))
 		},

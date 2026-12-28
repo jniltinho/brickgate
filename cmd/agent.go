@@ -13,11 +13,14 @@ import (
 	"github.com/spf13/cobra"
 
 	"go-astaro/internal/agent"
+	"go-astaro/internal/fwlog"
 	"go-astaro/internal/server"
 )
 
 func init() {
-	var socket, dir, account string
+	var socket, dir, account, logDir string
+	var logDays int
+	var logSize int64
 	c := &cobra.Command{
 		Use: "agent", Short: "Apply the configuration to this machine (root)", Args: cobra.NoArgs,
 		Long: "Applies the configuration to this machine. It needs root and REPLACES the packet filter and the network settings that\ngo-astaro made on the machine:\nwhat no rule allows is dropped from the first configuration on.",
@@ -39,12 +42,27 @@ func init() {
 			defer stop()
 			defer a.Close()
 			go a.Watch(ctx)
+			a.Log = &fwlog.Writer{Dir: logDir, Group: gid, Days: logDays, Size: logSize << 20}
+			go func() {
+				for ctx.Err() == nil {
+					if err := a.FollowLog(ctx, 0); err != nil {
+						slog.Error("the firewall log cannot be read", "err", err)
+					}
+					select {
+					case <-ctx.Done():
+					case <-time.After(10 * time.Second):
+					}
+				}
+			}()
 			slog.Info("agent started", "socket", socket, "revision", a.Status().Revision, "version", server.Version)
 			return a.Serve(ctx, socket, gid, 0, uint32(uid))
 		},
 	}
 	c.Flags().StringVar(&socket, "socket", "/run/go-astaro/agent.sock", "socket for the console")
 	c.Flags().StringVar(&dir, "state-dir", "/var/lib/go-astaro-agent", "where the last confirmed configuration is kept")
+	c.Flags().StringVar(&logDir, "log-dir", "/var/log/go-astaro", "where the firewall log is written")
+	c.Flags().IntVar(&logDays, "log-days", 30, "days that the firewall log is kept")
+	c.Flags().Int64Var(&logSize, "log-size", 1024, "largest size of the firewall log, in MiB; the oldest part is removed")
 	c.Flags().StringVar(&account, "user", "go-astaro", "user of the console process, the only one accepted besides root")
 	root.AddCommand(c)
 }

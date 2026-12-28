@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"go-astaro/internal/fwlog"
 	"go-astaro/internal/model"
 	"go-astaro/internal/render"
 )
@@ -28,12 +29,13 @@ var (
 
 // System is what the agent does to the machine.
 type System interface {
-	Addresses() (render.Facts, error)  // facts without the counter
-	Check(ruleset string) error        // changes nothing
-	Load(ruleset string) error         // in one transaction
-	Loaded() (counter uint8, _ error)  // of the ruleset in the kernel; 0 when there is none
-	InUse(counter uint8) (bool, error) // by a connection
-	Forget(counter uint8) error        // ends the connections that an apply let in
+	Addresses() (render.Facts, error)     // facts without the counter
+	Check(ruleset string) error           // changes nothing
+	Load(ruleset string) error            // in one transaction
+	Loaded() (counter uint8, _ error)     // of the ruleset in the kernel; 0 when there is none
+	Counters() (map[string]uint64, error) // packets, by name, since the ruleset was loaded
+	InUse(counter uint8) (bool, error)    // by a connection
+	Forget(counter uint8) error           // ends the connections that an apply let in
 
 	Files() (map[string]string, error)                          // of networkd, only those of go-astaro
 	Network(files map[string]string, links []render.Link) error // replaces them, and waits for the fixed addresses
@@ -65,6 +67,8 @@ type Agent struct {
 	dir    string
 	window time.Duration
 	vpn    *vpn
+	counts counts
+	Log    *fwlog.Writer // set before Serve; nil: no firewall log
 
 	mu      sync.Mutex
 	good    *saved // the last confirmed one, also on disk
@@ -161,7 +165,7 @@ func (a *Agent) Apply(revision uint64, d *model.Document) (Status, error) {
 			if after, e := a.sys.Files(); e != nil || !maps.Equal(before, after) {
 				err = errors.Join(err, e, a.sys.Network(before, nil))
 			}
-			err = errors.Join(err, a.sys.Load(render.None))
+			err = errors.Join(err, a.swap(render.None))
 			a.vpn.close()
 		}
 		return a.status(), err
@@ -209,7 +213,7 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 	}
 	changed := !maps.Equal(files, have)
 	if changed {
-		if err := a.sys.Load(render.Ruleset(s.Document, f, true)); err != nil {
+		if err := a.swap(render.Ruleset(s.Document, f, true)); err != nil {
 			return err
 		}
 	}
@@ -256,7 +260,7 @@ func (a *Agent) Close() { a.vpn.close() }
 
 // load puts a ruleset in the kernel and reads it back.
 func (a *Agent) load(s *saved) error {
-	if err := a.sys.Load(s.Ruleset); err != nil {
+	if err := a.swap(s.Ruleset); err != nil {
 		return err
 	}
 	if n, err := a.sys.Loaded(); err != nil {

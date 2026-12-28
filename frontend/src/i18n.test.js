@@ -41,13 +41,15 @@ test('every message of the server is translated', () => {
     'agent/socket.go',
     'agent/vpn.go',
     'service/vpn.go',
+    'service/monitor.go',
+    'server/log.go',
   ]) {
     for (const line of read(`../../internal/${f}`).split('\n')) {
-      if (!/v\.(fail|check|address)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |needs it"/.test(line)) continue
+      if (!/v\.(fail|check|address)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |warn\(|needs it"/.test(line)) continue
       const joined = line.replace(/"\s*\+\s*\w+\s*\+\s*"/g, '%s').replace(/"\s*\+\s*[\w.[\]]+/g, '%s"')
       messages.push(...[...joined.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).filter((m) => m.includes(' ')))
     }
   }
   expect(messages.length).toBeGreaterThan(80)
-  expect([...new Set(messages.map((m) => shape(m.replace(/%[sqdv]/g, '{}'))))].filter((m) => !known.has(m))).toEqual([])
+  expect([...new Set(messages.map((m) => shape(m.replace(/%[sqdv]/g, '{}').replace('%%', '%'))))].filter((m) => !known.has(m))).toEqual([])
 })

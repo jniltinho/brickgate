@@ -30,3 +30,6 @@ idle_minutes = 30
 # socket of the agent, which applies the configuration to this machine ("/run/go-astaro/agent.sock"). Empty: changes are
 # stored and nothing is applied, to try the console
 agent_socket = ""
+
+# where the agent writes the firewall log, for the console to read
+log_dir = "/var/log/go-astaro"

@@ -18,14 +18,15 @@ import (
 
 // double is an agent that does what the test says.
 type double struct {
-	st     agent.Status
-	risky  bool
-	err    error
-	lost   bool // the answer of the next apply is lost, after it was done
-	called int
-	vpn    agent.VPNStatus
-	list   agent.Members
-	ended  uint64
+	traffic agent.Traffic
+	st      agent.Status
+	risky   bool
+	err     error
+	lost    bool // the answer of the next apply is lost, after it was done
+	called  int
+	vpn     agent.VPNStatus
+	list    agent.Members
+	ended   uint64
 }
 
 func (d *double) SetMembers(m agent.Members) error {
@@ -63,6 +64,7 @@ func (d *double) Apply(revision uint64, _ *model.Document) (agent.Status, error)
 	return d.st, nil
 }
 func (d *double) Confirm(uint64) (agent.Status, error) { d.st.Waiting = false; return d.st, d.err }
+func (d *double) Traffic() (agent.Traffic, error)      { return d.traffic, d.err }
 func (d *double) Links() ([]agent.Link, error)         { return []agent.Link{{Name: "eth0", Up: true}}, d.err }
 func (d *double) Undo(uint64) (agent.Status, error) {
 	d.st = agent.Status{Revision: 1}

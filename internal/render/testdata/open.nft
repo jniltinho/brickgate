@@ -4,32 +4,41 @@ table inet go_astaro {
 	limit log_rate {
 		rate 200/second burst 500 packets
 	}
+	counter allowed {
+	}
+	counter blocked {
+	}
+	counter logged {
+	}
+	counter written {
+	}
 	chain reject_it {
+		counter name "blocked"
 		meta l4proto tcp reject with tcp reset
 		reject with icmpx admin-prohibited
 	}
 	chain drop_spoofed {
-		limit name "log_rate" log prefix "drop spoofed" group 44 snaplen 128
-		drop
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop spoofed" group 44 snaplen 128
+		counter name "blocked" drop
 	}
 	ct helper ftp {
 		type "ftp" protocol tcp
 	}
 	chain reject_rule_r2 {
-		limit name "log_rate" log prefix "reject rule r2" group 44 snaplen 128
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "reject rule r2" group 44 snaplen 128
 		goto reject_it
 	}
 	chain drop_rule_r3 {
-		limit name "log_rate" log prefix "drop rule r3" group 44 snaplen 128
-		drop
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop rule r3" group 44 snaplen 128
+		counter name "blocked" drop
 	}
 	chain drop_default {
-		limit name "log_rate" log prefix "drop default" group 44 snaplen 128
-		drop
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop default" group 44 snaplen 128
+		counter name "blocked" drop
 	}
 	chain drop_invalid {
-		limit name "log_rate" log prefix "drop invalid" group 44 snaplen 128
-		drop
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop invalid" group 44 snaplen 128
+		counter name "blocked" drop
 	}
 	chain translated {
 		ip saddr 10.0.0.10 ip daddr { 192.0.2.1, 192.0.2.3 } return
@@ -52,9 +61,9 @@ table inet go_astaro {
 		ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff tcp dport 4444 fib daddr type local accept
 		ip saddr 10.0.0.10 ip daddr { 192.0.2.1, 192.0.2.3 } ct mark set 0x0135dc00 accept
 		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 ct mark set 0x0135dc00 accept
-		iifname "eth1" ip daddr 198.51.100.7 tcp dport 8443 limit name "log_rate" log prefix "nat n2" group 44 snaplen 128
+		iifname "eth1" ip daddr 198.51.100.7 tcp dport 8443 counter name "logged" limit name "log_rate" counter name "written" log prefix "nat n2" group 44 snaplen 128
 		iifname "eth1" ip daddr 198.51.100.7 tcp dport 8443 ct mark set 0x0135e0b9 dnat ip to 10.0.0.10:443
-		iifname "eth1" ip6 daddr 2001:db8:5::7 tcp dport 8443 limit name "log_rate" log prefix "nat n2" group 44 snaplen 128
+		iifname "eth1" ip6 daddr 2001:db8:5::7 tcp dport 8443 counter name "logged" limit name "log_rate" counter name "written" log prefix "nat n2" group 44 snaplen 128
 		iifname "eth1" ip6 daddr 2001:db8:5::7 tcp dport 8443 ct mark set 0x0135e0b9 dnat ip6 to [fd00:1::10]:443
 	}
 	chain c_input {
@@ -107,6 +116,14 @@ table inet go_astaro {
 		ip daddr 192.0.2.1 goto drop_rule_r3
 		ip6 daddr 2001:db8:7::1 goto drop_rule_r3
 		goto drop_default
+	}
+	chain c_allowed_in {
+		type filter hook input priority 10; policy accept;
+		iifname != "lo" counter name "allowed"
+	}
+	chain c_allowed {
+		type filter hook forward priority 10; policy accept;
+		counter name "allowed"
 	}
 	chain c_srcnat {
 		type nat hook postrouting priority srcnat; policy accept;

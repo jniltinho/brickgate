@@ -250,9 +250,12 @@ module that Debian 13 does not enable by default.
 ### 11. Firewall log
 
 Rules log to an NFLOG group with a prefix that carries only the rule id. The agent reads it with
-`florianl/go-nflog/v2` and writes JSON lines to `/var/log/go-astaro/firewall-YYYY-MM-DD.log`, group readable. The
-server reads those files for search and follows them for the live log (server-sent events). A rate limit in nftables
-protects disk and CPU during a flood, and the size cap removes the oldest days first.
+`florianl/go-nflog/v2` and writes JSON lines to `/var/log/go-astaro/firewall-<time>.log`, group readable; a file ends
+with its day or with a tenth of the space. The server reads those files backwards for search. The live log asks each
+second for what follows a place in the files: with it each request passes the same check of session and network as any
+other, and nothing is left open when a browser goes away, which server-sent events would need code for. A rate limit
+in nftables protects disk and CPU during a flood, and the size cap removes the oldest part first. Counters before and
+after the limit tell how many packets were not written; others count what was allowed and blocked.
 
 Alternative: rows in SQLite. Rejected: a flood would compete with configuration writes.
 

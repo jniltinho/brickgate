@@ -45,6 +45,7 @@ func openService() (*service.Service, config.Config, error) {
 		return nil, cfg, err
 	}
 	s := service.New(st, time.Duration(cfg.IdleMinutes)*time.Minute)
+	s.Machine.DataDir, s.Machine.LogDir = cfg.DataDir, cfg.LogDir
 	if cfg.AgentSocket != "" {
 		s.Agent = agent.NewClient(cfg.AgentSocket)
 	}

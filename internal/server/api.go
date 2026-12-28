@@ -2,6 +2,7 @@ package server
 
 import (
 	"crypto/rand"
+	"database/sql/driver"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	"github.com/labstack/echo/v5"
 
 	"go-astaro/internal/agent"
@@ -73,6 +75,10 @@ func (a *api) routes() []route {
 		{"GET", "/api/vpn", reader, a.vpn},
 		{"DELETE", "/api/vpn/connections/:id", changer, a.endConnection},
 		{"GET", "/api/events", reader, a.events},
+		{"GET", "/api/status", reader, a.status},
+		{"GET", "/api/charts/:period", reader, a.chart},
+		{"GET", "/api/log", reader, a.searchLog},
+		{"GET", "/api/log/live", reader, a.followLog},
 	}
 }
 
@@ -149,6 +155,7 @@ func errorHandler(c *echo.Context, err error) {
 	var rf refusal
 	var coder echo.HTTPStatusCoder
 	var failure agent.Failure
+	var network *net.OpError
 	switch {
 	case errors.As(err, &p.Issues):
 		p.Status, p.Detail = 422, "the configuration is not valid"
@@ -169,6 +176,9 @@ func errorHandler(c *echo.Context, err error) {
 		c.Response().Header().Set("Connection", "close") // the next request makes a new one
 	case errors.Is(err, agent.ErrAbsent), errors.Is(err, agent.ErrLost):
 		p.Status, p.Detail = 503, err.Error()
+	case errors.Is(err, driver.ErrBadConn), errors.Is(err, mysql.ErrInvalidConn), errors.As(err, &network):
+		p.Status, p.Detail = 503, "the database does not answer"
+		slog.Error("database", "err", err)
 	case errors.As(err, &failure):
 		p.Status, p.Detail = 502, failure.Error()
 	case errors.As(err, &coder) && coder.StatusCode() >= 400:

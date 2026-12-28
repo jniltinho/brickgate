@@ -55,6 +55,30 @@ SHALL let several objects be enabled, disabled or deleted together.
 - **WHEN** a list has positions
 - **THEN** it is always in their order, and offers no other
 
+### Requirement: Table that scrolls
+
+The system SHALL scroll a list inside its own panel, with the column titles, the search and the pages always in sight.
+
+#### Scenario: Long list
+
+- **WHEN** a list has more lines than fit the screen
+- **THEN** only the lines scroll, and the titles of the columns stay
+
+### Requirement: Icons
+
+The system SHALL show coloured icons of its own for each kind of object and each action, with the meanings and colours
+that UTM users know: a host with a badge of its address family, a group with a folder, green to add, red to delete.
+
+#### Scenario: Host with IPv4 only
+
+- **WHEN** a host has only an IPv4 address
+- **THEN** its icon has the badge 4, in lists, fields and rules
+
+#### Scenario: Without colour
+
+- **WHEN** the icons are seen without colour, or in a dark theme
+- **THEN** they are told apart by their shape
+
 ### Requirement: Names of UTM
 
 The system SHALL name and order the menu and the tabs as UTM 9 does for the functions that exist, and SHALL NOT show

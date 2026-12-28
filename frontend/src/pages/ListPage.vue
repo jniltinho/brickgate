@@ -2,6 +2,7 @@
 // The list of one kind: interfaces, routes, firewall rules, translations. Kinds with an order are moved by dragging
 // their handle or by typing the position.
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Copy, GripVertical, Link2, Pencil, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { api, byId, canChange, config, loadConfig, nameOf } from '../api'
 import { serverText, t } from '../i18n'
@@ -19,7 +20,7 @@ import UsesDialog from '../dialogs/UsesDialog.vue'
 const props = defineProps({ kind: String })
 const it = computed(() => kinds[props.kind])
 if (props.kind === 'interface') useLinks()
-const search = ref('')
+const search = ref(useRoute().query.find || '') // an object that another page points at
 const group = ref('')
 const editing = ref(null)
 const deleting = ref(null)
@@ -54,7 +55,7 @@ const all = computed(() =>
         cells,
         position: i + 1,
         warnings: config.warnings.filter((w) => w.object === o.id).map((w) => serverText(w.message)),
-        text: [o.name, o.comment, o.data.group, ...cells.flat(), ...used].join(' ').toLowerCase(),
+        text: [o.id, o.name, o.comment, o.data.group, ...cells.flat(), ...used].join(' ').toLowerCase(),
       }
     }),
 )

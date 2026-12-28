@@ -65,8 +65,9 @@ func (m *machine) Loaded() (uint8, error) {
 func (m *machine) InUse(n uint8) (bool, error) {
 	return slices.Contains(m.inUse, n), m.step("counter")
 }
-func (m *machine) Files() (map[string]string, error) { return maps.Clone(m.files), m.step("files") }
-func (m *machine) Links() ([]Link, error)            { return nil, nil }
+func (m *machine) Files() (map[string]string, error)    { return maps.Clone(m.files), m.step("files") }
+func (m *machine) Counters() (map[string]uint64, error) { return nil, nil }
+func (m *machine) Links() ([]Link, error)               { return nil, nil }
 func (m *machine) Network(files map[string]string, _ []render.Link) error {
 	m.open = m.open || strings.Contains(m.loaded, "dport 80 ")
 	m.files = files // as the real one, it can fail when a part is already done

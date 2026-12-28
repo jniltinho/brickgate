@@ -55,13 +55,21 @@ func (c *chain) all(ms []matched, verdict string) {
 	}
 }
 
-const logRate = `limit name "log_rate" log prefix %q group %d snaplen 128`
+// Counters of the table. They begin at zero with each load; what is logged and not written was over the rate.
+const (
+	CountAllowed = "allowed"
+	CountBlocked = "blocked"
+	CountLogged  = "logged"
+	CountWritten = "written"
+)
+
+const logRate = `counter name "logged" limit name "log_rate" counter name "written" log prefix %q group %d snaplen 128`
 
 func logTo(label string) string { return fmt.Sprintf(logRate, label, LogGroup) }
 
 // sink is the verdict of an action. With a log it is a chain of its own: the limit of the log must not limit the verdict.
 func (r *renderer) sink(action, label string, log bool) string {
-	verdict := map[string]string{"allow": "accept", "drop": "drop", "reject": "goto reject_it"}[action]
+	verdict := map[string]string{"allow": "accept", "drop": `counter name "blocked" drop`, "reject": "goto reject_it"}[action]
 	if !log {
 		return verdict
 	}
@@ -216,7 +224,10 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "add table inet %s\ndelete table inet %s\ntable inet %s {\n", Table, Table, Table)
 	out.WriteString("\tlimit log_rate {\n\t\trate 200/second burst 500 packets\n\t}\n")
-	out.WriteString("\tchain reject_it {\n\t\tmeta l4proto tcp reject with tcp reset\n\t\treject with icmpx admin-prohibited\n\t}\n")
+	for _, name := range []string{CountAllowed, CountBlocked, CountLogged, CountWritten} {
+		fmt.Fprintf(&out, "\tcounter %s {\n\t}\n", name)
+	}
+	out.WriteString("\tchain reject_it {\n\t\tcounter name \"blocked\"\n\t\tmeta l4proto tcp reject with tcp reset\n\t\treject with icmpx admin-prohibited\n\t}\n")
 
 	// what every packet meets first, both to the firewall and through it
 	var first chain
@@ -243,6 +254,9 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 	} else {
 		hook("forward", "filter", "forward", "filter", "drop", first.String(), forward.String(), "\t\t"+last+"\n")
 	}
+	// what gets here was accepted before
+	hook("allowed_in", "filter", "input", "10", "accept", "\t\tiifname != \"lo\" counter name \"allowed\"\n")
+	hook("allowed", "filter", "forward", "10", "accept", "\t\tcounter name \"allowed\"\n")
 	// the firewall's own connections are not translated
 	hook("srcnat", "nat", "postrouting", "srcnat", "accept", "\t\tfib saddr type local accept\n", srcnat.String())
 	out.WriteString("}\n")

@@ -32,12 +32,13 @@ type request struct {
 }
 
 type answer struct {
-	Status Status       `json:"status"`
-	Error  string       `json:"error,omitempty"`
-	Issues model.Issues `json:"issues,omitempty"`
-	Links  []Link       `json:"links,omitempty"`
-	VPN    *VPNStatus   `json:"vpn,omitempty"`
-	File   *ClientFile  `json:"file,omitempty"`
+	Status  Status       `json:"status"`
+	Error   string       `json:"error,omitempty"`
+	Issues  model.Issues `json:"issues,omitempty"`
+	Links   []Link       `json:"links,omitempty"`
+	VPN     *VPNStatus   `json:"vpn,omitempty"`
+	Traffic *Traffic     `json:"traffic,omitempty"`
+	File    *ClientFile  `json:"file,omitempty"`
 }
 
 // refusals are answers, not failures: the client gives them back as they are.
@@ -87,6 +88,11 @@ func (a *Agent) Handler() http.Handler {
 	reply("POST /vpn", func(in request, out *answer) error { // a POST, because it forgets the events that were seen
 		st := a.vpn.status(in.ID)
 		out.VPN = &st
+		return nil
+	})
+	reply("GET /traffic", func(_ request, out *answer) error {
+		t := a.Traffic()
+		out.Traffic = &t
 		return nil
 	})
 	reply("POST /vpn/end", func(in request, _ *answer) error { return a.vpn.end(in.ID) })
@@ -274,6 +280,15 @@ func (c *Client) Undo(revision uint64) (Status, error) {
 func (c *Client) Links() ([]Link, error) {
 	out, err := c.send("GET", "links", request{})
 	return out.Links, err
+}
+
+// Traffic asks what the packet filter decided.
+func (c *Client) Traffic() (Traffic, error) {
+	out, err := c.send("GET", "traffic", request{})
+	if err != nil || out.Traffic == nil {
+		return Traffic{}, err
+	}
+	return *out.Traffic, nil
 }
 
 // SetMembers sends the VPN accounts.

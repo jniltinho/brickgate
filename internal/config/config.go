@@ -21,6 +21,8 @@ type Config struct {
 	DBDSN    string `toml:"db_dsn"`
 	// AgentSocket is where the agent listens. Without it the configuration is stored and nothing applies it.
 	AgentSocket string `toml:"agent_socket"`
+	// LogDir is where the agent writes the firewall log.
+	LogDir string `toml:"log_dir"`
 	// IdleMinutes ends a session without activity of its user.
 	IdleMinutes int `toml:"idle_minutes"`
 	// TLSCertFile and TLSKeyFile are the console's certificate; without them it is self-signed, for this machine and
@@ -32,7 +34,7 @@ type Config struct {
 
 // Load reads path (defaults only when empty) and applies the environment.
 func Load(path string) (Config, error) {
-	c := Config{Addr: "127.0.0.1:4444", DataDir: "/var/lib/go-astaro", DBDriver: "sqlite", IdleMinutes: 30}
+	c := Config{Addr: "127.0.0.1:4444", DataDir: "/var/lib/go-astaro", DBDriver: "sqlite", IdleMinutes: 30, LogDir: "/var/log/go-astaro"}
 	if path != "" {
 		b, err := os.ReadFile(path)
 		if err != nil {
@@ -46,7 +48,7 @@ func Load(path string) (Config, error) {
 			return c, fmt.Errorf("%s: %w", path, err)
 		}
 	}
-	for name, p := range map[string]*string{"ADDR": &c.Addr, "DATA_DIR": &c.DataDir, "DB_DRIVER": &c.DBDriver, "DB_DSN": &c.DBDSN, "AGENT_SOCKET": &c.AgentSocket,
+	for name, p := range map[string]*string{"ADDR": &c.Addr, "DATA_DIR": &c.DataDir, "DB_DRIVER": &c.DBDriver, "DB_DSN": &c.DBDSN, "AGENT_SOCKET": &c.AgentSocket, "LOG_DIR": &c.LogDir,
 		"TLS_CERT_FILE": &c.TLSCertFile, "TLS_KEY_FILE": &c.TLSKeyFile, "TLS_HOSTS": &c.TLSHosts} {
 		if v, ok := os.LookupEnv("GO_ASTARO_" + name); ok {
 			*p = v

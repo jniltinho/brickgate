@@ -11,7 +11,9 @@ import DefinitionsPage from './pages/DefinitionsPage.vue'
 import EventsPage from './pages/EventsPage.vue'
 import HardwarePage from './pages/HardwarePage.vue'
 import ListPage from './pages/ListPage.vue'
+import LiveLogPage from './pages/LiveLogPage.vue'
 import OverviewPage from './pages/OverviewPage.vue'
+import SearchLogPage from './pages/SearchLogPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
 
 const router = createRouter({
@@ -33,6 +35,8 @@ const router = createRouter({
     { path: '/protection/firewall/rules', component: ListPage, props: { kind: 'rule' } },
     { path: '/protection/nat/masquerading', component: ListPage, props: { kind: 'masquerading' } },
     { path: '/protection/nat/rules', component: ListPage, props: { kind: 'nat' } },
+    { path: '/logs/firewall/live', component: LiveLogPage },
+    { path: '/logs/firewall/search', component: SearchLogPage },
     { path: '/:rest(.*)', redirect: '/' },
   ],
 })

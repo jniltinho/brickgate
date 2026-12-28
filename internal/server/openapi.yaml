@@ -130,6 +130,35 @@ paths:
     get:
       summary: "Access log, last 200 lines"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/status:
+    get:
+      summary: "Measure of the last seconds: machine, network devices, features, packets of today and warnings"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/charts/{period}:
+    parameters:
+      - { name: period, in: path, required: true, schema: { type: string, enum: [hour, day, week] } }
+    get:
+      summary: "The last hour, day or week in equal parts; a part that was not measured is absent"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/log:
+    get:
+      summary: "Search the firewall log, the newest first; `next` of an answer is `before` of the following page"
+      parameters:
+        - { name: before, in: query, schema: { type: string }, description: "Place where to go on" }
+        - { name: from, in: query, schema: { type: integer }, description: "Milliseconds" }
+        - { name: to, in: query, schema: { type: integer }, description: "Milliseconds" }
+        - { name: action, in: query, schema: { type: string }, description: "allow, drop, reject or nat" }
+        - { name: rule, in: query, schema: { type: string }, description: "ID of the rule, default, spoofed or invalid" }
+        - { name: address, in: query, schema: { type: string }, description: "Address or network, of either side" }
+        - { name: port, in: query, schema: { type: integer }, description: "Of either side" }
+        - { name: text, in: query, schema: { type: string }, description: "Words that the entry has; with a leading dash, has not" }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/log/live:
+    get:
+      summary: "Firewall log after a place; without one, the place where it ends now"
+      parameters:
+        - { name: after, in: query, schema: { type: string }, description: "`next` of the answer before" }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: go-astaro }

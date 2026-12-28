@@ -5,7 +5,7 @@ NAT for IPv4 and IPv6, OpenVPN, one web console. One Go binary (Cobra, Echo v5) 
 of nftables. Data in SQLite or MariaDB.
 
 **Status: in development.** Definitions, users, interfaces, static routes, firewall, NAT and the OpenVPN server are
-configured in the console and applied by the agent. There is no package yet.
+configured in the console and applied by the agent; dashboard and firewall log show what happens. There is no package yet.
 
 ```bash
 make deps build                    # Go 1.27, Node 24
