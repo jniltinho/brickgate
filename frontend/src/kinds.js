@@ -437,6 +437,7 @@ export const kinds = {
       ike_lifetime: 28800,
       esp_encryption: 'aes256',
       esp_integrity: 'sha256',
+      esp_group: 'modp2048',
       esp_lifetime: 3600,
     },
     fields: [

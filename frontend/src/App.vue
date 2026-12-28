@@ -1,7 +1,18 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { LayoutDashboard, LogOut, ScrollText, Network, RefreshCw, Settings, ShieldCheck, Tags, UserRoundKey } from 'lucide-vue-next'
+import {
+  LayoutDashboard,
+  LogOut,
+  ScrollText,
+  Network,
+  RefreshCw,
+  Settings,
+  ShieldCheck,
+  Tags,
+  UserRoundKey,
+  Waypoints,
+} from 'lucide-vue-next'
 import { api, checkSession, config, loadConfig, session } from './api'
 import { t } from './i18n'
 import PreferenceMenus from './components/PreferenceMenus.vue'
@@ -65,7 +76,6 @@ const menu = [
   {
     label: 'Remote access',
     icon: UserRoundKey,
-    Waypoints,
     items: [
       [
         'OpenVPN',

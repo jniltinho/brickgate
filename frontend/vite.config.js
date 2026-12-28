@@ -17,5 +17,11 @@ export default defineConfig({
   build: { outDir: '../web/dist', emptyOutDir: true },
   server: { port: 5173, proxy: { '/api': { target: 'https://127.0.0.1:4444', secure: false } } },
   test: { environment: 'node', include: ['src/**/*.test.js'] },
+  // a name without its import leaves the whole console blank, and nothing else would tell
+  lint: {
+    env: { browser: true, node: true, es2024: true },
+    globals: Object.fromEntries(['defineProps', 'defineEmits', 'defineExpose', 'defineModel'].map((n) => [n, 'readonly'])),
+    rules: { 'no-undef': 'error' },
+  },
   fmt: { singleQuote: true, semi: false, printWidth: 140 },
 })
