@@ -1,0 +1,396 @@
+//go:build lab
+
+// Package lab sets up the package on a machine of its own, between a host of the LAN and one of the Internet, and
+// checks who reaches whom, also after what goes wrong: make lab. The machines are in vagrant/Vagrantfile.
+package lab
+
+import (
+	"bytes"
+	"crypto/rand"
+	"crypto/tls"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"go-astaro/internal/backup"
+	"go-astaro/internal/config"
+	"go-astaro/internal/model"
+	"go-astaro/internal/sample"
+	"go-astaro/internal/service"
+	"go-astaro/internal/store"
+)
+
+type lab struct {
+	*testing.T
+	ssh, password string
+	http          *http.Client
+}
+
+// try runs a script as root on a machine.
+func (l *lab) try(machine, script string) (string, error) {
+	c := exec.Command("ssh", "-q", "-F", l.ssh, "-o", "ConnectTimeout=5", "-o", "ControlMaster=no", machine, "sudo sh -s")
+	c.Stdin = strings.NewReader(script)
+	out, err := c.CombinedOutput()
+	return strings.TrimSpace(string(out)), err
+}
+
+func (l *lab) run(machine, script string) string {
+	l.Helper()
+	out, err := l.try(machine, script)
+	if err != nil {
+		l.Fatalf("%s: %s\n%v\n%s", machine, script, err, out)
+	}
+	return out
+}
+
+// until waits for what takes a while.
+func (l *lab) until(what string, limit time.Duration, ok func() bool) {
+	l.Helper()
+	for start := time.Now(); !ok(); time.Sleep(500 * time.Millisecond) {
+		if time.Since(start) > limit {
+			l.Fatalf("not within %v: %s", limit, what)
+		}
+	}
+}
+
+func (l *lab) call(method, path string, body any) ([]byte, int) {
+	b, _ := json.Marshal(body)
+	r, err := http.NewRequest(method, "https://127.0.0.1:4446"+path, bytes.NewReader(b))
+	if err != nil {
+		l.Fatal(err)
+	}
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-Requested-With", "lab")
+	w, err := l.http.Do(r)
+	if err != nil {
+		return []byte(err.Error()), 0
+	}
+	defer w.Body.Close()
+	out, _ := io.ReadAll(w.Body)
+	return out, w.StatusCode
+}
+
+func (l *lab) want(method, path string, body any) []byte {
+	l.Helper()
+	out, code := l.call(method, path, body)
+	if code/100 != 2 {
+		l.Fatalf("%s %s: %d %s", method, path, code, out)
+	}
+	return out
+}
+
+func (l *lab) signIn() {
+	l.Helper()
+	l.until("the console answers", time.Minute, func() bool { _, code := l.call("GET", "/api/session", nil); return code != 0 })
+	l.want("POST", "/api/session", map[string]string{"username": "ana", "password": l.password})
+}
+
+const (
+	lan4, lan6   = "10.0.0.2", "fd00:1::2"
+	wan4, wan6   = "203.0.113.2", "2001:db8:1::2"
+	gate4, gate6 = "203.0.113.1", "2001:db8:1::1"
+	published    = "203.0.113.10"
+)
+
+// reach is the check of who reaches whom. The web server of each host answers with its name and who asked.
+func (l *lab) reach(when string) {
+	l.Helper()
+	probe := func(machine string, tries [][3]string) {
+		var script strings.Builder
+		for _, x := range tries {
+			fmt.Fprintf(&script, "curl -gs -m 2 http://%s/ || echo none; echo\n", x[0])
+		}
+		got := strings.Split(strings.ReplaceAll(l.run(machine, script.String()), "\n\n", "\n"), "\n")
+		if len(got) != len(tries) {
+			l.Fatalf("%s: %q", machine, got)
+		}
+		for i, x := range tries {
+			if got[i] != x[1] {
+				l.Errorf("%s: from %s to %s (%s): %q, want %q", when, machine, x[0], x[2], got[i], x[1])
+			}
+		}
+	}
+	var wait sync.WaitGroup
+	wait.Go(func() {
+		probe("lan", [][3]string{
+			{wan4, "wan " + gate4, "allowed, with the address of the firewall"}, {"[" + wan6 + "]", "wan " + lan6, "allowed"},
+			{wan4 + ":81", "none", "no rule"}, {"[" + wan6 + "]:81", "none", "no rule"}})
+	})
+	wait.Go(func() {
+		probe("wan", [][3]string{
+			{published, "lan " + wan4, "translated"}, {"[" + lan6 + "]", "lan " + wan6, "a rule"},
+			{lan4, "none", "no rule"}, {published + ":81", "none", "no rule"}, {"[" + lan6 + "]:81", "none", "no rule"},
+			{gate4 + ":22", "none", "the shell"}, {gate4 + ":4444", "none", "the console"}, {"[" + gate6 + "]:4444", "none", "the console"}})
+	})
+	wait.Wait()
+}
+
+// reboot cuts the power: nothing is written on the way down.
+func (l *lab) reboot() {
+	l.Helper()
+	id := l.run("gate", "cat /proc/sys/kernel/random/boot_id")
+	if out, err := exec.Command("VBoxManage", "controlvm", "go-astaro-gate", "reset").CombinedOutput(); err != nil {
+		l.Fatalf("%v: %s", err, out)
+	}
+	l.until("the firewall starts again", 90*time.Second, func() bool {
+		now, err := l.try("gate", "cat /proc/sys/kernel/random/boot_id")
+		return err == nil && now != id
+	})
+}
+
+const web = `
+import http.server, socket, sys, threading
+class S(http.server.ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200); self.end_headers()
+        self.wfile.write((sys.argv[1] + " " + self.client_address[0].replace("::ffff:", "")).encode())
+    def log_message(self, *a): pass
+threading.Thread(target=S(("::", 81), H).serve_forever).start()
+S(("::", 80), H).serve_forever()
+`
+
+// host gives a machine its addresses and starts its web server.
+func (l *lab) host(name, v4, v6, gateway4, gateway6 string) {
+	l.run(name, fmt.Sprintf(`set -e
+ip link set eth1 down; ip addr flush dev eth1; ip link set eth1 up
+ip addr add %s/24 dev eth1; ip addr add %s/64 dev eth1 nodad
+for net in 203.0.113.0/24 10.242.2.0/24 10.0.0.0/24; do ip route add $net via %s dev eth1 2>/dev/null || true; done # not its own
+ip -6 route replace default via %s dev eth1 metric 1
+cat >/tmp/web.py <<'EOF'%sEOF
+systemctl stop lab-web lab-vpn 2>/dev/null || true
+systemctl reset-failed lab-web lab-vpn 2>/dev/null || true
+systemd-run -q --unit lab-web python3 /tmp/web.py %s`, v4, v6, gateway4, gateway6, web, name))
+}
+
+// document is the reference configuration, with what the three machines need.
+func document() *model.Document {
+	d := sample.Document()
+	add := func(id string, kind model.Kind, name string, data any) {
+		d.Objects = append(d.Objects, model.Object{ID: model.ID(id), Kind: kind, Name: name, Data: data})
+	}
+	// how this computer reaches the machine
+	add("nat", "interface", "Outside of the lab", &model.Interface{Device: "eth0", Enabled: true, IPv4: model.Addressing{Mode: model.ModeDHCP}})
+	// by its address: with an unusable ruleset and no agent, nobody knows what DHCP gave
+	add("here", "network", "This computer", &model.Network{IPv4: netip.MustParsePrefix("10.0.2.0/24")})
+	i := d.Index()
+	i["console"].Data.(*model.Console).Networks = []model.ID{"lan:network", "here"}
+	i["shell"].Data.(*model.Shell).Networks = []model.ID{"here"}
+	add("pc", "host", "PC", &model.Host{IPv4: netip.MustParseAddr(lan4), IPv6: netip.MustParseAddr(lan6)})
+	add("publish", "nat", "", &model.NAT{Type: "dnat", Source: model.Internet, Service: "svc:http", Destination: "wan:address:web", NewDestination: "pc", AutoRule: true, Enabled: true})
+	add("pc6", "host", "PC, IPv6", &model.Host{IPv6: netip.MustParseAddr(lan6)})
+	add("inbound", "rule", "", &model.Rule{Sources: []model.ID{model.Internet}, Services: []model.ID{"svc:http"}, Destinations: []model.ID{"pc6"}, Action: "allow", Enabled: true})
+	vpn := i["vpn"].Data.(*model.VPN)
+	vpn.Enabled, vpn.PublicHost = true, gate4
+	add("home", "vpn_profile", "Home office", &model.VPNProfile{Accounts: []model.ID{model.Account(2)}, Networks: []model.ID{"lan:network"}, AutoRule: true, Enabled: true})
+	return d
+}
+
+func TestLab(t *testing.T) {
+	dir := t.TempDir()
+	jar, _ := cookiejar.New(nil)
+	l := &lab{T: t, ssh: filepath.Join(dir, "ssh"), password: rand.Text(), http: &http.Client{Jar: jar, Timeout: 90 * time.Second,
+		Transport: &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}} // a machine of a minute, on the loopback
+	c := exec.Command("vagrant", "ssh-config", "gate", "lan", "wan")
+	c.Dir = "../../vagrant"
+	out, err := c.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(l.ssh, out, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// the configuration arrives as the backup of another machine
+	st, err := store.Open(config.Config{DBDriver: "sqlite", DataDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	s := service.New(st, time.Hour)
+	for _, in := range []service.AccountInput{{Username: "ana", Role: store.Admin}, {Username: "bia", Role: store.NoRole, VPN: true}} {
+		in.Enabled, in.Password = true, l.password
+		if _, err := s.SaveAccount(0, in, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Change("lab", "", func(d *model.Document) error { d.Objects = document().Objects; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	content, err := s.BackupContent("lab", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	packed, err := backup.Pack(content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := backup.Seal(packed, l.password)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var wait sync.WaitGroup
+	wait.Go(func() { l.host("lan", lan4, lan6, "10.0.0.1", "fd00:1::1") })
+	wait.Go(func() { l.host("wan", wan4, wan6, gate4, gate6) })
+	// the package of before leaves the machine as it was, and this one starts from nothing
+	l.run("gate", "systemctl unmask -q go-astaro-agent.service; rm -f /var/lib/full /var/lib/full2; dpkg --purge go-astaro 2>&1 || true; systemctl is-active ssh")
+	deb, err := os.ReadFile("../../dist/go-astaro_amd64.deb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, b := range map[string][]byte{"go-astaro.deb": deb, "lab.backup": file} {
+		c := exec.Command("ssh", "-q", "-F", l.ssh, "gate", "cat >/tmp/"+name)
+		c.Stdin = bytes.NewReader(b)
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	start := time.Now()
+	t.Log(l.run("gate", "dpkg -i /tmp/go-astaro.deb >/dev/null && echo '"+l.password+"' | go-astaro restore /tmp/lab.backup --card lan0=eth1 --card wan0=eth2; e=$?; rm -f /tmp/lab.backup; exit $e"))
+	t.Logf("restored in %v", time.Since(start).Round(time.Second))
+	wait.Wait()
+	l.signIn()
+	// the addresses of the tentative period of IPv6
+	time.Sleep(3 * time.Second)
+	l.reach("after the setup")
+
+	t.Run("vpn", func(t *testing.T) {
+		l := &lab{t, l.ssh, l.password, l.http}
+		client := string(l.want("POST", "/api/accounts/2/vpn-file", struct{}{}))
+		l.run("wan", "umask 077; cat >/tmp/client.ovpn <<'EOF'\n"+client+"\nEOF\nprintf 'bia\\n"+l.password+"\\n' >/tmp/client.pass\n"+
+			"systemd-run -q --unit lab-vpn openvpn --config /tmp/client.ovpn --auth-user-pass /tmp/client.pass")
+		defer l.run("wan", "systemctl stop lab-vpn; rm -f /tmp/client.ovpn /tmp/client.pass")
+		l.until("the client reaches the LAN over IPv4 and IPv6", 40*time.Second, func() bool {
+			out, _ := l.try("wan", "curl -s -m 2 http://"+lan4+"/ ; echo; curl -gs -m 2 http://["+lan6+"]/")
+			a, b, _ := strings.Cut(out, "\n")
+			return strings.HasPrefix(a, "lan 10.242.2.") && strings.HasPrefix(b, "lan fd")
+		})
+		if out := string(l.want("GET", "/api/vpn", nil)); !strings.Contains(out, `"username":"bia"`) {
+			t.Error(out)
+		}
+	})
+
+	t.Run("killed", func(t *testing.T) {
+		l := &lab{t, l.ssh, l.password, l.http}
+		l.run("gate", "systemctl kill -s KILL go-astaro.service go-astaro-agent.service; systemctl stop go-astaro.service go-astaro-agent.service")
+		l.reach("with both processes dead")
+		l.run("gate", "systemctl start go-astaro.service")
+		l.signIn()
+		l.run("gate", "systemctl kill -s KILL go-astaro.service go-astaro-agent.service")
+		time.Sleep(3 * time.Second)
+		l.signIn()
+		l.reach("after both were killed and came back")
+	})
+
+	t.Run("pending", func(t *testing.T) {
+		l := &lab{t, l.ssh, l.password, l.http}
+		var config struct{ Objects []model.Object }
+		if err := json.Unmarshal(l.want("GET", "/api/config", nil), &config); err != nil {
+			t.Fatal(err)
+		}
+		for _, o := range config.Objects {
+			if n, ok := o.Data.(*model.Interface); ok && o.ID == "lan" {
+				n.IPv4.Address = netip.MustParsePrefix("10.0.0.254/24")
+				l.want("PUT", "/api/objects/lan", o)
+			}
+		}
+		if out := l.run("gate", "ip -4 -br addr show eth1"); !strings.Contains(out, "10.0.0.254/24") {
+			t.Fatal("not applied: ", out)
+		}
+		l.reboot()
+		if out := l.run("gate", "ip -4 -br addr show eth1; nft list table inet go_astaro | grep -c 10.0.0.254 || true"); !strings.Contains(out, "10.0.0.1/24") || !strings.HasSuffix(out, "\n0") {
+			t.Error("the network and the ruleset are not of the confirmed configuration: ", out)
+		}
+		l.signIn()
+		l.reach("after a power cut with a change waiting")
+	})
+
+	t.Run("unusable", func(t *testing.T) {
+		l := &lab{t, l.ssh, l.password, l.http}
+		spoil := `sed -i -E 's/"ruleset": ?"/&unusable /' /var/lib/go-astaro-agent/last-good.json && grep -q '"unusable ' /var/lib/go-astaro-agent/last-good.json && sync`
+		l.run("gate", spoil+" && systemctl mask -q go-astaro-agent.service && sync")
+		l.reboot()
+		l.signIn() // the console runs and is reached
+		for machine, targets := range map[string]string{"lan": wan4 + " [" + wan6 + "]", "wan": published + " [" + lan6 + "] " + gate4 + ":4444"} {
+			if out := l.run(machine, "for x in "+targets+"; do curl -gs -m 2 http://$x/ && echo open; done; true"); out != "" {
+				t.Errorf("open from %s with an unusable ruleset: %s", machine, out)
+			}
+		}
+		l.run("gate", "systemctl unmask -q go-astaro-agent.service && systemctl start go-astaro-agent.service")
+		time.Sleep(4 * time.Second)
+		l.reach("after the agent started again")
+		l.run("gate", spoil)
+		l.reboot()
+		l.signIn()
+		time.Sleep(3 * time.Second)
+		l.reach("after a boot with an unusable ruleset and the agent")
+		l.run("gate", "truncate -s 100 /var/lib/go-astaro-agent/last-good.json && sync")
+		l.reboot()
+		l.signIn()
+		time.Sleep(3 * time.Second)
+		l.reach("after a boot with the last configuration damaged")
+	})
+
+	t.Run("disk", func(t *testing.T) {
+		l := &lab{t, l.ssh, l.password, l.http}
+		l.run("gate", "dd if=/dev/zero of=/var/lib/full bs=1M 2>/dev/null; dd if=/dev/zero of=/var/lib/full2 bs=1k 2>/dev/null; true")
+		defer l.run("gate", "rm -f /var/lib/full /var/lib/full2")
+		if out := l.run("gate", "df --output=avail / | tail -1"); strings.TrimSpace(out) != "0" {
+			t.Fatal("the disk is not full: ", out)
+		}
+		l.reach("with a full disk")
+		if out, code := l.call("GET", "/api/config", nil); code != 200 {
+			t.Errorf("the console with a full disk: %d %s", code, out)
+		}
+		host := model.Object{ID: "", Kind: "host", Name: "On a full disk", Data: &model.Host{IPv4: netip.MustParseAddr("192.0.2.9")}}
+		out, code := l.call("POST", "/api/objects", host)
+		t.Logf("a change with a full disk: %d %.200s", code, out)
+		l.reach("after a change with a full disk")
+		l.run("gate", "systemctl kill -s KILL go-astaro.service go-astaro-agent.service")
+		time.Sleep(5 * time.Second)
+		l.reach("after a restart with a full disk")
+		l.run("gate", "rm -f /var/lib/full /var/lib/full2")
+		l.signIn()
+		host.Name = "With space again"
+		l.want("POST", "/api/objects", host)
+	})
+
+	t.Run("flood", func(t *testing.T) {
+		l := &lab{t, l.ssh, l.password, l.http}
+		size := func() (n int) {
+			fmt.Sscan(l.run("gate", "du -sk /var/log/go-astaro | cut -f1"), &n)
+			return
+		}
+		before := size()
+		l.run("wan", "systemd-run -q --unit lab-flood timeout 15 hping3 -q --flood --udp -p ++1 "+gate4)
+		time.Sleep(2 * time.Second)
+		l.reach("during a flood")
+		l.signIn()
+		l.until("the flood ends", 30*time.Second, func() bool { _, err := l.try("wan", "systemctl is-active lab-flood"); return err != nil })
+		out := l.run("gate", "nft list counter inet go_astaro blocked | grep packets")
+		grown := size() - before
+		t.Logf("%s; the log grew %d KiB", out, grown)
+		if grown > 20<<10 {
+			t.Errorf("the log grew %d KiB", grown)
+		}
+		l.reach("after a flood")
+	})
+	if out := l.run("gate", "journalctl -b -q -p err -u 'go-astaro*' --no-pager | tail -5"); out != "" {
+		t.Log("errors in the journal of the last boot:\n", out)
+	}
+}

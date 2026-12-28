@@ -19,16 +19,16 @@
 
 - [x] 3.1 Add the unix-socket server with peer check and the fixed operations; tests cover another user refused, unknown operation and invalid document
 - [x] 3.2 Add apply with check, load, verification and return to `last-good`, with atomic files; a test injects a failure at each step and compares the final state with the initial one, and another sends blocked traffic while an interface changes VLAN
-- [ ] 3.3 Add the confirmation timer; integration tests cover confirm, expiry, web process killed, agent restarted while waiting, a confirmation over an old connection, a risky change through a group, a connection admitted by an undone change, an apply counter still in use, and a drop rule on the VPN port saved from the VPN
+- [x] 3.3 Add the confirmation timer; integration tests cover confirm, expiry, web process killed, agent restarted while waiting, a confirmation over an old connection, a risky change through a group, a connection admitted by an undone change, an apply counter still in use, and a drop rule on the VPN port saved from the VPN
 - [x] 3.4 Add the address watcher and the DNS resolver of definitions with the stored last answer; tests cover change, failure, never resolved and TTL limits
 - [x] 3.5 Add reconciliation between database and agent; tests stop the server between each pair of steps of an apply and of an account or certificate change, and send an old account list after a newer one
 
 ## 4. Packet filter and translation
 
-- [ ] 4.1 Render the base ruleset (default policy, established, console and shell, neighbour discovery, ICMP settings); golden files pass `nft -c`, and namespace tests cover each ICMP and console scenario
+- [x] 4.1 Render the base ruleset (default policy, established, console and shell, neighbour discovery, ICMP settings); golden files pass `nft -c`, and namespace tests cover each ICMP and console scenario
 - [x] 4.2 Render user rules with interface binding, IPv4 and IPv6, groups and the rule for the firewall's own addresses; namespace tests cover each scenario of `firewall-rules`
 - [x] 4.3 Render masquerading, SNAT, DNAT, full, 1:1 and exceptions with automatic rules; namespace tests cover each scenario of `nat-rules`, for IPv4 and IPv6, including hairpin, overlapping rules and a DNAT of every service
-- [ ] 4.4 Render the advanced settings; tests cover spoofed source, invalid packets, broadcasts, and active FTP and TFTP
+- [x] 4.4 Render the advanced settings; tests cover spoofed source, invalid packets, broadcasts, and active FTP and TFTP
 - [x] 4.5 Test replacement under load (no blocked packet passes, open connection survives) and the size target (1000 rules, 5000 definitions, 5 seconds)
 
 ## 5. Interfaces and routes
@@ -61,18 +61,18 @@
 
 ## 9. Console
 
-- [ ] 9.1 Add the shell of the console: sign-in, menu with search, themes, languages, pending-change bar; browser tests cover sign-in, a direct address and confirmation, a test finds texts without translation, and screenshots at 1920x1080, 2560x1440 and 3840x2160 (100% and 200%) show no overlap or horizontal scrolling
-- [ ] 9.2 Add the object list, the form dialog and the object field (search, drag, create on the spot, keyboard); component tests cover each and 5000 objects
-- [ ] 9.3 Add the definition, interface and route pages; browser tests create, edit, clone and delete one of each
-- [ ] 9.4 Add the firewall and NAT pages with ordering, groups, automatic rules and notices; browser tests move, enable and search rules, by mouse and by keyboard
-- [ ] 9.5 Add the remote access pages (server, profiles, accounts, connections); browser tests enable the server, generate a client file and end a connection
-- [ ] 9.6 Add the dashboard with its Chart.js component and table view, live log, log search, changelog, users and access pages; browser tests cover period, filter, difference between revisions and undo
+- [x] 9.1 Add the shell of the console: sign-in, menu with search, themes, languages, pending-change bar; browser tests cover sign-in, a direct address and confirmation, a test finds texts without translation, and screenshots at 1920x1080, 2560x1440 and 3840x2160 (100% and 200%) show no overlap or horizontal scrolling
+- [x] 9.2 Add the object list, the form dialog and the object field (search, drag, create on the spot, keyboard); browser tests cover each and 5000 objects
+- [x] 9.3 Add the definition, interface and route pages; browser tests create, edit, clone and delete one of each
+- [x] 9.4 Add the firewall and NAT pages with ordering, groups, automatic rules and notices; browser tests move, enable and search rules, by mouse and by keyboard
+- [x] 9.5 Add the remote access pages (server, profiles, accounts, connections); browser tests enable the server, generate a client file and end a connection
+- [x] 9.6 Add the dashboard with its Chart.js component and table view, live log, log search, changelog, users and access pages; browser tests cover period, filter, difference between revisions and undo
 
 - [ ] 9.7 Compare each page side by side with the same page of a UTM reference machine, at the three resolutions; differences of layout are fixed or explained in `docs/console.md`
 
 ## 10. Backup
 
-- [ ] 10.1 Add export and restore with encryption, version check, card mapping and accounts and certificate in the same undo; tests cover wrong passphrase, damaged file, newer version, other cards, SQLite to MariaDB, an old client file after a rebuild on an empty machine, no VPN key in a console backup and restore not confirmed
+- [x] 10.1 Add export and restore with encryption, version check, card mapping and accounts and certificate in the same undo; tests cover wrong passphrase, damaged file, newer version, other cards, SQLite to MariaDB, an old client file after a rebuild on an empty machine, no VPN key in a console backup and restore not confirmed
 - [x] 10.2 Add the daily copy with retention and the backup page; tests cover the fifteenth copy and manual copies kept
 
 ## 11. Package and lab
@@ -87,4 +87,4 @@
 
 - [ ] 12.1 In the lab, test boot with a pending change of interface (network and ruleset from the same revision), boot with an unusable ruleset, both processes killed, a full disk and a flood; filtering stays correct in all of them, and the console is reachable whenever its process runs
 - [ ] 12.2 Build a synthetic configuration of the reference size (600 networks, 200 services, 100 rules, VLANs, dual stack) in the lab, and check the browser flows against it
-- [ ] 12.3 Run a security review of the server, the agent socket and the ruleset, and fix what it finds before the first release
+- [x] 12.3 Run a security review of the server, the agent socket and the ruleset, and fix what it finds before the first release

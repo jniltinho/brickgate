@@ -457,3 +457,25 @@ func read(t *testing.T, r *http.Response) string {
 	n, _ := r.Body.Read(b)
 	return string(b[:n])
 }
+
+// A damaged file of the last configuration opens nothing and does not stop the agent: the server sends it again.
+func TestDamaged(t *testing.T) {
+	for _, damaged := range []string{"", "{\"revision\": 1, \"docu", "{}"} {
+		dir, m := t.TempDir(), &machine{}
+		a := start(t, m, dir)
+		if _, err := a.Apply(1, document(t, "192.0.2.0/24")); err != nil {
+			t.Fatal(err)
+		}
+		before := m.loaded
+		if err := os.WriteFile(filepath.Join(dir, "last-good.json"), []byte(damaged), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		a = start(t, m, dir)
+		if m.loaded != before || a.Status().Revision != 0 {
+			t.Errorf("%q: the ruleset changed, or %+v", damaged, a.Status())
+		}
+		if st, err := a.Apply(1, document(t, "192.0.2.0/24")); err != nil || st.Waiting || st.Revision != 1 {
+			t.Errorf("%q: %+v %v", damaged, st, err)
+		}
+	}
+}

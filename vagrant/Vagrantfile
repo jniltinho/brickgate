@@ -1,6 +1,7 @@
 # Debian 13 machines to run go-astaro without touching this computer. See the targets vm-* of the Makefile.
 #
 #   fw   the firewall, with systemd, agent and console:  https://127.0.0.1:4445
+#   gate, lan, wan   a firewall between two hosts, set up again at each "make lab"
 #   lab  where the packet tests run (starts only when asked for)
 #
 # The only way in is the NAT of VirtualBox, on the loopback of this computer: no network is made on it.
@@ -9,6 +10,9 @@ Vagrant.configure("2") do |config|
   config.vm.box = "bento/debian-13"
   config.vm.box_check_update = false
   config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  # with the corrections of Debian since the image was made; "vagrant provision gate lan wan" for those of later
+  tools = "apt-get update -q && export DEBIAN_FRONTEND=noninteractive && apt-get -qy -o Dpkg::Options::=--force-confold full-upgrade && apt-get install -qy "
 
   config.vm.define "fw", primary: true do |fw|
     fw.vm.hostname = "fw"
@@ -25,6 +29,28 @@ Vagrant.configure("2") do |config|
     end
     fw.vm.provision "file", source: "../dist/go-astaro_amd64.deb", destination: "/tmp/go-astaro.deb"
     fw.vm.provision "shell", path: "fw.sh"
+  end
+
+  # the lab: the networks between them exist only inside VirtualBox
+  { "gate" => %w[lan wan], "lan" => %w[lan], "wan" => %w[wan] }.each do |name, networks|
+    config.vm.define name, autostart: false do |m|
+      m.vm.hostname = name
+      m.vm.network "forwarded_port", guest: 4444, host: 4446, host_ip: "127.0.0.1" if name == "gate"
+      m.vm.provider "virtualbox" do |vb|
+        vb.name = "go-astaro-#{name}"
+        vb.cpus = 2
+        vb.memory = name == "gate" ? 1024 : 512
+        networks.each_with_index do |net, i|
+          n = i + 2
+          vb.customize ["modifyvm", :id, "--nic#{n}", "intnet", "--intnet#{n}", "go-astaro-lab-#{net}", "--nictype#{n}", "82540EM", "--cableconnected#{n}", "on"]
+        end
+      end
+      if name == "gate" # what the package needs, so that the lab itself needs no Internet
+        m.vm.provision "shell", inline: tools + "charon-systemd nftables conntrack openvpn procps kmod"
+      else
+        m.vm.provision "shell", inline: tools + "curl openvpn python3 hping3 iproute2"
+      end
+    end
   end
 
   # a machine of its own for what installs, sets up and removes: make vm-deb
@@ -47,6 +73,6 @@ Vagrant.configure("2") do |config|
       vb.cpus = 4
       vb.memory = 4096
     end
-    lab.vm.provision "shell", inline: "apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -qy docker.io rsync && echo tun >/etc/modules-load.d/go-astaro-lab.conf && modprobe tun"
+    lab.vm.provision "shell", inline: tools + "docker.io rsync && echo tun >/etc/modules-load.d/go-astaro-lab.conf && modprobe tun"
   end
 end

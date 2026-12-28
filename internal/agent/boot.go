@@ -25,6 +25,9 @@ const Lockdown = render.None + "table inet " + render.Table + ` {
 	chain forward {
 		type filter hook forward priority filter; policy drop;
 	}
+	chain c_mark {
+		ct mark set 0x01000000
+	}
 }
 `
 
@@ -155,7 +158,8 @@ func GiveBack(l Linux, dir string) error {
 		if _, vlan := have[render.NetworkPrefix+device+".netdev"]; isNetwork && vlan {
 			_, _ = l.run("", "ip", "link", "delete", device)
 		} else if isNetwork && device != "lo" {
-			_, _ = l.run("", "ip", "address", "flush", "dev", device) // the card may be gone
+			_, _ = l.run("", "ip", "-4", "address", "flush", "dev", device) // the card may be gone
+			_, _ = l.run("", "ip", "-6", "address", "flush", "dev", device, "scope", "global")
 		}
 	}
 	keep := taken(dir)

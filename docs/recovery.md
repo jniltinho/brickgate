@@ -1,0 +1,89 @@
+# Recovery
+
+Everything here is done as root at the machine, by its keyboard or by SSH. None of it needs the console.
+
+## What is going on
+
+```bash
+sudo go-astaro status
+```
+
+It says which revision is in use, whether a change waits for its confirmation, and who reaches the console and SSH.
+
+## A change cut me off
+
+Wait. A change that touches interfaces, routes, the console, SSH or the VPN is undone after 60 seconds (a restore,
+after three minutes) unless somebody confirms it from a new connection. Turning the machine off does the same.
+
+At the machine there is no need to wait:
+
+```bash
+sudo go-astaro rollback      # undoes the waiting change or, without one, returns to the revision before
+sudo go-astaro confirm       # keeps the waiting change
+```
+
+`rollback 42` returns to revision 42; the numbers are in *Management › Changelog*.
+
+## Nobody reaches the console
+
+```bash
+sudo go-astaro access reset --allow 192.0.2.0/24 --ssh 192.0.2.0/24
+```
+
+It replaces the networks that reach the console and SSH, and applies that at once. Without `--ssh`, SSH stays as it is.
+
+## I lost the password
+
+```bash
+sudo go-astaro user list
+sudo go-astaro user password admin
+```
+
+The new password is asked, or read from the first line of the standard input. The sessions of the user end.
+
+## The console does not answer
+
+The console and the filter are apart: while the console is off, the firewall filters.
+
+```bash
+systemctl status go-astaro go-astaro-agent
+sudo journalctl -u go-astaro -u go-astaro-agent -u go-astaro-boot -b
+sudo systemctl restart go-astaro
+```
+
+| What happened | What the firewall does |
+|---|---|
+| The console stopped | Filters, translates and keeps the VPN. No change is possible |
+| The agent stopped | Filters and translates. The VPN is off until it returns, in seconds |
+| Both were killed | The same: the ruleset lives in the kernel |
+| Power cut with a change waiting | Starts with the last confirmed configuration |
+| The last ruleset does not load at boot | Forwards nothing; the console and SSH answer their allowed networks. The agent makes the ruleset again as soon as it starts |
+| The file of the last configuration is damaged | Answers nobody until the console sends its copy to the agent, seconds after the start |
+| The disk is full | Filters. Changes are refused until there is space |
+| The database is away | Filters. No sign-in and no change |
+
+Allow the console from at least one network written as an address. The network of an interface that gets its address by
+DHCP is not known while the agent is off.
+
+## A new machine
+
+Make a complete backup beforehand, and keep it somewhere else. It has the keys of the VPN, so the client files that
+were delivered go on working:
+
+```bash
+sudo go-astaro backup /root/firewall.backup
+```
+
+The passphrase is asked; without it the file is useless, also to you. On the new machine, instead of the setup:
+
+```bash
+sudo apt install ./go-astaro_amd64.deb
+sudo go-astaro restore firewall.backup --card eth0=enp1s0 --card eth1=enp2s0
+```
+
+`--card OLD=NEW` says which card replaces each one, and `--card OLD=-` switches an interface off. Restore only backups
+that you made: one brings accounts, rules and passwords. An old one also brings back the VPN client files and passwords that were
+valid then.
+
+A backup made in the console has no keys of the VPN: every user needs a new client file after it is restored on
+another machine.

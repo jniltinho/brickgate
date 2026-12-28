@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"maps"
 	"os"
@@ -109,8 +108,10 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 		return nil, err
 	}
 	s := &saved{}
-	if err := json.Unmarshal(b, s); err != nil {
-		return nil, fmt.Errorf("%s: %w", a.file(), err)
+	if err := json.Unmarshal(b, s); err != nil || s.Document == nil {
+		// what is loaded stays, open to nobody new: the server has the configuration too, and sends it
+		slog.Error("the last good configuration cannot be read", "file", a.file(), "err", err)
+		return a, nil
 	}
 	was, err := sys.Loaded()
 	if err != nil {

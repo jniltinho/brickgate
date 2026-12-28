@@ -1,0 +1,100 @@
+# Installation
+
+go-astaro needs a Debian 13 (amd64) machine of its own: it takes over the network cards, the routes and the packet
+filter. Two cards are the minimum of a firewall between two networks; one is enough to try the console.
+
+## The package
+
+Build it, or take it from a release:
+
+```bash
+make deps deb        # Go 1.27, Node 24, nfpm; the result is dist/go-astaro_amd64.deb
+```
+
+At the firewall:
+
+```bash
+sudo apt install ./go-astaro_amd64.deb
+```
+
+That changes nothing in the network. The setup does:
+
+```bash
+sudo go-astaro setup
+```
+
+It takes the cards as they are configured at that moment, asks for the card and address of the internal network, who
+reaches the console and SSH, and the administrator. The result is shown, applied, and **undone after 60 seconds unless
+you confirm it at the terminal**: if your connection falls, wait a minute and the machine is as it was.
+
+SSH is closed to every network that you do not name, also to the one you are connected from.
+
+Without a terminal nothing is asked. The answers go in a file, and the password in the first line of the standard
+input, never in an argument:
+
+```toml
+# answers.toml
+user = "admin"
+allow = "192.0.2.0/24"      # reaches the console
+ssh = "192.0.2.0/24"        # reaches SSH; leave it out to close it
+internal = "eth1"
+address = "192.0.2.1/24"
+```
+
+```bash
+sudo go-astaro setup --from answers.toml < password.txt
+```
+
+The console is at `https://<address>:4444`. Its certificate is self-signed until you put one in *Management ›
+Certificate*, or name one in `/etc/go-astaro/config.toml`.
+
+NetworkManager is refused: remove it first. Interfaces of `ifupdown` are taken over, and their files kept.
+
+## Settings of the process
+
+`/etc/go-astaro/config.toml` has the port, the database, the certificate and the directories, each explained in place.
+Everything about the firewall itself is in the console. After an edit:
+
+```bash
+sudo systemctl restart go-astaro
+```
+
+**MariaDB** instead of SQLite: create an empty database and a user for it, and set `db_driver` and `db_dsn` before the
+setup. The database is needed to change the configuration, not to filter. To move later, make a backup in the console,
+and restore it on a machine with the other database.
+
+## Upgrade
+
+```bash
+sudo apt install ./go-astaro_amd64.deb
+```
+
+The ruleset stays in the kernel while the processes restart: connections go on, except those of the VPN, whose clients
+connect again within a minute. A copy of the configuration is made before (*Management › Backup and restore*).
+
+## Security updates of Debian
+
+The package recommends `unattended-upgrades`, so `apt install` brings it: the security corrections of Debian are
+installed every day by themselves. go-astaro itself is not updated that way. To see that it works, and what it did:
+
+```bash
+systemctl is-enabled unattended-upgrades
+sudo unattended-upgrade --dry-run --verbose
+cat /var/log/unattended-upgrades/unattended-upgrades.log
+```
+
+A new kernel counts only after a restart, which nobody makes for you:
+
+```bash
+[ -e /run/reboot-required ] && echo "restart when it suits you"
+sudo apt update && sudo apt full-upgrade     # everything else, by hand
+```
+
+The filter is in place before the network when the machine starts.
+
+## Removal
+
+```bash
+sudo apt remove go-astaro    # the network goes back to how it was, WITHOUT A FILTER
+sudo apt purge go-astaro     # and the configuration, the keys of the VPN and the logs are deleted
+```

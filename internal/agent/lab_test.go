@@ -177,7 +177,11 @@ func TestLabNetwork(t *testing.T) {
 
 	base := networks(t)
 	base.Index()["icmp"].Data.(*model.ICMP).AnswerPing = true
+	sh(netlab.FW, "ip -6 address flush dev lan0 scope link")
 	apply(base)
+	if sh(netlab.FW, "ip -6 -o address show dev lan0 scope link") == "" {
+		t.Error("lan0 stays without a link-local address: it forwards no IPv6")
+	}
 
 	// a VLAN, with what a rule does not allow being sent all the time
 	sh(netlab.LAN, `for tag in 10 20; do ip link add link eth0 name v$tag type vlan id $tag; ip addr add 10.0.$tag.2/24 dev v$tag; ip link set v$tag up; done`)

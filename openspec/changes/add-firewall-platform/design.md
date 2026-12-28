@@ -184,7 +184,8 @@ Interfaces: `systemd-networkd` files `10-go-astaro-*` with `networkctl reload`, 
 that no longer exist, or whose tag or card changed, since a reload neither removes a device nor changes its tag.
 Alternative: netlink calls of our own. Rejected: networkd already does the DHCP client, router advertisements in both
 directions, VLANs and boot. `IPv6AcceptRA=no` is written wherever IPv6 is not automatic, because the kernel default
-differs with forwarding.
+differs with forwarding. A card that lost its link-local address while it stayed up gets it back, because the kernel
+finds no neighbour for a forwarded IPv6 packet without one.
 
 Reloading keeps established connections, so a connection allowed by a removed rule lives until it ends. UTM users know
 this; the console says so.
@@ -194,7 +195,8 @@ this; the console says so.
 `go-astaro-boot.service` runs before `network-pre.target`, networkd and OpenVPN. It puts the network files of
 `last-good` in place, discarding those of a change that was waiting, and loads its ruleset with `nft` alone. If that
 fails it loads the closed ruleset, which forwards nothing and allows only console and shell from their allowed networks;
-if `last-good` itself cannot be read, one that answers nobody. The agent alone switches forwarding on, always after a
+if `last-good` itself cannot be read, one that answers nobody until the server, which has the configuration in its
+database, sends it to the agent again. The agent alone switches forwarding on, always after a
 whole ruleset is loaded, and off when there is none; the package does not touch it. The ruleset stays in the kernel if
 the agent or the server stops.
 

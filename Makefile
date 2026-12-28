@@ -4,7 +4,7 @@ LDFLAGS := -X go-astaro/internal/server.Version=$(VERSION)
 export VITE_VERSION := $(VERSION)
 NETLAB  := go-astaro-netlab
 
-.PHONY: deps frontend build deb test check test-integration test-mariadb test-browser vm vm-password vm-test
+.PHONY: deps frontend build deb test check test-integration test-mariadb test-browser vm vm-password vm-test lab
 
 deps: ## Go modules and the frontend's packages
 	go mod download
@@ -25,6 +25,7 @@ check: ## format, vet and lint
 	go vet ./...
 	go vet -tags=integration ./...
 	go vet -tags=browser ./internal/browser
+	go vet -tags=lab ./internal/lab
 	cd frontend && npx vp check
 
 LAB = ./internal/netlab ./internal/render ./internal/agent
@@ -62,3 +63,7 @@ vm-test: ## the packet tests inside a virtual machine; vm-test T=pattern for som
 	rm -rf bin/lab && mkdir -p bin/lab && CGO_ENABLED=0 go test -c -tags=integration -o bin/lab/ $(LAB)
 	cd vagrant && vagrant up lab && vagrant rsync lab && \
 	vagrant ssh lab -c 'cd /src && sudo docker build -q -t $(NETLAB) docker/netlab && sudo docker/netlab/run.sh "$(T)"'
+
+lab: deb ## three machines: the package between a host of the LAN and one of the Internet, and what may go wrong
+	cd vagrant && vagrant up gate lan wan
+	go test -tags=lab -count=1 -v -timeout 15m ./internal/lab

@@ -180,12 +180,36 @@ func (l Linux) Network(files map[string]string, want []render.Link) error {
 		}
 		missing := missing(live, want)
 		if missing == "" {
-			return nil
+			return l.linkLocal(files, live)
 		}
 		if time.Since(start) > networkTime {
 			return errors.New("the network did not get " + missing)
 		}
 	}
+}
+
+// linkLocal gives a card that lost its link-local address, and stayed up, another one: networkd leaves that to the
+// kernel, which makes one only when the card goes up. Without it the kernel finds no neighbour for a forwarded IPv6
+// packet, although the firewall itself reaches every host.
+func (l Linux) linkLocal(files map[string]string, live []Link) error {
+	for _, x := range live {
+		if !strings.Contains(files[render.NetworkPrefix+x.Name+".network"], "\nLinkLocalAddressing=ipv6\n") {
+			continue
+		}
+		out, err := l.run("", "ip", "-6", "-o", "address", "show", "dev", x.Name, "scope", "link")
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(out) != "" {
+			continue
+		}
+		for _, mode := range []string{"1", "0"} { // none, and again from the hardware address
+			if _, err := l.run("", "sysctl", "-qw", "net/ipv6/conf/"+x.Name+"/addr_gen_mode="+mode); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // write replaces the files, without telling networkd.

@@ -14,6 +14,7 @@ export GO_ASTARO_DATA_DIR=data
 ./bin/go-astaro setup --store-only --allow 127.0.0.0/8   # once: asks the password of "admin"
 ./bin/go-astaro server                      # https://127.0.0.1:4444
 make check test test-integration   # the last one needs Docker (network lab, MariaDB)
+make test-browser                  # the console, in Google Chrome
 ```
 
 That stores the configuration and applies nothing. To see the firewall at work without touching your computer, use the
@@ -24,6 +25,7 @@ make vm            # builds, installs and starts it: https://127.0.0.1:4445, use
 make vm-password   # of that user, made on the first start
 make deb           # the package, dist/go-astaro_amd64.deb
 make vm-test       # the packet tests, in a second machine
+make lab           # the package between two hosts: power cuts, full disk, flood
 cd vagrant && vagrant halt        # turns them off; "vagrant destroy" deletes them
 ```
 
@@ -40,6 +42,9 @@ trouble. Removing the package returns the network to how it was, without a filte
 
 The console is always HTTPS: with your certificate (`tls_cert_file`, `tls_key_file`) or a self-signed one made on the
 first start. See [config.toml.example](config.toml.example).
+
+Documentation: [installation](docs/installation.md), [recovery](docs/recovery.md), [architecture](docs/architecture.md),
+[lab](docs/lab.md), [the console for who knows UTM 9](docs/console.md).
 
 The changes, in order:
 

@@ -127,3 +127,39 @@ The system SHALL offer to generate a strong password in the form of a user.
 
 - **WHEN** the administrator uses the icon beside the password
 - **THEN** the field has a random password that meets the rules, is readable and can be copied
+
+### Requirement: Side menu
+
+The system SHALL open one section of the side menu at a time, let the user collapse the whole menu to icons, and show
+hover, keyboard focus and the current entry each in its own way.
+
+#### Scenario: Collapsed menu
+
+- **WHEN** a user collapses the menu and reloads the page
+- **THEN** the menu is still collapsed, each icon has its name as a hint, and every page is reached by mouse and keyboard
+
+### Requirement: System settings in tabs
+
+The system SHALL divide the system settings into tabs, with boxed sections that have an explanation and an Apply button
+of their own.
+
+#### Scenario: One section applied
+
+- **WHEN** an administrator edits two sections and applies one
+- **THEN** only that one is saved, and what was typed in the other stays
+
+### Requirement: Shell access
+
+The system SHALL let an administrator switch SSH on and off, choose its networks, the kinds of authentication and
+whether root may sign in, and manage the authorized keys and passwords of the shell users. Passwords SHALL never be shown,
+logged or kept in the configuration or its history.
+
+#### Scenario: Access by key only
+
+- **WHEN** password authentication is switched off and a public key is added
+- **THEN** SSH accepts that key and refuses every password
+
+#### Scenario: No way in
+
+- **WHEN** the new settings would leave SSH on with no kind of authentication
+- **THEN** the change is refused with the reason
