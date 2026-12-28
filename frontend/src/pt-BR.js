@@ -1273,6 +1273,7 @@ export const server = {
   'its type or code is not understood': 'o tipo ou o código não foi entendido',
   'it has a protocol that is not understood': 'tem um protocolo que não foi entendido',
   'this kind of object does not exist here': 'este tipo de objeto não existe aqui',
+  'its dates are written in a form that is not known': 'as datas dele estão escritas de uma forma desconhecida',
   'it gets its address in a way that is not known: {a}': 'recebe o endereço de uma forma desconhecida: {a}',
   'its additional address {a} was off, and is left out': 'o endereço adicional {a} estava desligado e fica de fora',
   'the backup has no address for it: make one in the UTM without removing the unique site data':

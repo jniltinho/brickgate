@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"go-astaro/internal/model"
@@ -556,6 +557,19 @@ func (t *translator) translate(ref string, o *object) found {
 		x := &model.TimePeriod{Type: model.PeriodRecurring, From: short(o.text("start_time")), To: short(o.text("end_time"))}
 		for _, d := range o.list("weekdays") {
 			x.Weekdays = append(x.Weekdays, strings.ToLower(d))
+		}
+		return t.put(ref, o, "time_period", x, notes)
+	case "time/single":
+		x := &model.TimePeriod{Type: model.PeriodSingle}
+		for _, end := range []struct {
+			to   *string
+			name string
+		}{{&x.Start, "start"}, {&x.End, "end"}} {
+			at := o.text(end.name+"_date") + "T" + short(o.text(end.name+"_time"))
+			if _, err := time.Parse("2006-01-02T15:04", at); err != nil {
+				return found{"", true, t.add(ref, o, Unsupported, "", "its dates are written in a form that is not known")}
+			}
+			*end.to = at
 		}
 		return t.put(ref, o, "time_period", x, notes)
 	}

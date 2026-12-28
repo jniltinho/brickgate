@@ -34,10 +34,12 @@ which address to set by hand.
 ### 2. A code from the screen opens the wizard
 
 Eight characters without those that look alike (about 40 bits), shown at the screen with the address and the fingerprint. The root command
-makes it and stores only its hash. The server compares it, with the limiter that sign-in already has: five wrong ones
-wait, and after twenty the code is replaced by a new one at the screen. A right code gives a session of the setup, which can
-only call the routes of the setup; one at a time, so a second browser with the same code ends the first. The code ends with
-the setup, with a restart, and after an hour, when the screen shows a new one.
+makes it and stores only its hash. A right code is consumed, in one transaction, for a session of the setup, which can only call the
+routes of the setup. A key at the screen makes a new code and ends the session: for who changed browser, or when somebody else was
+first. A code not used ends after an hour, and with a restart.
+
+Wrong codes are delayed by the limiter that sign-in already has. They never replace the code: anybody on the cable could then
+keep the person at the screen out. At ten tries a second an hour covers less than one code in ten million.
 
 The code goes over HTTPS with a certificate that the browser does not know. The page says what the browser is about to warn about, and
 the screen shows the fingerprint to compare. Who does not compare trusts the cable between the laptop and the
@@ -45,28 +47,39 @@ firewall; the text setup is there for who does not want to.
 
 ### 3. The setup mode is a state, not a flag
 
-The server is in setup mode exactly while there is no account and there is a valid hash. Everything else of the API answers as
-without a session. When the administrator exists the routes answer 404 for good, and deleting accounts does not
-bring them back, because only the root command makes a code.
+The root command records the stage in the database: *bootstrap* with the provisional configuration, *final* with the waiting
+one, none when it ended. The server is in setup mode while there is a stage, and everything else of the API answers as without a
+session, also if an account exists. When the stage is gone the routes answer 404 for good; deleting accounts does not bring
+them back, because only the root command makes a stage.
+
+Today `unfinished` (`cmd/first.go`) takes any confirmed configuration without an account for a setup that lacks only its administrator.
+With the stage it can tell: a restart in *bootstrap* returns to the screen with the address, where another card may be chosen.
 
 ### 4. The wizard keeps its answers in the browser until the review
 
 Each step is checked by the server as it is left (`POST /api/setup/check`, with all the answers so far), by the functions
-that the text setup uses: they move from `cmd` to `internal/service`, and both call them. `POST /api/setup/apply` takes the whole.
+that the text setup uses: they move from `cmd` to `internal/service`, and both call them. The builder leaves today a configuration that already has console networks as it is;
+it replaces the provisional one instead. `POST /api/setup/apply` takes the whole.
 The answers survive a reload of the page in `sessionStorage`, except passwords, which are asked again.
 
-### 5. Applying may move the console under the feet of the browser
+### 5. The administrator is part of the change
 
-The internal address may change in the wizard. The change is held as any other: the page says the new address before it
-applies, and tries the old and the new one; the browser confirms from whichever answers. Without a
-confirmation in 60 seconds the provisional configuration returns, with the answers still in the page. The administrator is created with the
-confirmation, by the server, and the code is erased in the same transaction. A power cut between both is mended as today: the next start asks only for the administrator.
+The internal address does not change in the wizard: it was chosen at the screen, and another address is for the browser another site,
+with another certificate to accept and none of the answers. It is shown, with where to change it afterwards.
 
-### 6. Backups are a way in
+The change is held by the agent as a restore is, for three minutes. The hash of the password waits with the revision. The browser
+confirms over a new connection; the server confirms to the agent, and then in one transaction makes the administrator, finishes the
+revision and ends the stage. If it dies between both, its next start sees a confirmed revision in the stage *final* and does the
+transaction then, so no final rules are left without an administrator. Without a confirmation the provisional configuration returns, with
+the answers still in the page.
 
-*Start* offers a backup of go-astaro or of a UTM 9. Both go to the pages that exist (restore; import with its list and choice
-of cards), shown inside the wizard, and then skip the steps that they answer. A backup of go-astaro has its own administrators, so
-that step is skipped too.
+### 6. What only the cable knows
+
+- *Uplink by DHCP.* Its network is known only when the lease arrives. The confirmation waits for it, and is refused if it overlaps the
+  internal network: the server says so, and the agent, which sees the card, is who compares. Without a lease within the three minutes the page offers
+  to confirm anyway. An overlap that comes later is a warning on the dashboard.
+- *Another address server inside.* What the screen found goes with the stage: DHCP is then off in the wizard, and turning it on
+  explains what it does to that network.
 
 ### 7. How it looks
 
@@ -80,15 +93,14 @@ cards, and the internal network, each filled with its address when it is known, 
   applied the drawing shows what is happening (cards, rules, services), from the real answers of the agent.
 - Entirely by keyboard, with the focus on the title of the new step; the steps are a list with the current one marked.
 - Password: the generator and the meter that the form of accounts already has.
-- The last page shows the address of the console, what was made, and three links: update definitions, remote access VPN, backup.
+- The last page shows the address of the console, what was made, and links to what may follow: restore a backup, import from UTM 9, definitions, remote access VPN.
 
 | Step | Asks | Offered |
 |---|---|---|
 | Welcome | code; language; theme | language of the browser |
-| Start | new, backup, UTM 9 | new |
 | Administrator | name, password; host name, time zone | `admin`; those of the installer |
 | Internet | card; DHCP, fixed or later; name servers | the other card, DHCP |
-| Internal network | address; DHCP range; DNS | the provisional ones, on |
+| Internal network | DHCP range; DNS | on; DHCP off if another one answers |
 | Access | web and DNS, everything, nothing | web and DNS |
 | Review | all of it, each with *Change* | |
 | Done | | |
@@ -97,10 +109,10 @@ PPPoE and uplinks with a VLAN are not offered while the firewall does not have t
 
 ## Risks / Trade-offs
 
-- [Somebody on the internal cable guesses the code] → 40 bits, a limiter, one hour; and what they reach is a machine that forwards nothing.
+- [Somebody on the internal cable guesses the code] → 40 bits, a limiter, one hour, used once; and what they reach is a machine that forwards nothing.
 - [The address server disturbs a network that exists] → it asks first whether another one answers, and the lease lasts five minutes.
 - [Two ways to set up drift apart] → the checks and the configuration that comes out are one function, and a test compares both.
-- [Browser on the wrong side when the address changes] → the trial undoes it, and the page explains how to renew the address of the computer.
+- [Restoring needs the setup first] → about five minutes more. Restoring inside the wizard would replace accounts, cards and the address under the feet of the browser; the console does it with an administrator.
 - [No second computer at hand] → the text setup, complete.
 
 ## Migration Plan

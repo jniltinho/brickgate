@@ -20,10 +20,16 @@ nothing here; any other filled field makes the object incomplete.
 Seen in real backups of 9.509: definitions, services, groups, recurring time periods, Ethernet and VLAN interfaces,
 packet filter rules and their order.
 
-Only from the public description of the API, never seen in a backup: `packetfilter/nat`, `packetfilter/1to1nat`,
-`packetfilter/masq`, `route/static`, `itfparams/secondary`, dynamic addresses of interfaces, `itfparams` of IPv6. A
-backup that has them may show other names or values. Then the object is reported as incomplete or unsupported, and never
-imported as something else.
+Only from the description of the API that a UTM 9.720 gives of itself (`/api/definitions`), never seen in a backup:
+`packetfilter/nat` (`mode`: `none`, `snat`, `dnat`, `full`), `packetfilter/1to1nat` (`mapsrc`, `mapdst`),
+`packetfilter/masq`, `route/static` (`type`: `itf`, `host`, `blackhole`), `itfparams/secondary`, `time/single`, dynamic
+addresses of interfaces (`dynamic`), `itfparams` of IPv6. The names and values that are read are those of that description. A
+backup may still show others: then the object is reported as incomplete or unsupported, and never imported as something else.
+
+The description does not say how a date is written; `time/single` is read when it is `2026-12-28`.
+
+Known, and not brought in: `mac_list/mac_list` (`address_list`, `host_list`), which a rule names in `source_mac_addresses`;
+`time/group`; `route/policy`; interfaces that are not Ethernet or VLAN.
 
 ## Test data
 

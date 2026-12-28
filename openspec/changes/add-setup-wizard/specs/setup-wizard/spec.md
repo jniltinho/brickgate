@@ -26,13 +26,23 @@ fingerprint of its certificate and a setup code. It SHALL also offer the complet
 
 ### Requirement: Only with the code
 
-The wizard SHALL do nothing without the code of the screen. The code SHALL be stored only as a hash, SHALL end after one hour, a
-restart or the end of the setup, and wrong codes SHALL be delayed and then make it be replaced.
+The wizard SHALL do nothing without the code of the screen. The code SHALL be stored only as a hash, SHALL be used once, SHALL end after one
+hour or a restart, and wrong codes SHALL be delayed without replacing it.
 
 #### Scenario: Wrong codes
 
-- **WHEN** a wrong code is sent twenty times
-- **THEN** the right code of before is refused too, and the screen shows a new one
+- **WHEN** another computer on the cable sends many wrong codes
+- **THEN** its answers are delayed, and the code on the screen still opens the wizard from the right computer
+
+#### Scenario: Code used again
+
+- **WHEN** a code that opened the wizard is sent again, or twice at the same time
+- **THEN** only the first one opens it
+
+#### Scenario: New code
+
+- **WHEN** a new code is asked for at the screen
+- **THEN** the session that was open ends, and the new code opens the wizard
 
 #### Scenario: From outside
 
@@ -46,7 +56,7 @@ restart or the end of the setup, and wrong codes SHALL be delayed and then make 
 
 ### Requirement: The wizard ends for good
 
-The routes of the setup SHALL exist only while no administrator does and a code made at the machine is valid.
+The routes of the setup SHALL exist only from the start of the setup at the machine until its confirmation.
 
 #### Scenario: After the setup
 
@@ -65,8 +75,13 @@ answer SHALL be explained beside its field.
 
 #### Scenario: Overlapping networks
 
-- **WHEN** the internal network overlaps the fixed address outside
+- **WHEN** the fixed address outside overlaps the internal network
 - **THEN** the step is not left, and the field says which networks overlap
+
+#### Scenario: Another address server
+
+- **WHEN** another address server answered on the internal card at the start
+- **THEN** DHCP is off in the wizard, and turning it on warns of the other one
 
 #### Scenario: Back
 
@@ -80,13 +95,13 @@ answer SHALL be explained beside its field.
 
 ### Requirement: Shown before it is applied, and undone without a confirmation
 
-The review SHALL show everything that will be made. It SHALL be applied as one change that is undone within 60 seconds unless the
-browser confirms it.
+The review SHALL show everything that will be made. It SHALL be applied as one change that is undone after three minutes unless the
+browser confirms it over a new connection. The administrator SHALL be made with the confirmation.
 
-#### Scenario: New internal address
+#### Scenario: The network outside is the one inside
 
-- **WHEN** the internal address was changed in the wizard and the computer renews its own
-- **THEN** the page finds the console at the new address and the change is confirmed
+- **WHEN** the uplink gets by DHCP an address in the internal network
+- **THEN** the change is not confirmed, the page says why, and the provisional configuration returns
 
 #### Scenario: Browser gone
 
@@ -96,7 +111,12 @@ browser confirms it.
 #### Scenario: Power cut
 
 - **WHEN** the power is cut before the confirmation
-- **THEN** the next start offers the setup again, and the machine forwards nothing
+- **THEN** the next start shows the address and a new code, or lets another card be chosen, and the machine forwards nothing
+
+#### Scenario: Web server killed
+
+- **WHEN** the web server is killed after the agent confirmed and before the administrator exists
+- **THEN** its next start makes the administrator, who can sign in, and the setup ends
 
 ### Requirement: Ready to use
 
@@ -111,20 +131,6 @@ After the setup the internal machines SHALL have what was chosen: addresses, nam
 
 - **WHEN** the same answers are given in text and in the wizard
 - **THEN** both make the same configuration
-
-### Requirement: Start from a backup
-
-The wizard SHALL accept a backup of go-astaro or of a UTM 9 in place of the steps that it answers.
-
-#### Scenario: Backup of go-astaro
-
-- **WHEN** a backup and its password are given, and its cards are matched to those of the machine
-- **THEN** the review shows its configuration, and its administrators sign in after the confirmation
-
-#### Scenario: UTM 9
-
-- **WHEN** a backup of a UTM 9 is given
-- **THEN** what is imported and what is not is shown first, and the administrator is asked
 
 ### Requirement: For everybody
 

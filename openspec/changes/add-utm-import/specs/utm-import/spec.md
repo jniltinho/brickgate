@@ -76,6 +76,11 @@ with the reason, and SHALL NOT replace what it does not support with Any.
 - **WHEN** an allow rule was limited to a recurring time period
 - **THEN** the period is imported and the rule uses it
 
+#### Scenario: Single time period
+
+- **WHEN** an allow rule was limited to a single event with its dates as year, month and day
+- **THEN** the period is imported with the same start and end and the rule uses it
+
 #### Scenario: Time period of another kind
 
 - **WHEN** an allow rule was limited to a time period whose form is not known

@@ -53,6 +53,7 @@ var fields = map[string]string{
 	"service/ip":                  "name comment proto |",
 	"service/group":               "name comment members | types",
 	"time/recurring":              "name comment start_time end_time weekdays |",
+	"time/single":                 "name comment start_date start_time end_date end_time |",
 	"interface/ethernet":          ethernet,
 	"interface/vlan":              ethernet,
 	"itfhw/ethernet":              "name hardware mac description |",
