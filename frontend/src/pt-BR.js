@@ -1275,6 +1275,9 @@ export const server = {
   'this kind of object does not exist here': 'este tipo de objeto não existe aqui',
   'it gets its address in a way that is not known: {a}': 'recebe o endereço de uma forma desconhecida: {a}',
   'its additional address {a} was off, and is left out': 'o endereço adicional {a} estava desligado e fica de fora',
+  'the backup has no address for it: make one in the UTM without removing the unique site data':
+    'o backup não tem o endereço dela: faça outro no UTM sem remover os dados únicos do local (unique site data)',
+  'the backup has no address for its additional address {a}': 'o backup não tem o endereço do adicional {a}',
   'its additional address {a} became two': 'o endereço adicional {a} virou dois',
   'the interface {a} is used in its place': 'a interface {a} é usada no lugar',
   'it was left out': 'ficou de fora',

@@ -67,6 +67,9 @@ func (t *translator) interfaces() {
 	delete(t.own, "")
 }
 
+// noAddress is what a backup made without the "unique site data" looks like: the UTM puts 0.0.0.0 in it.
+const noAddress = "the backup has no address for it: make one in the UTM without removing the unique site data"
+
 // card is the interface as go-astaro would have it, and its additional addresses by reference.
 func (t *translator) card(o *object) (*model.Interface, map[string]netip.Addr, []string) {
 	var notes []string
@@ -100,6 +103,10 @@ func (t *translator) card(o *object) (*model.Interface, map[string]netip.Addr, [
 				notes = append(notes, "it gets its address in a way that is not known: "+line(how, 30, false))
 			}
 		}
+		notes = append(notes, t.unknown(p)...)
+		if x.IPv4.Mode == "" && x.IPv6.Mode == "" {
+			notes = append(notes, noAddress)
+		}
 	}
 	extra := map[string]netip.Addr{}
 	for i, ref := range o.list("additional_addresses") {
@@ -111,6 +118,7 @@ func (t *translator) card(o *object) (*model.Interface, map[string]netip.Addr, [
 			notes = append(notes, fmt.Sprintf("its additional address %q was off, and is left out", t.name(ref)))
 			continue
 		}
+		before := len(x.Additional)
 		for _, end := range []string{"", "6"} {
 			a := p.address("address"+end, &notes)
 			n, _ := p.number("netmask" + end)
@@ -123,6 +131,9 @@ func (t *translator) card(o *object) (*model.Interface, map[string]netip.Addr, [
 				continue
 			}
 			extra[ref] = a
+		}
+		if len(x.Additional) == before {
+			notes = append(notes, fmt.Sprintf("the backup has no address for its additional address %q", t.name(ref)))
 		}
 	}
 	return x, extra, notes
@@ -233,7 +244,11 @@ func (t *translator) ordered(kinds string, refs []string, one func(ref string, o
 	t.arrange(order)
 	for _, ref := range t.b.refs {
 		if o := t.b.objects[ref]; slices.Contains(strings.Fields(kinds), o.kind) && !listed[ref] {
-			t.add(ref, o, NotNeeded, "", "it is in no list of the UTM, so it did nothing there")
+			why := "it is in no list of the UTM, so it did nothing there"
+			if o.on("auto") {
+				why = "another setting of the UTM made it by itself"
+			}
+			t.add(ref, o, NotNeeded, "", why)
 		}
 	}
 }

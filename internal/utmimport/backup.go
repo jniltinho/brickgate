@@ -57,8 +57,8 @@ var fields = map[string]string{
 	"interface/vlan":              ethernet,
 	"itfhw/ethernet":              "name hardware mac description |",
 	"itfparams/primary": "name type address netmask type6 address6 netmask6 default_gateway_status default_gateway_address default_gateway_status6 default_gateway_address6 " +
-		"interface_address interface_network interface_broadcast | comment dns_server_1 dns_server_2 dns_server_3 dns_server_4 gateway_type gateway_type6 hostname resolved resolved6 dhcpv6_rapid_commit",
-	"itfparams/secondary":       "name comment status address netmask address6 netmask6 interface_address interface_network interface_broadcast | resolved resolved6",
+		"interface_address interface_network interface_broadcast | comment dns_server_1 dns_server_2 dns_server_3 dns_server_4 gateway_type gateway_type6 hostname resolved resolved6 dhcpv6_rapid_commit pd_netmask6",
+	"itfparams/secondary":       "name comment status address netmask address6 netmask6 interface_address interface_network interface_broadcast | resolved resolved6 id ha_node type type6",
 	"packetfilter/packetfilter": "name comment group status action sources services destinations time log auto auto_type |",
 	"packetfilter/nat": "name comment group status mode source service destination source_nat_address source_nat_service destination_nat_address destination_nat_service auto_pfrule log | " +
 		"auto_pf_in",

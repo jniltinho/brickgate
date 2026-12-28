@@ -73,7 +73,7 @@ func TestTranslate(t *testing.T) {
 		"Office": "imported", "Odd": "incomplete", "Https": "existing", "Web": "imported", "Ping": "existing", "Gre": "existing", "Esp": "unsupported", "Services": "imported",
 		"Hours": "imported", "Once": "unsupported", "NetworkAny": "existing", "ServiceAny": "existing", "Ext": "imported", "Lab": "imported", "IntN": "not_needed",
 		"plain": "imported on", "timed": "imported on", "dropped": "incomplete", "later": "imported on", "beside": "imported on", "nobody": "incomplete", "own": "not_needed", "mixed": "imported on",
-		"mac": "incomplete", "single": "incomplete", "new": "incomplete", "odd": "incomplete", "off": "imported", "auto": "not_needed", "lost": "not_needed",
+		"mac": "incomplete", "single": "incomplete", "new": "incomplete", "odd": "incomplete", "off": "imported", "auto": "not_needed", "lost": "not_needed", "made": "not_needed",
 		"publish": "imported on", "leave": "imported on", "tunnel": "incomplete", "pooled": "unsupported", "oneone": "imported on", "masq": "imported on", "masq2": "imported on", "route": "imported on",
 	} {
 		x := item(t, p, ref)
@@ -86,7 +86,7 @@ func TestTranslate(t *testing.T) {
 		}
 	}
 	for ref, want := range map[string]string{"mac": "source_mac_addresses", "new": "condition_of_2030", "tunnel": "ipsec", "dropped": `"Odd" was not imported completely`, "Odd": `"Web pool"`,
-		"single": `"Move"`, "beside": `"Nobody" is empty and was left out`, "nobody": "it matched nothing", "plain": "does not open the services", "publish": "comes with it"} {
+		"single": `"Move"`, "beside": `"Nobody" is empty and was left out`, "nobody": "it matched nothing", "plain": "does not open the services", "publish": "comes with it", "made": "made it by itself", "lost": "in no list"} {
 		if x := item(t, p, ref); !strings.Contains(strings.Join(x.Notes, "\n"), want) {
 			t.Errorf("%s: %q has no %q", ref, x.Notes, want)
 		}
@@ -189,6 +189,22 @@ func TestTranslate(t *testing.T) {
 	for _, x := range off.Items {
 		if x.Position > 0 && x.Enabled {
 			t.Errorf("%s is on", x.Name)
+		}
+	}
+}
+
+// TestWithoutSiteData reads a backup that the UTM made without its "unique site data": every address in it is 0.0.0.0.
+func TestWithoutSiteData(t *testing.T) {
+	b := invented(t)
+	for _, o := range b.objects {
+		if strings.HasPrefix(o.kind, "itfparams/") {
+			o.data["address"] = "0.0.0.0"
+		}
+	}
+	p := Translate(b, here(), Options{Interfaces: true, Cards: cards})
+	for ref, want := range map[string]string{"Int": noAddress, "Ext": `its additional address "Shop"`} {
+		if x := item(t, p, ref); x.State != Incomplete || !strings.Contains(strings.Join(x.Notes, "\n"), want) {
+			t.Errorf("%+v", x)
 		}
 	}
 }

@@ -135,7 +135,7 @@ type translator struct {
 func Translate(b *Backup, d *model.Document, opt Options) *Plan {
 	t := &translator{b: b, opt: opt, d: d.Clone(), done: map[string]found{}, open: map[string]bool{}, names: map[string]model.ID{}, before: map[model.ID]bool{},
 		links: map[string]model.ID{}, own: map[string]model.ID{}, holes: map[string]model.ID{}, made: map[model.ID]int{}, taken: map[model.ID]bool{}, address: map[netip.Addr]model.ID{}}
-	t.plan = &Plan{Version: b.version, Tested: strings.HasPrefix(b.version, "9.509"), Taken: max(b.taken.UnixMilli(), 0), Others: b.others, doc: t.d,
+	t.plan = &Plan{Version: b.version, Tested: strings.HasPrefix(b.version, "9.509") || strings.HasPrefix(b.version, "9.720"), Taken: max(b.taken.UnixMilli(), 0), Others: b.others, doc: t.d,
 		Cards: []Card{}, Interfaces: []Interface{}, Items: []Item{}, Conflicts: []Conflict{}, Exposed: []Exposed{}}
 	for _, o := range append(model.Predefined(), t.d.Objects...) {
 		t.before[o.ID] = true

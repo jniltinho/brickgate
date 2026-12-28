@@ -11,7 +11,7 @@ sub svc { my ($r, $k, $n, $l, $h) = @_; obj($r, "service/$k", name => $n, src_lo
 sub card { my ($r, $n, $a, $m, $gw, %d) = @_;
 	my @own = map { obj("$r$_->[0]", "network/interface_$_->[1]", name => "$n ($_->[2])", address => $a, resolved => 1) } ['A', 'address', 'Address'], ['N', 'network', 'Network'], ['B', 'broadcast', 'Broadcast'];
 	my $p = obj("${r}P", 'itfparams/primary', name => $n, type => 'static', address => $a, netmask => $m, type6 => 'static', address6 => '::', netmask6 => 64, default_gateway_status => $gw ? 1 : 0,
-		default_gateway_address => $gw || '0.0.0.0', default_gateway_status6 => 0, default_gateway_address6 => '', interface_address => $own[0], interface_network => $own[1], interface_broadcast => $own[2], resolved => 1);
+		default_gateway_address => $gw || '0.0.0.0', default_gateway_status6 => 0, default_gateway_address6 => '', interface_address => $own[0], interface_network => $own[1], interface_broadcast => $own[2], resolved => 1, pd_address6 => '', pd_netmask6 => 64);
 	obj($r, 'interface/' . ($d{vlantag} ? 'vlan' : 'ethernet'), name => $n, status => 1, link => 1, mtu => 1500, bandwidth => 0, proxyarp => 0, primary_address => $p, additional_addresses => [], %d) }
 sub rule { my ($r, $act, $s, $v, $d, %d) = @_; obj($r, 'packetfilter/packetfilter', name => $r, action => $act, sources => $s, services => $v, destinations => $d, status => 1, log => 0, group => '', time => '',
 	source_mac_addresses => '', interface => '', direction => '', auto => 0, auto_type => '', %d) }
@@ -19,7 +19,7 @@ sub rule { my ($r, $act, $s, $v, $d, %d) = @_; obj($r, 'packetfilter/packetfilte
 my $any = obj('NetworkAny', 'network/any', name => 'Any', address => '0.0.0.0', address6 => '::', netmask => 0, netmask6 => 0, interface => '');
 my $anysvc = obj('ServiceAny', 'service/any', name => 'Any');
 my @hw = map { obj("Hw$_", 'itfhw/ethernet', name => "eth$_", hardware => "eth$_", description => 'Invented card', mac => "02:00:00:00:00:0$_") } 0, 1;
-my $second = obj('Second', 'itfparams/secondary', name => 'Shop', status => 1, address => '192.0.2.3', netmask => 24, address6 => '', netmask6 => 0, interface_address => obj('SecondA', 'network/interface_address', name => 'External [Shop] (Address)', address => '192.0.2.3'));
+my $second = obj('Second', 'itfparams/secondary', name => 'Shop', id => 'abc', ha_node => 0, type => 'static', type6 => 'static', status => 1, address => '192.0.2.3', netmask => 24, address6 => '', netmask6 => 0, interface_address => obj('SecondA', 'network/interface_address', name => 'External [Shop] (Address)', address => '192.0.2.3'));
 my $ext = card('Ext', 'External', '192.0.2.2', 24, '192.0.2.1', itfhw => $hw[1], additional_addresses => [$second]);
 my $int = card('Int', 'Internal', '10.0.0.1', 24, '', itfhw => $hw[0]);
 my $lab = card('Lab', 'Lab', '10.0.7.1', 24, '', itfhw => $hw[0], vlantag => 7);
@@ -68,6 +68,7 @@ my @rules = (
 	rule('auto', 'accept', [$pc], [$web], [$branch], auto => 1, auto_type => 'vpn'),
 );
 rule('lost', 'accept', [$any], [$anysvc], [$any]);
+rule('made', 'accept', [$any], [$https], [$bound], auto => 1, auto_type => 'nat', direction => 'in');
 sub nat { my ($r, $mode, $s, $v, $d, %d) = @_; obj($r, 'packetfilter/nat', name => $r, mode => $mode, source => $s, service => $v, destination => $d, status => 1, log => 0, group => '', auto_pfrule => 0, auto_pf_in => '',
 	source_nat_address => '', source_nat_service => '', destination_nat_address => '', destination_nat_service => '', ipsec => 0, %d) }
 my @nat = (
@@ -75,7 +76,7 @@ my @nat = (
 	nat('leave', 'snat', $pc, $anysvc, $any, source_nat_address => 'REF_SecondA'),
 	nat('tunnel', 'dnat', $any, $https, 'REF_ExtA', destination_nat_address => $pc, ipsec => 1),
 	nat('pooled', 'dnat', $any, $web, 'REF_ExtA', destination_nat_address => $pool),
-	obj('oneone', 'packetfilter/1to1nat', name => 'oneone', mode => 'map_dst', source => $any, service => $anysvc, destination => $branch, map_to => net('Other', 'Other', '10.9.0.0', 22), status => 1, log => 0, group => '', auto_pfrule => 0),
+	obj('oneone', 'packetfilter/1to1nat', name => 'oneone', mode => 'mapdst', source => $any, service => $anysvc, destination => $branch, map_to => net('Other', 'Other', '10.9.0.0', 22), status => 1, log => 0, group => '', auto_pfrule => 0),
 );
 my @masq = (obj('masq', 'packetfilter/masq', name => 'masq', source => 'REF_IntN', source_nat_interface => $ext, additional_address => '', status => 1),
 	obj('masq2', 'packetfilter/masq', name => 'masq2', source => $branch, source_nat_interface => $ext, additional_address => $second, status => 1));
@@ -88,6 +89,6 @@ $o{REF_Pc}{data}{reverse_dns} = 'MARKER';
 $o{REF_Pc}{MARKER} = 'MARKER';
 my $b = { objects => \%o, lastchange => {}, perm => {}, version => 0,
 	snapshot => { version => '9.509003', timestamp => '1700000000', product => 'ASG', username => 'MARKER', comment => 'MARKER' },
-	main => { packetfilter => { rules => \@rules, rules_auto => [] }, nat => { rules => \@nat }, masq => { rules => \@masq }, routes => { static => \@routes, policy => [] },
+	main => { packetfilter => { rules => \@rules, rules_auto => ['REF_made'] }, nat => { rules => \@nat }, masq => { rules => \@masq }, routes => { static => \@routes, policy => [] },
 		interfaces => { interfaces => [$ext, $int, $lab] }, snmp => { community => 'MARKER' } } };
 open my $f, '>:raw', 'invented.abf.bin' or die; print $f freeze($b); close $f;

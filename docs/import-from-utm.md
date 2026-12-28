@@ -5,7 +5,8 @@ firewall rules and NAT. The UTM is not contacted.
 
 ## 1. Get the file
 
-In the UTM, open **Management › Backup/Restore**. Create a backup, and download it **without** encryption (`.abf`).
+In the UTM, open **Management › Backup/Restore**. Create a backup with *Unique site data* **not** marked for
+removal, because it takes the addresses of the interfaces too, and download it **without** encryption (`.abf`).
 
 The file has passwords and private keys of the UTM. go-astaro does not read them and keeps nothing of the file. Delete
 it from your computer when you are done.
