@@ -48,14 +48,11 @@ func (f first) run() error {
 	asked := term.IsTerminal(int(os.Stdin.Fd()))
 	signal.Ignore(syscall.SIGHUP, syscall.SIGPIPE) // the connection may be lost now; the undo must still happen
 	// two terminals may ask at once: the second one must not touch what the first is trying
-	lock, err := os.OpenFile("/run/go-astaro-setup.lock", os.O_CREATE|os.O_RDWR, 0o600)
+	unlock, err := lockSetup()
 	if err != nil {
 		return err
 	}
-	defer lock.Close()
-	if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
-		return errors.New("another terminal is trying its answers now")
-	}
+	defer unlock()
 	if a, err := f.s.Store.Accounts(); err != nil {
 		return err
 	} else if len(a) > 0 {
@@ -117,6 +114,35 @@ func (f first) run() error {
 		return err
 	}
 	return finish()
+}
+
+// lockSetup keeps two terminals from touching the cards at once. It waits for one that only looks at them, which takes
+// a few seconds, and not for one that tries its answers.
+func lockSetup() (unlock func(), _ error) {
+	f, err := os.OpenFile("/run/go-astaro-setup.lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	for start := time.Now(); ; time.Sleep(200 * time.Millisecond) {
+		if err = unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err == nil {
+			return func() { f.Close() }, nil
+		}
+		if time.Since(start) > 8*time.Second {
+			f.Close()
+			return nil, errors.New("another terminal is trying its answers now")
+		}
+	}
+}
+
+// unfinished tells whether a setup was confirmed and the power was cut before it made the administrator: only that is
+// left to do.
+func unfinished(s *store.Store) (bool, error) {
+	_, r, err := s.Current()
+	if err != nil || r.Number == 0 || r.State == store.Pending {
+		return false, err
+	}
+	list, err := s.Accounts()
+	return err == nil && len(list) == 0, err
 }
 
 // finish is what follows the account. A power cut may have come between them, so it can be done again.

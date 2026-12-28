@@ -151,6 +151,16 @@ differs.
 - **WHEN** the same file is imported again
 - **THEN** nothing is duplicated
 
+#### Scenario: Later backup with a new rule
+
+- **WHEN** a later backup has a new rule before one that an earlier import brought
+- **THEN** the new one comes before it here too, and the administrator's own rules keep their places
+
+#### Scenario: File that would fill the memory
+
+- **WHEN** many objects of a small file share one long list
+- **THEN** the file is refused as too large before it takes that memory
+
 ### Requirement: Interfaces
 
 The system SHALL ask which card replaces each card of the UTM, and SHALL offer to import definitions and rules

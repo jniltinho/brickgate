@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 
 	"github.com/labstack/echo/v5"
@@ -10,6 +12,10 @@ import (
 	"go-astaro/internal/storable"
 	"go-astaro/internal/utmimport"
 )
+
+var errMeanwhile = refusal{409, "the configuration changed meanwhile: look at the import again"}
+
+func marshal(d *model.Document) []byte { b, _ := json.Marshal(d); return b }
 
 // importUTM shows what the backup of a UTM would become here and, with apply, brings it in. The file comes with every
 // request, so nothing of it is ever kept.
@@ -28,18 +34,21 @@ func (a *api) importUTM(c *echo.Context) error {
 		return refusal{422, err.Error()}
 	}
 	in.File = nil
-	d, now, err := a.s.Store.Current()
+	seen, now, err := a.s.Store.Current()
 	if err != nil {
 		return err
 	}
 	if !in.Apply {
-		return c.JSON(200, map[string]any{"plan": utmimport.Translate(b, d, in.Options), "base": now.Number})
+		return c.JSON(200, map[string]any{"plan": utmimport.Translate(b, seen, in.Options), "base": now.Number})
 	}
 	if in.Base != now.Number {
-		return refusal{409, "the configuration changed meanwhile: look at the import again"}
+		return errMeanwhile
 	}
 	var plan *utmimport.Plan
 	r, err := a.s.ChangeHeld(who(c), source(c), func(d *model.Document) error {
+		if a, b := marshal(d), marshal(seen); !bytes.Equal(a, b) { // changed between the question above and here
+			return errMeanwhile
+		}
 		before := render.Links(d)
 		plan = utmimport.Translate(b, d, in.Options)
 		switch {

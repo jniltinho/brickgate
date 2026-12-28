@@ -8,9 +8,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"go-astaro/internal/config"
 	"go-astaro/internal/model"
 	"go-astaro/internal/render"
+	"go-astaro/internal/service"
+	"go-astaro/internal/store"
 )
 
 func TestAnswers(t *testing.T) {
@@ -189,4 +193,35 @@ func TestRootOnly(t *testing.T) {
 			t.Errorf("%s: %v", line, err)
 		}
 	}
+}
+
+func TestUnfinished(t *testing.T) {
+	st, err := store.Open(config.Config{DBDriver: "sqlite", DataDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	is := func(when string, want bool) {
+		t.Helper()
+		if got, err := unfinished(st); err != nil || got != want {
+			t.Errorf("%s: %v, %v", when, got, err)
+		}
+	}
+	is("nothing done", false)
+	r, err := st.Change("setup", "test", func(d *model.Document) error {
+		d.Index()["console"].Data.(*model.Console).Networks = []model.ID{"h1"}
+		return d.Put(model.Object{ID: "h1", Kind: "host", Name: "h", Data: &model.Host{IPv4: netip.MustParseAddr("192.0.2.1")}})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	is("waiting for the confirmation", false)
+	if err := st.Finish(r.Number, store.Active); err != nil {
+		t.Fatal(err)
+	}
+	is("the power was cut before the administrator", true)
+	if _, err := service.New(st, time.Minute).SaveAccount(0, service.AccountInput{Username: "ana", Password: "long-enough-for-a-test", Role: store.Admin, Enabled: true}, ""); err != nil {
+		t.Fatal(err)
+	}
+	is("done", false)
 }

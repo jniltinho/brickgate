@@ -190,6 +190,7 @@ func must(b []byte, _ error) []byte { return b }
 // ordered translates what has an order, and reports what is in no list.
 func (t *translator) ordered(kinds string, refs []string, one func(ref string, o *object) (model.Kind, any, []string, string)) {
 	listed := map[string]bool{}
+	var order []model.ID // of the UTM
 	for i, ref := range refs {
 		o := t.b.objects[ref]
 		if o == nil || listed[ref] {
@@ -221,17 +222,52 @@ func (t *translator) ordered(kinds string, refs []string, one func(ref string, o
 		if id := t.twin(kind, data, comment); id != "" {
 			t.plan.Items[at].State = Existing
 			t.plan.Items[at].Enabled = enabled(t.object(id).Data)
+			order = append(order, id)
 			continue
 		}
 		id := newID()
 		t.made[id] = at
 		t.d.Objects = append(t.d.Objects, model.Object{ID: id, Kind: kind, Comment: comment, Data: data})
+		order = append(order, id)
 	}
+	t.arrange(order)
 	for _, ref := range t.b.refs {
 		if o := t.b.objects[ref]; slices.Contains(strings.Fields(kinds), o.kind) && !listed[ref] {
 			t.add(ref, o, NotNeeded, "", "it is in no list of the UTM, so it did nothing there")
 		}
 	}
+}
+
+// arrange puts what is new among what an earlier import brought, in the order of the UTM: at the end, a rule that forbids
+// would come after one that allows. Whatever else is here keeps its place, and without anything new nothing moves.
+func (t *translator) arrange(order []model.ID) {
+	var old []model.ID
+	ahead, waiting := map[model.ID][]model.Object{}, []model.Object{}
+	block := map[model.ID]model.Object{}
+	for _, id := range order {
+		o := *t.object(id)
+		block[id] = o
+		if !t.before[id] {
+			waiting = append(waiting, o)
+			continue
+		}
+		old = append(old, id)
+		ahead[id], waiting = waiting, nil
+	}
+	if len(old) == 0 || len(old) == len(order) {
+		return
+	}
+	var out []model.Object
+	for _, o := range t.d.Objects {
+		switch _, ours := block[o.ID]; {
+		case !ours:
+			out = append(out, o)
+		case t.before[o.ID]: // the next place of an old one
+			out = append(append(out, ahead[old[0]]...), block[old[0]])
+			old = old[1:]
+		}
+	}
+	t.d.Objects = append(out, waiting...)
 }
 
 // twin finds the same rule of an earlier import, turned on or off since then. Each counts once.

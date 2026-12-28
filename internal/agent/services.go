@@ -156,18 +156,11 @@ func (Linux) Leases() ([]Lease, error) { return leases(render.LeasesFile, time.N
 // leases reads the files of Kea: what it writes now, and what it is cleaning up. A later line wins.
 func leases(name string, now time.Time) ([]Lease, error) {
 	known := map[netip.Addr]Lease{}
-	files := []string{name + ".2", name + ".1", name}
-	if _, err := os.Stat(name + ".completed"); err == nil {
-		files = []string{name + ".completed", name}
+	files, err := leaseFiles(name)
+	if err != nil {
+		return nil, err
 	}
-	for _, f := range files {
-		h, err := os.Open(f)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
+	for _, h := range files {
 		column := map[string]int{}
 		for s := bufio.NewScanner(h); s.Scan(); {
 			f := strings.Split(s.Text(), ",") // Kea writes a comma inside a name as &#x2c
@@ -205,6 +198,48 @@ func leases(name string, now time.Time) ([]Lease, error) {
 	}
 	slices.SortFunc(out, func(a, b Lease) int { return a.Address.Compare(b.Address) })
 	return out, nil
+}
+
+// leaseFiles opens what there is, the oldest first. Kea renames them while it cleans up: they are of one moment only when
+// the names still lead to the same files after all were opened.
+func leaseFiles(name string) ([]*os.File, error) {
+	look := func() (list [4]os.FileInfo) {
+		for i, end := range []string{".completed", ".2", ".1", ""} {
+			list[i], _ = os.Stat(name + end)
+		}
+		return
+	}
+	for range 50 {
+		before, files := look(), []*os.File{}
+		names := []string{name + ".2", name + ".1", name}
+		if before[0] != nil {
+			names = []string{name + ".completed", name}
+		}
+		var failed error
+		for _, n := range names {
+			h, err := os.Open(n)
+			if err == nil {
+				files = append(files, h)
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				failed = err
+			}
+		}
+		same := true
+		for i, x := range look() {
+			same = same && (x == nil) == (before[i] == nil) && (x == nil || os.SameFile(x, before[i]))
+		}
+		if same && failed == nil {
+			return files, nil
+		}
+		for _, h := range files {
+			h.Close()
+		}
+		if failed != nil {
+			return nil, failed
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return nil, errors.New("the leases of the DHCP server change too fast to be read")
 }
 
 // leased refuses a new static address that another host holds now: Kea would not take it back.

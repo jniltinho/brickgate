@@ -106,8 +106,24 @@ first line of the standard input; it is never an argument.`,
 			if storeOnly {
 				in.KeepNetwork = true
 			}
-			if err := agent.NotTaken(state); err != nil && !storeOnly {
-				return err
+			if taken := agent.NotTaken(state); taken != nil && !storeOnly {
+				unlock, err := lockSetup()
+				if err != nil {
+					return err
+				}
+				defer unlock()
+				if ok, err := unfinished(s.Store); err != nil || !ok {
+					return errors.Join(taken, err)
+				}
+				fmt.Println("The network is set up, but the power was cut before the administrator was made.")
+				account, err := in.administrator(s, again)
+				if err != nil {
+					return err
+				}
+				if _, err := s.SaveAccount(0, account, ""); err != nil {
+					return err
+				}
+				return finish()
 			}
 			var cards []model.Object
 			if !in.KeepNetwork {
@@ -129,27 +145,9 @@ first line of the standard input; it is never an argument.`,
 			if err := errors.Join(edit(try), try.Validate()); err != nil {
 				return err
 			}
-			account := service.AccountInput{Role: store.Admin, Enabled: true}
-			for {
-				if in.User == "" {
-					if in.User, err = question("Name of the administrator of the console", "admin"); err != nil {
-						return err
-					}
-				}
-				account.Username = in.User
-				if account.Password, err = readSecret("Password of "+in.User, service.MinPassword, true); err == nil {
-					err = s.CheckAccount(account)
-				}
-				if err == nil {
-					break
-				}
-				if !in.first {
-					return err
-				}
-				fmt.Println("  " + err.Error())
-				if again {
-					in.User = ""
-				}
+			account, err := in.administrator(s, again)
+			if err != nil {
+				return err
 			}
 			fmt.Print(in.summary(try))
 			// the account comes last: it is what marks the setup as done
@@ -206,6 +204,30 @@ first line of the standard input; it is never an argument.`,
 	c.Flags().BoolVar(&storeOnly, "store-only", false, "write the database and touch nothing of the machine, to try the console")
 	_ = c.Flags().MarkHidden("store-only")
 	root.AddCommand(c)
+}
+
+// administrator asks for the name and the password until both can be. With again a name that was refused is asked too.
+func (in *answers) administrator(s *service.Service, again bool) (service.AccountInput, error) {
+	account := service.AccountInput{Role: store.Admin, Enabled: true}
+	for {
+		var err error
+		if in.User == "" {
+			if in.User, err = question("Name of the administrator of the console", "admin"); err != nil {
+				return account, err
+			}
+		}
+		account.Username = in.User
+		if account.Password, err = readSecret("Password of "+in.User, service.MinPassword, true); err == nil {
+			err = s.CheckAccount(account)
+		}
+		if err == nil || !in.first {
+			return account, err
+		}
+		fmt.Println("  " + err.Error())
+		if again {
+			in.User = ""
+		}
+	}
 }
 
 var lines = bufio.NewReader(os.Stdin)
@@ -291,7 +313,12 @@ func (in *answers) ask(cards []model.Object) error {
 // askCards asks for both networks of a machine where nothing is configured.
 func (in *answers) askCards(put func(to *string, text, usual string) error) error {
 	fmt.Println("Looking at the network cards...")
+	unlock, err := lockSetup() // it turns cards on and off again
+	if err != nil {
+		return err
+	}
 	cards, err := physical()
+	unlock()
 	if err != nil {
 		return err
 	}

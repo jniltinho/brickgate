@@ -88,3 +88,39 @@ func TestLeases(t *testing.T) {
 		t.Errorf("without a file: %v, %v", none, err)
 	}
 }
+
+// Kea renames its files while it cleans them up; a lease must never be missing meanwhile.
+func TestLeasesWhileCleaning(t *testing.T) {
+	name := filepath.Join(t.TempDir(), "leases.csv")
+	head := "address,hwaddr,client_id,valid_lifetime,expire,subnet_id,fqdn_fwd,fqdn_rev,hostname,state,user_context,pool_id\n"
+	lease := head + "10.0.0.1,02:00:00:00:00:01,,3600,9000,1,0,0,one,0,,0\n"
+	if err := os.WriteFile(name, []byte(lease), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		var failed error
+		for range 150 {
+			failed = errors.Join(failed, os.Rename(name, name+".1"), os.WriteFile(name, []byte(head), 0o600), os.WriteFile(name+".output", []byte(lease), 0o600),
+				os.Rename(name+".output", name+".completed"), os.Remove(name+".1"))
+			_ = os.Remove(name + ".2") // there is none the first time
+			failed = errors.Join(failed, os.Rename(name+".completed", name+".2"))
+			time.Sleep(time.Millisecond)
+			failed = errors.Join(failed, os.WriteFile(name+".new", []byte(lease), 0o600), os.Rename(name+".new", name))
+		}
+		done <- failed
+	}()
+	for {
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatal(err)
+			}
+			return
+		default:
+		}
+		if got, err := leases(name, time.Unix(1000, 0)); err != nil || len(got) != 1 {
+			t.Fatalf("%v, %v", got, err)
+		}
+	}
+}

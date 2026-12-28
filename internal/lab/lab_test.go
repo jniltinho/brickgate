@@ -29,6 +29,7 @@ import (
 	"go-astaro/internal/sample"
 	"go-astaro/internal/service"
 	"go-astaro/internal/store"
+	"go-astaro/internal/utmimport"
 )
 
 type lab struct {
@@ -788,6 +789,70 @@ ip netns del c`)
 			t.Errorf("the log grew %d KiB", grown)
 		}
 		l.reach("after a flood")
+	})
+	// as docs/import-from-utm.md says; the pages themselves are tested in internal/browser
+	t.Run("import", func(t *testing.T) {
+		l := &lab{t, l.ssh, l.password, l.http}
+		file, err := os.ReadFile("../utmimport/testdata/invented.abf.bin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		type answer struct {
+			Plan     utmimport.Plan
+			Base     uint64
+			Revision struct{ Number uint64 }
+		}
+		send := func(o utmimport.Options, base uint64, apply bool) (x answer) {
+			t.Helper()
+			if err := json.Unmarshal(l.want("POST", "/api/import", map[string]any{"file": file, "options": o, "base": base, "apply": apply}), &x); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
+		objects := func() (list []model.Object) {
+			t.Helper()
+			var x struct{ Objects []model.Object }
+			if err := json.Unmarshal(l.want("GET", "/api/config", nil), &x); err != nil {
+				t.Fatal(err)
+			}
+			return x.Objects
+		}
+		before := len(objects())
+		o := utmimport.Options{Links: map[string]model.ID{}, Choices: map[string]utmimport.Choice{}}
+		look := send(o, 0, false)
+		for i, x := range look.Plan.Interfaces {
+			o.Links[x.Ref] = []model.ID{"wan", "lan"}[i%2]
+		}
+		for look = send(o, 0, false); len(o.Choices) < len(look.Plan.Conflicts); look = send(o, 0, false) {
+			for _, c := range look.Plan.Conflicts {
+				o.Choices[c.Ref] = c.Suggest
+			}
+		}
+		if now := len(objects()); now != before {
+			t.Fatal("looking changed something: ", before, now)
+		}
+		if r := send(o, look.Base, true).Revision.Number; r != 0 {
+			l.call("POST", fmt.Sprintf("/api/revisions/%d/confirm", r), nil) // needed only if it waits
+		}
+		after := objects()
+		off := 0
+		for _, x := range after {
+			if r, ok := x.Data.(*model.Rule); ok && !r.Enabled {
+				off++
+			}
+		}
+		if len(after) <= before || off == 0 {
+			t.Errorf("%d objects before, %d after, %d rules disabled", before, len(after), off)
+		}
+		l.reach("with the rules of the UTM after ours")
+		l.reboot()
+		l.signIn()
+		l.reach("with the rules of the UTM, after a boot")
+		again := send(o, 0, false)
+		send(o, again.Base, true)
+		if now := objects(); len(now) != len(after) {
+			t.Errorf("the second import made %d objects", len(now)-len(after))
+		}
 	})
 	if out := l.run("gate", "journalctl -b -q -p err -u 'go-astaro*' --no-pager | tail -5"); out != "" {
 		t.Log("errors in the journal of the last boot:\n", out)

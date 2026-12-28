@@ -1252,6 +1252,8 @@ export const server = {
   'the file is larger than {n} MB': 'o arquivo tem mais de {n} MB',
   'this backup is encrypted: download it from the UTM without encryption':
     'este backup está criptografado: baixe-o do UTM sem criptografia',
+  'the leases of the DHCP server change too fast to be read': 'as concessões do servidor DHCP mudam rápido demais para serem lidas',
+  'this backup is too large': 'este backup é grande demais',
   'this file is not a backup of UTM 9': 'este arquivo não é um backup do UTM 9',
   'this is not a backup without encryption, or it is damaged ({a})': 'isto não é um backup sem criptografia, ou está danificado ({a})',
   'this is not a backup without encryption, or it is damaged': 'isto não é um backup sem criptografia, ou está danificado',

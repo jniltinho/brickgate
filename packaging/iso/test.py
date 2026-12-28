@@ -231,9 +231,9 @@ def installed(mode, image, work, root):
 
 def packets():
     """what the choice "web" lets through, and that nothing comes in"""
-    host("wan", "ip addr replace 203.0.113.2/24 dev eth1; ip link set eth1 up; pkill -f 'http.serve[r]'; "
+    host("wan", "ip addr replace 203.0.113.2/24 dev eth1; ip link set eth1 up; ip neigh flush dev eth1; pkill -f 'http.serve[r]'; "
                 "for p in 80 81; do setsid python3 -m http.server $p --directory /etc/apt >/dev/null 2>&1 </dev/null & done; sleep 1")
-    host("lan", "ip addr replace 192.168.100.10/24 dev eth1; ip link set eth1 up; ip route replace 203.0.113.0/24 via 192.168.100.1; "
+    host("lan", "ip addr replace 192.168.100.10/24 dev eth1; ip link set eth1 up; ip neigh flush dev eth1; ip route replace 203.0.113.0/24 via 192.168.100.1; "
                 "pkill -f 'http.serve[r]'; setsid python3 -m http.server 80 --directory /etc/apt >/dev/null 2>&1 </dev/null & sleep 1")
     get = "curl -sk -m 4 -o /dev/null -w '%{http_code}\\n' "
     out = host("lan", get + "https://192.168.100.1:4444/; " + get + "http://203.0.113.2/; " + get + "http://203.0.113.2:81/; timeout 3 bash -c '</dev/tcp/192.168.100.1/22' && echo ssh")

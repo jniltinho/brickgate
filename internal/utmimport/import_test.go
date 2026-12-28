@@ -158,6 +158,33 @@ func TestTranslate(t *testing.T) {
 	if !again.Ready() || len(again.Document().Objects) != len(d.Objects) {
 		t.Errorf("%d objects, now %d: %+v", len(d.Objects), len(again.Document().Objects), again.Conflicts)
 	}
+	// a later backup with rules that are new, before and between those that are here, and one of our own among them
+	order := func(d *model.Document) (list []string) {
+		for _, o := range d.Objects {
+			if o.Kind == "rule" {
+				list = append(list, o.Comment+fingerprint(o.Data))
+			}
+		}
+		return
+	}
+	less, n := d.Clone(), 0
+	less.Objects = slices.DeleteFunc(less.Objects, func(o model.Object) bool {
+		if o.Kind == "rule" {
+			n++
+		}
+		return o.Kind == "rule" && (n == 1 || n == 4 || n == 12)
+	})
+	own := model.Object{ID: "own", Kind: "rule", Comment: "ours", Data: &model.Rule{Sources: []model.ID{model.Any}, Services: []model.ID{model.AnyService}, Destinations: []model.ID{model.Any}, Action: "drop", Enabled: true}}
+	for i, o := range less.Objects {
+		if o.Kind == "rule" {
+			less.Objects = slices.Insert(less.Objects, i+1, own) // after the second of the UTM
+			break
+		}
+	}
+	want := slices.Insert(order(d), 2, own.Comment+fingerprint(own.Data))
+	if got := order(Translate(b, less, Options{Interfaces: true, Cards: cards}).Document()); !slices.Equal(got, want) {
+		t.Errorf("the order of a second import:\n%s\nnot\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
 	off := Translate(b, before, Options{Interfaces: true, Cards: cards, Off: true})
 	for _, x := range off.Items {
 		if x.Position > 0 && x.Enabled {
@@ -378,5 +405,20 @@ func TestNeverWider(t *testing.T) {
 	t.Logf("%d rules, %d whole, %d on", all, full, on)
 	if on < 200 || full == all {
 		t.Error("the backups are too much alike")
+	}
+}
+
+// A small file in which many objects share one long list must not fill the memory.
+func TestSharedList(t *testing.T) {
+	long := make([]any, 100_000)
+	for i := range long {
+		long[i] = "REF_x"
+	}
+	objects := storable.Hash{}
+	for i := range 5000 {
+		objects[fmt.Sprint("REF_", i)] = storable.Hash{"class": "network", "type": "group", "data": storable.Hash{"name": "g", "members": storable.List(&long)}}
+	}
+	if _, err := from(storable.Hash{"objects": objects, "main": storable.Hash{}}); err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Error(err)
 	}
 }

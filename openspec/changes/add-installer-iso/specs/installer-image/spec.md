@@ -83,6 +83,11 @@ without a confirmation within 60 seconds.
 - **WHEN** the power is cut after the confirmation and before the services are enabled
 - **THEN** the next start completes the setup without asking again
 
+#### Scenario: Power cut before the administrator
+
+- **WHEN** the power is cut after the confirmation and before the administrator is made
+- **THEN** the next start asks only for the administrator, and the network stays as it was confirmed
+
 #### Scenario: Name servers of DHCP
 
 - **WHEN** the external card is set by DHCP and no name server is given

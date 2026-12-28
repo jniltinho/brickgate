@@ -94,6 +94,7 @@ func from(v any) (*Backup, error) {
 	if s, err := strconv.ParseInt(text(snapshot["timestamp"]), 10, 64); err == nil {
 		out.taken = time.Unix(s, 0)
 	}
+	size := 0
 	for ref, v := range objects {
 		x, _ := v.(storable.Hash)
 		kind := text(x["class"]) + "/" + text(x["type"])
@@ -111,6 +112,15 @@ func from(v any) (*Backup, error) {
 			known = "name comment status group |"
 		}
 		data, _ := x["data"].(storable.Hash)
+		size += len(data)
+		for _, v := range data {
+			if l, ok := v.(storable.List); ok {
+				size += len(*l)
+			}
+		}
+		if size > maxValues {
+			return nil, errors.New("this backup is too large")
+		}
 		used, ignored, _ := strings.Cut(known, "|")
 		names, silent := strings.Fields(used), strings.Fields(ignored)
 		for name, v := range data {
@@ -139,6 +149,9 @@ func from(v any) (*Backup, error) {
 	out.policies = len(order("routes", "policy"))
 	return out, nil
 }
+
+// maxValues is what all objects may have together: in the file many can share one list, and here each has its own.
+const maxValues = 1_000_000
 
 // plain keeps texts, numbers and lists of texts. What else there is becomes something filled that nothing understands.
 func plain(v any) any {
