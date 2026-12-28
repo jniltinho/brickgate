@@ -4,6 +4,8 @@ import './index.css'
 import './themes'
 import App from './App.vue'
 import AccountsPage from './pages/AccountsPage.vue'
+import BackupsPage from './pages/BackupsPage.vue'
+import CertificatePage from './pages/CertificatePage.vue'
 import ChangelogPage from './pages/ChangelogPage.vue'
 import ConnectionsPage from './pages/ConnectionsPage.vue'
 import DashboardPage from './pages/DashboardPage.vue'
@@ -22,6 +24,8 @@ const router = createRouter({
     { path: '/', component: DashboardPage },
     { path: '/management/changelog', component: ChangelogPage },
     { path: '/management/access-log', component: EventsPage },
+    { path: '/management/backups', component: BackupsPage },
+    { path: '/management/certificate', component: CertificatePage },
     { path: '/definitions/users', component: AccountsPage },
     { path: '/remote-access/profiles', component: ListPage, props: { kind: 'vpn_profile' } },
     { path: '/remote-access/connections', component: ConnectionsPage },

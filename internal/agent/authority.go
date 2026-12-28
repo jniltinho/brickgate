@@ -4,8 +4,10 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -89,6 +91,53 @@ func openAuthority(dir string) (*authority, error) {
 	}
 	return a, nil
 }
+
+// Fingerprint tells one authority from another; empty when the directory has none.
+func Fingerprint(dir string) string {
+	b, err := os.ReadFile(filepath.Join(dir, "ca.crt"))
+	if err != nil {
+		return ""
+	}
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+// ReadKeys gives the files of the authority, for a complete backup: only root can.
+func ReadKeys(state string) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	for _, name := range keyFiles {
+		b, err := os.ReadFile(filepath.Join(state, "vpn", name))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[name] = b
+	}
+	return out, nil
+}
+
+// WriteKeys puts them on a machine that has no authority yet.
+func WriteKeys(state string, files map[string][]byte) error {
+	dir := filepath.Join(state, "vpn")
+	if Fingerprint(dir) != "" {
+		return errors.New("this machine already has a certificate authority of the VPN")
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	for _, name := range keyFiles {
+		if b, ok := files[name]; ok {
+			if err := replace(filepath.Join(dir, name), b, 0o600); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+var keyFiles = []string{"ca.key", "ca.crt", "server.key", "server.crt", "tls-crypt-v2.key"}
 
 func (a *authority) path(name string) string { return filepath.Join(a.dir, name) }
 

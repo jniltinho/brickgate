@@ -1,11 +1,13 @@
 package store
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
@@ -18,6 +20,7 @@ import (
 func TestSQLite(t *testing.T) {
 	cfg := config.Config{DBDriver: "sqlite", DataDir: filepath.Join(t.TempDir(), "data")}
 	behaviour(t, cfg)
+	restore(t, cfg)
 	if st, err := os.Stat(filepath.Join(cfg.DataDir, "go-astaro.db")); err != nil || st.Mode().Perm() != 0o600 {
 		t.Errorf("the database is for its owner only: %v %v", st.Mode(), err)
 	}
@@ -28,7 +31,9 @@ func TestMariaDB(t *testing.T) {
 	if dsn == "" {
 		t.Skip("GO_ASTARO_TEST_MARIADB is not set")
 	}
-	behaviour(t, config.Config{DBDriver: "mariadb", DBDSN: dsn})
+	cfg := config.Config{DBDriver: "mariadb", DBDSN: dsn}
+	behaviour(t, cfg)
+	restore(t, cfg)
 }
 
 func host(id, ip string, version uint64) model.Object {
@@ -189,5 +194,64 @@ func behaviour(t *testing.T, cfg config.Config) {
 	}
 	if written != 1 {
 		t.Errorf("%d changes written at the same time, want 1", written)
+	}
+}
+
+// A restore replaces accounts and certificate with the configuration, and its undo brings them back.
+func restore(t *testing.T, cfg config.Config) {
+	s, err := Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	d, r, err := s.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.State == Pending {
+		if err := s.Finish(r.Number, Active); err != nil {
+			t.Fatal(err)
+		}
+	}
+	was, err := s.Accounts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	zero := uint32(0)
+	in := []Account{{ID: 70, Username: "restored", Role: Admin, Enabled: true, PasswordHash: "h", VPN: true, VPNSlot: &zero}}
+	try := func(state string) {
+		t.Helper()
+		r, err := s.RestoreBackup("ana", "", d, in, Certificate{Chain: "chain", Key: "key"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SaveAccount(&Account{Username: "late", Role: Admin, Enabled: true}, false, 10); !errors.Is(err, ErrPending) {
+			t.Errorf("an account while a restore waits: %v", err)
+		}
+		if err := s.Finish(r.Number, state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	try(Undone)
+	now, err := s.Accounts()
+	if c, _ := s.Certificate(); err != nil || !reflect.DeepEqual(now, was) || c.Chain != "" {
+		t.Errorf("after the undo: %+v, want %+v, %v", now, was, err)
+	}
+	try(Active)
+	if r, err := s.Revisions(0, 1); err != nil || r[0].Changes == nil {
+		t.Errorf("a revision without changes is an empty list: %v", err)
+	}
+	now, _ = s.Accounts()
+	if c, _ := s.Certificate(); !reflect.DeepEqual(now, in) || c.Key != "key" {
+		t.Errorf("after the confirmation: %+v", now)
+	}
+	if _, err := s.RestoreBackup("ana", "", d, nil, Certificate{}); !errors.Is(err, ErrLastAdmin) {
+		t.Errorf("a backup without an administrator: %v", err)
+	}
+	if err := s.AddBackup(&Backup{Content: bytes.Repeat([]byte{0, 1}, 1<<20)}, 1); err != nil {
+		t.Error(err)
+	}
+	if b, err := s.Backup(1); err != nil || len(b.Content) != 2<<20 {
+		t.Errorf("a large copy: %v", err)
 	}
 }

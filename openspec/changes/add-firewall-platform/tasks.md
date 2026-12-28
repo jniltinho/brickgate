@@ -49,7 +49,7 @@
 ## 7. Access and API
 
 - [x] 7.1 Add users, bcrypt, sessions, roles, throttling and the origin check; handler tests cover each scenario of `admin-access`, and a table test calls every route as each role
-- [ ] 7.2 Add the upload of a certificate (HTTPS with a self-signed one or files of the settings exists) and the check of allowed networks in the server; tests cover a mismatched key and an outside address
+- [x] 7.2 Add the upload of a certificate (HTTPS with a self-signed one or files of the settings exists) and the check of allowed networks in the server; tests cover a mismatched key and an outside address
 - [x] 7.3 Add the CRUD, order, where-used, revision, confirm and undo routes with `openapi.yaml`; a test compares routes and document
 - [x] 7.4 Add the refusal of changes while one is pending and of stale edits; tests cover two administrators
 
@@ -73,7 +73,7 @@
 ## 10. Backup
 
 - [ ] 10.1 Add export and restore with encryption, version check, card mapping and accounts and certificate in the same undo; tests cover wrong passphrase, damaged file, newer version, other cards, SQLite to MariaDB, an old client file after a rebuild on an empty machine, no VPN key in a console backup and restore not confirmed
-- [ ] 10.2 Add the daily copy with retention and the backup page; tests cover the fifteenth copy and manual copies kept
+- [x] 10.2 Add the daily copy with retention and the backup page; tests cover the fifteenth copy and manual copies kept
 
 ## 11. Package and lab
 

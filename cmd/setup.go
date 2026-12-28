@@ -41,7 +41,7 @@ func init() {
 			} else if len(a) > 0 {
 				return errors.New("the setup was already done")
 			}
-			password, err := readPassword()
+			password, err := readSecret("Password", service.MinPassword, true)
 			if err != nil {
 				return err
 			}
@@ -86,7 +86,8 @@ func definition(id model.ID, name string, p netip.Prefix) model.Object {
 	return model.Object{ID: id, Kind: "network", Name: name, Data: n}
 }
 
-func readPassword() (string, error) {
+// readSecret asks, twice for a new one, or reads the first line of the standard input.
+func readSecret(what string, least int, isNew bool) (string, error) {
 	in := int(os.Stdin.Fd())
 	if !term.IsTerminal(in) {
 		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
@@ -101,7 +102,10 @@ func readPassword() (string, error) {
 		fmt.Fprintln(os.Stderr)
 		return string(b), err
 	}
-	first, err := ask(fmt.Sprintf("Password (at least %d characters): ", service.MinPassword))
+	if !isNew {
+		return ask(what + ": ")
+	}
+	first, err := ask(fmt.Sprintf("%s (at least %d characters): ", what, least))
 	if err != nil {
 		return "", err
 	}
@@ -110,7 +114,7 @@ func readPassword() (string, error) {
 		return "", err
 	}
 	if first != again {
-		return "", errors.New("the passwords are different")
+		return "", errors.New("the two are different")
 	}
 	return first, nil
 }

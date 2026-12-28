@@ -1,5 +1,62 @@
 // Brazilian Portuguese. i18n.test.js fails when a text of the console or a message of the server is missing here.
 export default {
+  '{name}: the interface waits for that card': '{name}: a interface espera por essa placa',
+  'Backup and restore': 'Backup e restauração',
+  Certificate: 'Certificado',
+  'The backup was made': 'O backup foi feito',
+  'The backup was deleted': 'O backup foi excluído',
+  'New backup': 'Novo backup',
+  'Restore from a file': 'Restaurar de um arquivo',
+  Restore: 'Restaurar',
+  Download: 'Baixar',
+  'Automatic, daily': 'Automático, diário',
+  'A backup has the configuration, the accounts and the certificate of the console. The last 14 daily ones are kept.':
+    'Um backup tem a configuração, as contas e o certificado do console. Os últimos 14 diários são mantidos.',
+  'It has no key of the VPN. For a complete one, which keeps the delivered client files working on a new machine, run as root:':
+    'Ele não tem as chaves da VPN. Para um completo, que mantém os arquivos VPN já entregues funcionando em uma máquina nova, execute como root:',
+  'Make the backup': 'Fazer o backup',
+  'Delete the backup of {date}?': 'Excluir o backup de {date}?',
+  'It cannot be brought back. Files that were downloaded stay.': 'Não há como recuperá-lo. Os arquivos já baixados continuam.',
+  'The two passphrases are different': 'As duas frases secretas são diferentes',
+  'Download the backup of {date}': 'Baixar o backup de {date}',
+  Passphrase: 'Frase secreta',
+  Again: 'Repita',
+  'At least 12 characters. It is stored nowhere: whoever loses it cannot open the file.':
+    'Pelo menos 12 caracteres. Ela não fica guardada em lugar nenhum: quem a perder não abre o arquivo.',
+  'Restore the backup of {date}': 'Restaurar o backup de {date}',
+  File: 'Arquivo',
+  'Made by {author} on {date}, with version {version}.': 'Feito por {author} em {date}, com a versão {version}.',
+  'Changes in the configuration': 'Mudanças na configuração',
+  None: 'Nenhuma',
+  'Network cards that this machine does not have': 'Placas de rede que esta máquina não tem',
+  'None: the interface is switched off': 'Nenhuma: a interface fica desligada',
+  'Everybody is signed out. Sign in with an account of the backup ({names}) and its password of then, and keep the change.':
+    'Todos saem do console. Entre com uma conta do backup ({names}) e a senha daquela época, e mantenha a mudança.',
+  'Without that, configuration, accounts and certificate return to what they are now after three minutes.':
+    'Sem isso, configuração, contas e certificado voltam ao que são agora depois de três minutos.',
+  'The certificate of the console changes: the browser may ask about it.':
+    'O certificado do console muda: o navegador pode perguntar sobre ele.',
+  'The backup is of another VPN authority: every VPN user needs a new client file.':
+    'O backup é de outra autoridade da VPN: cada usuário da VPN precisa de um novo arquivo.',
+  'Open the file': 'Abrir o arquivo',
+  'Self-signed, made by this firewall': 'Autoassinado, feito por este firewall',
+  Uploaded: 'Enviado',
+  'A file named in the settings of the server': 'Um arquivo indicado nas configurações do servidor',
+  Origin: 'Origem',
+  Subject: 'Titular',
+  Issuer: 'Emissor',
+  Names: 'Nomes',
+  'Valid until': 'Válido até',
+  'The certificate is in use for new connections': 'O certificado está em uso nas novas conexões',
+  'The self-signed certificate is in use again': 'O certificado autoassinado está em uso de novo',
+  'Certificate of the console': 'Certificado do console',
+  'Certificate (PEM), with its chain': 'Certificado (PEM), com a cadeia',
+  'Private key (PEM)': 'Chave privada (PEM)',
+  Upload: 'Enviar',
+  'Return to the self-signed one': 'Voltar ao autoassinado',
+  'Return to the self-signed certificate?': 'Voltar ao certificado autoassinado?',
+  'The uploaded certificate and its key are deleted, and browsers may warn about this console.':
+    'O certificado enviado e a chave dele são excluídos, e os navegadores podem alertar sobre este console.',
   'Logging and reporting': 'Registros e relatórios',
   'Live log': 'Ao vivo',
   Search: 'Pesquisar',
@@ -359,6 +416,18 @@ export default {
 
 // Messages of the server, with a {placeholder} where it puts a value.
 export const server = {
+  'the backup was made by a newer version: update this firewall first':
+    'o backup foi feito por uma versão mais nova: atualize este firewall primeiro',
+  'this is not a backup of go-astaro': 'isto não é um backup do go-astaro',
+  'wrong passphrase, or the file is damaged': 'frase secreta errada, ou o arquivo está danificado',
+  'at least 12 characters are needed': 'são necessários pelo menos 12 caracteres',
+  'the certificate is a file named in the settings of the server: change it there':
+    'o certificado é um arquivo indicado nas configurações do servidor: troque lá',
+  'the certificate and the key are not valid PEM, or do not belong together':
+    'o certificado e a chave não são PEM válido, ou não pertencem um ao outro',
+  'the certificate has expired': 'o certificado venceu',
+  'longer than 200 bytes': 'mais de 200 bytes',
+  'choose a card for {a}': 'escolha uma placa para {a}',
   'the database does not answer': 'o banco de dados não responde',
   'less than 10% of the disk of {a} is free': 'resta menos de 10% livre no disco de {a}',
   'the firewall log cannot be written: {a}': 'o registro do firewall não pode ser gravado: {a}',

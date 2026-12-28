@@ -19,6 +19,7 @@ import (
 type Agent interface {
 	Status() (agent.Status, error)
 	Apply(revision uint64, d *model.Document) (agent.Status, error)
+	ApplyHeld(revision uint64, d *model.Document) (agent.Status, error)
 	Confirm(revision uint64) (agent.Status, error)
 	Undo(revision uint64) (agent.Status, error)
 	Links() ([]agent.Link, error)
@@ -115,7 +116,7 @@ func (s *Service) Current() (*model.Document, store.Revision, *Waiting, error) {
 
 // Change edits the configuration and puts it in use. A risky change comes back pending: Confirm makes it final.
 func (s *Service) Change(author, source string, edit func(*model.Document) error) (store.Revision, error) {
-	return s.apply(func() (store.Revision, error) {
+	return s.apply(false, func() (store.Revision, error) {
 		return s.Store.Change(author, source, func(d *model.Document) error {
 			if err := edit(d); err != nil {
 				return err
@@ -127,7 +128,7 @@ func (s *Service) Change(author, source string, edit func(*model.Document) error
 
 // Restore returns to an earlier revision.
 func (s *Service) Restore(author, source string, number uint64) (store.Revision, error) {
-	return s.apply(func() (store.Revision, error) {
+	return s.apply(false, func() (store.Revision, error) {
 		d, err := s.Store.Document(number)
 		if err != nil {
 			return store.Revision{}, err
@@ -139,7 +140,7 @@ func (s *Service) Restore(author, source string, number uint64) (store.Revision,
 	})
 }
 
-func (s *Service) apply(write func() (store.Revision, error)) (store.Revision, error) {
+func (s *Service) apply(held bool, write func() (store.Revision, error)) (store.Revision, error) {
 	s.changing.Lock()
 	defer s.changing.Unlock()
 	if w, err := s.reconcile(); err != nil {
@@ -156,7 +157,11 @@ func (s *Service) apply(write func() (store.Revision, error)) (store.Revision, e
 		if err != nil {
 			return r, err
 		}
-		st, err := s.Agent.Apply(r.Number, d)
+		apply := s.Agent.Apply
+		if held {
+			apply = s.Agent.ApplyHeld
+		}
+		st, err := apply(r.Number, d)
 		if errors.Is(err, agent.ErrLost) {
 			return r, err // stays pending until the agent tells
 		}

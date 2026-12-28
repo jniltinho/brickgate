@@ -10,6 +10,7 @@ import (
 
 	"go-astaro/internal/agent"
 	"go-astaro/internal/config"
+	"go-astaro/internal/server"
 	"go-astaro/internal/service"
 	"go-astaro/internal/store"
 )
@@ -44,8 +45,13 @@ func openService() (*service.Service, config.Config, error) {
 	if err != nil {
 		return nil, cfg, err
 	}
+	if os.Geteuid() == 0 && cfg.DBDriver != "mariadb" {
+		if err := likeDirectory(cfg.DataDir); err != nil {
+			return nil, cfg, err
+		}
+	}
 	s := service.New(st, time.Duration(cfg.IdleMinutes)*time.Minute)
-	s.Machine.DataDir, s.Machine.LogDir = cfg.DataDir, cfg.LogDir
+	s.Machine.DataDir, s.Machine.LogDir, s.Machine.Version = cfg.DataDir, cfg.LogDir, server.Version
 	if cfg.AgentSocket != "" {
 		s.Agent = agent.NewClient(cfg.AgentSocket)
 	}

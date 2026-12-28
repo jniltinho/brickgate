@@ -72,7 +72,7 @@ change that needs confirmation.
 
 #### Scenario: Newer version
 
-- **WHEN** the backup comes from a newer version than the installed one
+- **WHEN** the backup has a newer format than the installed version knows
 - **THEN** the restore is refused
 
 #### Scenario: Restore not confirmed
@@ -87,4 +87,4 @@ The system SHALL ask which network card replaces each card of the backup that th
 #### Scenario: Different cards
 
 - **WHEN** a backup is restored on a machine with other cards
-- **THEN** the administrator maps them before anything is applied
+- **THEN** the administrator maps them, or says which interfaces are off or wait for their card, before anything is applied

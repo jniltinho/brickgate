@@ -89,6 +89,39 @@ paths:
     post:
       summary: "Take back a waiting change at once"
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/backups:
+    get:
+      summary: "Stored copies, newest first"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    post:
+      summary: "Make a copy; body `comment`"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/backups/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: "Delete a copy"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/backups/{id}/file:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: "The copy as a file, encrypted with the `passphrase` of the body"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/restore:
+    post:
+      summary: "What a restore of a stored copy (`id`) or of a `file` in base64 with its `passphrase` would do; with `apply`, do it and wait for a confirmation. `cards` maps each missing card to one of this machine, or to `-`"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/certificate:
+    get:
+      summary: "The certificate of the console; never its key"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    put:
+      summary: "Serve another one: PEM `chain` and `key`"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+    delete:
+      summary: "Return to the self-signed one"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/accounts:
     get:
       summary: "Accounts of the console"

@@ -80,11 +80,13 @@ About 6000 objects are read in memory in milliseconds, so no query needs their c
 undo and backup from one mechanism. Accounts, sessions, certificates and password hashes are **not** in the document:
 undoing a firewall change must not bring back an old password.
 
-The console certificate and its key are files of the web process; the document holds only the fingerprint in use. A
-backup made from the console never has the VPN keys: encryption would not hide them from the process that knows the
-passphrase. The full backup (`go-astaro backup --full`, root only) and the daily local copies, readable by root, have
-them: authority, `tls-crypt-v2` server key, serial and addresses of each account. How a restore is undone is in
-decision 6.
+The self-signed certificate and its key are files of the web process; an uploaded or restored one is in the database
+next to the accounts, so that a restore replaces both in one transaction. Each new connection gets the certificate of
+that moment. Copies made in the console, by hand or daily, are in the database too and never have the VPN keys:
+encryption would not hide them from the process that knows the passphrase. The complete backup (`go-astaro backup`, root
+only) adds them: authority, server certificate and `tls-crypt-v2` key; the serial and address of each account are with
+the accounts. The daily copy leaves them out because it lies on the same disk. A file is sealed with AES-256-GCM under a
+key of its own, derived from the passphrase with Argon2id. How a restore is undone is in decision 6.
 
 Alternative: one table per kind. Rejected: revisions, references and export would be written once per kind.
 
@@ -174,7 +176,9 @@ validate → render → check (nft -c) → load → verify → active
   firewall itself also waits for confirmation.
 - The database records a revision as pending before calling the agent. At start-up and after a lost connection the
   server asks the agent which revision is active; the agent's answer wins. A restore puts accounts and certificate
-  into use at once and keeps the previous ones until the confirmation, so the test covers them too.
+  into use at once and keeps the previous ones until the confirmation, so the test covers them too. It always waits, for
+  three minutes, because the administrator has to sign in again with a restored account; no account or certificate
+  changes meanwhile, since the undo would lose it.
 
 Interfaces: `systemd-networkd` files `10-go-astaro-*` with `networkctl reload`, and explicit deletion of VLAN devices
 that no longer exist, or whose tag or card changed, since a reload neither removes a device nor changes its tag.

@@ -37,6 +37,13 @@ export async function api(method, path, body, background = false) {
   throw new ApiError(serverText(data?.detail || data?.title || r.statusText), r.status, issues)
 }
 
+// download gives a file to the browser.
+export function download(blob, name) {
+  const url = URL.createObjectURL(blob)
+  Object.assign(document.createElement('a'), { href: url, download: name }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
 // config is the whole configuration: lists, forms and names of references work on it without other requests.
 export const config = reactive({
   loaded: false,

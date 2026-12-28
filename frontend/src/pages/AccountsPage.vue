@@ -2,7 +2,7 @@
 // The people: who signs in to the console, who connects to the VPN, and their client files.
 import { computed, onMounted, ref } from 'vue'
 import { FileDown, FileX, Pencil, Trash2, TriangleAlert } from 'lucide-vue-next'
-import { api, canChange, config, loadConfig, nameOf } from '../api'
+import { api, canChange, config, download, loadConfig, nameOf } from '../api'
 import { t, when } from '../i18n'
 import { toast } from '../toast'
 import ActionsMenu from '../components/ActionsMenu.vue'
@@ -47,9 +47,7 @@ const actions = (a) =>
 async function act() {
   const { kind, account: a } = asking.value
   if (kind === 'issue') {
-    const url = URL.createObjectURL(await api('POST', `/accounts/${a.id}/vpn-file`))
-    Object.assign(document.createElement('a'), { href: url, download: `${a.username}.ovpn` }).click()
-    setTimeout(() => URL.revokeObjectURL(url), 60000)
+    download(await api('POST', `/accounts/${a.id}/vpn-file`), `${a.username}.ovpn`)
     toast(t('The client file of {name} was issued', { name: a.username }))
   } else if (kind === 'revoke') {
     await api('DELETE', `/accounts/${a.id}/vpn-file`)

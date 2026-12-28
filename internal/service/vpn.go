@@ -56,6 +56,10 @@ func (s *Service) accountsExist(d *model.Document) error {
 	if err != nil {
 		return err
 	}
+	return accountsFit(d, addresses)
+}
+
+func accountsFit(d *model.Document, addresses map[model.ID][]netip.Addr) error {
 	var issues model.Issues
 	for id, uses := range d.AccountUses() {
 		if _, ok := addresses[id]; ok {

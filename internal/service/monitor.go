@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -65,7 +66,9 @@ type Warning struct {
 // Machine is what the monitor needs to know of the process.
 type Machine struct {
 	DataDir, LogDir string
-	CertificateEnds time.Time
+	Version         string
+	Certificate     *tls.Certificate // of the settings, or the self-signed one
+	CertificateFile bool             // the settings name it, and it wins over an uploaded one
 }
 
 type monitor struct {
@@ -181,6 +184,9 @@ func (s *Service) measure(now time.Time) error {
 			warn("", "%s", err)
 		}
 	}
+	if err := s.daily(now); err != nil {
+		problem = errors.Join(problem, err)
+	}
 	if d != nil {
 		s.warnCertificates(now, warn)
 	}
@@ -254,8 +260,9 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 
 func (s *Service) warnCertificates(now time.Time, warn func(page, format string, args ...any)) {
 	days := func(end time.Time) int { return int(math.Ceil(end.Sub(now).Hours() / 24)) }
-	if end := s.Machine.CertificateEnds; !end.IsZero() && end.Sub(now) < soon {
-		warn("", "the certificate of the console ends in %d days", days(end))
+	if c, _ := s.Certificate(); c != nil && c.Leaf.NotAfter.Sub(now) < soon {
+		end := c.Leaf.NotAfter
+		warn("/management/certificate", "the certificate of the console ends in %d days", days(end))
 	}
 	list, err := s.Store.Accounts()
 	if err != nil {

@@ -224,6 +224,14 @@ func TestConfirmation(t *testing.T) {
 		if m.loaded != good || len(m.forgot) != 1 {
 			t.Errorf("after the time: forgot %v", m.forgot)
 		}
+
+		// a restore waits even if it changes nothing here, and longer
+		if st, err := a.ApplyHeld(3, base); err != nil || !st.Waiting || st.Remaining != 180 {
+			t.Errorf("%+v, %v", st, err)
+		}
+		if _, err := a.Undo(3); err != nil {
+			t.Error(err)
+		}
 		if _, err := a.Confirm(3); !errors.Is(err, ErrNotWaiting) {
 			t.Errorf("a late confirmation: %v", err)
 		}

@@ -74,6 +74,7 @@ type Agent struct {
 	good    *saved // the last confirmed one, also on disk
 	waiting *saved
 	since   time.Time
+	limit   time.Duration // for the confirmation of the waiting one
 	timer   *time.Timer
 }
 
@@ -121,7 +122,7 @@ func (a *Agent) Status() Status {
 func (a *Agent) status() Status {
 	switch {
 	case a.waiting != nil:
-		return Status{a.waiting.Revision, true, a.since, max(0, (a.window - time.Since(a.since)).Seconds())}
+		return Status{a.waiting.Revision, true, a.since, max(0, (a.limit - time.Since(a.since)).Seconds())}
 	case a.good != nil:
 		return Status{Revision: a.good.Revision}
 	}
@@ -130,6 +131,15 @@ func (a *Agent) status() Status {
 
 // Apply puts a configuration in use, or leaves everything as it was.
 func (a *Agent) Apply(revision uint64, d *model.Document) (Status, error) {
+	return a.apply(revision, d, false)
+}
+
+// ApplyHeld always waits for a confirmation, and longer: after a restore the administrator signs in again first.
+func (a *Agent) ApplyHeld(revision uint64, d *model.Document) (Status, error) {
+	return a.apply(revision, d, true)
+}
+
+func (a *Agent) apply(revision uint64, d *model.Document, held bool) (Status, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.waiting != nil {
@@ -153,7 +163,7 @@ func (a *Agent) Apply(revision uint64, d *model.Document) (Status, error) {
 	if err != nil {
 		return a.status(), err
 	}
-	risky := a.good != nil && a.risky(d, facts)
+	risky := a.good != nil && (held || a.risky(d, facts))
 	err = a.enter(next, facts, false)
 	if err == nil && !risky {
 		err = a.save(next)
@@ -174,8 +184,11 @@ func (a *Agent) Apply(revision uint64, d *model.Document) (Status, error) {
 		a.good = next
 		return a.status(), nil
 	}
-	a.waiting, a.since = next, time.Now()
-	a.timer = time.AfterFunc(a.window, func() {
+	a.waiting, a.since, a.limit = next, time.Now(), a.window
+	if held {
+		a.limit *= 3
+	}
+	a.timer = time.AfterFunc(a.limit, func() {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if a.waiting == next {

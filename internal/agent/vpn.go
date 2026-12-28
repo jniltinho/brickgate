@@ -89,6 +89,7 @@ type VPNStatus struct {
 	Version     uint64       `json:"version"` // of the list of accounts
 	Running     bool         `json:"running"`
 	Problem     string       `json:"problem,omitempty"` // why it does not run
+	Authority   string       `json:"authority"`         // fingerprint of its certificate; empty before the first one
 	Connections []Connection `json:"connections"`
 	Events      []VPNEvent   `json:"events"`
 }
@@ -469,7 +470,7 @@ func (v *vpn) status(seen uint64) VPNStatus {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.events = slices.DeleteFunc(v.events, func(e VPNEvent) bool { return e.ID <= seen })
-	st := VPNStatus{Version: v.members.Version, Running: v.running, Problem: v.problem, Connections: []Connection{}, Events: slices.Clone(v.events)}
+	st := VPNStatus{Version: v.members.Version, Running: v.running, Problem: v.problem, Authority: Fingerprint(v.dir), Connections: []Connection{}, Events: slices.Clone(v.events)}
 	for _, x := range v.conns {
 		if x.open {
 			st.Connections = append(st.Connections, *x)

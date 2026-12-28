@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"go-astaro/internal/config"
+	"go-astaro/internal/service"
 )
 
 // TLSConfig returns the certificate the console serves: the one of the settings, or a self-signed one that is made
@@ -45,6 +46,19 @@ func TLSConfig(cfg config.Config) (*tls.Config, error) {
 		slog.Warn("the console certificate has expired", "file", certFile, "expired", cert.Leaf.NotAfter)
 	}
 	return &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}, nil
+}
+
+// ServeCertificate makes each new connection use the certificate of that moment: an upload or a restore needs no restart.
+func ServeCertificate(c *tls.Config, s *service.Service, fromSettings bool) {
+	s.Machine.Certificate, s.Machine.CertificateFile = &c.Certificates[0], fromSettings
+	c.Certificates = nil // else a browser that comes by address would always get the first one
+	c.GetCertificate = func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+		cert, err := s.Certificate()
+		if err != nil {
+			slog.Error("the uploaded certificate cannot be used", "err", err)
+		}
+		return cert, nil
+	}
 }
 
 func selfSigned(certFile, keyFile, hosts string) error {

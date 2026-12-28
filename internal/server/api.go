@@ -19,6 +19,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"go-astaro/internal/agent"
+	"go-astaro/internal/backup"
 	"go-astaro/internal/model"
 	"go-astaro/internal/service"
 	"go-astaro/internal/store"
@@ -75,6 +76,14 @@ func (a *api) routes() []route {
 		{"GET", "/api/vpn", reader, a.vpn},
 		{"DELETE", "/api/vpn/connections/:id", changer, a.endConnection},
 		{"GET", "/api/events", reader, a.events},
+		{"GET", "/api/backups", reader, a.backups},
+		{"POST", "/api/backups", changer, a.createBackup},
+		{"DELETE", "/api/backups/:id", changer, a.deleteBackup},
+		{"POST", "/api/backups/:id/file", changer, a.backupFile},
+		{"POST", "/api/restore", changer, a.restoreBackup},
+		{"GET", "/api/certificate", reader, a.certificate},
+		{"PUT", "/api/certificate", changer, a.putCertificate},
+		{"DELETE", "/api/certificate", changer, a.deleteCertificate},
 		{"GET", "/api/status", reader, a.status},
 		{"GET", "/api/charts/:period", reader, a.chart},
 		{"GET", "/api/log", reader, a.searchLog},
@@ -169,8 +178,11 @@ func errorHandler(c *echo.Context, err error) {
 		p.Status, p.Detail = 404, err.Error()
 	case errors.Is(err, model.ErrStale), errors.Is(err, model.ErrFixed), errors.Is(err, store.ErrConflict),
 		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin), errors.Is(err, agent.ErrWaiting), errors.Is(err, agent.ErrNotWaiting),
-		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent):
+		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent),
+		errors.Is(err, service.ErrCertificateFile):
 		p.Status, p.Detail = 409, err.Error()
+	case errors.Is(err, backup.ErrNewer), errors.Is(err, backup.ErrFormat), errors.Is(err, backup.ErrPassphrase):
+		p.Status, p.Detail = 422, err.Error()
 	case errors.Is(err, service.ErrOldConnection):
 		p.Status, p.Detail = http.StatusMisdirectedRequest, err.Error()
 		c.Response().Header().Set("Connection", "close") // the next request makes a new one
@@ -192,8 +204,10 @@ func errorHandler(c *echo.Context, err error) {
 }
 
 // read decodes a body of at most 1 MiB; an unknown key is refused.
-func read(c *echo.Context, to any) error {
-	d := json.NewDecoder(io.LimitReader(c.Request().Body, 1<<20))
+func read(c *echo.Context, to any) error { return readUpTo(c, to, 1<<20) }
+
+func readUpTo(c *echo.Context, to any, most int64) error {
+	d := json.NewDecoder(io.LimitReader(c.Request().Body, most))
 	d.DisallowUnknownFields()
 	err := d.Decode(to)
 	var issues model.Issues

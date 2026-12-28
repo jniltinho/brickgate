@@ -41,6 +41,7 @@ async function answer(action, message) {
     }
     await finish(message)
   } catch (e) {
+    if (e.status === 0) return location.reload() // a new certificate: only a page load lets the browser ask about it
     toastError(e)
     await loadConfig().catch(() => {})
   } finally {

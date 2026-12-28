@@ -63,6 +63,12 @@ func (d *double) Apply(revision uint64, _ *model.Document) (agent.Status, error)
 	}
 	return d.st, nil
 }
+func (d *double) ApplyHeld(revision uint64, x *model.Document) (agent.Status, error) {
+	was := d.risky
+	d.risky = true
+	defer func() { d.risky = was }()
+	return d.Apply(revision, x)
+}
 func (d *double) Confirm(uint64) (agent.Status, error) { d.st.Waiting = false; return d.st, d.err }
 func (d *double) Traffic() (agent.Traffic, error)      { return d.traffic, d.err }
 func (d *double) Links() ([]agent.Link, error)         { return []agent.Link{{Name: "eth0", Up: true}}, d.err }

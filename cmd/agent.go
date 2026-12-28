@@ -59,7 +59,7 @@ func init() {
 		},
 	}
 	c.Flags().StringVar(&socket, "socket", "/run/go-astaro/agent.sock", "socket for the console")
-	c.Flags().StringVar(&dir, "state-dir", "/var/lib/go-astaro-agent", "where the last confirmed configuration is kept")
+	c.Flags().StringVar(&dir, "state-dir", stateDir, "where the last confirmed configuration is kept")
 	c.Flags().StringVar(&logDir, "log-dir", "/var/log/go-astaro", "where the firewall log is written")
 	c.Flags().IntVar(&logDays, "log-days", 30, "days that the firewall log is kept")
 	c.Flags().Int64Var(&logSize, "log-size", 1024, "largest size of the firewall log, in MiB; the oldest part is removed")

@@ -152,7 +152,11 @@ func (s *Store) SetCertificate(id uint, serial string, expires int64) error {
 	})
 }
 
+// grown counts a change of the accounts; none is made while a restore waits, whose undo would lose it.
 func grown(tx *gorm.DB) error {
+	if err := notHeld(tx); err != nil {
+		return err
+	}
 	res := tx.Model(&VPNState{}).Where("id = 1").Update("version", gorm.Expr("version + 1"))
 	if res.Error == nil && res.RowsAffected == 0 {
 		return tx.Create(&VPNState{ID: 1, Version: 1}).Error

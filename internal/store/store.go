@@ -83,7 +83,7 @@ func Open(cfg config.Config) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("database: %w", err)
 	}
-	if err := db.AutoMigrate(&Revision{}, &Account{}, &Session{}, &Event{}, &VPNState{}, &Sample{}); err != nil {
+	if err := db.AutoMigrate(&Revision{}, &Account{}, &Session{}, &Event{}, &VPNState{}, &Sample{}, &Backup{}, &Certificate{}, &Held{}); err != nil {
 		return nil, fmt.Errorf("database: %w", err)
 	}
 	return &Store{db}, nil
@@ -131,12 +131,23 @@ func (s *Store) Revisions(before uint64, limit int) ([]Revision, error) {
 		q = q.Where("number < ?", before)
 	}
 	var r []Revision
-	return r, q.Find(&r).Error
+	err := q.Find(&r).Error
+	for i := range r {
+		if r[i].Changes == nil { // a restore of what was in use already
+			r[i].Changes = []Change{}
+		}
+	}
+	return r, err
 }
 
 // Change edits a copy of the current configuration, validates the result and writes it as a pending revision. An edit
 // that changes nothing writes nothing and returns the current revision.
 func (s *Store) Change(author, source string, edit func(*model.Document) error) (Revision, error) {
+	return s.change(author, source, edit, nil)
+}
+
+// change also does what belongs to the revision, in the same transaction; with it a revision is always written.
+func (s *Store) change(author, source string, edit func(*model.Document) error, with func(tx *gorm.DB, number uint64) error) (Revision, error) {
 	// read before the configuration: whatever is written after this line takes the number and makes this change fail
 	var last uint64 // undone revisions keep theirs
 	if err := s.db.Model(&Revision{}).Select("COALESCE(MAX(number), 0)").Scan(&last).Error; err != nil {
@@ -160,16 +171,22 @@ func (s *Store) Change(author, source string, edit func(*model.Document) error) 
 	if r.Changes, err = compare(old, d, r.Number); err != nil {
 		return Revision{}, err
 	}
-	if len(r.Changes) == 0 && current.Number > 0 {
+	if len(r.Changes) == 0 && current.Number > 0 && with == nil {
 		return current, nil
 	}
 	if r.Document, err = encode(d); err != nil {
 		return Revision{}, err
 	}
 	// the number is the lock: of two processes that started from the same revision, one gets it
-	if err := s.db.Create(&r).Error; errors.Is(err, gorm.ErrDuplicatedKey) {
-		return Revision{}, ErrConflict
-	} else if err != nil {
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&r).Error; errors.Is(err, gorm.ErrDuplicatedKey) {
+			return ErrConflict
+		} else if err != nil || with == nil {
+			return err
+		}
+		return with(tx, r.Number)
+	})
+	if err != nil {
 		return Revision{}, err
 	}
 	return r, nil
@@ -189,11 +206,22 @@ func (s *Store) Restore(author, source string, number uint64) (Revision, error) 
 
 // Finish records what became of a pending revision: Active or Undone.
 func (s *Store) Finish(number uint64, state string) error {
-	res := s.db.Model(&Revision{}).Where("number = ? AND state = ?", number, Pending).Update("state", state)
-	if res.Error == nil && res.RowsAffected == 0 {
-		return ErrNotFound
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&Revision{}).Where("number = ? AND state = ?", number, Pending).Update("state", state)
+		if res.Error == nil && res.RowsAffected == 0 {
+			return ErrNotFound
+		}
+		return errors.Join(res.Error, release(tx, number, state))
+	})
+}
+
+// Compare lists what a configuration would change in the current one.
+func (s *Store) Compare(d *model.Document) ([]Change, error) {
+	now, _, err := s.Current()
+	if err != nil {
+		return nil, err
 	}
-	return res.Error
+	return compare(now, d.Clone(), 0)
 }
 
 // compare lists the differences and gives the changed objects of the new document its revision as version.

@@ -26,6 +26,7 @@ const maxBody = 32 << 20
 type request struct {
 	Revision uint64          `json:"revision"`
 	Document *model.Document `json:"document,omitempty"`
+	Held     bool            `json:"held,omitempty"` // the change waits for a confirmation in any case
 	Members  *Members        `json:"members,omitempty"`
 	Account  model.ID        `json:"account,omitempty"` // to issue a client file for
 	ID       uint64          `json:"id,omitempty"`      // of a connection to end, or of the last event seen
@@ -105,7 +106,7 @@ func (a *Agent) Handler() http.Handler {
 		if in.Document == nil || in.Revision == 0 {
 			return a.Status(), model.Issues{{Message: "a revision with its document is needed"}}
 		}
-		return a.Apply(in.Revision, in.Document)
+		return a.apply(in.Revision, in.Document, in.Held)
 	})
 	handle("POST /confirm", func(in request) (Status, error) { return a.Confirm(in.Revision) })
 	handle("POST /undo", func(in request) (Status, error) { return a.Undo(in.Revision) })
@@ -264,6 +265,11 @@ func (c *Client) Status() (Status, error) { return c.call("GET", "status", reque
 // Apply sends a configuration.
 func (c *Client) Apply(revision uint64, d *model.Document) (Status, error) {
 	return c.call("POST", "apply", request{Revision: revision, Document: d})
+}
+
+// ApplyHeld sends a configuration that waits for a confirmation in any case.
+func (c *Client) ApplyHeld(revision uint64, d *model.Document) (Status, error) {
+	return c.call("POST", "apply", request{Revision: revision, Document: d, Held: true})
 }
 
 // Confirm makes a waiting change final.

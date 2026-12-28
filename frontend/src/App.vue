@@ -18,6 +18,8 @@ const menu = [
     items: [
       ['Changelog', '/management/changelog'],
       ['Access log', '/management/access-log'],
+      ['Backup and restore', '/management/backups'],
+      ['Certificate', '/management/certificate'],
     ],
   },
   {

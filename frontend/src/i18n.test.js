@@ -42,6 +42,8 @@ test('every message of the server is translated', () => {
     'agent/vpn.go',
     'service/vpn.go',
     'service/monitor.go',
+    'service/backup.go',
+    'backup/backup.go',
     'server/log.go',
   ]) {
     for (const line of read(`../../internal/${f}`).split('\n')) {

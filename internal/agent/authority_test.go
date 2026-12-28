@@ -40,6 +40,16 @@ func TestAuthority(t *testing.T) {
 			t.Errorf("use %v: %v", use, err) // a client must not pass for the server
 		}
 	}
+	// a complete backup takes it to a new machine, and never over another one
+	state := t.TempDir()
+	keys, err := ReadKeys(filepath.Dir(dir))
+	if err != nil || WriteKeys(state, keys) != nil || WriteKeys(state, keys) == nil {
+		t.Fatalf("%d keys, %v", len(keys), err)
+	}
+	if moved, err := openAuthority(filepath.Join(state, "vpn")); err != nil || c.CheckSignatureFrom(moved.cert) != nil || Fingerprint(moved.dir) != Fingerprint(dir) {
+		t.Errorf("the authority did not move: %v", err)
+	}
+
 	// half an authority is a failure to report, never a reason to make a new one
 	os.Remove(filepath.Join(dir, "ca.key"))
 	if _, err := openAuthority(dir); err == nil {
