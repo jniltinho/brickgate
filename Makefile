@@ -28,7 +28,7 @@ check: ## format, vet and lint
 	go vet -tags=lab ./internal/lab
 	cd frontend && npx vp check
 
-LAB = ./internal/netlab ./internal/render ./internal/agent
+LAB = ./internal/netlab ./internal/render ./internal/agent ./cmd
 
 # Real packets through nftables in network namespaces, inside Debian 13 containers: nothing touches this machine.
 test-integration: test-mariadb

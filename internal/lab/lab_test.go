@@ -638,8 +638,21 @@ ip netns del c`)
 		offload := func() string {
 			return l.run("gate", "command -v ethtool >/dev/null || exit 0; ethtool -k eth1 | grep -E '^(tcp-segmentation|generic-segmentation|generic-receive)-offload'")
 		}
+		measure := func(on bool) {
+			t.Helper()
+			var now struct{ Objects []model.Object }
+			if err := json.Unmarshal(l.want("GET", "/api/config", nil), &now); err != nil {
+				t.Fatal(err)
+			}
+			for _, o := range now.Objects {
+				if o.ID == "usage" {
+					o.Data = &model.Usage{Enabled: on, Interfaces: []model.ID{"lan"}, KeepDays: 30}
+					l.want("PUT", "/api/objects/usage", o)
+				}
+			}
+		}
 		had := offload()
-		l.want("PUT", "/api/objects/usage", model.Object{ID: "usage", Kind: "usage", Name: "Network usage", Data: &model.Usage{Enabled: true, Interfaces: []model.ID{"lan"}, KeepDays: 30}})
+		measure(true)
 		if l.run("gate", "command -v ntopng || true") == "" {
 			is("missing", 15*time.Second)
 			l.reach("without ntopng")
@@ -719,7 +732,7 @@ ip netns del c`)
 		l.reach("with an ntopng out of memory")
 		l.run("gate", "systemctl set-property --runtime go-astaro-usage.service MemoryMax=50%")
 		is("active", 90*time.Second)
-		l.want("PUT", "/api/objects/usage", model.Object{ID: "usage", Kind: "usage", Name: "Network usage", Data: &model.Usage{Interfaces: []model.ID{"lan"}, KeepDays: 30}})
+		measure(false)
 		is("off", 30*time.Second)
 		if out := l.run("gate", "pgrep 'ntopng|redis' || true"); out != "" {
 			t.Error("still running: ", out)
@@ -727,7 +740,7 @@ ip netns del c`)
 		if now := offload(); now != had {
 			t.Errorf("the card was %s, and is now %s", had, now)
 		}
-		l.want("PUT", "/api/objects/usage", model.Object{ID: "usage", Kind: "usage", Name: "Network usage", Data: &model.Usage{Enabled: true, Interfaces: []model.ID{"lan"}, KeepDays: 30}}) // the next run removes the package while it measures
+		measure(true) // the next run removes the package while it measures
 	})
 
 	t.Run("disk", func(t *testing.T) {

@@ -52,8 +52,8 @@ Until step 3 the machine has no address and no port open, and SSH does not run. 
 offered again. With a serial port, add `console=ttyS0,115200n8` to the end of the line of the kernel at the menu: the
 setup is asked there too.
 
-The firewall has no address server yet: give the internal machines fixed addresses, with the firewall as their
-gateway.
+The internal machines get no address until the console has a DHCP server for their network (Network Services). Give the
+first one a fixed address, with the firewall as its gateway.
 
 ## Another machine from a backup
 

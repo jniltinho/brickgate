@@ -52,14 +52,16 @@ class Machine:
         nets = ("go-astaro-lab-lan", "go-astaro-lab-wan") if mode == "efi" else (f"go-astaro-{mode}-a", f"go-astaro-{mode}-b")
         run("VBoxManage", "createvm", "--name", self.name, "--ostype", "Debian_64", "--basefolder", self.dir, "--register")
         self.vm("modifyvm", "--memory", "2048", "--cpus", "2", "--graphicscontroller", "vmsvga", "--vram", "16", "--audio-enabled", "off",
-                "--firmware", "bios" if mode in ("bios", "untouched") else "efi", "--boot1", "disk", "--boot2", "dvd", "--boot3", "none",
+                "--firmware", "bios" if mode not in ("efi", "secure") else "efi", "--boot1", "disk", "--boot2", "dvd", "--boot3", "none",
                 "--nic1", "intnet", "--intnet1", nets[0], "--nictype1", "82540EM", "--nic2", "intnet", "--intnet2", nets[1], "--nictype2", "82540EM",
                 "--uart1", "0x3F8", "4", "--uartmode1", "server", self.sock())
         if mode == "secure":
             for c in (["inituefivarstore"], ["enrollmssignatures"], ["enrollorclpk"], ["secureboot", "--enable"]):
                 self.vm("modifynvram", *c)
+        if mode == "cardless":
+            self.vm("modifyvm", "--nic1", "none", "--nic2", "none")
         self.disk = os.path.join(self.dir, "disk.vdi")
-        run("VBoxManage", "createmedium", "disk", "--filename", self.disk, "--size", "20480")
+        run("VBoxManage", "createmedium", "disk", "--filename", self.disk, "--size", "1024" if mode == "small" else "20480")
         self.vm("storagectl", "--name", "SATA", "--add", "sata", "--portcount", "2")
         self.vm("storageattach", "--storagectl", "SATA", "--port", "0", "--type", "hdd", "--medium", self.disk)
         with Machine.drive:
@@ -267,14 +269,35 @@ def untouched(image, work):
     return "the disk is as before", ""
 
 
+def small(image, work, root):
+    """a disk that is too small is said to be, and nothing is installed on it"""
+    m = Machine("small", image, work)
+    m.start()
+    m.expect(r"(?i)too small|failed to partition", 400)
+    m.remove()
+    return "refused", ""
+
+
+def cardless(image, work, root):
+    """a machine without a card says so in place of the questions, and root gets in"""
+    m = Machine("cardless", image, work)
+    m.start()
+    m.expect("no network card", 1500)
+    m.login(root)
+    m.remove()
+    return "said so", ""
+
+
 def main():
-    image, modes = os.path.abspath(sys.argv[1]), sys.argv[2:] or ["bios", "efi", "secure", "untouched"]
+    image, modes = os.path.abspath(sys.argv[1]), sys.argv[2:] or ["bios", "efi", "secure", "untouched", "small", "cardless"]
     work = tempfile.mkdtemp(prefix="go-astaro-iso-", dir=os.environ.get("WORK"))
     root = secrets.token_hex(12)
     copy = answered(image, work, root)
     seen, failed = {}, False
     with pool.ThreadPoolExecutor() as p:
-        jobs = {p.submit(untouched, image, work) if m == "untouched" else p.submit(installed, m, copy, work, root): m for m in modes}
+        odd = {"small": small, "cardless": cardless}
+        jobs = {p.submit(untouched, image, work) if m == "untouched" else p.submit(odd[m], copy, work, root) if m in odd else p.submit(installed, m, copy, work, root): m
+                for m in modes}
         for j in pool.as_completed(jobs):
             try:
                 text, ids = j.result()
@@ -283,7 +306,7 @@ def main():
             except Exception as e:  # the machine stays, to be looked at
                 failed = True
                 print("FAIL", jobs[j], e, flush=True)
-    good = [m for m in modes if m != "untouched"]
+    good = [m for m in modes if m in ("bios", "efi", "secure")]
     if not failed and len(seen) != 3 * len(good):
         failed = True
         print("FAIL two machines share a secret:", seen)

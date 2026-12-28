@@ -18,7 +18,7 @@ In a clean Debian 13 virtual machine, never on a firewall in use, with invented 
 
 ## 3. Package and agent
 
-- [ ] 3.1 Add the two units, the drop-in for `ntopng.service` and the system user, with `postinst`, `prerm` and `postrm`; the lab installs, removes and purges with and without ntopng
+- [x] 3.1 Add the two units, the drop-in for `ntopng.service` and the system user, with `postinst`, `prerm` and `postrm`; the lab installs, removes and purges with and without ntopng
 - [x] 3.2 Add to `System` the writing of the file, start, stop and state of the service, with `Linux` and the machines of the tests in `internal/agent` and `internal/browser`
 - [x] 3.3 Follow the configuration in `internal/agent/usage.go`, without holding a change back; tests cover not installed, disabled, a changed address, and a change applied while ntopng fails
 - [x] 3.4 Write users, token and "no series" in Redis before each start; tests with a double of Redis cover a start again with another token, a series of a host found, and the token absent from log, revision and `last-good.json`
@@ -49,5 +49,5 @@ tests at the sizes of the others. The double of ntopng in `internal/browser` ser
 
 ## 6. Lab and documentation
 
-- [ ] 6.1 Add ntopng to the machine `gate` when asked for, with the memory it needs, and test in `internal/lab`: ports closed from both networks with a rule that allows everything, a download seen within 15 seconds, and traffic while ntopng is stopped, stuck and out of memory
-- [ ] 6.2 Write `docs/network-usage.md`: installing and updating ntopng, sizing, what is stored, for how long and who sees it, informing the people of the network, and removing it; update `docs/console.md`, `docs/architecture.md` and `docs/recovery.md`
+- [x] 6.1 Add ntopng to the machine `gate` when asked for, with the memory it needs, and test in `internal/lab`: ports closed from both networks with a rule that allows everything, a download seen within 15 seconds, and traffic while ntopng is stopped, stuck and out of memory
+- [x] 6.2 Write `docs/network-usage.md`: installing and updating ntopng, sizing, what is stored, for how long and who sees it, informing the people of the network, and removing it; update `docs/console.md`, `docs/architecture.md` and `docs/recovery.md`
