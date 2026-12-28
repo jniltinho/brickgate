@@ -38,6 +38,7 @@ const running = computed(() => !!job.value?.running)
 const installing = computed(() => running.value && !job.value.check)
 const list = computed(() => st.value?.packages || [])
 const security = computed(() => list.value.filter((p) => p.security))
+const own = computed(() => list.value.find((p) => p.name === 'brickgate')) // a new version of this console
 const failed = computed(() => !running.value && !!job.value?.code)
 const done = computed(() => !running.value && ended.value === job.value?.id && !job.value?.check && !failed.value)
 
@@ -56,12 +57,15 @@ async function load() {
     const was = job.value
     const next = await api('GET', '/updates', undefined, true)
     if (mine !== turn) return
-    if (was?.running && !next.job?.running) ended.value = was.id
+    if (was?.running && !next.job?.running) {
+      if (!next.job?.code && was.packages?.some((p) => p.name === 'brickgate')) return location.reload() // this page is of the old version
+      ended.value = was.id
+    }
     st.value = next
     error.value = ''
   } catch (e) {
     if (mine !== turn) return
-    error.value = e.message
+    error.value = installing.value && !e.status ? '' : e.message // the console starts again when it is updated
   }
   timer = setTimeout(load, running.value || !st.value?.ready ? 1000 : 10000)
 }
@@ -179,6 +183,21 @@ const states = computed(() => ({
         <p v-if="installing" class="mt-1 text-fg-muted">
           {{ t('It goes on when this page is closed. Do not turn the machine off.') }}
         </p>
+      </div>
+
+      <div v-if="own && st.ready && !running" class="flex items-center gap-3 border-b border-line px-3 py-2.5">
+        <img src="/favicon.svg" alt="" class="size-8" />
+        <p class="min-w-0 flex-1">
+          <b class="text-fg-strong">{{ t('BrickGate {version} is available', { version: own.to }) }}</b>
+          <br />
+          {{ t('This firewall has {version}.', { version: own.from }) }}
+          <a :href="`https://github.com/jniltinho/brickgate/releases/tag/v${own.to}`" target="_blank" rel="noreferrer">{{
+            t('What is new')
+          }}</a>
+        </p>
+        <button v-if="canChange()" type="button" class="btn btn-main btn-icon" @click="install(['brickgate'])">
+          <Download class="size-4" />{{ t('Update BrickGate') }}
+        </button>
       </div>
 
       <p v-if="st.restart.length && !running" class="flex items-start gap-2 border-b border-line bg-warn-soft px-3 py-2 text-fg">

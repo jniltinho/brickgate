@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // watched is a machine with ntopng and its Redis.
@@ -127,7 +127,7 @@ func watching(t *testing.T) (*watched, *usage, *model.Document, func(state, done
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		switch {
-		case r.Header.Get("Authorization") != "Token "+m.redis["ntopng.user.go-astaro.api_token"]:
+		case r.Header.Get("Authorization") != "Token "+m.redis["ntopng.user.brickgate.api_token"]:
 			http.Redirect(w, r, "/lua/login.lua", http.StatusFound)
 		case m.answer != "":
 			fmt.Fprint(w, m.answer)
@@ -175,7 +175,7 @@ func TestUsageLife(t *testing.T) {
 	m.mu.Lock()
 	seeds := maps.Clone(m.redis)
 	m.mu.Unlock()
-	if len(st.Token) != 32 || seeds["ntopng.api_tokens "+st.Token] != "go-astaro" || seeds["ntopng.user.go-astaro.group"] != "unprivileged" ||
+	if len(st.Token) != 32 || seeds["ntopng.api_tokens "+st.Token] != "brickgate" || seeds["ntopng.user.brickgate.group"] != "unprivileged" ||
 		len(seeds["ntopng.user.admin.password"]) != 32 || seeds["ntopng.prefs.hosts_ts_creation"] != "off" {
 		t.Errorf("%v", seeds)
 	}
@@ -288,7 +288,7 @@ func TestUsageInTheAgent(t *testing.T) {
 	for i := 0; i < 100 && token == ""; i++ {
 		time.Sleep(20 * time.Millisecond)
 		m.mu.Lock()
-		token = m.redis["ntopng.user.go-astaro.api_token"]
+		token = m.redis["ntopng.user.brickgate.api_token"]
 		m.mu.Unlock()
 	}
 	a.Close()

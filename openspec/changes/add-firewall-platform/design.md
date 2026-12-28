@@ -35,7 +35,7 @@ dual-stack public networks.
 
 ```
 main.go                cmd/{root,server,agent,setup,status,confirm,rollback,backup,access,user,version}.go
-internal/config        process settings (TOML + GO_ASTARO_*), strict keys
+internal/config        process settings (TOML + BRICKGATE_*), strict keys
 internal/model         the typed configuration document: pure data, validation, references
 internal/store         GORM, SQLite (WAL) or MariaDB: revisions, accounts, sessions, metrics
 internal/service       business rules, authorization, changelog
@@ -50,8 +50,8 @@ packaging/ lab/        nfpm, systemd units; Vagrant (VirtualBox)
 
 ### 2. Two processes, one typed document between them
 
-`go-astaro server` runs as the user `go-astaro` with no capability; port 4444 needs none. `go-astaro agent` runs as
-root and listens on `/run/go-astaro/agent.sock`, mode 0660, group `go-astaro`, checking the peer with `SO_PEERCRED`.
+`brickgate server` runs as the user `brickgate` with no capability; port 4444 needs none. `brickgate agent` runs as
+root and listens on `/run/brickgate/agent.sock`, mode 0660, group `brickgate`, checking the peer with `SO_PEERCRED`.
 
 The agent's API is small: apply a document, confirm, roll back, status, live facts (addresses, counters, VPN
 connections), replace the account list, issue or revoke a VPN certificate, end a VPN connection, create or open a
@@ -83,7 +83,7 @@ undoing a firewall change must not bring back an old password.
 The self-signed certificate and its key are files of the web process; an uploaded or restored one is in the database
 next to the accounts, so that a restore replaces both in one transaction. Each new connection gets the certificate of
 that moment. Copies made in the console, by hand or daily, are in the database too and never have the VPN keys:
-encryption would not hide them from the process that knows the passphrase. The complete backup (`go-astaro backup`, root
+encryption would not hide them from the process that knows the passphrase. The complete backup (`brickgate backup`, root
 only) adds them: authority, server certificate and `tls-crypt-v2` key; the serial and address of each account are with
 the accounts. The daily copy leaves them out because it lies on the same disk. A file is sealed with AES-256-GCM under a
 key of its own, derived from the passphrase with Argon2id. How a restore is undone is in decision 6.
@@ -95,9 +95,9 @@ Alternative: one table per kind. Rejected: revisions, references and export woul
 The agent renders a single table and loads it with `nft -f -`, after `nft -c -f -`:
 
 ```
-add table inet go_astaro
-delete table inet go_astaro
-table inet go_astaro { … }
+add table inet brickgate
+delete table inet brickgate
+table inet brickgate { … }
 ```
 
 One file is one kernel transaction, so there is no instant without rules. This holds for the ruleset only; decision 6
@@ -161,7 +161,7 @@ validate → render → check (nft -c) → load → verify → active
   ruleset with forwarding and input closed, except console and shell, changes the network, verifies it, and then opens
   forwarding; the way back does the same. Traffic through the firewall pauses for those seconds instead of crossing a
   mixture of two configurations.
-- The agent keeps `active` and `last-good` (document and rendered files) in `/var/lib/go-astaro-agent`, root only,
+- The agent keeps `active` and `last-good` (document and rendered files) in `/var/lib/brickgate-agent`, root only,
   written with fsync and rename.
 - Whether a change is risky is decided on the rendered result, not on the page where it was made: if the network
   files, the console and shell rules, anti-spoofing, or the VPN server and profiles differ, it waits for confirmation:
@@ -180,7 +180,7 @@ validate → render → check (nft -c) → load → verify → active
   three minutes, because the administrator has to sign in again with a restored account; no account or certificate
   changes meanwhile, since the undo would lose it.
 
-Interfaces: `systemd-networkd` files `10-go-astaro-*` with `networkctl reload`, and explicit deletion of VLAN devices
+Interfaces: `systemd-networkd` files `10-brickgate-*` with `networkctl reload`, and explicit deletion of VLAN devices
 that no longer exist, or whose tag or card changed, since a reload neither removes a device nor changes its tag.
 Alternative: netlink calls of our own. Rejected: networkd already does the DHCP client, router advertisements in both
 directions, VLANs and boot. `IPv6AcceptRA=no` is written wherever IPv6 is not automatic, because the kernel default
@@ -192,7 +192,7 @@ this; the console says so.
 
 ### 7. Boot and failure
 
-`go-astaro-boot.service` runs before `network-pre.target`, networkd and OpenVPN. It puts the network files of
+`brickgate-boot.service` runs before `network-pre.target`, networkd and OpenVPN. It puts the network files of
 `last-good` in place, discarding those of a change that was waiting, and loads its ruleset with `nft` alone. If that
 fails it loads the closed ruleset, which forwards nothing and allows only console and shell from their allowed networks;
 if `last-good` itself cannot be read, one that answers nobody until the server, which has the configuration in its
@@ -266,7 +266,7 @@ module that Debian 13 does not enable by default.
 ### 11. Firewall log
 
 Rules log to an NFLOG group with a prefix that carries only the rule id. The agent reads it with
-`florianl/go-nflog/v2` and writes JSON lines to `/var/log/go-astaro/firewall-<time>.log`, group readable; a file ends
+`florianl/go-nflog/v2` and writes JSON lines to `/var/log/brickgate/firewall-<time>.log`, group readable; a file ends
 with its day or with a tenth of the space. The server reads those files backwards for search. The live log asks each
 second for what follows a place in the files: with it each request passes the same check of session and network as any
 other, and nothing is left open when a browser goes away, which server-sent events would need code for. A rate limit
@@ -278,7 +278,7 @@ Alternative: rows in SQLite. Rejected: a flood would compete with configuration 
 ### 12. Database
 
 GORM with `libtnb/sqlite` (pure Go, WAL), the default, or `gorm.io/driver/mysql` for MariaDB, chosen by `db_driver`
-and `db_dsn` in the process settings; the DSN has a password, so the file is 0640 `root:go-astaro` and the value never
+and `db_dsn` in the process settings; the DSN has a password, so the file is 0640 `root:brickgate` and the value never
 reaches a log. The document is decoded in Go, never queried in SQL, so both databases behave alike. Tests of
 `internal/store` run on both; failures of the connection are simulated with `go-sqlmock`.
 
@@ -319,8 +319,8 @@ A UTM reference machine helps to compare behaviour. Sophos does not offer a read
 
 ## Risks / Trade-offs
 
-- [A mistake locks the administrator out] → automatic undo by the agent, console rules ahead of user rules, `go-astaro
-  rollback` and `go-astaro access reset` on the local console.
+- [A mistake locks the administrator out] → automatic undo by the agent, console rules ahead of user rules, `brickgate
+  rollback` and `brickgate access reset` on the local console.
 - [Rules expand: sources × services × destinations] → sets instead of one rule per combination; the target of 1000
   rules and 5000 definitions within 5 seconds is a test.
 - [An unresolved name in a drop rule blocks nothing] → warning on the rule and on the dashboard.
@@ -336,6 +336,6 @@ A UTM reference machine helps to compare behaviour. Sophos does not offer a read
 
 ## Migration Plan
 
-New installation only; there is nothing to migrate from in this change. The recommended path is to build go-astaro
+New installation only; there is nothing to migrate from in this change. The recommended path is to build BrickGate
 next to the existing firewall, compare it in the lab, and swap in a maintenance window, keeping the old machine
 powered off as the way back. Removing the package restores the network files saved at setup.

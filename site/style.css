@@ -1,0 +1,611 @@
+/* BrickGate: brick red, mortar grey, ink. Courses of a wall are the one ornament: the rules at the top, what it is built of below. */
+@font-face {
+  font-family: 'Plex Condensed';
+  src: url('fonts/condensed.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plex';
+  src: url('fonts/sans-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Plex';
+  src: url('fonts/sans-600.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+:root {
+  --brick: #a81f17;
+  --brick-dark: #7f130e;
+  --brick-light: #c5392c;
+  --mortar: #e3e7ea;
+  --ink: #1b242b;
+  --soft: #4a5862;
+  --pass: #7ef0ae;
+  --gap: 4px;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+body {
+  color: var(--ink);
+  font: 400 1.0625rem/1.6 Plex, system-ui, sans-serif;
+  background: #fff;
+}
+h1,
+h2,
+h3 {
+  font-family: 'Plex Condensed', 'Arial Narrow', sans-serif;
+  font-weight: 700;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(2.6rem, 5.4vw, 4.6rem);
+  letter-spacing: -0.015em;
+}
+h2 {
+  font-size: clamp(1.9rem, 3.4vw, 2.75rem);
+}
+h3 {
+  font-size: 1.35rem;
+}
+a {
+  color: var(--brick);
+  text-underline-offset: 0.18em;
+}
+:focus-visible {
+  outline: 3px solid #1f7ae0;
+  outline-offset: 3px;
+}
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+code,
+pre code {
+  overflow-wrap: normal;
+}
+pre {
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace;
+  font-size: 0.9em;
+}
+code {
+  overflow-wrap: anywhere;
+}
+pre code {
+  overflow-wrap: normal;
+}
+pre {
+  overflow-x: auto;
+  overflow-wrap: normal;
+  padding: 1rem 1.1rem;
+  color: #e8edf0;
+  background: var(--ink);
+  border-radius: 3px;
+}
+.wrap {
+  width: min(76rem, 100% - 2.5rem);
+  margin-inline: auto;
+}
+.lead {
+  max-width: 42rem;
+  margin-top: 0.8rem;
+  color: var(--soft);
+  font-size: 1.15rem;
+}
+.skip {
+  position: absolute;
+  left: -99rem;
+}
+.skip:focus {
+  left: 1rem;
+  z-index: 9;
+  padding: 0.5rem 1rem;
+  background: #fff;
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #fff;
+  border-bottom: 1px solid var(--mortar);
+}
+.bar .wrap,
+.bar nav {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem 1.6rem;
+}
+.bar .wrap {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-height: 4rem;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ink);
+  font: 700 1.5rem/1 'Plex Condensed', sans-serif;
+  text-decoration: none;
+}
+.bar nav a {
+  padding: 0.5rem 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.bar nav a:hover {
+  text-decoration: underline;
+}
+
+.btn {
+  display: inline-block;
+  padding: 0.7rem 1.25rem;
+  color: var(--ink);
+  font: 600 1.0625rem/1.3 Plex, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+}
+.btn.main {
+  color: #fff;
+  background: var(--ink);
+}
+.btn:hover {
+  color: #fff;
+  background: #36444e;
+}
+
+.hero {
+  color: #fff;
+  background: var(--brick);
+}
+.hero-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 3.5rem;
+  align-items: center;
+  padding-block: clamp(2.5rem, 6vw, 5.5rem);
+}
+.hero-text > * + * {
+  margin-top: 1.4rem;
+}
+.hero-text p {
+  max-width: 34rem;
+  font-size: 1.2rem;
+}
+.hero .small {
+  font-size: 1rem;
+}
+.hero a:not(.btn) {
+  color: #fff;
+}
+.hero .btn {
+  border-color: #fff;
+}
+.hero .btn.main {
+  color: var(--brick-dark);
+  background: #fff;
+}
+.hero .btn:not(.main) {
+  color: #fff;
+  background: transparent;
+}
+.hero .btn:hover {
+  color: var(--brick-dark);
+  background: var(--mortar);
+}
+.hero :focus-visible {
+  outline-color: #fff;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+
+/* each course is a rule. The squares are packets: they pass behind the brick, or stop at it */
+.wall {
+  display: grid;
+  gap: var(--gap);
+  padding: 0;
+  list-style: none;
+}
+.wall li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr minmax(15rem, 60%) 1fr;
+  overflow: hidden;
+  background: var(--brick-dark);
+}
+.wall div {
+  z-index: 1;
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: 1fr auto;
+  gap: 0 0.8rem;
+  align-items: center;
+  min-height: 4.6rem;
+  padding: 0.55rem 0.9rem;
+  color: var(--ink);
+  background: var(--mortar);
+  border-inline: var(--gap) solid var(--brick);
+}
+.wall li:nth-child(even) div {
+  margin-inline: 1.6rem -1.6rem;
+}
+.wall b {
+  font: 700 1.3rem/1.15 'Plex Condensed', sans-serif;
+}
+.wall span {
+  grid-column: 1;
+  color: var(--soft);
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+.wall .fixed div {
+  color: #fff;
+  background: var(--ink);
+}
+.wall .fixed span {
+  color: var(--mortar);
+}
+.wall button {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  min-width: 5.6rem;
+  padding: 0.45rem 0.6rem;
+  color: #fff;
+  font: 600 0.95rem/1.2 Plex, sans-serif;
+  cursor: pointer;
+  background: #14683c;
+  border: 0;
+  border-radius: 3px;
+}
+.wall .drop button {
+  background: var(--brick);
+}
+.wall button:focus-visible {
+  outline-color: var(--ink);
+}
+.wall i {
+  position: absolute;
+  top: calc(50% - 0.35rem);
+  left: 0;
+  width: 0.7rem;
+  height: 0.7rem;
+  background: var(--pass);
+}
+.wall i:nth-child(1) {
+  left: 7%;
+}
+.wall i:nth-child(2) {
+  left: 90%;
+}
+.wall i:nth-child(3) {
+  left: 97%;
+}
+.wall .drop i {
+  background: #ff9d8f;
+}
+.wall .drop i:nth-child(n + 2) {
+  display: none;
+}
+.keep {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4.2rem;
+  margin-top: 0.8rem;
+}
+.keep.waiting::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  content: '';
+  background: #fff;
+  transform-origin: left;
+}
+
+.shot {
+  padding-block: 5rem 4rem;
+}
+.gallery {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 2rem;
+  padding-bottom: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+.gallery figure {
+  flex: 0 0 min(88%, 62rem);
+  scroll-snap-align: start;
+}
+.gallery img {
+  border: 1px solid #b7c0c6;
+  border-radius: 3px;
+}
+figcaption {
+  margin-top: 0.6rem;
+  color: var(--soft);
+}
+
+.does {
+  padding-block: 5rem;
+  background: var(--mortar);
+}
+.bricks {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: var(--gap);
+  margin-top: 2rem;
+  padding: 0;
+  list-style: none;
+}
+/* running bond: the joints of one course never meet those of the next */
+.bricks li {
+  grid-column: span 4;
+  padding: 1.3rem 1.4rem 1.6rem;
+  background: #fff;
+}
+.bricks li:nth-child(4) {
+  grid-column: span 3;
+}
+.bricks li:nth-child(5) {
+  grid-column: span 5;
+  color: #fff;
+  background: var(--brick);
+}
+.bricks li:nth-child(7) {
+  grid-column: span 5;
+}
+.bricks li:nth-child(8) {
+  grid-column: span 4;
+}
+.bricks li:nth-child(9) {
+  grid-column: span 3;
+}
+.bricks p {
+  margin-top: 0.4rem;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3rem 4.5rem;
+  padding-block: 5rem;
+}
+.two p,
+.honest p {
+  max-width: 38rem;
+  margin-top: 1rem;
+}
+
+.get {
+  padding-block: 5rem;
+  color: #fff;
+  background: var(--ink);
+}
+.get .lead,
+.get a:not(.btn) {
+  color: var(--mortar);
+}
+.get .btn.main {
+  background: var(--brick-light);
+  border-color: var(--brick-light);
+}
+.get .btn.main:hover {
+  background: var(--brick);
+}
+.ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3rem 4.5rem;
+  margin-block: 2.5rem;
+}
+.ways > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  min-width: 0;
+}
+.ways pre {
+  width: 100%;
+  background: #0f1519;
+}
+.ways .btn {
+  margin-top: auto;
+}
+.sum {
+  color: #b4c0c8;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.honest {
+  padding-block: 5rem;
+}
+
+.guide {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 46rem);
+  gap: 4rem;
+  padding-block: 3.5rem 5rem;
+}
+.guide nav {
+  position: sticky;
+  top: 5.5rem;
+  display: grid;
+  gap: 0.2rem;
+  align-self: start;
+}
+.guide nav a {
+  padding: 0.3rem 0 0.3rem 0.9rem;
+  color: var(--ink);
+  text-decoration: none;
+  border-left: 3px solid var(--mortar);
+}
+.guide nav a:hover {
+  border-color: var(--brick);
+}
+.guide h1 {
+  font-size: clamp(2.4rem, 4vw, 3.4rem);
+}
+.guide h2 {
+  margin-top: 3rem;
+  font-size: 1.9rem;
+}
+.guide :is(p, pre, table, ol, ul, article > img) {
+  margin-top: 1rem;
+}
+.guide li + li {
+  margin-top: 0.4rem;
+}
+.guide em {
+  font-style: normal;
+  font-weight: 600;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 0.55rem 0.8rem 0.55rem 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--mortar);
+}
+th {
+  width: 45%;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+footer {
+  padding-block: 2.2rem;
+  color: var(--soft);
+  font-size: 0.95rem;
+  border-top: 1px solid var(--mortar);
+}
+footer p + p {
+  margin-top: 0.6rem;
+}
+footer a {
+  margin-left: 0.8rem;
+}
+
+@media (max-width: 60rem) {
+  .hero-in,
+  .two,
+  .ways,
+  .guide {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+  .guide nav {
+    position: static;
+  }
+  .bricks li:nth-child(n) {
+    grid-column: span 6;
+  }
+  .bricks li:nth-child(9) {
+    grid-column: span 12;
+  }
+}
+@media (max-width: 38rem) {
+  .bricks li:nth-child(n) {
+    grid-column: span 12;
+  }
+  .wall li {
+    grid-template-columns: 2.4rem 1fr 2.4rem;
+  }
+  .wall li:nth-child(even) div {
+    margin-inline: 0.6rem -0.6rem;
+  }
+  .bar .wrap {
+    padding-block: 0.6rem;
+  }
+  .bar nav {
+    flex-wrap: wrap;
+    gap: 0 1.2rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wall .allow i {
+    animation: pass 3.6s linear infinite;
+  }
+  .wall .drop i {
+    animation: stop 2.4s linear infinite;
+  }
+  .wall .drop i:nth-child(n + 2) {
+    display: block;
+  }
+  .wall i:nth-child(2) {
+    animation-delay: -1.2s !important;
+  }
+  .wall i:nth-child(3) {
+    animation-delay: -2.1s !important;
+  }
+  .wall li:nth-child(even) i {
+    animation-duration: 3s;
+  }
+  .keep.waiting::after {
+    animation: shrink 8s linear forwards;
+  }
+  @keyframes pass {
+    from {
+      left: -4%;
+    }
+    to {
+      left: 104%;
+    }
+  }
+  @keyframes stop {
+    0% {
+      left: -4%;
+      opacity: 1;
+      transform: none;
+    }
+    60% {
+      left: calc(20% - 0.7rem);
+      opacity: 1;
+      transform: none;
+    }
+    85%,
+    100% {
+      left: calc(14% - 0.7rem);
+      opacity: 0;
+      transform: rotate(-70deg) scale(0.5);
+    }
+  }
+  @keyframes shrink {
+    to {
+      transform: scaleX(0);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

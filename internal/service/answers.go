@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/clock"
-	"go-astaro/internal/model"
+	"brickgate/internal/agent"
+	"brickgate/internal/clock"
+	"brickgate/internal/model"
 )
 
 // Answers are what the first setup needs to know, from the screen, a file or the browser.

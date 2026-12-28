@@ -5,8 +5,8 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/service"
+	"brickgate/internal/agent"
+	"brickgate/internal/service"
 )
 
 func (a *api) updates(c *echo.Context) error {

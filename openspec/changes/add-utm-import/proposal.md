@@ -16,7 +16,7 @@ be read without access to the machine, even after it is turned off.
 - DNS, DHCP and host mappings are translated when `add-network-services` is present, and only reported otherwise.
 - Depends on `add-firewall-platform`.
 - Out of scope: encrypted backups (`.ebf`), since the same backup can be downloaded without encryption; users,
-  passwords, certificates and VPN profiles; every feature go-astaro does not have; writing a file for UTM.
+  passwords, certificates and VPN profiles; every feature BrickGate does not have; writing a file for UTM.
 
 ## Capabilities
 

@@ -24,15 +24,15 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/config"
-	"go-astaro/internal/fwlog"
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
-	"go-astaro/internal/sample"
-	"go-astaro/internal/server"
-	"go-astaro/internal/service"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/config"
+	"brickgate/internal/fwlog"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
+	"brickgate/internal/sample"
+	"brickgate/internal/server"
+	"brickgate/internal/service"
+	"brickgate/internal/store"
 )
 
 const password = "browser tests"
@@ -53,6 +53,7 @@ type machine struct {
 }
 
 var newer = []agent.Package{
+	{Name: "brickgate", Summary: "BrickGate, a network firewall with a web console", From: "0.4.0", To: "0.5.0", Origin: "BrickGate", Size: 17100000},
 	{Name: "bash", Summary: "GNU Bourne Again SHell", From: "5.2.37-2+b5", To: "5.2.37-2+b7", Origin: "Debian", Size: 1500000},
 	{Name: "libssl3t64", Summary: "Secure Sockets Layer toolkit - shared libraries", From: "3.5.9-1~deb13u1", To: "3.5.10-1~deb13u1", Origin: "Debian-Security", Security: true, Size: 2472404},
 	{Name: "openssl", Summary: "Secure Sockets Layer toolkit - cryptographic utility", From: "3.5.9-1~deb13u1", To: "3.5.10-1~deb13u1", Origin: "Debian-Security", Security: true, Size: 1524276},

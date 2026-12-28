@@ -6,7 +6,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // Setup is the first setup of a machine, from its start at the screen until its confirmation: one row, or none. Only

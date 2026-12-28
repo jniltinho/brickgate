@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/netlab"
-	"go-astaro/internal/pcap"
+	"brickgate/internal/netlab"
+	"brickgate/internal/pcap"
 )
 
 // What was captured is what was sent: IPv4, IPv6 and a VLAN, over the card that carries it.

@@ -358,7 +358,7 @@ func (u *updates) look() {
 
 // what follows is the part of Linux
 
-const updateUnit = "go-astaro-update.service"
+const updateUnit = "brickgate-update.service"
 
 var aptEnv = []string{"LC_ALL=C", "DEBIAN_FRONTEND=noninteractive", "APT_LISTCHANGES_FRONTEND=none"}
 
@@ -509,11 +509,11 @@ exit $code`
 
 // StartUpdate implements System.
 func (l Linux) StartUpdate(dir string, want Update) error {
-	args := []string{"--quiet", "--collect", "--unit=" + updateUnit, "--service-type=exec", "--description=go-astaro: updates of the system"}
+	args := []string{"--quiet", "--collect", "--unit=" + updateUnit, "--service-type=exec", "--description=brickgate: updates of the system"}
 	for _, e := range aptEnv {
 		args = append(args, "--setenv="+e)
 	}
-	args = append(args, "/bin/sh", "-c", updateScript, "go-astaro-update", dir)
+	args = append(args, "/bin/sh", "-c", updateScript, "brickgate-update", dir)
 	if want.Check {
 		args = append(args, "update")
 	} else {

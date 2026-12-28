@@ -13,5 +13,5 @@
 
 ## 3. Terminal
 
-- [x] 3.1 Add `go-astaro capture` and suggest termshark in the package; checked in the lab with and without it
+- [x] 3.1 Add `brickgate capture` and suggest termshark in the package; checked in the lab with and without it
 - [x] 3.2 Add the page and the command to `docs/recovery.md`; each command is run as written

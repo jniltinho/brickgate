@@ -13,7 +13,7 @@ console can answer them on pages of its own.
 - Pages under *Logging & Reporting › Network usage*: usage now (applications, hosts, flows), one host, history, and the
   settings.
 - The console reads ntopng through its REST API v2 on the loopback address. The web interface of ntopng is not exposed.
-- ntopng runs in a service of go-astaro, with limits and a Redis of its own. The service that comes with the package of
+- ntopng runs in a service of BrickGate, with limits and a Redis of its own. The service that comes with the package of
   ntopng, which listens on every address, stays off.
 - History kept by this console, as totals per hour of host and application, because in ntopng the history of flows
   starts at the paid Enterprise M edition.
@@ -35,7 +35,7 @@ None.
 ## Impact
 
 - ntopng is not a package of Debian 13: it left testing in December 2024 and unstable in March 2026. The administrator
-  adds the repository of ntop; the package of go-astaro neither contains nor installs it, and works the same without it.
+  adds the repository of ntop; the package of BrickGate neither contains nor installs it, and works the same without it.
 - The stable repository of ntop has ntopng 7.0 for Debian 13. It needs `ntopng-data`, `redis-server`, `pfring`, `ndpi`
   and `ntop-license`, about 240 MB installed without Redis. By default apt also adds what it recommends: `nmap`, and
   through `pfring` a kernel module that is compiled on the firewall. The guide of this feature leaves both out.

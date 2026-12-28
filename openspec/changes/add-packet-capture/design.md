@@ -25,7 +25,7 @@ console was rejected: a large attack surface, 200 MB of packages, and a command 
 
 ### 3. termshark at the terminal
 
-`go-astaro capture` resolves the name of the interface, checks that termshark is installed (and says how to install it)
+`brickgate capture` resolves the name of the interface, checks that termshark is installed (and says how to install it)
 and executes it as the user who called, never as root: a live capture goes through the file that the agent writes, and termshark reads it from a pipe. For root without sudo it is
 the user of tcpdump. The ports of the console and of SSH are left out: the picture of termshark itself would fill the list. A
 terminal in the browser was rejected: it would be a shell behind the password of the console.

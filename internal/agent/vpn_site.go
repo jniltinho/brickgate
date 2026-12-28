@@ -21,8 +21,8 @@ import (
 	"sync"
 	"time"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
 )
 
 // ErrNoSite refuses a file for a connection that is not in use.
@@ -228,8 +228,8 @@ func (s *sites) issue(id model.ID) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	key, cert, _, err1 := (&authority{}).issue("go-astaro site "+string(id), authorityYears, 0)
-	peerKey, peerCert, _, err2 := (&authority{}).issue("go-astaro site peer "+string(id), authorityYears, 0)
+	key, cert, _, err1 := (&authority{}).issue("brickgate site "+string(id), authorityYears, 0)
+	peerKey, peerCert, _, err2 := (&authority{}).issue("brickgate site peer "+string(id), authorityYears, 0)
 	if err := errors.Join(err1, err2); err != nil {
 		return "", err
 	}

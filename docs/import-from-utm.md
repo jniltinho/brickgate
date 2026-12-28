@@ -8,7 +8,7 @@ firewall rules and NAT. The UTM is not contacted.
 In the UTM, open **Management › Backup/Restore**. Create a backup with *Unique site data* **not** marked for
 removal, because it takes the addresses of the interfaces too, and download it **without** encryption (`.abf`).
 
-The file has passwords and private keys of the UTM. go-astaro does not read them and keeps nothing of the file. Delete
+The file has passwords and private keys of the UTM. BrickGate does not read them and keeps nothing of the file. Delete
 it from your computer when you are done.
 
 ## 2. Look at it

@@ -40,7 +40,7 @@ sudo openvpn --config office.ovpn
 ## Other systems
 
 The file is an ordinary `.ovpn` for OpenVPN 2.6 or newer. Windows, macOS, Android and iOS have the client *OpenVPN
-Connect*, which was not tested with go-astaro yet.
+Connect*, which was not tested with BrickGate yet.
 
 ## When it does not connect
 
@@ -73,7 +73,7 @@ sudo wg-quick up bia-notebook
 ```
 
 `resolvconf` is only for a file with a line `DNS`. Tested with the client of Debian 13, IPv4 and IPv6; the applications
-for telephones, Windows and macOS were not tested with go-astaro yet.
+for telephones, Windows and macOS were not tested with BrickGate yet.
 
 ## When it does not connect
 

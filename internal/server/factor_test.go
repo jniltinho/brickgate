@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // telephone is an application for codes, written apart from the server.

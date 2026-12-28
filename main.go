@@ -1,6 +1,6 @@
-// go-astaro is a network firewall for Debian with a web console.
+// BrickGate is a network firewall for Debian with a web console.
 package main
 
-import "go-astaro/cmd"
+import "brickgate/cmd"
 
 func main() { cmd.Execute() }

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"net/netip"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // Document has its LAN on lan0 and its Internet on wan0, with the addresses of the packet lab.

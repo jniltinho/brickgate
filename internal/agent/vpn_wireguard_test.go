@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 func testKey(n byte) string { return base64.StdEncoding.EncodeToString(append(make([]byte, 31), n)) }

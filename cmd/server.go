@@ -10,7 +10,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/spf13/cobra"
 
-	"go-astaro/internal/server"
+	"brickgate/internal/server"
 )
 
 func init() {

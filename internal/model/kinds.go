@@ -393,7 +393,7 @@ func (x *WireGuard) On() bool                       { return x.Enabled }
 func (x *WireGuard) MTU() int                       { return 1420 }
 func (x *WireGuard) Entrance() (string, uint16, ID) { return "udp", x.Port, x.Address }
 
-// DevicePrefix begins the name of the devices that belong to go-astaro.
+// DevicePrefix begins the name of the devices that belong to BrickGate.
 const DevicePrefix = "ga-"
 
 // Link is the name of the device in the system: the card itself, or the one that is made for its VLAN.

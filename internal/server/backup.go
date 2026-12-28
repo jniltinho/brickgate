@@ -5,8 +5,8 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"go-astaro/internal/backup"
-	"go-astaro/internal/store"
+	"brickgate/internal/backup"
+	"brickgate/internal/store"
 )
 
 func (a *api) backups(c *echo.Context) error {
@@ -61,7 +61,7 @@ func (a *api) backupFile(c *echo.Context) error {
 		return err
 	}
 	a.record(c, "download backup "+c.Param("id"), "accepted")
-	c.Response().Header().Set("Content-Disposition", `attachment; filename="go-astaro-`+at.Format("20060102-1504")+`.backup"`)
+	c.Response().Header().Set("Content-Disposition", `attachment; filename="brickgate-`+at.Format("20060102-1504")+`.backup"`)
 	return c.Blob(200, "application/octet-stream", file)
 }
 

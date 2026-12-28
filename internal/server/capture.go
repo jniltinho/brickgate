@@ -10,10 +10,10 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/model"
-	"go-astaro/internal/pcap"
-	"go-astaro/internal/service"
+	"brickgate/internal/agent"
+	"brickgate/internal/model"
+	"brickgate/internal/pcap"
+	"brickgate/internal/service"
 )
 
 func (a *api) capture(c *echo.Context) error {

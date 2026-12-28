@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/utmimport"
+	"brickgate/internal/model"
+	"brickgate/internal/utmimport"
 )
 
 // beside are the hosts around the firewall. Inside is also the default gateway of the UTM, with the office behind it;
@@ -60,16 +60,16 @@ func TestSideBySide(t *testing.T) {
 	}
 	restart := func(network string) { // of the card by which the lab is reached: the one of always is a network of the UTM
 		t.Helper()
-		box("controlvm", "go-astaro-gate", "acpipowerbutton")
-		for i := 0; !strings.Contains(box("showvminfo", "go-astaro-gate", "--machinereadable"), `VMState="poweroff"`); i++ {
+		box("controlvm", "brickgate-gate", "acpipowerbutton")
+		for i := 0; !strings.Contains(box("showvminfo", "brickgate-gate", "--machinereadable"), `VMState="poweroff"`); i++ {
 			if i == 60 {
 				t.Fatal("gate does not go off")
 			}
 			time.Sleep(time.Second)
 		}
 		time.Sleep(2 * time.Second)
-		box("modifyvm", "go-astaro-gate", "--natnet1", network)
-		box("startvm", "go-astaro-gate", "--type", "headless")
+		box("modifyvm", "brickgate-gate", "--natnet1", network)
+		box("startvm", "brickgate-gate", "--type", "headless")
 	}
 	l := newLab(t, 4446, "gate", "lan", "server")
 	t.Cleanup(func() {
@@ -77,12 +77,12 @@ func TestSideBySide(t *testing.T) {
 			_, _ = l.try(h.machine, "systemctl stop lab-beside; ip netns del beside; sysctl -qw net.ipv4.conf.eth1.arp_ignore=0; ip link set eth1 promisc off")
 		}
 		box("controlvm", "utm-reference", "nic1", "nat")
-		box("controlvm", "go-astaro-lan", "nic2", "intnet", "go-astaro-lab-lan")
-		box("controlvm", "go-astaro-server", "nic2", "intnet", "go-astaro-lab-server")
-		_, _ = l.try("gate", "dpkg --purge go-astaro") // it lets in only from the network that goes away
+		box("controlvm", "brickgate-lan", "nic2", "intnet", "brickgate-lab-lan")
+		box("controlvm", "brickgate-server", "nic2", "intnet", "brickgate-lab-server")
+		_, _ = l.try("gate", "dpkg --purge brickgate") // it lets in only from the network that goes away
 		restart("default")
-		box("controlvm", "go-astaro-gate", "nic2", "intnet", "go-astaro-lab-lan")
-		box("controlvm", "go-astaro-gate", "nic3", "intnet", "go-astaro-lab-wan")
+		box("controlvm", "brickgate-gate", "nic2", "intnet", "brickgate-lab-lan")
+		box("controlvm", "brickgate-gate", "nic3", "intnet", "brickgate-lab-wan")
 		for i := 0; i < 60; i++ { // the next test begins at once
 			if _, err := l.try("gate", "true"); err == nil {
 				break
@@ -98,8 +98,8 @@ func TestSideBySide(t *testing.T) {
 	l.purge("gate")
 	restart("10.0.99.0/24")
 	awake()
-	box("controlvm", "go-astaro-gate", "nic2", "intnet", "go-astaro-beside-in")
-	box("controlvm", "go-astaro-gate", "nic3", "intnet", "go-astaro-beside-out")
+	box("controlvm", "brickgate-gate", "nic2", "intnet", "brickgate-beside-in")
+	box("controlvm", "brickgate-gate", "nic3", "intnet", "brickgate-beside-out")
 
 	b, err := utmimport.Read(file)
 	if err != nil {
@@ -178,8 +178,8 @@ $in ip link set lo up; $in ip link set side up; $in sysctl -qw net.ipv4.icmp_rat
 	}
 	ask := func(in, out string) map[key]string {
 		t.Helper()
-		box("controlvm", "go-astaro-lan", "nic2", "intnet", in)
-		box("controlvm", "go-astaro-server", "nic2", "intnet", out)
+		box("controlvm", "brickgate-lan", "nic2", "intnet", in)
+		box("controlvm", "brickgate-server", "nic2", "intnet", out)
 		for _, h := range beside {
 			// after much traffic the card of VirtualBox stays deaf in another network, until it is reset
 			l.run(h.machine, "sleep 5; ip link set eth1 down; ip link set eth1 up; ip netns exec beside ip link set side up; ip netns exec beside ip route replace default via "+h.gateway+"; ip netns exec beside ip neigh flush all")
@@ -224,9 +224,9 @@ $in ip link set lo up; $in ip link set side up; $in sysctl -qw net.ipv4.icmp_rat
 		return got
 	}
 
-	box("controlvm", "utm-reference", "nic1", "intnet", "go-astaro-utm-in")
-	utm := ask("go-astaro-utm-in", "utm-reference")
-	here := ask("go-astaro-beside-in", "go-astaro-beside-out")
+	box("controlvm", "utm-reference", "nic1", "intnet", "brickgate-utm-in")
+	utm := ask("brickgate-utm-in", "utm-reference")
+	here := ask("brickgate-beside-in", "brickgate-beside-out")
 	reached, same := 0, 0
 	for k, a := range utm {
 		if a != "silent" && a != "refused" {

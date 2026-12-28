@@ -76,7 +76,7 @@ go test -tags=lab -count=1 -v -run TestLab/vpn ./internal/lab
 
 The firewalls of the lab answer at `https://127.0.0.1:4446` and, `branch`, at `4448`; the password changes at each run and is not shown. If a test
 stops half way and the machine answers nobody, go to its window in VirtualBox, sign in as `vagrant` (password
-`vagrant`) and run `sudo systemctl unmask --now go-astaro-agent`.
+`vagrant`) and run `sudo systemctl unmask --now brickgate-agent`.
 
 Network usage is only tested when ntopng is on `gate`. It comes from the repository of ntop, so it is installed only
 when you ask for it; `vagrant destroy gate` and `vagrant up gate` give a machine without it:

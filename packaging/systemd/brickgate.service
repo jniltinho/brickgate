@@ -1,17 +1,17 @@
 [Unit]
-Description=go-astaro console
-After=network.target go-astaro-agent.service
-Wants=go-astaro-agent.service
+Description=BrickGate console
+After=network.target brickgate-agent.service
+Wants=brickgate-agent.service
 # never give up: with the default limit a full disk may leave it off for good
 StartLimitIntervalSec=0
 
 [Service]
-User=go-astaro
-Group=go-astaro
-ExecStart=/usr/bin/go-astaro server --config /etc/go-astaro/config.toml
+User=brickgate
+Group=brickgate
+ExecStart=/usr/bin/brickgate server --config /etc/brickgate/config.toml
 Restart=on-failure
 RestartSec=2
-StateDirectory=go-astaro
+StateDirectory=brickgate
 StateDirectoryMode=0750
 UMask=0077
 NoNewPrivileges=yes

@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/backup"
-	"go-astaro/internal/config"
-	"go-astaro/internal/model"
-	"go-astaro/internal/service"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/backup"
+	"brickgate/internal/config"
+	"brickgate/internal/model"
+	"brickgate/internal/service"
+	"brickgate/internal/store"
 )
 
 // pemPair makes a certificate and its key.
@@ -188,9 +188,9 @@ func TestBackup(t *testing.T) {
 
 // A firewall moves to the other database, and back, with a backup.
 func TestMariaDBMove(t *testing.T) {
-	dsn := os.Getenv("GO_ASTARO_TEST_MARIADB")
+	dsn := os.Getenv("BRICKGATE_TEST_MARIADB")
 	if dsn == "" {
-		t.Skip("GO_ASTARO_TEST_MARIADB is not set")
+		t.Skip("BRICKGATE_TEST_MARIADB is not set")
 	}
 	// a database of its own: the tests of the store use the other one
 	db, err := sql.Open("mysql", dsn)
@@ -251,7 +251,7 @@ func TestDailyBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 15 {
-		if _, err := c.s.CreateBackup("go-astaro", "", true); err != nil {
+		if _, err := c.s.CreateBackup("brickgate", "", true); err != nil {
 			t.Fatal(err)
 		}
 	}

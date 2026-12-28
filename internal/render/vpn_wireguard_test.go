@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 func TestWireGuard(t *testing.T) {

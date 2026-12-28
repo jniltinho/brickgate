@@ -7,10 +7,10 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
-	"go-astaro/internal/storable"
-	"go-astaro/internal/utmimport"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
+	"brickgate/internal/storable"
+	"brickgate/internal/utmimport"
 )
 
 var errMeanwhile = refusal{409, "the configuration changed meanwhile: look at the import again"}

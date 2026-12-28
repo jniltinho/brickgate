@@ -1,10 +1,10 @@
 package server
 
 import (
+	"brickgate/internal/render"
 	"context"
 	"encoding/json"
 	"fmt"
-	"go-astaro/internal/render"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/config"
-	"go-astaro/internal/model"
-	"go-astaro/internal/service"
-	"go-astaro/internal/store"
+	"brickgate/internal/config"
+	"brickgate/internal/model"
+	"brickgate/internal/service"
+	"brickgate/internal/store"
 )
 
 const password = "correct horse"
@@ -71,7 +71,7 @@ func consoleOn(t *testing.T, cfg config.Config) *client {
 func (c *client) do(method, path, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, "https://fw.example"+path, strings.NewReader(body))
 	r.RemoteAddr = c.from + ":5000"
-	r.Header.Set("X-Requested-With", "go-astaro")
+	r.Header.Set("X-Requested-With", "brickgate")
 	for k, v := range c.header {
 		if v == "" {
 			r.Header.Del(k)

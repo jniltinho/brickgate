@@ -6,13 +6,13 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"go-astaro/internal/agent"
+	"brickgate/internal/agent"
 )
 
 func init() {
 	var state string
 	boot := &cobra.Command{
-		Use: "boot", Short: "Load the last confirmed configuration before the network starts (go-astaro-boot.service)", Args: cobra.NoArgs, Hidden: true,
+		Use: "boot", Short: "Load the last confirmed configuration before the network starts (brickgate-boot.service)", Args: cobra.NoArgs, Hidden: true,
 		RunE: func(*cobra.Command, []string) error { return agent.Boot(agent.Linux{}, state) },
 	}
 	back := &cobra.Command{

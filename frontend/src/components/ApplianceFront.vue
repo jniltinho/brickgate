@@ -14,7 +14,7 @@ defineProps({
     <div class="ear"><i /><i /></div>
     <img src="/favicon.svg" alt="" class="size-9" />
     <div class="leading-tight">
-      <b class="block text-lg">go-astaro</b>
+      <b class="block text-lg">BrickGate</b>
       <span class="small">Firewall</span>
     </div>
     <dl class="lights">
@@ -28,7 +28,7 @@ defineProps({
       </div>
     </dl>
     <div class="display">
-      <span>{{ host || 'go-astaro' }}</span>
+      <span>{{ host || 'BrickGate' }}</span>
       <span>{{ text }}</span>
     </div>
     <ul class="ports">

@@ -1,6 +1,6 @@
 ## Purpose
 
-Moves the network configuration of an Astaro / Sophos UTM 9 to go-astaro through its backup file, showing what was
+Moves the network configuration of an Astaro / Sophos UTM 9 to BrickGate through its backup file, showing what was
 translated, what was not, and never making a rule wider than it was.
 
 ## ADDED Requirements

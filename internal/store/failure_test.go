@@ -11,7 +11,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // What a real database does not do on request: stop answering, or give the number to another process.

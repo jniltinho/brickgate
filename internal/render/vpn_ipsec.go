@@ -1,11 +1,11 @@
 package render
 
 import (
+	"brickgate/internal/model"
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/pem"
 	"fmt"
-	"go-astaro/internal/model"
 	"strings"
 )
 

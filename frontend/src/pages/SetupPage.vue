@@ -16,7 +16,7 @@ import ToastStack from '../components/ToastStack.vue'
 import { lang, languages, setLang, t, useBrowserLang } from '../i18n'
 import { setTheme, theme, themes } from '../themes'
 
-const KEY = 'go-astaro.setup'
+const KEY = 'brickgate.setup'
 const router = useRouter()
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const zones = Intl.supportedValuesOf('timeZone')

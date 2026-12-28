@@ -103,7 +103,7 @@ for (const [width, height, deviceScaleFactor] of [
     test.use({ viewport: { width, height: height - Math.round(height / 9) }, deviceScaleFactor })
     test('nothing is cut off, in Portuguese too', async ({ page }) => {
       await enter(page)
-      await page.evaluate(() => localStorage.setItem('go-astaro.lang', 'pt-BR'))
+      await page.evaluate(() => localStorage.setItem('brickgate.lang', 'pt-BR'))
       await page.reload()
       await page.getByLabel('Senha', { exact: true }).fill(password)
       for (let i = 0; i < 4; i++) {

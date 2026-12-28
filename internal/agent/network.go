@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"go-astaro/internal/render"
+	"brickgate/internal/render"
 )
 
 // networkTime is how long networkd has to put the addresses that do not depend on another machine.

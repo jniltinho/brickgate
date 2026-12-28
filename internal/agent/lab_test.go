@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/netlab"
+	"brickgate/internal/model"
+	"brickgate/internal/netlab"
 )
 
 // The agent on a real kernel: what an undone change let in ends with it, and nothing else does.

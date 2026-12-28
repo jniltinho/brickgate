@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/clock"
-	"go-astaro/internal/model"
-	"go-astaro/internal/ntopng"
-	"go-astaro/internal/render"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/clock"
+	"brickgate/internal/model"
+	"brickgate/internal/ntopng"
+	"brickgate/internal/render"
+	"brickgate/internal/store"
 )
 
 const (

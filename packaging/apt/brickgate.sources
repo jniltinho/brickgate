@@ -1,0 +1,7 @@
+# New versions of BrickGate, shown in Management > System updates. Nothing is installed by itself.
+# "Enabled: no" stops the question, which the firewall makes once a day.
+Enabled: yes
+Types: deb
+URIs: https://jniltinho.github.io/brickgate/apt
+Suites: ./
+Signed-By: /usr/share/keyrings/brickgate.asc

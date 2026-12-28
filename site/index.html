@@ -1,0 +1,111 @@
+{{head}}
+<main>
+  <section class="hero">
+    <div class="wrap hero-in">
+      <div class="hero-text">
+        <h1>[[The firewall that undoes your mistakes]]</h1>
+        <p>[[BrickGate turns a Debian 13 machine into the firewall of your network: rules, NAT and VPN in one web console. A change that locks you out takes itself back.]]</p>
+        <p class="buttons">
+          <a class="btn main" href="{{iso_url}}">[[Download the ISO]]</a>
+          <a class="btn" href="{{deb_url}}">[[Download the package]]</a>
+        </p>
+        <p class="small">[[Version {version}. Free and open source, MIT license.]] <a href="{{notes_url}}">[[What is new]]</a></p>
+      </div>
+      <div class="demo">
+        <ol class="wall" aria-label="[[Example rules]]">
+          <li class="allow"><i></i><i></i><i></i><div><b>[[Office → Internet]]</b><span>[[Web and DNS]]</span></div></li>
+          <li class="drop"><i></i><i></i><i></i><div><b>[[Guests → Office]]</b><span>[[Any service]]</span></div></li>
+          <li class="allow"><i></i><i></i><i></i><div><b>[[Internet → Web server]]</b><span>HTTPS</span></div></li>
+          <li class="allow"><i></i><i></i><i></i><div><b>[[You → This console]]</b><span>HTTPS</span></div></li>
+          <li class="drop fixed"><i></i><i></i><i></i><div><b>[[Everything else]]</b><span>[[Closed until a rule opens it]]</span></div></li>
+        </ol>
+        <div class="keep" data-allow="[[Allow]]" data-drop="[[Drop]]" data-ask="[[Changed. It goes back in {n} seconds unless you keep it.]]" data-back="[[It went back by itself. Nobody had to drive to the office.]]" data-kept="[[Kept. The rule is in place.]]" data-start="[[Try it: change a rule.]]">
+          <p role="status"></p>
+          <button type="button" class="btn main" hidden>[[Keep it]]</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap shot">
+    <h2>[[One console, from the rule to the graph]]</h2>
+    <p class="lead">[[In English and Portuguese, with 22 themes, from Full HD to 4K. The data in these pictures is invented.]]</p>
+    <div class="gallery" tabindex="0" role="region" aria-label="[[Pictures of the console]]">
+      <figure><img src="{{root}}img/dashboard.png" width="1600" height="900" alt="[[Dashboard with resources, interfaces and charts]]"><figcaption>[[Dashboard: traffic, resources and what needs you]]</figcaption></figure>
+      <figure><img src="{{root}}img/rules.png" width="1600" height="900" loading="lazy" alt="[[Ordered list of firewall rules]]"><figcaption>[[Rules, read from the top, built by dragging names]]</figcaption></figure>
+      <figure><img src="{{root}}img/live-log.png" width="1600" height="900" loading="lazy" alt="[[Live firewall log in a dark theme]]"><figcaption>[[Live log: see what is refused, and why]]</figcaption></figure>
+      <figure><img src="{{root}}img/nat.png" width="1600" height="900" loading="lazy" alt="[[List of NAT rules]]"><figcaption>[[NAT: publish a server in one form]]</figcaption></figure>
+      <figure><img src="{{root}}img/updates.png" width="1600" height="900" loading="lazy" alt="[[System updates being installed, with progress and output]]"><figcaption>[[Updates of Debian and of BrickGate, followed live]]</figcaption></figure>
+      <figure><img src="{{root}}img/setup.png" width="1600" height="900" loading="lazy" alt="[[Setup wizard at the step of the internal network]]"><figcaption>[[The first setup, in the browser]]</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="does">
+    <div class="wrap">
+      <h2>[[What it is built of]]</h2>
+      <ul class="bricks">
+        <li><h3>[[Firewall]]</h3><p>[[Ordered rules over nftables for IPv4 and IPv6, with groups, time periods and protection against forged addresses.]]</p></li>
+        <li><h3>NAT</h3><p>[[Masquerading, SNAT, DNAT, full and 1:1. A published server can open its own rule.]]</p></li>
+        <li><h3>[[Networks]]</h3><p>[[Interfaces, VLANs, routes, DNS, DHCP and time for the inside.]]</p></li>
+        <li><h3>[[VPN for people]]</h3><p>[[OpenVPN and WireGuard, with profiles that say who reaches what.]]</p></li>
+        <li><h3>[[VPN between offices]]</h3><p>[[OpenVPN and IPsec, by key or certificate. IPsec was tested against a Sophos UTM 9.]]</p></li>
+        <li><h3>[[See what happens]]</h3><p>[[Live and searchable log, packet capture, and who uses the network with ntopng.]]</p></li>
+        <li><h3>[[Care]]</h3><p>[[Daily backups, a list of every change, administrators and auditors, second factor.]]</p></li>
+        <li><h3>[[Updates]]</h3><p>[[Security updates of Debian in red on the dashboard. Install one, some or all, from the browser.]]</p></li>
+        <li><h3>API</h3><p>[[Read and change the configuration with your programs, with tokens and a published description.]]</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap two">
+    <div>
+      <h2>[[Coming from Sophos UTM 9?]]</h2>
+      <p>[[Give BrickGate the backup file of your UTM. It shows what each object becomes before anything changes: definitions, services, interfaces, routes, firewall rules and NAT.]]</p>
+      <p>[[A rule that lost something on the way arrives turned off, with the reason written in it. None arrives wider than it was.]]</p>
+      <p><a href="{{repo}}/blob/main/docs/import-from-utm.md">[[How to move, step by step]]</a></p>
+    </div>
+    <div>
+      <h2>[[Built so that one mistake is not enough]]</h2>
+      <p>[[The console that faces the browser has no power over the machine. It sends a typed configuration to a small agent, the only part that is root, which checks it again.]]</p>
+      <p>[[The rules live in the kernel and are in place before the network starts. If the console stops, the network stays protected.]]</p>
+      <p><a href="{{repo}}/blob/main/docs/architecture.md">[[How it works inside]]</a></p>
+    </div>
+  </section>
+
+  <section class="get" id="download">
+    <div class="wrap">
+      <h2>[[Put it to work]]</h2>
+      <p class="lead">[[A machine or virtual machine with 2 GB of memory, 8 GB of disk and two network cards is enough.]]</p>
+      <div class="ways">
+        <div>
+          <h3>[[On an empty machine]]</h3>
+          <p>[[The image installs Debian 13 and BrickGate together, without a network. The disk that you choose is erased.]]</p>
+          <ol>
+            <li>[[Write the image to a USB stick, or give it to the virtual machine.]]</li>
+            <li>[[Install, and say which card is the internal one.]]</li>
+            <li>[[Open the address on the screen and follow the wizard.]]</li>
+          </ol>
+          <a class="btn main" href="{{iso_url}}">[[ISO {version}, {iso_size}]]</a>
+          <p class="sum">SHA-256 <code>{{iso_sum}}</code></p>
+        </div>
+        <div>
+          <h3>[[On a Debian 13 that you have]]</h3>
+          <p>[[Installing changes nothing in the network. The setup does, and undoes itself after a minute unless you confirm.]]</p>
+          <pre><code>wget {{deb_url}}
+sudo apt install ./brickgate_amd64.deb
+sudo brickgate setup</code></pre>
+          <a class="btn main" href="{{deb_url}}">[[Package {version}, {deb_size}]]</a>
+          <p class="sum">SHA-256 <code>{{deb_sum}}</code></p>
+        </div>
+      </div>
+      <p>[[New versions appear in the console, under System updates, from a repository signed by the project. Nothing is installed by itself.]] <a href="{{guide}}">[[Read the guide]]</a></p>
+    </div>
+  </section>
+
+  <section class="wrap honest">
+    <h2>[[Young, and tested hard]]</h2>
+    <p>[[BrickGate is new. Its features are tested with real packets between virtual machines, with power cuts, full disks and broken links, but it has not had years of use yet. Try it in a virtual machine before you trust a network to it.]]</p>
+    <p>[[Found a problem, or need help to put it in your company?]] <a href="{{repo}}/issues">[[Write to us on GitHub]]</a></p>
+  </section>
+</main>
+{{foot}}

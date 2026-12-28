@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
-// Table is the only nftables table that belongs to go-astaro; no other one is touched.
-const Table = "go_astaro"
+// Table is the only nftables table that belongs to BrickGate; no other one is touched.
+const Table = "brickgate"
 
 // None removes the table: the packet filter of a machine that has no configuration.
 const None = "add table inet " + Table + "\ndelete table inet " + Table + "\n"

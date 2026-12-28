@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 func TestPrefixes(t *testing.T) {

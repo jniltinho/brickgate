@@ -9,7 +9,7 @@ files, no /home) under which packages cannot be installed, and an update may res
 
 ### 1. apt runs in a unit of its own
 
-The agent starts `systemd-run --unit=go-astaro-update` with a fixed script. It has none of the limits of the agent, goes on when
+The agent starts `systemd-run --unit=brickgate-update` with a fixed script. It has none of the limits of the agent, goes on when
 the agent or the console restarts, and there can be only one. It writes its output, its progress (`APT::Status-Fd`) and its exit code to files
 of the agent, which are read again after a restart. No code, and no process: it was interrupted.
 

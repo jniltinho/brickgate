@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  go-astaro: network firewall appliance for Debian 13 inspired by the workflow of Astaro / Sophos UTM 9. One Go
+  BrickGate: network firewall appliance for Debian 13 inspired by the workflow of Astaro / Sophos UTM 9. One Go
   binary (Cobra, Echo v5) with an embedded Vue 3 SPA (Vite+ `vp`, Tailwind 4), nftables underneath.
   Text, code and specs in English (Portuguese only in the pt-BR translation catalogs).
   Clean room: behaviour comes from the public manual and from using the product. Never copy, extract or decompile

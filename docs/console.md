@@ -97,7 +97,7 @@ now* or *Over*, by the clock and the time zone of the firewall, not those of the
 - Outside its period a rule is as if it were off: the rules after it decide.
 - When a period ends, connections that are open go on; only new ones are refused.
 - Summer time counts. An hour that the clocks skip begins or ends at the moment of the change.
-- The kernel starts and ends the periods, also while go-astaro is stopped. The dashboard warns when rules have periods and no time server
+- The kernel starts and ends the periods, also while BrickGate is stopped. The dashboard warns when rules have periods and no time server
   keeps the clock right.
 
 ## DNS, DHCP and time
@@ -134,20 +134,20 @@ Wireshark. Only administrators see it, and the access log says who captured what
 - On a card with VLANs, the packets of the VLANs are seen too. Those of a tunnel are seen inside it on its own
   interface, and encrypted on the outer one.
 
-At the terminal, `sudo go-astaro capture` opens the last one in termshark: see [recovery.md](recovery.md).
+At the terminal, `sudo brickgate capture` opens the last one in termshark: see [recovery.md](recovery.md).
 
 ## Shell access
 
 *Management › System settings › Shell access* is about the SSH server of the machine:
 
 - The switch stops the server and closes its port. Who is signed in stays.
-- **Sign-in of root** starts as *As this machine has it*: go-astaro then writes nothing to the SSH server, except the
+- **Sign-in of root** starts as *As this machine has it*: BrickGate then writes nothing to the SSH server, except the
   authorized keys. Any other choice also makes the port and the two kinds of authentication those of the page. They go to
-  `/etc/ssh/sshd_config.d/00-go-astaro.conf`, and the agent asks the server whether it follows them.
+  `/etc/ssh/sshd_config.d/00-brickgate.conf`, and the agent asks the server whether it follows them.
 - **loginuser** is made by the package for signing in without being root, as in UTM. It has no password until you give it
   one, here, or a key, and no privilege: `su -` with the password of root, given here too, makes it root. With that, *Sign-in
   of root* can be *Never*. It stays when the package is removed.
-- Authorized keys are in `/etc/ssh/go-astaro/`, besides `~/.ssh/authorized_keys`.
+- Authorized keys are in `/etc/ssh/brickgate/`, besides `~/.ssh/authorized_keys`.
 - A change here is undone unless it is confirmed: try a new sign-in before that.
 - A password goes to the machine at once. It is not in the configuration, the backups, the changelog or the logs.
 

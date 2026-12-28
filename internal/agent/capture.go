@@ -21,7 +21,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 const (

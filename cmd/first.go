@@ -19,10 +19,10 @@ import (
 	"golang.org/x/sys/unix"
 	"golang.org/x/term"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/model"
-	"go-astaro/internal/service"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/model"
+	"brickgate/internal/service"
+	"brickgate/internal/store"
 )
 
 // first is the first configuration of a machine, from the setup or from a backup.
@@ -83,10 +83,10 @@ func (f first) run() error {
 		if over {
 			return err // to the provisional configuration
 		}
-		return errors.Join(err, systemctl("stop", "go-astaro-agent.service"), agent.GiveBack(agent.Linux{}, f.state), systemctl("disable", "go-astaro-boot.service"))
+		return errors.Join(err, systemctl("stop", "brickgate-agent.service"), agent.GiveBack(agent.Linux{}, f.state), systemctl("disable", "brickgate-boot.service"))
 	}
 	// a power cut before the confirmation: the boot returns the network
-	if err := systemctl("enable", "go-astaro-boot.service"); err != nil {
+	if err := systemctl("enable", "brickgate-boot.service"); err != nil {
 		return errors.Join(err, undo(store.Revision{}))
 	}
 	if !f.keepNetwork && !over {
@@ -132,7 +132,7 @@ func (f first) run() error {
 // lockSetup keeps two terminals from touching the cards at once. It waits for one that only looks at them, which takes
 // a few seconds, and not for one that tries its answers.
 func lockSetup() (unlock func(), _ error) {
-	f, err := os.OpenFile("/run/go-astaro-setup.lock", os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := os.OpenFile("/run/brickgate-setup.lock", os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +158,7 @@ func unfinished(s *service.Service, state string) (bool, error) {
 	}
 	// the agent may know of the confirmation and the database not yet
 	if client, ok := s.Agent.(*agent.Client); ok {
-		if err := errors.Join(systemctl("start", "go-astaro-agent.service"), client.WaitSocket(20*time.Second), s.Start()); err != nil {
+		if err := errors.Join(systemctl("start", "brickgate-agent.service"), client.WaitSocket(20*time.Second), s.Start()); err != nil {
 			return false, err
 		}
 	}
@@ -172,7 +172,7 @@ func unfinished(s *service.Service, state string) (bool, error) {
 
 // finish is what follows the account. A power cut may have come between them, so it can be done again.
 func finish() error {
-	if err := systemctl("enable", "--now", "systemd-networkd.service", "go-astaro-boot.service", "go-astaro-agent.service", "go-astaro.service"); err != nil {
+	if err := systemctl("enable", "--now", "systemd-networkd.service", "brickgate-boot.service", "brickgate-agent.service", "brickgate.service"); err != nil {
 		return err
 	}
 	settingUp.Store(true)
@@ -191,7 +191,7 @@ func (f first) startAgent(client *agent.Client) error {
 	if err := agent.NotTaken(f.state); err != nil && !continuing(f.s, f.state) {
 		return err
 	}
-	if err := systemctl("restart", "go-astaro-agent.service"); err != nil {
+	if err := systemctl("restart", "brickgate-agent.service"); err != nil {
 		return err
 	}
 	return client.WaitSocket(20 * time.Second)

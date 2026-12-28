@@ -9,7 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 func TestCaptureFilter(t *testing.T) {

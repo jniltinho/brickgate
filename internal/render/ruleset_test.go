@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 var update = flag.Bool("update", false, "write the golden files")

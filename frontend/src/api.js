@@ -23,7 +23,7 @@ export async function api(method, path, body, background = false) {
     r = await fetch('/api' + path, {
       method,
       headers: {
-        'X-Requested-With': 'go-astaro',
+        'X-Requested-With': 'brickgate',
         ...(background && { 'X-Background': '1' }),
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
       },

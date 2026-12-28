@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // Services are the configuration files of the programs that serve the networks; one without a text does not run.

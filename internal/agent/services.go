@@ -14,12 +14,12 @@ import (
 	"strings"
 	"time"
 
-	"go-astaro/internal/clock"
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
+	"brickgate/internal/clock"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
 )
 
-// program is a service of Debian that runs with a file of go-astaro. The file is where the AppArmor profile of the
+// program is a service of Debian that runs with a file of BrickGate. The file is where the AppArmor profile of the
 // program lets it read.
 type program struct {
 	unit, file, start string
@@ -27,15 +27,15 @@ type program struct {
 }
 
 var (
-	resolver = program{"unbound", "/etc/unbound/go-astaro.conf",
+	resolver = program{"unbound", "/etc/unbound/brickgate.conf",
 		"/usr/sbin/unbound -d -p -c ",
 		[]string{"unbound-checkconf"}}
 	// Kea names its PID file after this one, and AppArmor lets it write only the one of Debian
-	leaser = program{"kea-dhcp4-server", "/etc/kea/go-astaro/kea-dhcp4.conf",
+	leaser = program{"kea-dhcp4-server", "/etc/kea/brickgate/kea-dhcp4.conf",
 		"/usr/sbin/kea-dhcp4 -c ",
 		// as its user: under AppArmor not even root enters the directory
 		[]string{"setpriv", "--reuid=_kea", "--regid=_kea", "--clear-groups", "kea-dhcp4", "-t"}}
-	timer = program{"chrony", "/etc/chrony/go-astaro.conf",
+	timer = program{"chrony", "/etc/chrony/brickgate.conf",
 		"!/usr/sbin/chronyd -F 1 -f ",
 		[]string{"chronyd", "-p", "-f"}}
 )
@@ -44,12 +44,12 @@ var (
 // interface of the firewall is required, because one without a cable must not hold the others. Kea looks for its
 // addresses by itself.
 const (
-	onlineFile = "/etc/systemd/system/systemd-networkd-wait-online.service.d/go-astaro.conf"
-	onlineText = "# Written by go-astaro: a change made here is lost.\n[Service]\nExecStart=\nExecStart=/usr/lib/systemd/systemd-networkd-wait-online --any --timeout=5\nSuccessExitStatus=1\n"
+	onlineFile = "/etc/systemd/system/systemd-networkd-wait-online.service.d/brickgate.conf"
+	onlineText = "# Written by brickgate: a change made here is lost.\n[Service]\nExecStart=\nExecStart=/usr/lib/systemd/systemd-networkd-wait-online --any --timeout=5\nSuccessExitStatus=1\n"
 )
 
 func (p program) dropIn() string {
-	return "/etc/systemd/system/" + p.unit + ".service.d/go-astaro.conf"
+	return "/etc/systemd/system/" + p.unit + ".service.d/brickgate.conf"
 }
 
 // Services implements System.
@@ -74,7 +74,7 @@ func (l Linux) Services(s render.Services) error {
 	for _, p := range programs {
 		text := ""
 		if own {
-			text = fmt.Sprintf("# Written by go-astaro: a change made here is lost.\n[Unit]\nConditionPathExists=%s\nStartLimitIntervalSec=0\n[Service]\nExecStart=\nExecStart=%s%s\nRestart=on-failure\nRestartSec=5\n", p.file, p.start, p.file)
+			text = fmt.Sprintf("# Written by brickgate: a change made here is lost.\n[Unit]\nConditionPathExists=%s\nStartLimitIntervalSec=0\n[Service]\nExecStart=\nExecStart=%s%s\nRestart=on-failure\nRestartSec=5\n", p.file, p.start, p.file)
 		}
 		changed, err := file(p.dropIn(), text)
 		if err != nil {
@@ -105,7 +105,7 @@ func (l Linux) runs(p program, text string, again, own bool) error {
 	if err != nil {
 		return err
 	}
-	if text == "" && filepath.Base(filepath.Dir(p.file)) == "go-astaro" {
+	if text == "" && filepath.Base(filepath.Dir(p.file)) == "brickgate" {
 		_ = os.Remove(filepath.Dir(p.file)) // a directory of ours, empty now
 	}
 	if text != "" && changed {

@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // Options are what the administrator decides.

@@ -5,7 +5,7 @@
 
 ### 1. One interface, one device per key
 
-`wg-ga0` belongs to go-astaro and is made by the agent. Every device has fixed addresses from the pool, as OpenVPN has
+`wg-ga0` belongs to BrickGate and is made by the agent. Every device has fixed addresses from the pool, as OpenVPN has
 with its slots (`render.Slots`): that is how rules know the account. `AllowedIPs` of the server is just these addresses,
 so a device cannot take the one of another.
 

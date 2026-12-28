@@ -1,31 +1,33 @@
 # The Debian 13 package: make deb
-name: go-astaro
+name: brickgate
 arch: amd64
 platform: linux
 version: ${DEB_VERSION}
 maintainer: jniltinho <jniltinho@users.noreply.github.com>
 description: |
-  Network firewall with a web console
+  BrickGate, a network firewall with a web console
   Packet filter, address translation, interfaces and remote access with OpenVPN and WireGuard for IPv4 and IPv6, over nftables and
-  systemd-networkd. Installing it changes nothing: go-astaro setup does.
-homepage: https://github.com/jniltinho/go-astaro
+  systemd-networkd. Installing it changes nothing: brickgate setup does.
+homepage: https://github.com/jniltinho/brickgate
 section: net
 priority: optional
 depends: [charon-systemd, chrony, "default-dbus-system-bus | dbus-system-bus", nftables, conntrack, dns-root-data, iproute2, kea-dhcp4-server, kmod, "openvpn (>= 2.6)", passwd, procps, tcpdump, "systemd (>= 257)", unbound, wireguard-tools]
 # the corrections of Debian reach the firewall by themselves
 recommends: [unattended-upgrades, openssh-server]
-# go-astaro capture shows the packets in it
+# brickgate capture shows the packets in it
 suggests: [termshark]
 contents:
-  - { src: bin/go-astaro, dst: /usr/bin/go-astaro, file_info: { mode: 0755 } }
-  - { src: packaging/systemd/go-astaro.service, dst: /usr/lib/systemd/system/go-astaro.service, file_info: { mode: 0644 } }
-  - { src: packaging/systemd/go-astaro-agent.service, dst: /usr/lib/systemd/system/go-astaro-agent.service, file_info: { mode: 0644 } }
-  - { src: packaging/systemd/go-astaro-boot.service, dst: /usr/lib/systemd/system/go-astaro-boot.service, file_info: { mode: 0644 } }
-  - { src: packaging/deb/config.toml, dst: /etc/go-astaro/config.toml, type: config|noreplace, file_info: { mode: 0640 } }
-  - { src: packaging/systemd/strongswan.conf, dst: /usr/lib/systemd/system/strongswan.service.d/go-astaro.conf, file_info: { mode: 0644 } }
-  - { src: packaging/systemd/go-astaro-usage.service, dst: /usr/lib/systemd/system/go-astaro-usage.service, file_info: { mode: 0644 } }
-  - { src: packaging/systemd/go-astaro-usage-redis.service, dst: /usr/lib/systemd/system/go-astaro-usage-redis.service, file_info: { mode: 0644 } }
-  - { src: packaging/systemd/ntopng.conf, dst: /usr/lib/systemd/system/ntopng.service.d/go-astaro.conf, file_info: { mode: 0644 } }
+  - { src: packaging/apt/brickgate.sources, dst: /etc/apt/sources.list.d/brickgate.sources, type: config|noreplace, file_info: { mode: 0644 } }
+  - { src: packaging/apt/brickgate.asc, dst: /usr/share/keyrings/brickgate.asc, file_info: { mode: 0644 } }
+  - { src: bin/brickgate, dst: /usr/bin/brickgate, file_info: { mode: 0755 } }
+  - { src: packaging/systemd/brickgate.service, dst: /usr/lib/systemd/system/brickgate.service, file_info: { mode: 0644 } }
+  - { src: packaging/systemd/brickgate-agent.service, dst: /usr/lib/systemd/system/brickgate-agent.service, file_info: { mode: 0644 } }
+  - { src: packaging/systemd/brickgate-boot.service, dst: /usr/lib/systemd/system/brickgate-boot.service, file_info: { mode: 0644 } }
+  - { src: packaging/deb/config.toml, dst: /etc/brickgate/config.toml, type: config|noreplace, file_info: { mode: 0640 } }
+  - { src: packaging/systemd/strongswan.conf, dst: /usr/lib/systemd/system/strongswan.service.d/brickgate.conf, file_info: { mode: 0644 } }
+  - { src: packaging/systemd/brickgate-usage.service, dst: /usr/lib/systemd/system/brickgate-usage.service, file_info: { mode: 0644 } }
+  - { src: packaging/systemd/brickgate-usage-redis.service, dst: /usr/lib/systemd/system/brickgate-usage-redis.service, file_info: { mode: 0644 } }
+  - { src: packaging/systemd/ntopng.conf, dst: /usr/lib/systemd/system/ntopng.service.d/brickgate.conf, file_info: { mode: 0644 } }
 scripts:
   preinstall: packaging/deb/preinst
   postinstall: packaging/deb/postinst

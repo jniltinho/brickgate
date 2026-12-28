@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/store"
+	"brickgate/internal/model"
+	"brickgate/internal/store"
 )
 
 func TestSeal(t *testing.T) {

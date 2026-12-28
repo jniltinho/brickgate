@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // Peer is a device that may connect.

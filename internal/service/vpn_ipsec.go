@@ -1,6 +1,6 @@
 package service
 
-import "go-astaro/internal/model"
+import "brickgate/internal/model"
 
 // SetSiteKey stores the preshared key of an IPsec connection; nothing gives it back.
 func (s *Service) SetSiteKey(id model.ID, key string) (name string, err error) {

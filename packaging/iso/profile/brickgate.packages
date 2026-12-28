@@ -1,5 +1,5 @@
 # what is installed besides the smallest Debian; their dependencies come by themselves
-go-astaro
+brickgate
 openssh-server
 unattended-upgrades
 openssl

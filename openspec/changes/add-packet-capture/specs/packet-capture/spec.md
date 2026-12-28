@@ -62,5 +62,5 @@ The system SHALL have a command that opens a capture in termshark when it is ins
 
 #### Scenario: termshark missing
 
-- **WHEN** `go-astaro capture` runs without termshark
+- **WHEN** `brickgate capture` runs without termshark
 - **THEN** it says how to install it, and changes nothing

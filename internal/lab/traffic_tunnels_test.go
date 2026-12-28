@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 const (
@@ -162,9 +162,9 @@ tcpdump -nr /tmp/leak "$f" 2>/dev/null | wc -l; done`, elsewhere4, elsewhere6, a
 		return
 	}
 	// the agent sleeps, or it would mend everything at once
-	l.run(x.firewall, "systemctl kill -s STOP go-astaro-agent; "+x.stop)
+	l.run(x.firewall, "systemctl kill -s STOP brickgate-agent; "+x.stop)
 	defer func() {
-		l.run(x.firewall, "systemctl restart go-astaro-agent")
+		l.run(x.firewall, "systemctl restart brickgate-agent")
 	}()
 	n := look()
 	l.Logf("%s, tunnels down: elsewhere %v; for the remotes: new %v, open before %v, of the firewall %v", x.firewall, n[:2], n[2:4], n[4:6], n[6:])
@@ -177,7 +177,7 @@ tcpdump -nr /tmp/leak "$f" 2>/dev/null | wc -l; done`, elsewhere4, elsewhere6, a
 			break
 		}
 	}
-	gone := l.run(x.firewall, `for c in c_forward c_output; do nft -a list chain inet go_astaro $c | grep 'oifname != ' | grep 'counter name "blocked" drop' | sed 's/.*handle //' | while read h; do nft delete rule inet go_astaro $c handle $h; echo $h; done; done | wc -l`)
+	gone := l.run(x.firewall, `for c in c_forward c_output; do nft -a list chain inet brickgate $c | grep 'oifname != ' | grep 'counter name "blocked" drop' | sed 's/.*handle //' | while read h; do nft delete rule inet brickgate $c handle $h; echo $h; done; done | wc -l`)
 	n = look()
 	l.Logf("%s, without its %s rules of the guard: new %v, open before %v, of the firewall %v", x.firewall, gone, n[2:4], n[4:6], n[6:])
 	for i, c := range []int{n[2], n[3], n[6], n[7]} {

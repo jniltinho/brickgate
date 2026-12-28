@@ -9,7 +9,7 @@ export const languages = [
   ['pt-BR', 'Português (Brasil)'],
 ]
 
-const KEY = 'go-astaro.lang'
+const KEY = 'brickgate.lang'
 function stored() {
   try {
     return localStorage.getItem(KEY)

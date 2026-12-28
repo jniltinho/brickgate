@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/netlab"
+	"brickgate/internal/model"
+	"brickgate/internal/netlab"
 )
 
 // While the ruleset is replaced again and again, nothing blocked passes and an open connection goes on.

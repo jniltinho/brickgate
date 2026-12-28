@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/netlab"
-	"go-astaro/internal/render"
+	"brickgate/internal/model"
+	"brickgate/internal/netlab"
+	"brickgate/internal/render"
 )
 
 // put writes a rendered file where its program reads it.

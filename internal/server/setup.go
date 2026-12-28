@@ -5,11 +5,11 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"go-astaro/internal/service"
-	"go-astaro/internal/store"
+	"brickgate/internal/service"
+	"brickgate/internal/store"
 )
 
-const setupCookie = "go-astaro-setup"
+const setupCookie = "brickgate-setup"
 
 // The first setup in the browser. Its routes exist only while root waits for it at the machine, and nothing else does then.
 

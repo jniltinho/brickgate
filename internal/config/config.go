@@ -1,4 +1,4 @@
-// Package config loads the process settings from a TOML file and GO_ASTARO_* environment variables. The
+// Package config loads the process settings from a TOML file and BRICKGATE_* environment variables. The
 // configuration of the firewall itself is not here: it lives in the database.
 package config
 
@@ -34,7 +34,7 @@ type Config struct {
 
 // Load reads path (defaults only when empty) and applies the environment.
 func Load(path string) (Config, error) {
-	c := Config{Addr: "127.0.0.1:4444", DataDir: "/var/lib/go-astaro", DBDriver: "sqlite", IdleMinutes: 30, LogDir: "/var/log/go-astaro"}
+	c := Config{Addr: "127.0.0.1:4444", DataDir: "/var/lib/brickgate", DBDriver: "sqlite", IdleMinutes: 30, LogDir: "/var/log/brickgate"}
 	if path != "" {
 		b, err := os.ReadFile(path)
 		if err != nil {
@@ -50,14 +50,14 @@ func Load(path string) (Config, error) {
 	}
 	for name, p := range map[string]*string{"ADDR": &c.Addr, "DATA_DIR": &c.DataDir, "DB_DRIVER": &c.DBDriver, "DB_DSN": &c.DBDSN, "AGENT_SOCKET": &c.AgentSocket, "LOG_DIR": &c.LogDir,
 		"TLS_CERT_FILE": &c.TLSCertFile, "TLS_KEY_FILE": &c.TLSKeyFile, "TLS_HOSTS": &c.TLSHosts} {
-		if v, ok := os.LookupEnv("GO_ASTARO_" + name); ok {
+		if v, ok := os.LookupEnv("BRICKGATE_" + name); ok {
 			*p = v
 		}
 	}
-	if v, ok := os.LookupEnv("GO_ASTARO_IDLE_MINUTES"); ok {
+	if v, ok := os.LookupEnv("BRICKGATE_IDLE_MINUTES"); ok {
 		n, err := strconv.Atoi(v)
 		if err != nil {
-			return c, fmt.Errorf("GO_ASTARO_IDLE_MINUTES: %q is not a number", v)
+			return c, fmt.Errorf("BRICKGATE_IDLE_MINUTES: %q is not a number", v)
 		}
 		c.IdleMinutes = n
 	}

@@ -1,8 +1,8 @@
 package service
 
 import (
-	"go-astaro/internal/agent"
-	"go-astaro/internal/model"
+	"brickgate/internal/agent"
+	"brickgate/internal/model"
 )
 
 // IssueFile makes the client file of an account; the one before stops working.

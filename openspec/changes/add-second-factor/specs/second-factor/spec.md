@@ -53,7 +53,7 @@ The system SHALL accept each recovery code once, and let the second factor be re
 
 #### Scenario: Lost telephone and no codes
 
-- **WHEN** `go-astaro password` gives the account a new password at the machine
+- **WHEN** `brickgate password` gives the account a new password at the machine
 - **THEN** its second factor is gone, and the access log says so
 
 ### Requirement: Remote access

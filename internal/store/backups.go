@@ -6,7 +6,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // Backup is a copy of the firewall as it was; Content is written by the package backup.

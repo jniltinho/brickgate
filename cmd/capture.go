@@ -16,9 +16,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/model"
-	"go-astaro/internal/service"
+	"brickgate/internal/agent"
+	"brickgate/internal/model"
+	"brickgate/internal/service"
 )
 
 func init() {
@@ -181,7 +181,7 @@ func ordinary() (place, *syscall.Credential, error) {
 	if err := errors.Join(err1, err2); err != nil {
 		return place{}, nil, err
 	}
-	dir, err := os.MkdirTemp("", "go-astaro-capture-")
+	dir, err := os.MkdirTemp("", "brickgate-capture-")
 	if err != nil {
 		return place{}, nil, err
 	}

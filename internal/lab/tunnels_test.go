@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 const branch4, branch6 = "10.9.0.2", "fd00:9::2"
@@ -322,15 +322,15 @@ func TestUTM(t *testing.T) {
 	}
 	plug := func(machine, card, network string) {
 		t.Helper()
-		if out, err := exec.Command("VBoxManage", "controlvm", "go-astaro-"+machine, card, "intnet", network).CombinedOutput(); err != nil {
+		if out, err := exec.Command("VBoxManage", "controlvm", "brickgate-"+machine, card, "intnet", network).CombinedOutput(); err != nil {
 			t.Fatalf("%v: %s", err, out)
 		}
 	}
 	plug("branch", "nic3", "utm-reference")
 	plug("lan", "nic2", "utm-reference")
 	t.Cleanup(func() {
-		plug("branch", "nic3", "go-astaro-lab-wan")
-		plug("lan", "nic2", "go-astaro-lab-lan")
+		plug("branch", "nic3", "brickgate-lab-wan")
+		plug("lan", "nic2", "brickgate-lab-lan")
 	})
 	l := newLab(t, 4448, "branch", "lan", "wan")
 	// behind the UTM, in its VLAN 20; and behind the machine with the package

@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/config"
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
-	"go-astaro/internal/service"
-	"go-astaro/internal/store"
+	"brickgate/internal/config"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
+	"brickgate/internal/service"
+	"brickgate/internal/store"
 )
 
 func TestAnswers(t *testing.T) {

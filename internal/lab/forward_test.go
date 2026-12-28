@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 const friend4, friend6 = "203.0.113.50", "2001:db8:1::50" // the other address of wan

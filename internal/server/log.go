@@ -7,7 +7,7 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"go-astaro/internal/fwlog"
+	"brickgate/internal/fwlog"
 )
 
 // searchLog answers with entries of the firewall log, the newest first.

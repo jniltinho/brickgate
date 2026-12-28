@@ -13,11 +13,11 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/config"
-	"go-astaro/internal/model"
-	"go-astaro/internal/service"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/config"
+	"brickgate/internal/model"
+	"brickgate/internal/service"
+	"brickgate/internal/store"
 )
 
 // cards is a double of the agent with an internal card and one outside.
@@ -95,7 +95,7 @@ func (c *client) confirmAt(at time.Time, body string) *httptest.ResponseRecorder
 	r := httptest.NewRequest("POST", "https://fw.example/api/setup/confirm", strings.NewReader(body))
 	r = r.WithContext(context.WithValue(r.Context(), acceptedKey{}, at))
 	r.RemoteAddr = c.from + ":5000"
-	r.Header.Set("X-Requested-With", "go-astaro")
+	r.Header.Set("X-Requested-With", "brickgate")
 	r.Header.Set("Cookie", c.cookie)
 	w := httptest.NewRecorder()
 	c.h.ServeHTTP(w, r)

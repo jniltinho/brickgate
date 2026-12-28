@@ -2,7 +2,7 @@
 
 ## Why
 
-UTM 9 has a RESTful API with tokens, so that a script or another system reads and changes the firewall. go-astaro has the API
+UTM 9 has a RESTful API with tokens, so that a script or another system reads and changes the firewall. BrickGate has the API
 already: the console uses nothing else, and `/api/openapi.yaml` describes it. But only a browser with a session gets in. A
 script would have to keep the password of an administrator, which opens everything and never ends.
 

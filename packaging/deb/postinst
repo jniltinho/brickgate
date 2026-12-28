@@ -1,19 +1,19 @@
 #!/bin/sh
 set -e
 [ "$1" = configure ] || exit 0
-getent passwd go-astaro >/dev/null || useradd --system --user-group --home-dir /var/lib/go-astaro --no-create-home --shell /usr/sbin/nologin go-astaro
-getent passwd go-astaro-usage >/dev/null || useradd --system --user-group --home-dir /var/lib/go-astaro-usage --no-create-home --shell /usr/sbin/nologin go-astaro-usage
+getent passwd brickgate >/dev/null || useradd --system --user-group --home-dir /var/lib/brickgate --no-create-home --shell /usr/sbin/nologin brickgate
+getent passwd brickgate-usage >/dev/null || useradd --system --user-group --home-dir /var/lib/brickgate-usage --no-create-home --shell /usr/sbin/nologin brickgate-usage
 # who signs in by SSH without being root, as in UTM: it has no password and no key until the console gives it one
-getent passwd loginuser >/dev/null || useradd --create-home --shell /bin/bash --comment "Shell access of go-astaro" loginuser
-chgrp go-astaro /etc/go-astaro /etc/go-astaro/config.toml
-chmod 0750 /etc/go-astaro
-chmod 0640 /etc/go-astaro/config.toml
-install -d -o go-astaro -g go-astaro -m 0750 /var/lib/go-astaro
+getent passwd loginuser >/dev/null || useradd --create-home --shell /bin/bash --comment "Shell access of BrickGate" loginuser
+chgrp brickgate /etc/brickgate /etc/brickgate/config.toml
+chmod 0750 /etc/brickgate
+chmod 0640 /etc/brickgate/config.toml
+install -d -o brickgate -g brickgate -m 0750 /var/lib/brickgate
 systemctl daemon-reload || true
-if systemctl -q is-enabled go-astaro.service 2>/dev/null; then
+if systemctl -q is-enabled brickgate.service 2>/dev/null; then
 	# the ruleset stays in the kernel while both start again
-	systemctl enable -q go-astaro-boot.service
-	systemctl restart go-astaro-agent.service go-astaro.service
+	systemctl enable -q brickgate-boot.service
+	systemctl restart brickgate-agent.service brickgate.service
 else
-	echo "go-astaro is installed and changes nothing yet. Run: go-astaro setup"
+	echo "BrickGate is installed and changes nothing yet. Run: brickgate setup"
 fi

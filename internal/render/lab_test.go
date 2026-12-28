@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/netlab"
+	"brickgate/internal/model"
+	"brickgate/internal/netlab"
 )
 
 const (
@@ -641,7 +641,7 @@ func leak(t *testing.T, start func(*lab)) {
 	}
 }
 
-// The kernel starts and ends a time period by itself: nothing of go-astaro runs here.
+// The kernel starts and ends a time period by itself: nothing of BrickGate runs here.
 func TestLabPeriod(t *testing.T) {
 	l := newLab(t)
 	period := &model.TimePeriod{Type: model.PeriodSingle, Start: "2026-12-28T12:00", End: "2026-12-28T13:00"}

@@ -5,11 +5,11 @@ The decisions, with their reasons and the alternatives, are in
 
 ![The server without rights, the agent with them, and what each one touches](diagrams/architecture.png)
 
-- **server**, user `go-astaro`: pages, API, sessions, database. It sends the agent a typed configuration by a unix socket,
+- **server**, user `brickgate`: pages, API, sessions, database. It sends the agent a typed configuration by a unix socket,
   never a command, a path or the content of a file.
 - **agent**, root, not on the network: checks the configuration again, applies it, and keeps the last confirmed one and
   the keys of the VPN. OpenVPN and strongSwan are its children; unbound, Kea and chrony are services of Debian with
-  a file of go-astaro; tcpdump runs as a user of its own while somebody captures; Redis and ntopng have no rights, and run only
+  a file of BrickGate; tcpdump runs as a user of its own while somebody captures; Redis and ntopng have no rights, and run only
   while network usage is on.
 - **kernel**: the rules are one nftables table, replaced in one transaction. They stay when both processes stop.
 

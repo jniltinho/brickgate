@@ -1,8 +1,8 @@
-# go-astaro — build and test.
+# BrickGate — build and test.
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -X go-astaro/internal/server.Version=$(VERSION)
+LDFLAGS := -X brickgate/internal/server.Version=$(VERSION)
 export VITE_VERSION := $(VERSION)
-NETLAB  := go-astaro-netlab
+NETLAB  := brickgate-netlab
 
 .PHONY: deps frontend build deb test check test-integration test-mariadb test-browser screenshots diagrams iso test-iso vm vm-ntopng vm-password vm-test lab
 
@@ -13,8 +13,8 @@ deps: ## Go modules and the frontend's packages
 frontend: ## build the console into web/dist (embedded in the binary)
 	cd frontend && npx vp build
 
-build: frontend ## bin/go-astaro
-	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/go-astaro .
+build: frontend ## bin/brickgate
+	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/brickgate .
 
 test: ## Go and frontend unit tests
 	go test ./...
@@ -53,19 +53,19 @@ test-mariadb:
 	trap 'docker stop -t 1 $$id >/dev/null' EXIT; \
 	port=$$(docker port $$id 3306 | cut -d: -f2); \
 	for i in $$(seq 60); do docker exec $$id healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && break; sleep 0.5; done; \
-	GO_ASTARO_TEST_MARIADB="root:test@tcp(127.0.0.1:$$port)/test" go test -v -count=1 -run MariaDB ./internal/store ./internal/server
+	BRICKGATE_TEST_MARIADB="root:test@tcp(127.0.0.1:$$port)/test" go test -v -count=1 -run MariaDB ./internal/store ./internal/server
 
 # 0.1.0 of a tag; 0.1.0+12.gc2ebe14 after it
 DEB_VERSION = $(shell echo "$(VERSION)" | sed -E 's/^v//; s/-([0-9]+)-g/+\1.g/; s/-dirty$$/.dirty/')
-deb: build ## dist/go-astaro_amd64.deb (needs nfpm)
-	mkdir -p dist && DEB_VERSION="$(DEB_VERSION)" nfpm package -f packaging/nfpm.yaml -p deb -t dist/go-astaro_amd64.deb
+deb: build ## dist/brickgate_amd64.deb (needs nfpm)
+	mkdir -p dist && DEB_VERSION="$(DEB_VERSION)" nfpm package -f packaging/nfpm.yaml -p deb -t dist/brickgate_amd64.deb
 
-iso: deb ## dist/go-astaro-VERSION-amd64.iso: Debian 13 with go-astaro, to install on an empty machine (needs docker)
+iso: deb ## dist/brickgate-VERSION-amd64.iso: Debian 13 with brickgate, to install on an empty machine (needs docker)
 	sh packaging/iso/make.sh "$(DEB_VERSION)"
 
 test-iso: ## installs the newest image of dist/ in new VirtualBox machines (BIOS, UEFI, Secure Boot) and tries it
 	cd vagrant && vagrant halt gate && vagrant up lan wan
-	python3 packaging/iso/test.py "$$(ls -t dist/go-astaro-*-amd64.iso | head -n 1)"
+	python3 packaging/iso/test.py "$$(ls -t dist/brickgate-*-amd64.iso | head -n 1)"
 
 vm: deb ## Debian 13 firewall in VirtualBox, with this build: https://127.0.0.1:4445
 	cd vagrant && vagrant up fw --no-provision && vagrant provision fw

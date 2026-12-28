@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
 )
 
 // wireguardKey is the file of the private key of the server, beside the authority of OpenVPN.

@@ -5,7 +5,7 @@ Everything here is done as root at the machine, by its keyboard or by SSH. None 
 ## What is going on
 
 ```bash
-sudo go-astaro status
+sudo brickgate status
 ```
 
 It says which revision is in use, whether a change waits for its confirmation, and whether the agent and the VPN work.
@@ -18,8 +18,8 @@ after three minutes) unless somebody confirms it from a new connection. Turning 
 At the machine there is no need to wait:
 
 ```bash
-sudo go-astaro rollback      # undoes the waiting change or, without one, returns to the revision before
-sudo go-astaro confirm       # keeps the waiting change
+sudo brickgate rollback      # undoes the waiting change or, without one, returns to the revision before
+sudo brickgate confirm       # keeps the waiting change
 ```
 
 `rollback 42` returns to revision 42; the numbers are in *Management › Changelog*.
@@ -27,7 +27,7 @@ sudo go-astaro confirm       # keeps the waiting change
 ## Nobody reaches the console
 
 ```bash
-sudo go-astaro access reset --allow 192.0.2.0/24 --ssh 192.0.2.0/24
+sudo brickgate access reset --allow 192.0.2.0/24 --ssh 192.0.2.0/24
 ```
 
 It replaces the networks that reach the console and SSH, and applies that at once. Without `--ssh`, SSH stays as it is.
@@ -35,8 +35,8 @@ It replaces the networks that reach the console and SSH, and applies that at onc
 ## I lost the password
 
 ```bash
-sudo go-astaro user list
-sudo go-astaro user password admin
+sudo brickgate user list
+sudo brickgate user password admin
 ```
 
 The new password is asked, or read from the first line of the standard input. The sessions of the user end, and the second factor of
@@ -49,7 +49,7 @@ package:
 
 ```bash
 sudo apt install termshark
-sudo go-astaro capture LAN --host 192.0.2.10 --port 443
+sudo brickgate capture LAN --host 192.0.2.10 --port 443
 ```
 
 The interface has the name of the console, or that of its device. Leave it with `q`: the capture ends too. `--host` twice is
@@ -57,7 +57,7 @@ both ends; `--protocol`, `--whole` and `--minutes` are the other limits. The por
 unless you ask for one. Without an interface it opens the last capture of the console:
 
 ```bash
-sudo go-astaro capture
+sudo brickgate capture
 ```
 
 termshark runs as the user who called sudo, never as root.
@@ -67,9 +67,9 @@ termshark runs as the user who called sudo, never as root.
 The console and the filter are apart: while the console is off, the firewall filters.
 
 ```bash
-systemctl status go-astaro go-astaro-agent
-sudo journalctl -u go-astaro -u go-astaro-agent -u go-astaro-boot -b
-sudo systemctl restart go-astaro
+systemctl status brickgate brickgate-agent
+sudo journalctl -u brickgate -u brickgate-agent -u brickgate-boot -b
+sudo systemctl restart brickgate
 ```
 
 | What happened | What the firewall does |
@@ -93,14 +93,14 @@ Make a complete backup beforehand, and keep it somewhere else. It has the keys o
 were delivered go on working:
 
 ```bash
-sudo go-astaro backup /root/firewall.backup
+sudo brickgate backup /root/firewall.backup
 ```
 
 The passphrase is asked; without it the file is useless, also to you. On the new machine, instead of the setup:
 
 ```bash
-sudo apt install ./go-astaro_amd64.deb
-sudo go-astaro restore firewall.backup --card eth0=enp1s0 --card eth1=enp2s0
+sudo apt install ./brickgate_amd64.deb
+sudo brickgate restore firewall.backup --card eth0=enp1s0 --card eth1=enp2s0
 ```
 
 `--card OLD=NEW` says which card replaces each one, and `--card OLD=-` switches an interface off. Restore only backups

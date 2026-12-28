@@ -16,10 +16,10 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
-	"go-astaro/internal/store"
-	"go-astaro/internal/throttle"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
+	"brickgate/internal/store"
+	"brickgate/internal/throttle"
 )
 
 const (
@@ -38,7 +38,7 @@ var (
 	usernamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,31}$`)
 
 	// compared when the account does not exist, so that both failures take the same time
-	noHash, _ = bcrypt.GenerateFromPassword([]byte("go-astaro"), bcrypt.DefaultCost)
+	noHash, _ = bcrypt.GenerateFromPassword([]byte("brickgate"), bcrypt.DefaultCost)
 )
 
 // Service is used by the web console and the command line.

@@ -22,8 +22,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
 )
 
 // UsageService is ntopng as the machine sees it.
@@ -356,11 +356,11 @@ func (u *usage) seed(token, admin, own string) error {
 		return
 	}
 	commands := append(set("ntopng.user.admin.", "password", admin, "full_name", "admin", "group", "administrator", "allowed_nets", everywhere),
-		set("ntopng.user.go-astaro.", "password", own, "full_name", "go-astaro", "group", "unprivileged", "allowed_nets", everywhere, "allow_alerts", "1", "api_token", token)...)
+		set("ntopng.user.brickgate.", "password", own, "full_name", "brickgate", "group", "unprivileged", "allowed_nets", everywhere, "allow_alerts", "1", "api_token", token)...)
 	commands = append(commands, set("ntopng.prefs.", "admin_password_changed", "1", "hosts_ts_creation", "off", "interface_rrd_creation", "0",
 		"host_ndpi_timeseries_creation", "none", "interface_ndpi_timeseries_creation", "none", "l2_device_rrd_creation", "0",
 		"internals_rrd_creation", "0", "system_probes_timeseries", "0")...)
-	commands = append(commands, []string{"HSET", "ntopng.api_tokens", token, "go-astaro"})
+	commands = append(commands, []string{"HSET", "ntopng.api_tokens", token, "brickgate"})
 	answers := bufio.NewReader(c)
 	for _, words := range commands {
 		var b strings.Builder
@@ -389,9 +389,9 @@ func memory() uint64 {
 }
 
 const (
-	usageUnit    = "go-astaro-usage.service"
-	usageRedis   = "go-astaro-usage-redis.service"
-	usageOptions = "/run/go-astaro/ntopng.conf"
+	usageUnit    = "brickgate-usage.service"
+	usageRedis   = "brickgate-usage-redis.service"
+	usageOptions = "/run/brickgate/ntopng.conf"
 )
 
 // Usage asks the package system and systemd.

@@ -10,10 +10,10 @@ import (
 	"testing/synctest"
 	"time"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/fwlog"
-	"go-astaro/internal/model"
-	"go-astaro/internal/service"
+	"brickgate/internal/agent"
+	"brickgate/internal/fwlog"
+	"brickgate/internal/model"
+	"brickgate/internal/service"
 )
 
 func TestMonitor(t *testing.T) {

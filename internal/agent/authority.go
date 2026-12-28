@@ -43,7 +43,7 @@ func openAuthority(dir string) (*authority, error) {
 	switch {
 	case errors.Is(err1, os.ErrNotExist) && errors.Is(err2, os.ErrNotExist):
 		var err error
-		if key, cert, _, err = a.issue("go-astaro VPN CA", authorityYears, 0); err != nil {
+		if key, cert, _, err = a.issue("brickgate VPN CA", authorityYears, 0); err != nil {
 			return nil, err
 		}
 		if err := errors.Join(replace(a.path("ca.key"), key, 0o600), replace(a.path("ca.crt"), cert, 0o600)); err != nil {

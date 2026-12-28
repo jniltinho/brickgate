@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"go-astaro/internal/agent"
+	"brickgate/internal/agent"
 )
 
 const unchecked = 3 * 24 * time.Hour // without a check that worked, somebody is told
@@ -17,17 +17,23 @@ func (s *Service) warnUpdates(l *Load, now time.Time, warn func(page, format str
 		return // measureAgent told
 	}
 	const page = "/management/updates"
-	security := 0
+	security, others := 0, 0
 	for _, p := range st.Packages {
+		if p.Name == "brickgate" {
+			warn(page, "BrickGate has a new version: %s", p.To)
+			continue
+		}
 		if p.Security {
 			security++
+		} else {
+			others++
 		}
 	}
 	if security > 0 {
 		l.Warnings = append([]Warning{{Message: fmt.Sprintf("security updates of the system to install: %d", security), Page: page, Urgent: true}}, l.Warnings...)
 	}
-	if n := len(st.Packages) - security; n > 0 {
-		warn(page, "other updates of the system to install: %d", n)
+	if others > 0 {
+		warn(page, "other updates of the system to install: %d", others)
 	}
 	if len(st.Restart) > 0 && (st.Job == nil || !st.Job.Running) {
 		warn(page, "restart the machine: programs still run the version from before an update")

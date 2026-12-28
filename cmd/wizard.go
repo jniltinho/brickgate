@@ -11,11 +11,11 @@ import (
 	"strconv"
 	"time"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/config"
-	"go-astaro/internal/model"
-	"go-astaro/internal/service"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/config"
+	"brickgate/internal/model"
+	"brickgate/internal/service"
+	"brickgate/internal/store"
 )
 
 // continuing tells whether this machine has the provisional configuration of a setup in the browser.
@@ -35,7 +35,7 @@ func settle(s *service.Service) error {
 	if !ok {
 		return errors.New("the settings name no agent_socket: this machine cannot be configured")
 	}
-	if err := errors.Join(systemctl("stop", "go-astaro.service"), systemctl("start", "go-astaro-agent.service")); err != nil {
+	if err := errors.Join(systemctl("stop", "brickgate.service"), systemctl("start", "brickgate-agent.service")); err != nil {
 		return err
 	}
 	if err := errors.Join(client.WaitSocket(20*time.Second), s.Start()); err != nil {
@@ -117,7 +117,7 @@ func inBrowser(s *service.Service, cfg config.Config, state string) error {
 	if err := f.run(); err != nil {
 		return err
 	}
-	if err := systemctl("restart", "go-astaro.service"); err != nil {
+	if err := systemctl("restart", "brickgate.service"); err != nil {
 		return err
 	}
 	p := netip.MustParsePrefix(address)
@@ -155,7 +155,7 @@ func waitForBrowser(s *service.Service, url, port string, inside netip.Prefix, o
 		time.Sleep(time.Second)
 	}
 	if print == "" {
-		return errors.New("the console does not answer: see journalctl -u go-astaro")
+		return errors.New("the console does not answer: see journalctl -u brickgate")
 	}
 	enter := make(chan struct{})
 	go func() {

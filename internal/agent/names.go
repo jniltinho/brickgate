@@ -21,7 +21,7 @@ import (
 
 	"golang.org/x/net/dns/dnsmessage"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 const (
@@ -333,7 +333,7 @@ func nameServers(d *model.Document) []netip.Addr {
 	return i["system"].Data.(*model.System).NameServers
 }
 
-const ownNames = "# written by go-astaro\n"
+const ownNames = "# written by brickgate\n"
 
 // ownNameServers makes the machine itself use the name servers of the configuration, once the setup took its network.
 func ownNameServers(dir string, servers []netip.Addr) {

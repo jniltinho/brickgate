@@ -3,7 +3,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-const KEY = 'go-astaro.lines'
+const KEY = 'brickgate.lines'
 export const sizes = [10, 25, 50, 100, 250]
 const stored = Number(globalThis.localStorage?.getItem(KEY))
 const size = ref(sizes.includes(stored) ? stored : 50)

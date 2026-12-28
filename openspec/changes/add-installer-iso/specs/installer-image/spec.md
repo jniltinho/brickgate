@@ -7,12 +7,12 @@ Turns an empty machine into a working firewall from one bootable image.
 ### Requirement: Bootable image
 
 The system SHALL provide one image for amd64 that starts with BIOS and with UEFI, from an optical drive or a USB stick,
-and installs Debian 13 with go-astaro without a network connection.
+and installs Debian 13 with BrickGate without a network connection.
 
 #### Scenario: Without the Internet
 
 - **WHEN** the machine has no network while it is installed
-- **THEN** the installation ends without an error and go-astaro is installed
+- **THEN** the installation ends without an error and BrickGate is installed
 
 #### Scenario: Both kinds of firmware
 

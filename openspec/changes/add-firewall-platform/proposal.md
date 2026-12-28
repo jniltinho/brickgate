@@ -4,12 +4,12 @@
 
 Sophos UTM 9 (formerly Astaro) reached end of life on 30 June 2026, and its extended support ends on 31 December 2026.
 Firewalls that still run it will get no more security fixes, and its successor is a different product with a different
-way of working. go-astaro offers the core of a network firewall (packet filter for IPv4 and IPv6, NAT and VPN), with
+way of working. BrickGate offers the core of a network firewall (packet filter for IPv4 and IPv6, NAT and VPN), with
 the workflow administrators already know, on the current Debian stable.
 
 ## What Changes
 
-- New single-binary application `go-astaro` (Go, Cobra CLI, Echo v5 API) with an embedded Vue 3 console (Vite+ `vp`,
+- New single-binary application `brickgate` (Go, Cobra CLI, Echo v5 API) with an embedded Vue 3 console (Vite+ `vp`,
   Tailwind 4), installed as a `.deb` on Debian 13. No asset is loaded from a CDN.
 - Two processes from the same binary: an unprivileged web server and a small root agent that accepts only a typed
   configuration, never commands.
@@ -60,7 +60,7 @@ None — this is the first change of the project.
 
 ## Impact
 
-- New private repository `go-astaro`. The name uses a third party's trademark: it must be reviewed before publication.
+- New private repository `brickgate`. The name uses a third party's trademark: it must be reviewed before publication.
 - Go dependencies: `labstack/echo/v5`, `spf13/cobra`, `gorm.io/gorm` with `libtnb/sqlite` (pure Go) and
   `gorm.io/driver/mysql`, `pelletier/go-toml/v2`, `golang.org/x/crypto`, `vishvananda/netlink`,
   `florianl/go-nflog/v2`, `miekg/dns`, `filippo.io/age`.

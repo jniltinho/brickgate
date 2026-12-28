@@ -1,13 +1,13 @@
 # What ntopng keeps while it runs: users, tokens and names. It has no port, is of ntopng alone, and is empty at each start.
 # The agent starts it: see internal/agent/usage.go.
 [Unit]
-Description=go-astaro network usage: memory of ntopng
+Description=BrickGate network usage: memory of ntopng
 
 [Service]
-User=go-astaro-usage
-RuntimeDirectory=go-astaro-usage
+User=brickgate-usage
+RuntimeDirectory=brickgate-usage
 RuntimeDirectoryMode=0700
-ExecStart=/usr/bin/redis-server --port 0 --unixsocket /run/go-astaro-usage/redis.sock --unixsocketperm 600 --save "" --appendonly no --maxmemory 128mb --maxmemory-policy noeviction --daemonize no --dir /run/go-astaro-usage
+ExecStart=/usr/bin/redis-server --port 0 --unixsocket /run/brickgate-usage/redis.sock --unixsocketperm 600 --save "" --appendonly no --maxmemory 128mb --maxmemory-policy noeviction --daemonize no --dir /run/brickgate-usage
 UMask=0077
 MemoryMax=192M
 MemorySwapMax=0

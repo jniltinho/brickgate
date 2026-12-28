@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/netlab"
-	"go-astaro/internal/render"
+	"brickgate/internal/model"
+	"brickgate/internal/netlab"
+	"brickgate/internal/render"
 )
 
 // Two telephones on the Internet side, with the files that the console gives.
@@ -180,7 +180,7 @@ func TestLabWireGuard(t *testing.T) {
 	}
 
 	// a large answer passes, with the size of the segments that fits
-	if out := fw("nft", "list", "chain", "inet", "go_astaro", "c_segments"); !strings.Contains(out, "wg-ga0") {
+	if out := fw("nft", "list", "chain", "inet", "brickgate", "c_segments"); !strings.Contains(out, "wg-ga0") {
 		t.Errorf("no limit for the segments: %s", out)
 	}
 
@@ -307,9 +307,9 @@ func TestLabWireGuard(t *testing.T) {
 	if out := leak(); out != "" {
 		t.Errorf("in clear on the Internet: %s", out)
 	}
-	fw("nft", "flush", "chain", "inet", "go_astaro", "c_output")
-	fw("nft", "flush", "chain", "inet", "go_astaro", "c_forward")
-	fw("nft", "add", "rule", "inet", "go_astaro", "c_forward", "accept")
+	fw("nft", "flush", "chain", "inet", "brickgate", "c_output")
+	fw("nft", "flush", "chain", "inet", "brickgate", "c_forward")
+	fw("nft", "add", "rule", "inet", "brickgate", "c_forward", "accept")
 	if out := leak(); !strings.Contains(out, "10.52.0.2") || !strings.Contains(out, "fd00:51::2") {
 		t.Errorf("without the guard nothing is seen, so the test before proves nothing: %q", out)
 	}

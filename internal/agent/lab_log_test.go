@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/fwlog"
-	"go-astaro/internal/model"
-	"go-astaro/internal/netlab"
+	"brickgate/internal/fwlog"
+	"brickgate/internal/model"
+	"brickgate/internal/netlab"
 )
 
 // The firewall log on a real kernel: what a rule logs, what was decided, and a flood.

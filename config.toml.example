@@ -1,17 +1,17 @@
-# go-astaro process settings. Every key is optional; the values below are the defaults.
-# Each key can also come from the environment as GO_ASTARO_<KEY>, which wins over this file.
+# BrickGate process settings. Every key is optional; the values below are the defaults.
+# Each key can also come from the environment as BRICKGATE_<KEY>, which wins over this file.
 # The firewall itself (rules, interfaces, VPN…) is configured in the console, not here.
 
 # address the console listens on
 addr = "127.0.0.1:4444"
 
 # where the SQLite database and the self-signed certificate live
-data_dir = "/var/lib/go-astaro"
+data_dir = "/var/lib/brickgate"
 
 # "sqlite" (a file in data_dir) or "mariadb"
 db_driver = "sqlite"
 
-# MariaDB only: "user:password@tcp(host:3306)/go_astaro". It has a password: keep this file 0640 root:go-astaro
+# MariaDB only: "user:password@tcp(host:3306)/brickgate". It has a password: keep this file 0640 root:brickgate
 db_dsn = ""
 
 # The console is always HTTPS. Certificate issued for its name (PEM, the certificate followed by its intermediates) and
@@ -27,9 +27,9 @@ tls_hosts = ""
 # minutes without activity after which a session of the console ends
 idle_minutes = 30
 
-# socket of the agent, which applies the configuration to this machine ("/run/go-astaro/agent.sock"). Empty: changes are
+# socket of the agent, which applies the configuration to this machine ("/run/brickgate/agent.sock"). Empty: changes are
 # stored and nothing is applied, to try the console
 agent_socket = ""
 
 # where the agent writes the firewall log, for the console to read
-log_dir = "/var/log/go-astaro"
+log_dir = "/var/log/brickgate"

@@ -79,7 +79,7 @@ async function signOut() {
     <header class="bar on-bar flex h-10 flex-none items-center justify-between border-b border-line bg-header px-3 text-on-header">
       <div class="flex items-center gap-2 text-base">
         <img src="/favicon.svg" alt="" class="size-6" />
-        <b>go-astaro</b>
+        <b>BrickGate</b>
       </div>
       <div class="flex items-center gap-0.5">
         <button

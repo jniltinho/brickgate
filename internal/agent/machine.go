@@ -15,15 +15,15 @@ import (
 	"syscall"
 	"unicode"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
 )
 
 const (
-	sshFile          = "/etc/ssh/sshd_config.d/00-go-astaro.conf" // the first one that sets a value wins
+	sshFile          = "/etc/ssh/sshd_config.d/00-brickgate.conf" // the first one that sets a value wins
 	sshd             = "/usr/sbin/sshd"
-	sshStopped       = "/run/go-astaro-ssh-stopped" // by the agent; after a boot it runs until it is stopped again
-	timeFile         = "/etc/systemd/timesyncd.conf.d/go-astaro.conf"
+	sshStopped       = "/run/brickgate-ssh-stopped" // by the agent; after a boot it runs until it is stopped again
+	timeFile         = "/etc/systemd/timesyncd.conf.d/brickgate.conf"
 	minShellPassword = 10
 )
 
@@ -108,7 +108,7 @@ func (l Linux) clock(zone string) error {
 		if st, err := os.Stat(target); err != nil || !st.Mode().IsRegular() {
 			return unknownZone
 		}
-		const next = "/etc/.localtime-go-astaro"
+		const next = "/etc/.localtime-brickgate"
 		_ = os.Remove(next)
 		if err := errors.Join(os.Symlink(target, next), os.Rename(next, "/etc/localtime"), replace("/etc/timezone", []byte(zone+"\n"), 0o644)); err != nil {
 			return err

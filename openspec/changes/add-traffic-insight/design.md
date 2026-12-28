@@ -110,18 +110,18 @@ accepted with a warning.
 
 ### 4. Nothing of ntopng listens on the network
 
-`render.Usage` writes `/run/go-astaro/ntopng.conf`, without a secret:
+`render.Usage` writes `/run/brickgate/ntopng.conf`, without a secret:
 
 | Option | Why |
 |--------|-----|
 | `-w=127.0.0.1:3000`, `-W=0` | HTTP on loopback only, HTTPS off. By default it would open both, on every address |
-| `-r=/run/go-astaro-usage/redis.sock` | A Redis without a port |
+| `-r=/run/brickgate-usage/redis.sock` | A Redis without a port |
 | `-n=2` | Reads the names in DNS answers that pass, and asks nothing itself |
 | `--offline` | No downloads of lists and no contact with ntop |
 | `-x`, `-X`, `--limit-resources` | The size of decision 5 |
 
 **A Redis of its own.** Redis has the sessions and tokens of ntopng, and the one of Debian has no password: any process
-of the machine could read and change them. `go-astaro-usage-redis.service` runs the same program with `port 0`, a socket
+of the machine could read and change them. `brickgate-usage-redis.service` runs the same program with `port 0`, a socket
 for our user only, a limit of memory, and nothing saved to disk. Alternative: the shared one, with a password in the
 configuration of ntopng; it changes a service that may belong to something else.
 
@@ -136,22 +136,22 @@ Alternative: `--disable-login 0`, no sign-in from the machine itself. Simpler, b
 administrator of ntopng and see what everybody does.
 
 **The service of the package stays off.** A drop-in for `ntopng.service`, with the condition that
-`packaging/systemd/strongswan.conf` has, keeps it from starting on a machine that go-astaro runs.
+`packaging/systemd/strongswan.conf` has, keeps it from starting on a machine that BrickGate runs.
 
 ### 5. It cannot take the firewall down
 
 ntopng reads what attackers send. It is not a child of the agent as OpenVPN is: a child shares the limits, the rights
-and the fate of the agent. The package ships `go-astaro-usage.service`, not enabled, which the agent starts, stops and
+and the fate of the agent. The package ships `brickgate-usage.service`, not enabled, which the agent starts, stops and
 asks for its state with `systemctl`, as `machine.go` does with SSH.
 
-- User `go-astaro-usage`, made by `postinst`. The only capability is `CAP_NET_RAW`. `CAP_NET_ADMIN` could change the
+- User `brickgate-usage`, made by `postinst`. The only capability is `CAP_NET_RAW`. `CAP_NET_ADMIN` could change the
   firewall, and is not needed.
 - `CAP_NET_RAW` can also send: who takes over ntopng could write forged packets to a captured card, past the packet
   filter. The kernel has no right to receive only. This is what the feature costs, and the guide says it. What remains
   closed is everything else: files, programs, the configuration, and connections of its own.
 - `IPAddressDeny=any` with `IPAddressAllow=localhost`: even a wrong option opens nothing and sends nothing out.
 - `MemoryMax=50%` of the machine and no swap, a high `OOMScoreAdjust`, low weights of processor and disk, a limit of
-  tasks, and the protections that `go-astaro.service` has. ntopng needed 212 MB with 1,000 hosts.
+  tasks, and the protections that `brickgate.service` has. ntopng needed 212 MB with 1,000 hosts.
 - `-x` 4,096 and `-X` 32,768 under 4 GB of memory, and 16,384 and 131,072 from there on. Under 2 GB the page warns.
 
 Capture is a copy: a full buffer loses statistics, not packets. It is not free, though: the kernel makes the copy while
@@ -205,7 +205,7 @@ DHCP gives it to another one, and IPv6 changes it. The page says so.
 
 By default it writes series of every host to disk for up to a year, out of reach of our retention and of "delete this
 host". They are settings in Redis, so the agent turns them off together with the users, before the start, and empties the
-directory `/var/lib/go-astaro-usage` at each start. If a series of a host appears there all the same, as after an update
+directory `/var/lib/brickgate-usage` at each start. If a series of a host appears there all the same, as after an update
 that renames a setting, the agent stops ntopng, empties the directory, and the feature is shown as failed with this reason.
 Its alerts last until it starts again.
 

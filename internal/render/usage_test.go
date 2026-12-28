@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 func TestUsage(t *testing.T) {
@@ -20,9 +20,9 @@ func TestUsage(t *testing.T) {
 -m=10.0.0.0/24,10.0.20.0/24,10.20.0.0/16,fd00:1::/64,fd00:20:1::/64,fd00:20::/48
 -w=127.0.0.1:3000
 -W=0
--r=/run/go-astaro-usage/redis.sock
+-r=/run/brickgate-usage/redis.sock
 -n=2
--d=/var/lib/go-astaro-usage
+-d=/var/lib/brickgate-usage
 --offline
 --no-promisc
 -B=not vlan

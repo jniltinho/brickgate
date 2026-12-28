@@ -4,9 +4,9 @@ import { defineConfig } from 'vite-plus'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 
-// The go-astaro console.
+// The BrickGate console.
 // - vp build → ../web/dist (embedded in the Go binary through go:embed)
-// - vp dev   → proxies /api to the Go server (`go-astaro server`, 127.0.0.1:4444)
+// - vp dev   → proxies /api to the Go server (`brickgate server`, 127.0.0.1:4444)
 export default defineConfig({
   plugins: [
     vue(),

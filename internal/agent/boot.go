@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"go-astaro/internal/render"
+	"brickgate/internal/render"
 )
 
 // Lockdown is loaded when nothing else can be: only the machine itself is answered, and nothing is forwarded.
@@ -83,7 +83,7 @@ const interfacesFile = "/etc/network/interfaces"
 func taken(dir string) string { return filepath.Join(dir, "before-setup") }
 
 // ErrTaken refuses a second setup: the first one is waiting, or returning the network.
-var ErrTaken = errors.New("another setup has not ended: wait a minute or, if it was killed, run go-astaro give-back")
+var ErrTaken = errors.New("another setup has not ended: wait a minute or, if it was killed, run brickgate give-back")
 
 // NotTaken tells whether the network is still the one of the machine.
 func NotTaken(dir string) error {
@@ -125,7 +125,7 @@ func TakeNetwork(l Linux, dir string) error {
 		if _, err := l.run("", "ifdown", "-a", "--force", "--exclude=lo"); err != nil {
 			slog.Warn("ifupdown", "err", err)
 		}
-		text := "# go-astaro configures the network of this machine; the file from before the setup is\n# " + keep + "/interfaces and returns when the package is removed\nauto lo\niface lo inet loopback\n"
+		text := "# brickgate configures the network of this machine; the file from before the setup is\n# " + keep + "/interfaces and returns when the package is removed\nauto lo\niface lo inet loopback\n"
 		if err := replace(interfacesFile, []byte(text), 0o644); err != nil {
 			return err
 		}
@@ -149,7 +149,7 @@ func returnNames(keep string) error {
 	return err
 }
 
-// GiveBack takes go-astaro out of the network: no packet filter, no forwarding, the cards as they were before the setup.
+// GiveBack takes BrickGate out of the network: no packet filter, no forwarding, the cards as they were before the setup.
 func GiveBack(l Linux, dir string) error {
 	have, err := l.Files()
 	problem := errors.Join(err, l.Settings(render.Machine{}), l.Services(render.Services{}), l.Load(render.None), l.forward(false), l.write(nil))

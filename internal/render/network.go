@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strings"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
-// NetworkPrefix begins the name of every file of systemd-networkd that belongs to go-astaro; no other one is touched.
-const NetworkPrefix = "10-go-astaro-"
+// NetworkPrefix begins the name of every file of systemd-networkd that belongs to BrickGate; no other one is touched.
+const NetworkPrefix = "10-brickgate-"
 
 // unit is a file of systemd-networkd under construction.
 type unit struct{ strings.Builder }

@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"go-astaro/internal/agent"
+	"brickgate/internal/agent"
 )
 
 // firstStart exists on a machine of the installer image until its setup is confirmed. SSH and the setup on the screen
 // look at it.
-const firstStart = "/var/lib/go-astaro-first-start"
+const firstStart = "/var/lib/brickgate-first-start"
 
 // leaveWhenDone ends the questions of this terminal when somebody finished the setup, or restored a backup, at another.
 func leaveWhenDone() {

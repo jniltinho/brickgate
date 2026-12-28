@@ -24,8 +24,8 @@ import (
 
 	"github.com/strongswan/govici/vici"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
 )
 
 // keyLength is the least of a preshared key: who records a handshake of IKEv1 can try short ones at home.
@@ -510,7 +510,7 @@ func (s *ipsec) own(id model.ID) (key, cert []byte, err error) {
 		return nil, nil, err
 	}
 	now := time.Now()
-	c := &x509.Certificate{SerialNumber: serial.Add(serial, big.NewInt(1)), Subject: pkix.Name{CommonName: fmt.Sprintf("go-astaro IPsec %x", serial)},
+	c := &x509.Certificate{SerialNumber: serial.Add(serial, big.NewInt(1)), Subject: pkix.Name{CommonName: fmt.Sprintf("brickgate IPsec %x", serial)},
 		NotBefore: now.AddDate(0, 0, -1), NotAfter: now.AddDate(serverYears, 0, 0), KeyUsage: x509.KeyUsageDigitalSignature, BasicConstraintsValid: true}
 	der, err := x509.CreateCertificate(rand.Reader, c, c, &k.PublicKey, k)
 	if err != nil {

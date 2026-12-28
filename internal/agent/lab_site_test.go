@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/netlab"
-	"go-astaro/internal/render"
+	"brickgate/internal/model"
+	"brickgate/internal/netlab"
+	"brickgate/internal/render"
 )
 
 // Two firewalls joined over the Internet side: this one has the server, and the host outside the client and a network.

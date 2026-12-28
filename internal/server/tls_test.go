@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"go-astaro/internal/config"
+	"brickgate/internal/config"
 )
 
 func TestTLSConfig(t *testing.T) {

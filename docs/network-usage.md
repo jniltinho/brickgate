@@ -4,7 +4,7 @@
 of each host by hour. It is off until you turn it on.
 
 The measuring is done by [ntopng](https://www.ntop.org/products/traffic-analysis/ntopng/), Community edition, a program of
-ntop.org. It is not part of Debian nor of this firewall: you install it, and go-astaro runs it. The packet filter does not
+ntop.org. It is not part of Debian nor of this firewall: you install it, and BrickGate runs it. The packet filter does not
 depend on it: without ntopng, or when it fails, everything passes as before.
 
 ## Before you turn it on
@@ -72,7 +72,7 @@ systemctl disable --now redis-server
 sed -i 's/^[^#]/#&/' /etc/cron.d/ntopng
 ```
 
-go-astaro keeps the service of the package, with its open port and known password, from starting, and runs ntopng with a
+BrickGate keeps the service of the package, with its open port and known password, from starting, and runs ntopng with a
 Redis of its own that listens on no port.
 
 ## Turn it on
@@ -123,7 +123,7 @@ The history stays until its days are over.
 The page says why. More is in the journal:
 
 ```bash
-journalctl -u go-astaro-usage -u go-astaro-usage-redis -u go-astaro-agent --since -10min
+journalctl -u brickgate-usage -u brickgate-usage-redis -u brickgate-agent --since -10min
 ```
 
 A change of the configuration is never refused or undone because of ntopng.

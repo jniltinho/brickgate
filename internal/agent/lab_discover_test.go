@@ -7,7 +7,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"go-astaro/internal/netlab"
+	"brickgate/internal/netlab"
 )
 
 // The search for another DHCP server finds one through a filter that lets nothing in, and takes no address.

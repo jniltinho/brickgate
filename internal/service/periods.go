@@ -4,8 +4,8 @@ import (
 	"math"
 	"time"
 
-	"go-astaro/internal/clock"
-	"go-astaro/internal/model"
+	"brickgate/internal/clock"
+	"brickgate/internal/model"
 )
 
 // Period is the state of a time period now.

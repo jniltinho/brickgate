@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/store"
+	"brickgate/internal/model"
+	"brickgate/internal/store"
 )
 
 var (
@@ -110,7 +110,7 @@ func (s *Service) StartFactor(a *store.Account) (secret, uri string, err error) 
 		s.factors.started = map[uint]start{}
 	}
 	s.factors.started[a.ID] = start{secret, s.Now()}
-	name := "go-astaro"
+	name := "BrickGate"
 	if d, _, err := s.Store.Current(); err == nil {
 		if h := d.Index()["system"].Data.(*model.System).Hostname; h != "" {
 			name = h

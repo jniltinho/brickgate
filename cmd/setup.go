@@ -15,10 +15,10 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/model"
-	"go-astaro/internal/service"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/model"
+	"brickgate/internal/service"
+	"brickgate/internal/store"
 )
 
 // answers are those of the setup, asked at a terminal.
@@ -64,7 +64,7 @@ first line of the standard input; it is never an argument.`,
 						time.Sleep(10 * time.Second)
 					}
 				}()
-				fmt.Print("\n\n  go-astaro: first setup of this firewall\n\n")
+				fmt.Print("\n\n  BrickGate: first setup of this firewall\n\n")
 			}
 			if from != "" {
 				b, err := os.ReadFile(from)
@@ -443,7 +443,7 @@ func (in *answers) summary(d *model.Document) string {
 		}
 	}
 	if in.KeepNetwork {
-		fmt.Fprintln(&b, "  the network cards as they are configured now, outside go-astaro")
+		fmt.Fprintln(&b, "  the network cards as they are configured now, outside BrickGate")
 	}
 	shell := in.SSH
 	if shell == "" {

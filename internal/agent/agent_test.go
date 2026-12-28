@@ -18,8 +18,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
 )
 
 // machine is a System in memory that fails where it is told to.
@@ -233,7 +233,7 @@ func TestFirstHeld(t *testing.T) {
 	if _, err := a.Confirm(1); err != nil {
 		t.Fatal(err)
 	}
-	if again := start(t, m, dir); again.good.Files["10-go-astaro-eth0.network"] == "" {
+	if again := start(t, m, dir); again.good.Files["10-brickgate-eth0.network"] == "" {
 		t.Error("the boot has no files of the network")
 	}
 }

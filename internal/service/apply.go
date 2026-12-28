@@ -10,10 +10,10 @@ import (
 	"slices"
 	"time"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
+	"brickgate/internal/store"
 )
 
 // Agent is the privileged process, or its double in a test.

@@ -2,9 +2,9 @@
 
 ## 1. Project skeleton
 
-- [x] 1.1 Create the Go module, `main.go`, `cmd/root.go`, `cmd/version.go` and `web/embed.go` with a tracked `web/dist/.gitkeep`; `go build` works on a clean checkout and `go-astaro version` prints the version
+- [x] 1.1 Create the Go module, `main.go`, `cmd/root.go`, `cmd/version.go` and `web/embed.go` with a tracked `web/dist/.gitkeep`; `go build` works on a clean checkout and `brickgate version` prints the version
 - [x] 1.2 Create `frontend/` (Vue 3, Vite+, Tailwind 4) and the `Makefile` (`frontend`, `build`, `check`, `test`, `test-integration`); `make check build` passes and the binary serves the empty console
-- [x] 1.3 Add `internal/config` (TOML + `GO_ASTARO_*`, strict keys) and `config.toml.example`; tests cover precedence and an unknown key
+- [x] 1.3 Add `internal/config` (TOML + `BRICKGATE_*`, strict keys) and `config.toml.example`; tests cover precedence and an unknown key
 - [x] 1.4 Add the namespace harness (LAN, firewall and WAN in a privileged Debian 13 container); `make test-integration` passes a packet through a hand-written ruleset and blocks another
 - [x] 1.5 Add a CI workflow that runs `make check test test-integration`; it is green on the first push with code
 

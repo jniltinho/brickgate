@@ -1,6 +1,10 @@
 // Brazilian Portuguese. i18n.test.js fails when a text of the console or a message of the server is missing here.
 export default {
   Support: 'Suporte',
+  'BrickGate {version} is available': 'O BrickGate {version} está disponível',
+  'This firewall has {version}.': 'Este firewall tem a {version}.',
+  'What is new': 'O que há de novo',
+  'Update BrickGate': 'Atualizar o BrickGate',
   'System updates': 'Atualizações do sistema',
   'Installing updates': 'Instalando atualizações',
   'Reading the list of updates': 'Lendo a lista de atualizações',
@@ -1152,6 +1156,7 @@ export default {
 
 // Messages of the server, with a {placeholder} where it puts a value.
 export const server = {
+  'BrickGate has a new version: {n}': 'O BrickGate tem uma versão nova: {n}',
   'an update is running already': 'já há uma atualização em andamento',
   'the list of updates changed: choose again': 'a lista de atualizações mudou: escolha de novo',
   'security updates of the system to install: {n}': 'atualizações de segurança do sistema para instalar: {n}',
@@ -1270,7 +1275,7 @@ export const server = {
   'the certificate and the key of the file do not belong together': 'o certificado e a chave do arquivo não formam um par',
   'the backup was made by a newer version: update this firewall first':
     'o backup foi feito por uma versão mais nova: atualize este firewall primeiro',
-  'this is not a backup of go-astaro': 'isto não é um backup do go-astaro',
+  'this is not a backup of BrickGate': 'isto não é um backup do BrickGate',
   'wrong passphrase, or the file is damaged': 'frase secreta errada, ou o arquivo está danificado',
   'at least 12 characters are needed': 'são necessários pelo menos 12 caracteres',
   'the certificate is a file named in the settings of the server: change it there':

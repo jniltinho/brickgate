@@ -31,7 +31,7 @@ defineProps({
       <rect x="70" y="196" width="180" height="100" rx="6" />
       <BrickWallFire :x="142" :y="208" :size="36" :stroke-width="1.5" />
     </g>
-    <text x="160" y="272" text-anchor="middle" class="name">{{ host || 'go-astaro' }}</text>
+    <text x="160" y="272" text-anchor="middle" class="name">{{ host || 'BrickGate' }}</text>
 
     <template v-if="outside">
       <rect class="port" x="152" y="188" width="16" height="16" rx="2" />

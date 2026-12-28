@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/storable"
+	"brickgate/internal/model"
+	"brickgate/internal/storable"
 )
 
 func invented(t *testing.T) *Backup {

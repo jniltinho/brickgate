@@ -6,16 +6,16 @@ import (
 	"slices"
 	"strings"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 const (
 	// UsageAddress is where ntopng answers, for this machine only.
 	UsageAddress = "127.0.0.1:3000"
 	// UsageDir is where ntopng may write; it is emptied at each start.
-	UsageDir = "/var/lib/go-astaro-usage"
+	UsageDir = "/var/lib/brickgate-usage"
 	// UsageSocket is of the Redis that only ntopng uses.
-	UsageSocket = "/run/go-astaro-usage/redis.sock"
+	UsageSocket = "/run/brickgate-usage/redis.sock"
 )
 
 // Usage gives the options of ntopng for a machine with this memory in bytes; empty when it is off. No secret is in it.

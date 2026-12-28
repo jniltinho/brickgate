@@ -1,4 +1,4 @@
-# 10-go-astaro-eth0.10.netdev
+# 10-brickgate-eth0.10.netdev
 [NetDev]
 Name=eth0.10
 Kind=vlan
@@ -6,7 +6,7 @@ Kind=vlan
 [VLAN]
 Id=10
 
-# 10-go-astaro-eth0.10.network
+# 10-brickgate-eth0.10.network
 [Match]
 Name=eth0.10
 
@@ -35,7 +35,7 @@ Destination=fd00:20::/48
 Gateway=fd00:1::fe
 Metric=50
 
-# 10-go-astaro-eth0.20.netdev
+# 10-brickgate-eth0.20.netdev
 [NetDev]
 Name=eth0.20
 Kind=vlan
@@ -43,7 +43,7 @@ Kind=vlan
 [VLAN]
 Id=20
 
-# 10-go-astaro-eth0.20.network
+# 10-brickgate-eth0.20.network
 [Match]
 Name=eth0.20
 
@@ -82,7 +82,7 @@ Destination=fd00:20::/48
 Scope=link
 Metric=60
 
-# 10-go-astaro-eth0.network
+# 10-brickgate-eth0.network
 [Match]
 Name=eth0
 
@@ -101,7 +101,7 @@ ConfigureWithoutCarrier=yes
 VLAN=eth0.10
 VLAN=eth0.20
 
-# 10-go-astaro-eth1.network
+# 10-brickgate-eth1.network
 [Match]
 Name=eth1
 
@@ -136,7 +136,7 @@ DHCPv6Client=no
 Destination=203.0.113.0/24
 Gateway=198.51.100.254
 
-# 10-go-astaro-eth3.network
+# 10-brickgate-eth3.network
 [Match]
 Name=eth3
 
@@ -167,12 +167,12 @@ UseRoutePrefix=no
 DHCPv6Client=always
 UseAutonomousPrefix=no
 
-# 10-go-astaro-ga-o3.netdev
+# 10-brickgate-ga-o3.netdev
 [NetDev]
 Name=ga-o3
 Kind=tun
 
-# 10-go-astaro-ga-o3.network
+# 10-brickgate-ga-o3.network
 [Match]
 Name=ga-o3
 
@@ -192,7 +192,7 @@ Destination=10.30.0.0/16
 Scope=link
 PreferredSource=10.0.0.1
 
-# 10-go-astaro-ga-s2.netdev
+# 10-brickgate-ga-s2.netdev
 [NetDev]
 Name=ga-s2
 Kind=xfrm
@@ -201,7 +201,7 @@ Kind=xfrm
 InterfaceId=1002
 Independent=yes
 
-# 10-go-astaro-ga-s2.network
+# 10-brickgate-ga-s2.network
 [Match]
 Name=ga-s2
 
@@ -226,7 +226,7 @@ PreferredSource=10.0.0.1
 Destination=fd00:40::/48
 Scope=global
 
-# 10-go-astaro-lo.network
+# 10-brickgate-lo.network
 [Match]
 Name=lo
 

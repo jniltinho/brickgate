@@ -19,7 +19,7 @@ change of one tunnel does not interrupt the others; traffic of a tunnel can neve
 `charon-systemd` from Debian 13, started by the agent with a configuration of its own and only while there is an enabled
 connection that has its key. Connections and keys go over the VICI socket, so no file of strongSwan has them, and a
 change loads only the connection that changed. The service of the package (`strongswan.service`) does not start on a
-machine that go-astaro runs: both would want the same ports. The agent stops it when it starts, because `apt` leaves it running and it would answer in place of ours. Alternatives: `swanctl` with files, which would hold the
+machine that BrickGate runs: both would want the same ports. The agent stops it when it starts, because `apt` leaves it running and it would answer in place of ours. Alternatives: `swanctl` with files, which would hold the
 keys and load everything; Libreswan, whose configuration is loaded through a script; the kernel by hand, without IKE.
 
 The agent starts the tunnels itself and tries again every 10 to 20 seconds. The wait is random because two ends that both
@@ -116,7 +116,7 @@ in both versions, which also works with devices that accept only one.
 ## Migration Plan
 
 Nothing changes for who has no connection: strongSwan stays stopped. Undoing the change removes files, devices and
-routes that have the mark of go-astaro, and leaves connections written by hand in other files alone.
+routes that have the mark of BrickGate, and leaves connections written by hand in other files alone.
 
 ## Open Questions
 

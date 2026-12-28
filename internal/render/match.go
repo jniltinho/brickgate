@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // span is a range of addresses, both ends included.

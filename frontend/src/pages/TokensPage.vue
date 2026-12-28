@@ -81,7 +81,7 @@ async function remove() {
       <button v-if="canChange()" type="button" class="btn btn-icon" @click="edit({})">
         <Plus class="tone-add size-4" />{{ t('New API token') }}…
       </button>
-      <a class="btn btn-icon" href="/api/openapi.yaml" download="go-astaro-openapi.yaml">
+      <a class="btn btn-icon" href="/api/openapi.yaml" download="brickgate-openapi.yaml">
         <FileDown class="size-4" />{{ t('Description of the API') }}
       </a>
     </ListTools>

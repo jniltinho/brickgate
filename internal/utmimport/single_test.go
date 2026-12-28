@@ -3,7 +3,7 @@ package utmimport
 import (
 	"testing"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 func TestSinglePeriod(t *testing.T) {

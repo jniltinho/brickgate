@@ -1,20 +1,20 @@
 [Unit]
-Description=go-astaro agent: applies the configuration to this machine
-After=systemd-networkd.service go-astaro-boot.service
+Description=brickgate agent: applies the configuration to this machine
+After=systemd-networkd.service brickgate-boot.service
 Wants=systemd-networkd.service
 # never give up: with the default limit a full disk may leave it off for good
 StartLimitIntervalSec=0
 
 [Service]
 # without --config: the settings of the console may have the password of a database
-ExecStart=/usr/bin/go-astaro agent
-# Debian starts the one of its package when that is installed, and it would answer in place of ours; see its go-astaro.conf
+ExecStart=/usr/bin/brickgate agent
+# Debian starts the one of its package when that is installed, and it would answer in place of ours; see its brickgate.conf
 ExecStartPre=-/usr/bin/systemctl stop strongswan.service
 Restart=on-failure
 RestartSec=2
-RuntimeDirectory=go-astaro
+RuntimeDirectory=brickgate
 RuntimeDirectoryPreserve=restart
-StateDirectory=go-astaro-agent
+StateDirectory=brickgate-agent
 StateDirectoryMode=0700
 ProtectHome=yes
 PrivateTmp=yes

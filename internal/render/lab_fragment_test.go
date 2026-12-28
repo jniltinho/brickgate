@@ -6,8 +6,8 @@ import (
 	"net/netip"
 	"testing"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/netlab"
+	"brickgate/internal/model"
+	"brickgate/internal/netlab"
 )
 
 // The ports are only in the first fragment: the others must not open or close anything by themselves.

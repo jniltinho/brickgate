@@ -2,8 +2,8 @@
 
 ## Context
 
-Motivation: [proposal.md](proposal.md). What exists: `go-astaro setup --first` ([cmd/setup.go](../../../cmd/setup.go)) runs at
-the login of the first terminal while `/var/lib/go-astaro-first-start` is there, and holds a trial of 60 seconds. The
+Motivation: [proposal.md](proposal.md). What exists: `brickgate setup --first` ([cmd/setup.go](../../../cmd/setup.go)) runs at
+the login of the first terminal while `/var/lib/brickgate-first-start` is there, and holds a trial of 60 seconds. The
 account of the administrator comes last and is what marks the setup as done. The web server has no privilege and sends a
 typed configuration to the agent, which undoes what is not confirmed. `add-installer-iso` refused a wizard in the browser because
 it is "open to the first who connects unless the screen shows a code"; this change is that code.

@@ -2,10 +2,11 @@ package service
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
-	"go-astaro/internal/agent"
+	"brickgate/internal/agent"
 )
 
 type updated struct {
@@ -27,8 +28,8 @@ func TestUpdateWarnings(t *testing.T) {
 		}
 		return
 	}
-	got, l := look(agent.UpdateStatus{Checked: now, Packages: []agent.Package{{Security: true}, {}, {}}, Restart: []string{"kernel"}})
-	if len(got) != 4 || got[0] != "security updates of the system to install: 1" || !l.Warnings[0].Urgent || got[2] != "other updates of the system to install: 2" {
+	got, l := look(agent.UpdateStatus{Checked: now, Packages: []agent.Package{{Security: true}, {}, {}, {Name: "brickgate", To: "9.1"}}, Restart: []string{"kernel"}})
+	if len(got) != 5 || !slices.Contains(got, "BrickGate has a new version: 9.1") || got[0] != "security updates of the system to install: 1" || !l.Warnings[0].Urgent || got[3] != "other updates of the system to install: 2" {
 		t.Error(got)
 	}
 	if got, _ = look(agent.UpdateStatus{Checked: now.Add(-100 * time.Hour)}); len(got) != 2 || got[1] != "no updates of the system were looked for in 4 days: the repositories do not answer" {

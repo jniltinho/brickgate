@@ -1,5 +1,5 @@
 #!/bin/bash
-# In the container: makes /w/go-astaro.iso and the list of its packages. make.sh calls it.
+# In the container: makes /w/brickgate.iso and the list of its packages. make.sh calls it.
 set -euo pipefail
 read -r date </w/snapshot
 archive=http://snapshot.debian.org/archive
@@ -24,7 +24,7 @@ security_mirror="$archive/debian-security/$date/"
 EOF
 useradd -m builder
 chown -R builder /w
-test -x /w/profiles/go-astaro.postinst # simple-cdd leaves out, without a word, a script that cannot run
+test -x /w/profiles/brickgate.postinst # simple-cdd leaves out, without a word, a script that cannot run
 # the packages of earlier builds, if any: the snapshot is slow, and their checksums are compared with the index again
 if [ -d /cache/pool ]; then
 	install -d -o builder /w/tmp /w/tmp/mirror
@@ -34,11 +34,11 @@ fi
 su builder -c "cd /w && build-simple-cdd --conf conf" || { tail -n 40 /w/tmp/log/build-debian-cd.log >&2; exit 1; }
 
 if [ -d /cache ]; then
-	tar -C /w/tmp/mirror --exclude='go-astaro*' -cf - pool | tar -C /cache -xf -
+	tar -C /w/tmp/mirror --exclude='brickgate*' -cf - pool | tar -C /cache -xf -
 fi
-cp /w/images/*.iso /w/go-astaro.iso
-xorriso -indev /w/go-astaro.iso -osirrox on -extract /dists /tmp/dists 2>/dev/null
-find /tmp/dists/trixie -path '*binary-amd64/Packages.gz' -exec zcat {} + | awk '/^Package:/{p=$2} /^Version:/{print p, $2}' | sort -u >/w/go-astaro.packages.txt
-for p in $(grep -hv '^#' /w/profiles/go-astaro.packages /w/profiles/go-astaro.downloads); do
-	grep -q "^$p " /w/go-astaro.packages.txt || { echo "the image has no package $p" >&2; exit 1; }
+cp /w/images/*.iso /w/brickgate.iso
+xorriso -indev /w/brickgate.iso -osirrox on -extract /dists /tmp/dists 2>/dev/null
+find /tmp/dists/trixie -path '*binary-amd64/Packages.gz' -exec zcat {} + | awk '/^Package:/{p=$2} /^Version:/{print p, $2}' | sort -u >/w/brickgate.packages.txt
+for p in $(grep -hv '^#' /w/profiles/brickgate.packages /w/profiles/brickgate.downloads); do
+	grep -q "^$p " /w/brickgate.packages.txt || { echo "the image has no package $p" >&2; exit 1; }
 done

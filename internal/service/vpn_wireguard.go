@@ -12,10 +12,10 @@ import (
 
 	"gorm.io/gorm"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
+	"brickgate/internal/store"
 )
 
 // forgotten is how long a device may be silent before the page marks it.

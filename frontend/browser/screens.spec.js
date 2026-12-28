@@ -2,6 +2,15 @@ import { expect, test } from './console.js'
 
 // The pictures of the README, from the invented configuration of internal/sample: make screenshots
 test.skip(!process.env.SCREENS, 'only for make screenshots')
+
+test('updates', async ({ page }) => {
+  await page.goto('/management/updates')
+  await page.getByRole('button', { name: 'Install all' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Install', exact: true }).click()
+  await page.getByRole('button', { name: 'Show the output' }).click()
+  await expect(page.getByRole('log')).toContainText('Setting up openssl')
+  await page.screenshot({ path: `${process.env.SCREENS}/updates.png`, animations: 'disabled' })
+})
 test.use({ viewport: { width: 1600, height: 900 } })
 
 for (const [name, path, theme] of [
@@ -12,7 +21,7 @@ for (const [name, path, theme] of [
   ['definitions', '/definitions/networks', 'navy-dark'],
 ]) {
   test(name, async ({ page }) => {
-    await page.addInitScript((t) => localStorage.setItem('go-astaro.theme', t), theme)
+    await page.addInitScript((t) => localStorage.setItem('brickgate.theme', t), theme)
     // the dashboard shows this computer and even steps: here they are a small firewall and a day at work
     await page.route('**/api/status', async (route) => {
       const x = await (await route.fetch()).json()
@@ -27,6 +36,7 @@ for (const [name, path, theme] of [
           memory: [1.3 * 2 ** 30, 4 * 2 ** 30],
           disk: [3.1 * 2 ** 30, 32 * 2 ** 30],
           clients: 9,
+          warnings: [],
         },
       })
     })

@@ -17,7 +17,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // The largest configuration that is accepted: the size target of the design is under 2 MiB.

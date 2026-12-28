@@ -1,4 +1,4 @@
-// Package cmd is the command line of go-astaro.
+// Package cmd is the command line of BrickGate.
 package cmd
 
 import (
@@ -8,17 +8,17 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/config"
-	"go-astaro/internal/server"
-	"go-astaro/internal/service"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/config"
+	"brickgate/internal/server"
+	"brickgate/internal/service"
+	"brickgate/internal/store"
 )
 
 var configFile string
 
 var root = &cobra.Command{
-	Use:           "go-astaro",
+	Use:           "brickgate",
 	Short:         "Network firewall for Debian with a web console",
 	SilenceUsage:  true,
 	SilenceErrors: true,
@@ -26,7 +26,7 @@ var root = &cobra.Command{
 
 // Execute runs the command line.
 func Execute() {
-	root.PersistentFlags().StringVarP(&configFile, "config", "c", defaultConfig(), "settings file (TOML); GO_ASTARO_* variables override it")
+	root.PersistentFlags().StringVarP(&configFile, "config", "c", defaultConfig(), "settings file (TOML); BRICKGATE_* variables override it")
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
@@ -35,8 +35,8 @@ func Execute() {
 
 // defaultConfig is the file of the package, where there is one.
 func defaultConfig() string {
-	const file = "/etc/go-astaro/config.toml"
-	if f, ok := os.LookupEnv("GO_ASTARO_CONFIG"); ok {
+	const file = "/etc/brickgate/config.toml"
+	if f, ok := os.LookupEnv("BRICKGATE_CONFIG"); ok {
 		return f
 	}
 	if _, err := os.Stat(file); err == nil {

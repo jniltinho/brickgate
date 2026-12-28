@@ -1,7 +1,7 @@
 [Unit]
-Description=go-astaro packet filter, before the network starts
+Description=BrickGate packet filter, before the network starts
 DefaultDependencies=no
-RequiresMountsFor=/var/lib/go-astaro-agent /etc /usr
+RequiresMountsFor=/var/lib/brickgate-agent /etc /usr
 After=local-fs.target systemd-modules-load.service systemd-sysctl.service nftables.service
 Before=network-pre.target systemd-networkd.service networking.service openvpn.service shutdown.target
 Wants=network-pre.target
@@ -10,7 +10,7 @@ Conflicts=shutdown.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/bin/go-astaro boot
+ExecStart=/usr/bin/brickgate boot
 
 [Install]
 WantedBy=sysinit.target

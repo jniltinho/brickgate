@@ -13,8 +13,8 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"go-astaro/internal/service"
-	"go-astaro/web"
+	"brickgate/internal/service"
+	"brickgate/web"
 )
 
 // Version is set at build time.

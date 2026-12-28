@@ -17,13 +17,13 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
-	"go-astaro/internal/throttle"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
+	"brickgate/internal/throttle"
 )
 
 // serverName is the name in the certificate of the server, which every client checks.
-const serverName = "go-astaro VPN server"
+const serverName = "brickgate VPN server"
 
 // maxEvents is how many events wait for the web process; the log of the system has them all.
 const maxEvents = 1000

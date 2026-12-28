@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // interfaces brings in the interfaces, or takes those that are here in their place.
@@ -70,7 +70,7 @@ func (t *translator) interfaces() {
 // noAddress is what a backup made without the "unique site data" looks like: the UTM puts 0.0.0.0 in it.
 const noAddress = "the backup has no address for it: make one in the UTM without removing the unique site data"
 
-// card is the interface as go-astaro would have it, and its additional addresses by reference.
+// card is the interface as BrickGate would have it, and its additional addresses by reference.
 func (t *translator) card(o *object) (*model.Interface, map[string]netip.Addr, []string) {
 	var notes []string
 	if len(o.unknown) > 0 {

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // serving is a firewall that gives addresses, names and time to its LAN.

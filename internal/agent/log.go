@@ -10,8 +10,8 @@ import (
 
 	"github.com/florianl/go-nflog/v2"
 
-	"go-astaro/internal/fwlog"
-	"go-astaro/internal/render"
+	"brickgate/internal/fwlog"
+	"brickgate/internal/render"
 )
 
 // Traffic is what the packet filter decided since the agent started.

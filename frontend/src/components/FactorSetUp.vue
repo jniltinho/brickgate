@@ -55,7 +55,7 @@ async function copy() {
   }
 }
 const keep = () =>
-  download(new Blob([codes.value.join('\n') + '\n'], { type: 'text/plain' }), `go-astaro-${session.account.username}-recovery-codes.txt`)
+  download(new Blob([codes.value.join('\n') + '\n'], { type: 'text/plain' }), `brickgate-${session.account.username}-recovery-codes.txt`)
 </script>
 
 <template>

@@ -1,8 +1,8 @@
 # Installation
 
-The [installer image](iso.md) puts Debian 13 and go-astaro on an empty machine. This page is for a Debian that is there.
+The [installer image](iso.md) puts Debian 13 and BrickGate on an empty machine. This page is for a Debian that is there.
 
-go-astaro needs a Debian 13 (amd64) machine of its own: it takes over the network cards, the routes and the packet
+BrickGate needs a Debian 13 (amd64) machine of its own: it takes over the network cards, the routes and the packet
 filter. Two cards are the minimum of a firewall between two networks; one is enough to try the console.
 
 ## The package
@@ -10,19 +10,19 @@ filter. Two cards are the minimum of a firewall between two networks; one is eno
 Build it, or take it from a release (publishing one makes the package and attaches it):
 
 ```bash
-make deps deb        # Go 1.27, Node 24, nfpm; the result is dist/go-astaro_amd64.deb
+make deps deb        # Go 1.27, Node 24, nfpm; the result is dist/brickgate_amd64.deb
 ```
 
 At the firewall:
 
 ```bash
-sudo apt install ./go-astaro_amd64.deb
+sudo apt install ./brickgate_amd64.deb
 ```
 
 That changes nothing in the network. The setup does:
 
 ```bash
-sudo go-astaro setup
+sudo brickgate setup
 ```
 
 It takes the cards as they are configured at that moment, asks for the card and address of the internal network, what
@@ -52,21 +52,21 @@ rules = "web"                         # what the internal network may do outside
 ```
 
 ```bash
-sudo go-astaro setup --from answers.toml < password.txt
+sudo brickgate setup --from answers.toml < password.txt
 ```
 
 The console is at `https://<address>:4444`. Its certificate is self-signed until you put one in *Management ›
-Certificate*, or name one in `/etc/go-astaro/config.toml`.
+Certificate*, or name one in `/etc/brickgate/config.toml`.
 
 NetworkManager is refused: remove it first. Interfaces of `ifupdown` are taken over, and their files kept.
 
 ## Settings of the process
 
-`/etc/go-astaro/config.toml` has the port, the database, the certificate and the directories, each explained in place.
+`/etc/brickgate/config.toml` has the port, the database, the certificate and the directories, each explained in place.
 Everything about the firewall itself is in the console. After an edit:
 
 ```bash
-sudo systemctl restart go-astaro
+sudo systemctl restart brickgate
 ```
 
 **MariaDB** instead of SQLite: create an empty database and a user for it, and set `db_driver` and `db_dsn` before the
@@ -75,16 +75,24 @@ and restore it on a machine with the other database.
 
 ## Upgrade
 
+A new version of BrickGate appears by itself in *Management › System updates* and on the dashboard: read what is new, and
+press **Update BrickGate**. The console comes back alone. At the machine it is `sudo apt update && sudo apt install brickgate`,
+or a package that you downloaded:
+
 ```bash
-sudo apt install ./go-astaro_amd64.deb
+sudo apt install ./brickgate_amd64.deb
 ```
+
+The versions come from <https://jniltinho.github.io/brickgate/apt>, in a repository signed by the project; the package
+brings its public key, and a list with another signature is refused. The firewall asks there once a day, so the site sees
+its address. To stop that, write `Enabled: no` in `/etc/apt/sources.list.d/brickgate.sources`, and upgrade by hand.
 
 The ruleset stays in the kernel while the processes restart: connections go on, except those of the VPN, whose clients
 connect again within a minute. A copy of the configuration is made before (*Management › Backup and restore*).
 
 ## Updates of the system
 
-*Management › System updates* shows the packages of which Debian has a newer version, those of security first. Install one,
+*Management › System updates* shows BrickGate and the packages of which Debian has a newer version, those of security first. Install one,
 several or all of them there, and follow what happens, with the output of `apt` when you want it.
 
 - The dashboard warns, in red when security waits.
@@ -93,12 +101,10 @@ several or all of them there, and follow what happens, with the output of `apt` 
 - After an update of the kernel or of a library, the page says what still runs the old version: restart the machine when it suits you.
 - The firewall needs a way to the repositories, and name servers. When no check works for three days, the dashboard says so.
 
-go-astaro itself is not updated there: see above.
-
 ## Security updates by themselves
 
 The package recommends `unattended-upgrades`, so `apt install` brings it: the security corrections of Debian are
-installed every day by themselves. go-astaro itself is not updated that way. To see that it works, and what it did:
+installed every day by themselves. BrickGate itself is not updated that way. To see that it works, and what it did:
 
 ```bash
 systemctl is-enabled unattended-upgrades
@@ -118,6 +124,6 @@ The filter is in place before the network when the machine starts.
 ## Removal
 
 ```bash
-sudo apt remove go-astaro    # the network goes back to how it was, WITHOUT A FILTER
-sudo apt purge go-astaro     # and the configuration, the keys of the VPN and the logs are deleted
+sudo apt remove brickgate    # the network goes back to how it was, WITHOUT A FILTER
+sudo apt purge brickgate     # and the configuration, the keys of the VPN and the logs are deleted
 ```

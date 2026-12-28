@@ -11,7 +11,7 @@ place here, but a terminal program does not fit in a web page.
 
 - New page *Support › Packet capture*: choose interface, addresses, protocol and port from the definitions, start, see
   the packets as they come, stop, and download the file for Wireshark.
-- New command `go-astaro capture`, for who is at the machine or on SSH: it opens a capture of the console, or a live
+- New command `brickgate capture`, for who is at the machine or on SSH: it opens a capture of the console, or a live
   one, in termshark, with the interface named as in the console.
 - From a line of the firewall log, a click opens the page with its addresses and port filled in.
 - termshark is optional: the package suggests it, and the page works without it.

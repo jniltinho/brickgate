@@ -96,7 +96,7 @@ for at least seven days while its own processes are stopped.
 
 #### Scenario: Processes stopped
 
-- **WHEN** the services of go-astaro stop during a period and it ends the next day
+- **WHEN** the services of BrickGate stop during a period and it ends the next day
 - **THEN** the rule stops matching at that time
 
 #### Scenario: Months of operation

@@ -1,9 +1,9 @@
 ---
 name: create-release
-description: Make a version of go-astaro - tag, written notes, GitHub release with the package and, when asked, the installer image. Use when the user asks for a release, a tag, a new version, or better release notes.
+description: Make a version of BrickGate - tag, written notes, GitHub release with the package and, when asked, the installer image. Use when the user asks for a release, a tag, a new version, or better release notes.
 ---
 
-# Release of go-astaro
+# Release of BrickGate
 
 Everything in English. A tag that was pushed is never moved: a mistake gets the next number.
 Make the tag, publish and run `iso.yml` only when the user asked for a release in this conversation.
@@ -42,7 +42,7 @@ One or two sentences: what this version is about.
 
 ## Known limits                 <- what was not tested, or does not work yet
 
-**Full changelog**: https://github.com/jniltinho/go-astaro/compare/LAST...NEXT
+**Full changelog**: https://github.com/jniltinho/brickgate/compare/LAST...NEXT
 ```
 
 Never: real addresses or names of a firewall, Sophos material, a claim that nobody tested, an open security flaw.
@@ -56,7 +56,7 @@ git tag -a $NEXT -m "Release $NEXT" && git push origin $NEXT
 gh release create $NEXT --verify-tag --title "$NEXT - subject in a few words" --notes-file "$NOTES"
 ```
 
-Publishing starts `release.yml`, which builds the package from the tag and attaches `go-astaro_amd64.deb` and its
+Publishing starts `release.yml`, which builds the package from the tag and attaches `brickgate_amd64.deb` and its
 `.sha256`. The image runs only when the user asks for it:
 
 ```bash

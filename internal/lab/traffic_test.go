@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 //go:embed probe.py
@@ -184,7 +184,7 @@ func (l *lab) watch() {
 cat >/etc/systemd/system/lab-watch.service <<'EOF'
 [Unit]
 DefaultDependencies=no
-Before=network-pre.target go-astaro-agent.service
+Before=network-pre.target brickgate-agent.service
 Wants=network-pre.target
 [Service]
 Type=oneshot
@@ -637,7 +637,7 @@ curl -sS -m 5 http://nobody.lab.example/ 2>&1; true'`)
 		l.signIn()
 		l.ready()
 		during := arrived() // since the first program of this start
-		if out := l.run("gate", "systemctl show -P ExecMainStartTimestampMonotonic lab-watch; systemctl show -P ActiveEnterTimestampMonotonic go-astaro-agent"); sent < 100 || during < 100 {
+		if out := l.run("gate", "systemctl show -P ExecMainStartTimestampMonotonic lab-watch; systemctl show -P ActiveEnterTimestampMonotonic brickgate-agent"); sent < 100 || during < 100 {
 			l.Errorf("not enough was sent: %d before, %d during the start", sent, during)
 		} else {
 			l.Logf("%d packets before, %d since the start; the counter and the rules began at (µs) %s", sent, during, strings.ReplaceAll(out, "\n", ", "))

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/agent"
+	"brickgate/internal/agent"
 )
 
 func TestUpdates(t *testing.T) {

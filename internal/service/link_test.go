@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/model"
+	"brickgate/internal/agent"
+	"brickgate/internal/model"
 )
 
 // A cable that is out is told once for the card and its VLANs, and only for interfaces in use.

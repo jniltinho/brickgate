@@ -85,10 +85,10 @@ def architecture():
     p = Picture(1400, 980, "Architecture", "Two processes: the one that listens to the network has no rights, and the one with rights does not listen to it")
     p.box(60, 180, 230, 100, "Browser", "the console, in Vue 3")
     p.box(60, 320, 230, 100, "Program", "a token of the API")
-    p.group(410, 140, 930, 800, "The firewall", note="Debian 13, one binary: go-astaro")
-    p.box(450, 210, 380, 180, "go-astaro server", "user go-astaro, without capabilities", "pages, API, sessions, who may do what", "checks each configuration", kind="web", size=24)
+    p.group(410, 140, 930, 800, "The firewall", note="Debian 13, one binary: BrickGate")
+    p.box(450, 210, 380, 180, "brickgate server", "user brickgate, without capabilities", "pages, API, sessions, who may do what", "checks each configuration", kind="web", size=24)
     p.box(980, 210, 320, 180, "Database", "SQLite, or MariaDB", "revisions, accounts, sessions,", "changelog, measures")
-    p.box(450, 510, 380, 180, "go-astaro agent", "root; not on the network", "checks it again, applies, confirms, undoes", "keeps the last good one and the VPN keys", kind="root", size=24)
+    p.box(450, 510, 380, 180, "brickgate agent", "root; not on the network", "checks it again, applies, confirms, undoes", "keeps the last good one and the VPN keys", kind="root", size=24)
     p.arrow((290, 230), (450, 230), label="HTTPS 4444", at=(350, 218))
     p.arrow((290, 370), (450, 370), label="HTTPS 4444", at=(350, 358))
     p.arrow((830, 300), (980, 300), both=True)
@@ -114,7 +114,7 @@ def architecture():
 def network():
     p = Picture(1400, 800, "Where the firewall stands", "Each network has a card or a VLAN of its own, and what goes from one to another passes through the rules")
     p.box(560, 150, 280, 90, "Internet", "IPv4 and IPv6")
-    p.box(500, 340, 400, 150, "go-astaro", "firewall, NAT, VPN", "DNS, DHCP and time for the inside", "closed until a rule opens", kind="root", size=26)
+    p.box(500, 340, 400, 150, "BrickGate", "firewall, NAT, VPN", "DNS, DHCP and time for the inside", "closed until a rule opens", kind="root", size=26)
     p.arrow((700, 240), (700, 340), both=True, label="External: 203.0.113.2/24", at=(716, 296), middle=False)
     for x, name, card, address, who, kind in (
         (60, "Internal", "eth1", "10.0.0.1/24", "computers; go out by masquerading", "good"),
@@ -191,9 +191,9 @@ def vpn():
     p.box(90, 195, 360, 115, "OpenVPN", "file, user and password", "UDP or TCP; one port for all", kind="vpn")
     p.box(90, 330, 360, 115, "WireGuard", "a key and a file, or QR code, per device", "UDP; faster and simpler on a telephone", kind="vpn")
     p.group(60, 530, 420, 330, "Offices", "web", "site to site")
-    p.box(90, 585, 360, 115, "OpenVPN", "with another go-astaro", "each connection has its own port", kind="web")
+    p.box(90, 585, 360, 115, "OpenVPN", "with another BrickGate", "each connection has its own port", kind="web")
     p.box(90, 720, 360, 115, "IPsec", "with other makers too, as UTM 9", "by key or by certificate", kind="web")
-    p.box(590, 380, 270, 240, "go-astaro", "Listen on:", "the only address where", "OpenVPN and WireGuard", "open their port", kind="root", size=25)
+    p.box(590, 380, 270, 240, "BrickGate", "Listen on:", "the only address where", "OpenVPN and WireGuard", "open their port", kind="root", size=25)
     p.arrow((480, 305), (725, 305), (725, 380), color=KINDS["vpn"][1], label="the port opens by itself", at=(605, 293))
     p.arrow((480, 695), (725, 695), (725, 620), color=KINDS["web"][1], label="the port opens by itself", at=(605, 722))
     p.box(970, 195, 370, 220, "Profile", "which users, which networks", "Automatic firewall rule: on,", "they reach those networks;", "off, your own rules say what", kind="vpn")
@@ -209,7 +209,7 @@ def vpn():
 
 def setup():
     p = Picture(1400, 700, "From an empty machine to a firewall", "With the installer image. Nothing is open to the outside before the last step")
-    steps = (("Write the image", "to a USB stick", "or a DVD", "plain"), ("Install", "Debian 13 and go-astaro,", "without a network", "plain"), ("At the screen", "say which card is inside,", "and its address", "warn"),
+    steps = (("Write the image", "to a USB stick", "or a DVD", "plain"), ("Install", "Debian 13 and BrickGate,", "without a network", "plain"), ("At the screen", "say which card is inside,", "and its address", "warn"),
              ("Read the code", "address, fingerprint", "and a code good once", "warn"), ("In the browser", "administrator, Internet,", "internal network, access", "web"), ("Confirm", "or it is undone", "after three minutes", "good"))
     for i, (t, a, b, k) in enumerate(steps):
         row, col = divmod(i, 3)
@@ -219,7 +219,7 @@ def setup():
             p.arrow((x - 100, y + 65), (x, y + 65))
     p.arrow((1160, 290), (1160, 335), (240, 335), (240, 380))
     p.group(60, 560, 1280, 90, "Already have a Debian 13?")
-    p.text(78, 627, "apt install ./go-astaro_amd64.deb, and then go-astaro setup: the same questions in the terminal, undone after a minute without a confirmation.", 17, color=SOFT)
+    p.text(78, 627, "apt install ./brickgate_amd64.deb, and then brickgate setup: the same questions in the terminal, undone after a minute without a confirmation.", 17, color=SOFT)
     p.save("setup")
 
 

@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/net/dns/dnsmessage"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // nameServer answers with what the function gives; nil: with silence.

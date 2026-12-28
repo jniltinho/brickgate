@@ -1,4 +1,4 @@
-# Debian 13 machines to run go-astaro without touching this computer. See the targets vm-* of the Makefile.
+# Debian 13 machines to run BrickGate without touching this computer. See the targets vm-* of the Makefile.
 #
 #   fw   the firewall, with systemd, agent and console:  https://127.0.0.1:4445
 #   gate, lan, wan   a firewall between two hosts, set up again at each "make lab"
@@ -23,15 +23,15 @@ Vagrant.configure("2") do |config|
     fw.vm.network "forwarded_port", guest: 4444, host: 4445, host_ip: "127.0.0.1"
     fw.vm.network "forwarded_port", guest: 1194, host: 1194, host_ip: "127.0.0.1", protocol: "udp"
     fw.vm.provider "virtualbox" do |vb|
-      vb.name = "go-astaro-fw"
+      vb.name = "brickgate-fw"
       vb.cpus = 2
       vb.memory = 4096 # what network usage asks for
       # two more cards, for the console to configure: networks that exist only inside VirtualBox; the same
       # model as the first, because a virtio card would take its name eth0
-      vb.customize ["modifyvm", :id, "--nic2", "intnet", "--intnet2", "go-astaro-internal", "--nictype2", "82540EM", "--cableconnected2", "on"]
-      vb.customize ["modifyvm", :id, "--nic3", "intnet", "--intnet3", "go-astaro-external", "--nictype3", "82540EM", "--cableconnected3", "on"]
+      vb.customize ["modifyvm", :id, "--nic2", "intnet", "--intnet2", "brickgate-internal", "--nictype2", "82540EM", "--cableconnected2", "on"]
+      vb.customize ["modifyvm", :id, "--nic3", "intnet", "--intnet3", "brickgate-external", "--nictype3", "82540EM", "--cableconnected3", "on"]
     end
-    fw.vm.provision "file", source: "../dist/go-astaro_amd64.deb", destination: "/tmp/go-astaro.deb"
+    fw.vm.provision "file", source: "../dist/brickgate_amd64.deb", destination: "/tmp/brickgate.deb"
     fw.vm.provision "file", source: "lab-internet.service", destination: "/tmp/lab-internet.service"
     fw.vm.provision "shell", path: "fw.sh"
     fw.vm.provision "ntopng", type: "shell", path: "ntopng.sh", run: "never" # from another repository: only when asked for
@@ -44,12 +44,12 @@ Vagrant.configure("2") do |config|
       m.vm.hostname = name
       m.vm.network "forwarded_port", guest: 4444, host: consoles[name], host_ip: "127.0.0.1" if consoles[name]
       m.vm.provider "virtualbox" do |vb|
-        vb.name = "go-astaro-#{name}"
+        vb.name = "brickgate-#{name}"
         vb.cpus = 2
         vb.memory = name == "gate" ? 4096 : 512 # what network usage asks for
         networks.each_with_index do |net, i|
           n = i + 2
-          vb.customize ["modifyvm", :id, "--nic#{n}", "intnet", "--intnet#{n}", "go-astaro-lab-#{net}", "--nictype#{n}", "82540EM", "--cableconnected#{n}", "on",
+          vb.customize ["modifyvm", :id, "--nic#{n}", "intnet", "--intnet#{n}", "brickgate-lab-#{net}", "--nictype#{n}", "82540EM", "--cableconnected#{n}", "on",
                         "--nicpromisc#{n}", "allow-vms"] # a host may have more than one MAC address
         end
       end
@@ -68,10 +68,10 @@ Vagrant.configure("2") do |config|
     m.vm.box = "bento/ubuntu-26.04"
     m.vm.hostname = "ubuntu"
     m.vm.provider "virtualbox" do |vb|
-      vb.name = "go-astaro-ubuntu"
+      vb.name = "brickgate-ubuntu"
       vb.cpus = 2
       vb.memory = 2048
-      vb.customize ["modifyvm", :id, "--nic2", "intnet", "--intnet2", "go-astaro-lab-wan", "--nictype2", "82540EM", "--cableconnected2", "on"]
+      vb.customize ["modifyvm", :id, "--nic2", "intnet", "--intnet2", "brickgate-lab-wan", "--nictype2", "82540EM", "--cableconnected2", "on"]
     end
     # the second is what the settings of the desktop use
     m.vm.provision "shell", inline: tools + "curl openvpn network-manager-openvpn"
@@ -81,10 +81,10 @@ Vagrant.configure("2") do |config|
   config.vm.define "deb", autostart: false do |deb|
     deb.vm.hostname = "deb"
     deb.vm.provider "virtualbox" do |vb|
-      vb.name = "go-astaro-deb"
+      vb.name = "brickgate-deb"
       vb.cpus = 2
       vb.memory = 1024
-      vb.customize ["modifyvm", :id, "--nic2", "intnet", "--intnet2", "go-astaro-deb", "--nictype2", "82540EM", "--cableconnected2", "on"]
+      vb.customize ["modifyvm", :id, "--nic2", "intnet", "--intnet2", "brickgate-deb", "--nictype2", "82540EM", "--cableconnected2", "on"]
     end
   end
 
@@ -93,10 +93,10 @@ Vagrant.configure("2") do |config|
     lab.vm.synced_folder "../docker/netlab", "/src/docker/netlab", type: "rsync"
     lab.vm.synced_folder "../bin/lab", "/src/bin/lab", type: "rsync", create: true
     lab.vm.provider "virtualbox" do |vb|
-      vb.name = "go-astaro-lab"
+      vb.name = "brickgate-lab"
       vb.cpus = 4
       vb.memory = 4096
     end
-    lab.vm.provision "shell", inline: tools + "docker.io rsync && echo tun >/etc/modules-load.d/go-astaro-lab.conf && modprobe tun"
+    lab.vm.provision "shell", inline: tools + "docker.io rsync && echo tun >/etc/modules-load.d/brickgate-lab.conf && modprobe tun"
   end
 end

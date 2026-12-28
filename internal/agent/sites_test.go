@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 func siteDocument(t *testing.T, role string) *model.Document {

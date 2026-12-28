@@ -11,9 +11,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/service"
-	"go-astaro/internal/store"
+	"brickgate/internal/model"
+	"brickgate/internal/service"
+	"brickgate/internal/store"
 )
 
 // local is a command of who sits at the machine: root, with the database open.
@@ -38,12 +38,12 @@ func init() {
 			return err
 		}
 		if r.Number == 0 {
-			fmt.Println("not set up: run go-astaro setup")
+			fmt.Println("not set up: run brickgate setup")
 			return nil
 		}
 		fmt.Printf("revision     %d (%s) of %s, by %s\n", r.Number, r.State, time.UnixMilli(r.At).Format(time.DateTime), r.Author)
 		if w != nil {
-			fmt.Printf("waiting      undone in %.0f seconds: go-astaro confirm, or go-astaro rollback\n", w.Remaining)
+			fmt.Printf("waiting      undone in %.0f seconds: brickgate confirm, or brickgate rollback\n", w.Remaining)
 		}
 		if s.Agent == nil {
 			fmt.Println("agent        none: the configuration is only stored")

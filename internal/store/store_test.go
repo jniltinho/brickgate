@@ -12,16 +12,16 @@ import (
 	"sync"
 	"testing"
 
-	"go-astaro/internal/config"
-	"go-astaro/internal/model"
+	"brickgate/internal/config"
+	"brickgate/internal/model"
 )
 
-// The same behaviour in both databases. MariaDB runs when GO_ASTARO_TEST_MARIADB has a DSN (make test-mariadb).
+// The same behaviour in both databases. MariaDB runs when BRICKGATE_TEST_MARIADB has a DSN (make test-mariadb).
 func TestSQLite(t *testing.T) {
 	cfg := config.Config{DBDriver: "sqlite", DataDir: filepath.Join(t.TempDir(), "data")}
 	behaviour(t, cfg)
 	restore(t, cfg)
-	if st, err := os.Stat(filepath.Join(cfg.DataDir, "go-astaro.db")); err != nil || st.Mode().Perm() != 0o600 {
+	if st, err := os.Stat(filepath.Join(cfg.DataDir, "brickgate.db")); err != nil || st.Mode().Perm() != 0o600 {
 		t.Errorf("the database is for its owner only: %v %v", st.Mode(), err)
 	}
 }
@@ -29,7 +29,7 @@ func TestSQLite(t *testing.T) {
 // A link in the directory of the web process does not make root create a file somewhere else.
 func TestLinkedDatabase(t *testing.T) {
 	dir, target := t.TempDir(), filepath.Join(t.TempDir(), "nologin")
-	if err := os.Symlink(target, filepath.Join(dir, "go-astaro.db")); err != nil {
+	if err := os.Symlink(target, filepath.Join(dir, "brickgate.db")); err != nil {
 		t.Fatal(err)
 	}
 	if s, err := Open(config.Config{DBDriver: "sqlite", DataDir: dir}); err == nil {
@@ -42,9 +42,9 @@ func TestLinkedDatabase(t *testing.T) {
 }
 
 func TestMariaDB(t *testing.T) {
-	dsn := os.Getenv("GO_ASTARO_TEST_MARIADB")
+	dsn := os.Getenv("BRICKGATE_TEST_MARIADB")
 	if dsn == "" {
-		t.Skip("GO_ASTARO_TEST_MARIADB is not set")
+		t.Skip("BRICKGATE_TEST_MARIADB is not set")
 	}
 	cfg := config.Config{DBDriver: "mariadb", DBDSN: dsn}
 	behaviour(t, cfg)

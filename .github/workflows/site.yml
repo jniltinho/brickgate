@@ -1,0 +1,62 @@
+# https://jniltinho.github.io/brickgate/ : the pages, and the last package in a signed repository of apt. After a release
+# has its files, after a change of the pages, or by hand.
+name: site
+
+on:
+  workflow_run:
+    workflows: [release, iso]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: [site/**, docs/screenshots/**, docs/diagrams/**, packaging/apt/make.sh, .github/workflows/site.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  site:
+    if: ${{ !github.event.repository.private && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - run: sudo apt-get install -qy apt-utils
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir last
+          gh release view --json tagName,assets >last/release.json
+          gh release download --dir last --pattern 'brickgate_amd64.deb*'
+          (cd last && sha256sum -c brickgate_amd64.deb.sha256)
+          python3 site/build.py last/release.json public
+      - env:
+          APT_KEY: ${{ secrets.APT_KEY }}
+        run: |
+          GNUPGHOME=$(mktemp -d) && export GNUPGHOME
+          printf '%s\n' "$APT_KEY" | gpg --batch --quiet --import
+          sh packaging/apt/make.sh last/brickgate_amd64.deb public/apt
+          # what the firewalls will do with it
+          gpg --dearmor <packaging/apt/brickgate.asc >"$GNUPGHOME/public.gpg"
+          gpgv --keyring "$GNUPGHOME/public.gpg" public/apt/InRelease
+          rm -rf "$GNUPGHOME"
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

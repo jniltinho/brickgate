@@ -25,7 +25,7 @@ of the computer could see:
 export FW=https://192.0.2.1:4444
 umask 077
 read -rsp "Token: " token
-printf 'header = "Authorization: Bearer %s"\n' "$token" > ~/.go-astaro
+printf 'header = "Authorization: Bearer %s"\n' "$token" > ~/.brickgate
 ```
 
 With the certificate that the firewall made by itself, `curl` has to know it. Compare the fingerprint with the one on the screen of
@@ -35,19 +35,19 @@ the firewall; from then on only the key of that certificate is accepted. With a 
 openssl s_client -connect "${FW#https://}" < /dev/null 2> /dev/null | openssl x509 > firewall.pem
 openssl x509 -in firewall.pem -noout -fingerprint -sha256
 pin=$(openssl x509 -in firewall.pem -noout -pubkey | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64)
-printf 'insecure\npinnedpubkey = "sha256//%s"\n' "$pin" >> ~/.go-astaro
+printf 'insecure\npinnedpubkey = "sha256//%s"\n' "$pin" >> ~/.brickgate
 ```
 
 ### Read
 
 ```bash
-curl -sS -K ~/.go-astaro $FW/api/config | jq -r '.objects[] | [.kind, .name] | @tsv'
+curl -sS -K ~/.brickgate $FW/api/config | jq -r '.objects[] | [.kind, .name] | @tsv'
 ```
 
 ### Make a host
 
 ```bash
-curl -sS -K ~/.go-astaro $FW/api/objects \
+curl -sS -K ~/.brickgate $FW/api/objects \
   --json '{"kind": "host", "name": "Printer", "data": {"ipv4": "10.0.0.50"}}'
 ```
 
@@ -57,9 +57,9 @@ Read the object, change it, and send it back whole. Its `version` goes with it: 
 answer is 409, and nothing is lost.
 
 ```bash
-curl -sS -K ~/.go-astaro $FW/api/config \
+curl -sS -K ~/.brickgate $FW/api/config \
   | jq '.objects[] | select(.kind == "host" and .name == "Printer") | .data.ipv4 = "10.0.0.51"' > printer.json
-curl -sS -K ~/.go-astaro -X PUT --json @printer.json $FW/api/objects/$(jq -r .id printer.json)
+curl -sS -K ~/.brickgate -X PUT --json @printer.json $FW/api/objects/$(jq -r .id printer.json)
 ```
 
 ### A change that waits
@@ -68,19 +68,19 @@ What could cut you off, such as a change of an interface, comes back with `"stat
 unless it is confirmed. The confirmation has to come over a new connection, which each `curl` makes: it proves that you still get in.
 
 ```bash
-curl -sS -K ~/.go-astaro $FW/api/config \
+curl -sS -K ~/.brickgate $FW/api/config \
   | jq '[.objects[] | select(.kind == "interface")][0] | .data.mtu = 1400' > card.json
-curl -sS -K ~/.go-astaro -X PUT --json @card.json $FW/api/objects/$(jq -r .id card.json) > answer.json
+curl -sS -K ~/.brickgate -X PUT --json @card.json $FW/api/objects/$(jq -r .id card.json) > answer.json
 if [ "$(jq -r .revision.state answer.json)" = pending ]; then
-  curl -sS -K ~/.go-astaro -X POST $FW/api/revisions/$(jq .revision.number answer.json)/confirm
+  curl -sS -K ~/.brickgate -X POST $FW/api/revisions/$(jq .revision.number answer.json)/confirm
 fi
 ```
 
 ### Delete
 
 ```bash
-curl -sS -K ~/.go-astaro -X DELETE \
-  "$FW/api/objects/$(jq -r .id printer.json)?version=$(curl -sS -K ~/.go-astaro $FW/api/config \
+curl -sS -K ~/.brickgate -X DELETE \
+  "$FW/api/objects/$(jq -r .id printer.json)?version=$(curl -sS -K ~/.brickgate $FW/api/config \
   | jq '.objects[] | select(.name == "Printer") | .version')"
 ```
 

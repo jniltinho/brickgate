@@ -12,7 +12,7 @@ func TestLoad(t *testing.T) {
 	write := func(s string) { os.WriteFile(f, []byte(s), 0o600) }
 
 	write("addr = \"127.0.0.1:1\"\ndata_dir = \"/x\"\n")
-	t.Setenv("GO_ASTARO_ADDR", "127.0.0.1:2")
+	t.Setenv("BRICKGATE_ADDR", "127.0.0.1:2")
 	if c, err := Load(f); err != nil || c.Addr != "127.0.0.1:2" || c.DataDir != "/x" || c.DBDriver != "sqlite" {
 		t.Fatalf("environment over file over defaults: %+v %v", c, err)
 	}

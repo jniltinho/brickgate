@@ -10,10 +10,10 @@ import (
 	"slices"
 	"time"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/backup"
-	"go-astaro/internal/model"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/backup"
+	"brickgate/internal/model"
+	"brickgate/internal/store"
 )
 
 const (
@@ -136,7 +136,7 @@ func (s *Service) daily(now time.Time) error {
 	if err != nil || r.State != store.Active { // not set up yet, or a change waits: the next measure tries again
 		return err
 	}
-	_, err = s.CreateBackup("go-astaro", "", true)
+	_, err = s.CreateBackup("brickgate", "", true)
 	return err
 }
 

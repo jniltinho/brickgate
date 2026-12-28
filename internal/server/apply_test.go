@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/model"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/model"
+	"brickgate/internal/store"
 )
 
 // double is an agent that does what the test says.
@@ -213,7 +213,7 @@ func TestOldConnection(t *testing.T) {
 		post := func(path, body string) int {
 			t.Helper()
 			r, _ := http.NewRequest("POST", srv.URL+path, strings.NewReader(body))
-			r.Header.Set("X-Requested-With", "go-astaro")
+			r.Header.Set("X-Requested-With", "brickgate")
 			r.AddCookie(&http.Cookie{Name: cookieName, Value: c.cookie})
 			res, err := browser.Do(r)
 			if err != nil {

@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: go-astaro
+  title: BrickGate
   version: "1"
   description: >
     JSON over HTTPS with the session cookie, or for programs with an API token in `Authorization: Bearer`. Requests
@@ -422,7 +422,7 @@ paths:
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
 components:
   securitySchemes:
-    session: { type: apiKey, in: cookie, name: go-astaro }
+    session: { type: apiKey, in: cookie, name: brickgate }
     token: { type: http, scheme: bearer, description: An API token }
   schemas:
     SignIn:

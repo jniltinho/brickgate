@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"go-astaro/internal/render"
+	"brickgate/internal/render"
 )
 
 // Linux is the real System, over nft, ip and conntrack of Debian.

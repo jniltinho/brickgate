@@ -5,8 +5,8 @@ import (
 
 	"github.com/labstack/echo/v5"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/ntopng"
+	"brickgate/internal/model"
+	"brickgate/internal/ntopng"
 )
 
 func (a *api) usage(c *echo.Context) error {

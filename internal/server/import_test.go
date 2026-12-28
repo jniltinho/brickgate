@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"go-astaro/internal/store"
-	"go-astaro/internal/utmimport"
+	"brickgate/internal/store"
+	"brickgate/internal/utmimport"
 )
 
 func TestImport(t *testing.T) {

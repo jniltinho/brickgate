@@ -1,9 +1,9 @@
 #!/bin/sh
 # Installs the package of this build. Runs again at each "make vm": the configuration stays.
 set -eu
-deb=/tmp/go-astaro.deb
-if [ -e /etc/systemd/system/go-astaro.service ] && [ ! -L /etc/systemd/system/go-astaro.service ]; then # of the time before the package
-	rm -f /etc/systemd/system/go-astaro.service /etc/systemd/system/go-astaro-agent.service /etc/default/go-astaro /usr/bin/go-astaro
+deb=/tmp/brickgate.deb
+if [ -e /etc/systemd/system/brickgate.service ] && [ ! -L /etc/systemd/system/brickgate.service ]; then # of the time before the package
+	rm -f /etc/systemd/system/brickgate.service /etc/systemd/system/brickgate-agent.service /etc/default/brickgate /usr/bin/brickgate
 fi
 install -o root -g root -m 644 /tmp/lab-internet.service /etc/systemd/system/
 systemctl daemon-reload
@@ -16,7 +16,7 @@ rm -f "$deb"
 if [ ! -e /root/console-password ]; then
 	(umask 077 && head -c 18 /dev/urandom | base64 >/root/console-password.new)
 	# the NAT of VirtualBox is how this computer reaches the machine, for the console and for "vagrant ssh"
-	go-astaro setup --keep-network --allow 10.0.2.0/24 --ssh 10.0.2.0/24 </root/console-password.new
+	brickgate setup --keep-network --allow 10.0.2.0/24 --ssh 10.0.2.0/24 </root/console-password.new
 	mv /root/console-password.new /root/console-password
 fi
 newest=$(ls /boot/vmlinuz-* | sort -V | tail -n 1)

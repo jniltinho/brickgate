@@ -1,7 +1,7 @@
-<h1 align="center"><img src="frontend/public/favicon.svg" alt="" width="64"><br>go-astaro</h1>
+<h1 align="center"><img src="frontend/public/favicon.svg" alt="" width="64"><br>BrickGate</h1>
 
 <p align="center">
-  <b>A network firewall for Debian 13, with the way of working of Astaro / Sophos UTM 9.</b><br>
+  <b>A network firewall for Debian 13, at home for who comes from Sophos UTM 9.</b><br>
   Reusable definitions, ordered rules, NAT, OpenVPN and IPsec in one web console.<br>
   One Go binary over nftables, IPv4 and IPv6.
 </p>
@@ -12,7 +12,8 @@
   <a href="#what-it-does">Features</a> ·
   <a href="#documentation">Documentation</a> ·
   <a href="#development">Development</a> ·
-  <a href="https://github.com/jniltinho/go-astaro/releases/latest">Download</a>
+  <a href="https://github.com/jniltinho/brickgate/releases/latest">Download</a> ·
+  <a href="https://jniltinho.github.io/brickgate/">Site</a>
 </p>
 
 <p align="center"><img src="docs/screenshots/dashboard.png" alt="Dashboard: resources, interfaces and charts" width="900"></p>
@@ -37,7 +38,7 @@
 | **Network** | interfaces, additional addresses, VLANs, static routes, DNS, DHCP and NTP |
 | **Protection** | ordered firewall rules, ICMP, masquerading, SNAT, DNAT, full and 1:1 NAT, automatic rules, spoof protection |
 | **VPN** | remote access with OpenVPN and WireGuard; site to site with OpenVPN and IPsec (key or certificate) |
-| **See** | dashboard, updates of Debian, live and searchable log, packet capture, who uses the network with [ntopng](docs/network-usage.md) (optional) |
+| **See** | dashboard, updates of Debian and of BrickGate, live and searchable log, packet capture, who uses the network with [ntopng](docs/network-usage.md) (optional) |
 | **Care** | backup and restore, list of changes, administrators and auditors, SSH access, commands for when the network is gone |
 | **Console** | English and Portuguese, 22 themes, from Full HD to 4K |
 
@@ -45,19 +46,19 @@ Data is in SQLite, or in MariaDB.
 
 ## Install
 
-On a Debian 13 (amd64) machine of its own, with two network cards. Take `go-astaro_amd64.deb` and its checksum from the
-[last release](https://github.com/jniltinho/go-astaro/releases/latest):
+On a Debian 13 (amd64) machine of its own, with two network cards. Take `brickgate_amd64.deb` and its checksum from the
+[last release](https://github.com/jniltinho/brickgate/releases/latest):
 
 ```bash
-sha256sum -c go-astaro_amd64.deb.sha256
-sudo apt install ./go-astaro_amd64.deb   # changes nothing in the network yet
-sudo go-astaro setup                     # asks for the cards, who reaches the console, and the administrator
+sha256sum -c brickgate_amd64.deb.sha256
+sudo apt install ./brickgate_amd64.deb   # changes nothing in the network yet
+sudo brickgate setup                     # asks for the cards, who reaches the console, and the administrator
 ```
 
 The setup is undone after a minute unless you confirm it. The console is then at `https://<address>:4444`, with a
 self-signed certificate until you give it yours. Details, upgrade and removal: [installation](docs/installation.md).
 
-For an empty machine there is an [image](docs/iso.md) that installs Debian and go-astaro together, attached to the [release](https://github.com/jniltinho/go-astaro/releases/latest) or made with `make iso`.
+For an empty machine there is an [image](docs/iso.md) that installs Debian and BrickGate together, attached to the [release](https://github.com/jniltinho/brickgate/releases/latest) or made with `make iso`.
 
 **Only to look at it**, in a virtual machine (Vagrant and VirtualBox), without touching your computer:
 
@@ -102,9 +103,9 @@ Go 1.27, Node 24 and, for the network tests, Docker. The rules for who changes t
 
 ```bash
 make deps build
-export GO_ASTARO_DATA_DIR=data
-./bin/go-astaro setup --store-only --allow 127.0.0.0/8   # once: asks for the password of "admin"
-./bin/go-astaro server                                   # https://127.0.0.1:4444; stores, and applies nothing
+export BRICKGATE_DATA_DIR=data
+./bin/brickgate setup --store-only --allow 127.0.0.0/8   # once: asks for the password of "admin"
+./bin/brickgate server                                   # https://127.0.0.1:4444; stores, and applies nothing
 ```
 
 | Command | Does |
@@ -124,5 +125,5 @@ Each feature is specified in [openspec/changes](openspec/changes) before it is w
 
 ---
 
-Independent project, not affiliated with or endorsed by Sophos. "Astaro" and "Sophos" are trademarks of their owner; the
-working name must be reviewed before the repository becomes public.
+Independent project, not affiliated with or endorsed by Sophos. "Sophos" and "Astaro" are trademarks of their
+owner, named here only to say whose backup can be imported. License: [MIT](LICENSE).

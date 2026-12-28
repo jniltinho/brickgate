@@ -12,9 +12,9 @@ import (
 
 	"gorm.io/gorm"
 
-	"go-astaro/internal/clock"
-	"go-astaro/internal/model"
-	"go-astaro/internal/store"
+	"brickgate/internal/clock"
+	"brickgate/internal/model"
+	"brickgate/internal/store"
 )
 
 // ErrToken is the same for every token that does not get in; the access log says why.

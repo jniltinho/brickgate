@@ -6,7 +6,7 @@ import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-vue-
 import { t } from '../i18n'
 import { menu, placeOf } from '../menu'
 
-const KEY = 'go-astaro.menu'
+const KEY = 'brickgate.menu'
 const route = useRoute()
 const place = computed(() => placeOf(route.path))
 const search = ref('')

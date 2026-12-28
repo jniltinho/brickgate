@@ -2,10 +2,10 @@
 
 ## Context
 
-Motivation: [proposal.md](proposal.md). What exists: the package `dist/go-astaro_amd64.deb`, which changes nothing when it
-is installed; `go-astaro setup` ([cmd/setup.go](../../../cmd/setup.go)), which finds the cards as they are configured now,
+Motivation: [proposal.md](proposal.md). What exists: the package `dist/brickgate_amd64.deb`, which changes nothing when it
+is installed; `brickgate setup` ([cmd/setup.go](../../../cmd/setup.go)), which finds the cards as they are configured now,
 asks for the internal one and who reaches the console and SSH, applies, and undoes everything after 60 seconds without a
-confirmation; `go-astaro-boot.service`, which loads the last ruleset before the network; and `loginuser`, made by the
+confirmation; `brickgate-boot.service`, which loads the last ruleset before the network; and `loginuser`, made by the
 package without a password.
 
 ## Goals / Non-Goals
@@ -62,8 +62,8 @@ Firmware of network cards comes from the `non-free-firmware` section of Debian, 
 
 ### 4. The setup runs at the first start, on the screen
 
-The image, and not the package, leaves the file `/var/lib/go-astaro-first-start` and two small additions to the units of
-Debian. The login of the first terminal, and of a serial one when the kernel has it, runs `go-astaro setup --first` before it
+The image, and not the package, leaves the file `/var/lib/brickgate-first-start` and two small additions to the units of
+Debian. The login of the first terminal, and of a serial one when the kernel has it, runs `brickgate setup --first` before it
 asks for a name; `ssh.service` does not start while the file is there. The setup removes the file when it was confirmed,
 starts SSH, and from then on ends at once. Interrupted, or cut by a power failure, it is offered again. When it is
 answered at one terminal, the other goes on to its login. The login on the other terminals works, with the password of
@@ -117,10 +117,10 @@ router announces it. No rule lets anything in from outside.
 
 ### 7. What the screen shows afterwards
 
-The first terminal has the usual login, below the address of the console, its certificate fingerprint and `go-astaro access reset`.
+The first terminal has the usual login, below the address of the console, its certificate fingerprint and `brickgate access reset`.
 It names no user and no password. The agent asks the console itself for the certificate, writes the text to
-`/run/issue.d/go-astaro.issue` again when an address or the certificate changes, and tells the waiting logins. This is so on
-every machine with go-astaro, also without the image.
+`/run/issue.d/brickgate.issue` again when an address or the certificate changes, and tells the waiting logins. This is so on
+every machine with BrickGate, also without the image.
 
 ### 8. An image is tested by installing it
 
@@ -131,7 +131,7 @@ service failed (`make test-iso`). The disk question is answered by the test and 
 ## Risks / Trade-offs
 
 - [The packages of the image grow old] → the corrections of Debian come by themselves with the first Internet access; the
-  image is built again for each version of go-astaro.
+  image is built again for each version of BrickGate.
 - [`simple-cdd` changes little and few people look after it] → what is ours is a list, a file of answers and a script,
   which `debian-cd` alone or `xorriso` could use too.
 - [A card without a driver or firmware] → the setup shows that there is no card and says so, instead of a list that is empty.
@@ -146,7 +146,7 @@ service failed (`make test-iso`). The disk question is answered by the test and 
 ## Migration Plan
 
 Nothing to migrate: machines installed before are the same package. A backup of another machine is restored with
-`go-astaro restore` in place of the setup, from a login at the second terminal.
+`brickgate restore` in place of the setup, from a login at the second terminal.
 
 ## Open Questions
 

@@ -21,16 +21,16 @@ import (
 	"github.com/go-sql-driver/mysql"
 	"github.com/labstack/echo/v5"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/backup"
-	"go-astaro/internal/model"
-	"go-astaro/internal/ntopng"
-	"go-astaro/internal/render"
-	"go-astaro/internal/service"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/backup"
+	"brickgate/internal/model"
+	"brickgate/internal/ntopng"
+	"brickgate/internal/render"
+	"brickgate/internal/service"
+	"brickgate/internal/store"
 )
 
-const cookieName = "go-astaro"
+const cookieName = "brickgate"
 
 //go:embed openapi.yaml
 var openapi []byte

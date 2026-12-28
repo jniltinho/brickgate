@@ -12,7 +12,7 @@ const again = ref('')
 async function save() {
   if (first.value !== again.value) throw new Error(t('The two passphrases are different'))
   const date = new Date(props.backup.at).toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-')
-  download(await api('POST', `/backups/${props.backup.id}/file`, { passphrase: first.value }), `go-astaro-${date}.backup`)
+  download(await api('POST', `/backups/${props.backup.id}/file`, { passphrase: first.value }), `brickgate-${date}.backup`)
 }
 </script>
 

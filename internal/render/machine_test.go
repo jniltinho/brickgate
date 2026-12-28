@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 func TestSettings(t *testing.T) {
@@ -18,7 +18,7 @@ func TestSettings(t *testing.T) {
 	system.TimeServers = []string{"ntp.example.com", "192.0.2.1"}
 	m := Settings(d)
 	for _, line := range []string{"Port 2222", "PasswordAuthentication no", "KbdInteractiveAuthentication no", "PubkeyAuthentication yes",
-		"PermitRootLogin prohibit-password", "AuthorizedKeysFile .ssh/authorized_keys /etc/ssh/go-astaro/%u"} {
+		"PermitRootLogin prohibit-password", "AuthorizedKeysFile .ssh/authorized_keys /etc/ssh/brickgate/%u"} {
 		if !strings.Contains(m.SSH, "\n"+line+"\n") {
 			t.Errorf("%q is missing in:\n%s", line, m.SSH)
 		}

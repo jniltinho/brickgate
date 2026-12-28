@@ -44,14 +44,14 @@ class Machine:
     drive = threading.Lock()  # VirtualBox fails when two machines bring it the same new image
 
     def __init__(self, mode, image, work):
-        self.mode, self.name = mode, f"go-astaro-iso-{mode}"
+        self.mode, self.name = mode, f"brickgate-iso-{mode}"
         self.dir = os.path.join(work, mode)
         self.log = open(os.path.join(work, mode + ".log"), "w", buffering=1)
         os.makedirs(self.dir)
         self.buf, self.s = "", None
         run("VBoxManage", "controlvm", self.name, "poweroff", ok=False)
         run("VBoxManage", "unregistervm", self.name, "--delete-all", ok=False)
-        nets = ("go-astaro-lab-lan", "go-astaro-lab-wan") if mode == "efi" else (f"go-astaro-{mode}-a", f"go-astaro-{mode}-b")
+        nets = ("brickgate-lab-lan", "brickgate-lab-wan") if mode == "efi" else (f"brickgate-{mode}-a", f"brickgate-{mode}-b")
         run("VBoxManage", "createvm", "--name", self.name, "--ostype", "Debian_64", "--basefolder", self.dir, "--register")
         self.vm("modifyvm", "--memory", "2048", "--cpus", "2", "--graphicscontroller", "vmsvga", "--vram", "16", "--audio-enabled", "off",
                 "--firmware", "bios" if mode not in ("efi", "secure") else "efi", "--boot1", "disk", "--boot2", "dvd", "--boot3", "none",
@@ -140,7 +140,7 @@ def answered(image, work, password):
     for f in files.values():
         os.chmod(os.path.join(x, f), 0o600)
     kernel = "/install.amd/vmlinuz"
-    line = "preseed/file=/cdrom/simple-cdd/default.preseed simple-cdd/profiles=go-astaro auto=true priority=critical --- console=ttyS0,115200n8"
+    line = "preseed/file=/cdrom/simple-cdd/default.preseed simple-cdd/profiles=brickgate auto=true priority=critical --- console=ttyS0,115200n8"
     with open(os.path.join(x, "grub.cfg"), "w") as f:
         f.write(f"set timeout=1\nmenuentry test {{\n linux {kernel} {line}\n initrd /install.amd/initrd.gz\n}}\n")
     with open(os.path.join(x, "isolinux.cfg"), "w") as f:
@@ -243,7 +243,7 @@ def installed(mode, image, work, root):
 
 def call(url, jar, method, path, body=None, at=None):
     """one request of the wizard over a connection of its own, from here or from a host of the lab: its status and what it says"""
-    text = f"curl -sk -m 20 -b {jar} -c {jar} -H 'X-Requested-With: go-astaro' -H 'Content-Type: application/json' -X {method} -w '\\n%{{http_code}}' "
+    text = f"curl -sk -m 20 -b {jar} -c {jar} -H 'X-Requested-With: brickgate' -H 'Content-Type: application/json' -X {method} -w '\\n%{{http_code}}' "
     if body is None:
         text += f"{url}/api{path}"
     else:
@@ -329,7 +329,7 @@ def wizard(image, work, root):
         m.login(root)
         state = m.shell("systemctl is-system-running --wait; systemctl --failed --no-legend --plain", 180)
         want(re.search(r"(?m)^running$", state), f"services: {state}")
-        out = m.shell("hostname; timedatectl show -p Timezone; getent hosts deb.debian.org || echo no names; ls /var/lib/go-astaro-first-start; systemctl is-enabled go-astaro go-astaro-agent")
+        out = m.shell("hostname; timedatectl show -p Timezone; getent hosts deb.debian.org || echo no names; ls /var/lib/brickgate-first-start; systemctl is-enabled brickgate brickgate-agent")
         want("wizard" in out and "Sao_Paulo" in out and "no names" not in out and "No such file" in out and "disabled" not in out, out)
 
     ready()
@@ -435,7 +435,7 @@ def cardless(image, work, root):
 
 def main():
     image, modes = os.path.abspath(sys.argv[1]), sys.argv[2:] or ["bios", "efi", "secure", "wizard", "untouched", "small", "cardless"]
-    work = tempfile.mkdtemp(prefix="go-astaro-iso-", dir=os.environ.get("WORK"))
+    work = tempfile.mkdtemp(prefix="brickgate-iso-", dir=os.environ.get("WORK"))
     root = secrets.token_hex(12)
     copy = answered(image, work, root)
     seen, failed = {}, False

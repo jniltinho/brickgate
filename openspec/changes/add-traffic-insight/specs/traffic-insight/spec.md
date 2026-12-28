@@ -86,7 +86,7 @@ NOT contact other machines.
 #### Scenario: Service of the package
 
 - **WHEN** ntopng is installed, updated, or the machine starts
-- **THEN** the service that comes with it does not run on a firewall that go-astaro manages
+- **THEN** the service that comes with it does not run on a firewall that BrickGate manages
 
 #### Scenario: Other user of the machine
 

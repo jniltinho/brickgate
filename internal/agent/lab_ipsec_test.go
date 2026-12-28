@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/netlab"
-	"go-astaro/internal/render"
+	"brickgate/internal/model"
+	"brickgate/internal/netlab"
+	"brickgate/internal/render"
 )
 
 const labKey = "a-key-of-the-lab-0123456789"

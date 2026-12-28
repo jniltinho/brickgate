@@ -29,7 +29,7 @@ export const themes = [
 ]
 export const surfaces = ['flat', 'volume']
 
-const KEY = 'go-astaro.theme'
+const KEY = 'brickgate.theme'
 
 // until the user picks one
 export const firstTheme = 'classic'

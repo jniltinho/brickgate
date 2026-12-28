@@ -1,4 +1,4 @@
-// Package utmimport turns the backup of an Astaro / Sophos UTM 9 into objects of go-astaro. What it does not know makes
+// Package utmimport turns the backup of an Astaro / Sophos UTM 9 into objects of BrickGate. What it does not know makes
 // a rule arrive disabled: an imported rule is never wider than it was.
 package utmimport
 
@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"go-astaro/internal/storable"
+	"brickgate/internal/storable"
 )
 
 // object is one of the backup, with the fields that the translation uses and nothing else.

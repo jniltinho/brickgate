@@ -14,8 +14,8 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/store"
+	"brickgate/internal/model"
+	"brickgate/internal/store"
 )
 
 const (
@@ -26,7 +26,7 @@ const (
 	// MaxSize is the largest file that is read.
 	MaxSize = 32 << 20
 
-	magic            = "go-astaro backup "
+	magic            = "brickgate backup "
 	saltLen, headLen = 16, len(magic) + 4 // three digits and a line end
 )
 
@@ -34,7 +34,7 @@ var (
 	// ErrNewer refuses what this version cannot understand.
 	ErrNewer = errors.New("the backup was made by a newer version: update this firewall first")
 	// ErrFormat is a file of something else.
-	ErrFormat = errors.New("this is not a backup of go-astaro")
+	ErrFormat = errors.New("this is not a backup of BrickGate")
 	// ErrPassphrase does not tell the two causes apart, because the file does not either.
 	ErrPassphrase = errors.New("wrong passphrase, or the file is damaged")
 )
@@ -42,7 +42,7 @@ var (
 // Content is everything that a firewall needs to be built again.
 type Content struct {
 	Format      int               `json:"format"`
-	Version     string            `json:"version"` // of go-astaro
+	Version     string            `json:"version"` // of BrickGate
 	At          int64             `json:"at"`      // milliseconds since 1970
 	Author      string            `json:"author"`
 	Comment     string            `json:"comment"`

@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/clock"
-	"go-astaro/internal/config"
-	"go-astaro/internal/model"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/clock"
+	"brickgate/internal/config"
+	"brickgate/internal/model"
+	"brickgate/internal/store"
 )
 
 type usageAgent struct {

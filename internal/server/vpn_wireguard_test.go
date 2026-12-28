@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/config"
-	"go-astaro/internal/model"
-	"go-astaro/internal/service"
+	"brickgate/internal/agent"
+	"brickgate/internal/config"
+	"brickgate/internal/model"
+	"brickgate/internal/service"
 )
 
 func TestWireGuard(t *testing.T) {

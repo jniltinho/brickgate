@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
 )
 
-const issueFile = "/run/issue.d/go-astaro.issue"
+const issueFile = "/run/issue.d/brickgate.issue"
 
 // Announce writes the address of the console above the login of the machine, with the fingerprint of its certificate,
 // until the context ends.
@@ -62,14 +62,14 @@ func (a *Agent) issue(ctx context.Context) (string, error) {
 
 func issueText(addresses []string, port uint16, print string) string {
 	var b strings.Builder
-	b.WriteString("\ngo-astaro\n")
+	b.WriteString("\nBrickGate\n")
 	for _, x := range addresses {
 		fmt.Fprintf(&b, "  Console       https://%s\n", net.JoinHostPort(x, fmt.Sprint(port)))
 	}
 	if print != "" {
 		fmt.Fprintf(&b, "  Certificate   SHA-256 %s\n                %s\n", print[:48], print[48:])
 	}
-	b.WriteString("  No access?    Sign in here as root: go-astaro access reset --help\n\n")
+	b.WriteString("  No access?    Sign in here as root: brickgate access reset --help\n\n")
 	return b.String()
 }
 

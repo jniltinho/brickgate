@@ -2,12 +2,12 @@
 package agent
 
 import (
+	"brickgate/internal/model"
+	"brickgate/internal/render"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
 	"log/slog"
 	"net"
 	"net/netip"

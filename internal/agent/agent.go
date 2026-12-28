@@ -17,10 +17,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"go-astaro/internal/clock"
-	"go-astaro/internal/fwlog"
-	"go-astaro/internal/model"
-	"go-astaro/internal/render"
+	"brickgate/internal/clock"
+	"brickgate/internal/fwlog"
+	"brickgate/internal/model"
+	"brickgate/internal/render"
 )
 
 var (
@@ -41,7 +41,7 @@ type System interface {
 	Forget(counter uint8) error           // ends the connections that an apply let in
 	ForgetNetwork(netip.Prefix) error     // ends the connections of a network that is no longer behind a tunnel
 
-	Files() (map[string]string, error)                          // of networkd, only those of go-astaro
+	Files() (map[string]string, error)                          // of networkd, only those of BrickGate
 	Network(files map[string]string, links []render.Link) error // replaces them, and waits for the fixed addresses
 	Links() ([]Link, error)                                     // every device, for the console
 

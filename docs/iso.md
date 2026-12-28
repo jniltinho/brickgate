@@ -2,20 +2,20 @@
 
 ![Six steps from an empty machine to a firewall](diagrams/setup.png)
 
-One file for a USB stick or a DVD, for amd64 with BIOS or UEFI. It installs Debian 13 and go-astaro without a network, and
+One file for a USB stick or a DVD, for amd64 with BIOS or UEFI. It installs Debian 13 and BrickGate without a network, and
 the machine asks for its first setup on its own screen. The installer is the one of Debian; the image is not a product of
 the Debian project.
 
 ## Make it
 
 ```bash
-make iso          # needs docker; the result is dist/go-astaro-VERSION-amd64.iso, in about ten minutes, later ones in three
+make iso          # needs docker; the result is dist/brickgate-VERSION-amd64.iso, in about ten minutes, later ones in three
 ```
 
 It is made in a container without privileges from the packages of one day of `snapshot.debian.org`, written in
 [packaging/iso/snapshot](../packaging/iso/snapshot): before a release, write a recent day there, so that the image has the
-corrections of Debian. The packages stay in the volume `go-astaro-iso-packages` of Docker, for the next image to take less
-time; `docker volume rm go-astaro-iso-packages` frees that gigabyte. Beside the image are its checksum and the list of every package in it.
+corrections of Debian. The packages stay in the volume `brickgate-iso-packages` of Docker, for the next image to take less
+time; `docker volume rm brickgate-iso-packages` frees that gigabyte. Beside the image are its checksum and the list of every package in it.
 
 The workflow of a release makes only the package. When the image is wanted too, ask for it. This makes the image of a tag and attaches it to the release; without a release it
 makes a draft, which only you see until you publish it:
@@ -31,9 +31,9 @@ It never runs by itself. The checksums are not signed.
 Everything on the stick is lost. Look twice at the name of the device:
 
 ```bash
-sha256sum -c go-astaro-VERSION-amd64.sha256
+sha256sum -c brickgate-VERSION-amd64.sha256
 lsblk -d -o NAME,SIZE,MODEL,TRAN
-sudo dd if=go-astaro-VERSION-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress
+sudo dd if=brickgate-VERSION-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress
 ```
 
 ## Install
@@ -67,8 +67,8 @@ setup is asked there too.
 Sign in at the second terminal (Alt+F2) as `root` in place of the setup, and bring the file on a stick:
 
 ```bash
-go-astaro restore FILE
-rm /var/lib/go-astaro-first-start && systemctl start ssh
+brickgate restore FILE
+rm /var/lib/brickgate-first-start && systemctl start ssh
 ```
 
 [recovery.md](recovery.md) says what the backup has and what it does not.

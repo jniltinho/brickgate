@@ -10,12 +10,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/backup"
-	"go-astaro/internal/store"
+	"brickgate/internal/agent"
+	"brickgate/internal/backup"
+	"brickgate/internal/store"
 )
 
-const stateDir = "/var/lib/go-astaro-agent"
+const stateDir = "/var/lib/brickgate-agent"
 
 func init() {
 	var state, comment string
@@ -133,7 +133,7 @@ func init() {
 			used := false
 			defer func() {
 				if !used && !continuing(s, state) {
-					_ = systemctl("stop", "go-astaro-agent.service")
+					_ = systemctl("stop", "brickgate-agent.service")
 				}
 			}()
 			// first a plan as if there were no keys: nothing is written for a backup that cannot be used

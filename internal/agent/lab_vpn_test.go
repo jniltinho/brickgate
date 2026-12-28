@@ -16,8 +16,8 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/netlab"
+	"brickgate/internal/model"
+	"brickgate/internal/netlab"
 )
 
 const vpnPassword = `cedilha ç "quotes" \ $1`

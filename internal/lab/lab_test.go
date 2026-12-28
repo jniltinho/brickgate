@@ -23,13 +23,13 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/backup"
-	"go-astaro/internal/config"
-	"go-astaro/internal/model"
-	"go-astaro/internal/sample"
-	"go-astaro/internal/service"
-	"go-astaro/internal/store"
-	"go-astaro/internal/utmimport"
+	"brickgate/internal/backup"
+	"brickgate/internal/config"
+	"brickgate/internal/model"
+	"brickgate/internal/sample"
+	"brickgate/internal/service"
+	"brickgate/internal/store"
+	"brickgate/internal/utmimport"
 )
 
 type lab struct {
@@ -65,7 +65,7 @@ func newLab(t *testing.T, port int, machines ...string) *lab {
 // purge takes away the package of before.
 func (l *lab) purge(machine string) {
 	l.Helper()
-	l.run(machine, "systemctl unmask -q go-astaro-agent.service; rm -f /var/lib/full /var/lib/full2; dpkg --purge go-astaro 2>&1 || true; userdel -r loginuser 2>/dev/null || true; systemctl daemon-reload; systemctl start strongswan; for c in eth1 eth2 eth3; do ip link set $c mtu 1500 2>/dev/null; done; systemctl is-active ssh") // as apt leaves it
+	l.run(machine, "systemctl unmask -q brickgate-agent.service; rm -f /var/lib/full /var/lib/full2; dpkg --purge brickgate 2>&1 || true; userdel -r loginuser 2>/dev/null || true; systemctl daemon-reload; systemctl start strongswan; for c in eth1 eth2 eth3; do ip link set $c mtu 1500 2>/dev/null; done; systemctl is-active ssh") // as apt leaves it
 }
 
 // install puts the package on a machine, with a configuration that arrives as the backup of another one.
@@ -100,13 +100,13 @@ func (l *lab) install(machine string, d *model.Document) {
 	}
 	path := os.Getenv("LAB_DEB") // another package than the one of make deb
 	if path == "" {
-		path = "../../dist/go-astaro_amd64.deb"
+		path = "../../dist/brickgate_amd64.deb"
 	}
 	deb, err := os.ReadFile(path)
 	if err != nil {
 		l.Fatal(err)
 	}
-	for name, b := range map[string][]byte{"go-astaro.deb": deb, "lab.backup": file} {
+	for name, b := range map[string][]byte{"brickgate.deb": deb, "lab.backup": file} {
 		c := exec.Command("ssh", "-q", "-F", l.ssh, machine, "cat >/tmp/"+name)
 		c.Stdin = bytes.NewReader(b)
 		if out, err := c.CombinedOutput(); err != nil {
@@ -114,7 +114,7 @@ func (l *lab) install(machine string, d *model.Document) {
 		}
 	}
 	start := time.Now()
-	l.Log(l.run(machine, "dpkg -i /tmp/go-astaro.deb >/dev/null && echo '"+l.password+"' | go-astaro restore /tmp/lab.backup --card lan0=eth1 --card wan0=eth2; e=$?; rm -f /tmp/lab.backup; exit $e"))
+	l.Log(l.run(machine, "dpkg -i /tmp/brickgate.deb >/dev/null && echo '"+l.password+"' | brickgate restore /tmp/lab.backup --card lan0=eth1 --card wan0=eth2; e=$?; rm -f /tmp/lab.backup; exit $e"))
 	l.Logf("%s restored in %v", machine, time.Since(start).Round(time.Second))
 }
 
@@ -221,7 +221,7 @@ func (l *lab) reach(when string) {
 func (l *lab) reboot() {
 	l.Helper()
 	id := l.run("gate", "cat /proc/sys/kernel/random/boot_id")
-	if out, err := exec.Command("VBoxManage", "controlvm", "go-astaro-gate", "reset").CombinedOutput(); err != nil {
+	if out, err := exec.Command("VBoxManage", "controlvm", "brickgate-gate", "reset").CombinedOutput(); err != nil {
 		l.Fatalf("%v: %s", err, out)
 	}
 	l.until("the firewall starts again", 90*time.Second, func() bool {
@@ -295,10 +295,10 @@ func TestLab(t *testing.T) {
 	wait.Go(func() { l.host("wan", wan4, wan6, gate4, gate6) })
 	// the package of before leaves the machine as it was, and this one starts from nothing
 	l.purge("gate")
-	if out := l.run("gate", "getent passwd go-astaro go-astaro-usage; ls -d /var/lib/go-astaro* /usr/lib/systemd/system/*astaro* /etc/unbound/*astaro* /etc/kea/*astaro* /etc/chrony/*astaro* /etc/systemd/system/*/*astaro* /usr/lib/systemd/system/ntopng.service.d/* 2>/dev/null; pgrep -a 'ntopng|redis'; true"); out != "" {
+	if out := l.run("gate", "getent passwd brickgate brickgate-usage; ls -d /var/lib/brickgate* /usr/lib/systemd/system/*brickgate* /etc/unbound/*brickgate* /etc/kea/*brickgate* /etc/chrony/*brickgate* /etc/systemd/system/*/*brickgate* /usr/lib/systemd/system/ntopng.service.d/* 2>/dev/null; pgrep -a 'ntopng|redis'; true"); out != "" {
 		t.Error("the package of before left: ", out)
 	}
-	if out := l.run("gate", "systemctl is-active chrony; pgrep -a chronyd"); !strings.HasPrefix(out, "active") || strings.Contains(out, "astaro") {
+	if out := l.run("gate", "systemctl is-active chrony; pgrep -a chronyd"); !strings.HasPrefix(out, "active") || strings.Contains(out, "brickgate") {
 		t.Error("the clock of the machine without the package: ", out)
 	}
 
@@ -327,11 +327,11 @@ func TestLab(t *testing.T) {
 
 	t.Run("killed", func(t *testing.T) {
 		l := l.of(t)
-		l.run("gate", "systemctl kill -s KILL go-astaro.service go-astaro-agent.service; systemctl stop go-astaro.service go-astaro-agent.service")
+		l.run("gate", "systemctl kill -s KILL brickgate.service brickgate-agent.service; systemctl stop brickgate.service brickgate-agent.service")
 		l.reach("with both processes dead")
-		l.run("gate", "systemctl start go-astaro.service")
+		l.run("gate", "systemctl start brickgate.service")
 		l.signIn()
-		l.run("gate", "systemctl kill -s KILL go-astaro.service go-astaro-agent.service")
+		l.run("gate", "systemctl kill -s KILL brickgate.service brickgate-agent.service")
 		time.Sleep(3 * time.Second)
 		l.signIn()
 		l.reach("after both were killed and came back")
@@ -353,11 +353,11 @@ func TestLab(t *testing.T) {
 			t.Fatal("not applied: ", out)
 		}
 		// the screen of the machine says where the console is now, and with which certificate
-		if out := l.run("gate", "for i in $(seq 30); do grep -s 10.0.0.254 /run/issue.d/go-astaro.issue && break; sleep 1; done; cat /run/issue.d/go-astaro.issue"); !strings.Contains(out, "https://10.0.0.254:4444") || strings.Contains(out, "https://10.0.0.1:") || !strings.Contains(out, "SHA-256") {
+		if out := l.run("gate", "for i in $(seq 30); do grep -s 10.0.0.254 /run/issue.d/brickgate.issue && break; sleep 1; done; cat /run/issue.d/brickgate.issue"); !strings.Contains(out, "https://10.0.0.254:4444") || strings.Contains(out, "https://10.0.0.1:") || !strings.Contains(out, "SHA-256") {
 			t.Error("above the login: ", out)
 		}
 		l.reboot()
-		if out := l.run("gate", "ip -4 -br addr show eth1; nft list table inet go_astaro | grep -c 10.0.0.254 || true"); !strings.Contains(out, "10.0.0.1/24") || !strings.HasSuffix(out, "\n0") {
+		if out := l.run("gate", "ip -4 -br addr show eth1; nft list table inet brickgate | grep -c 10.0.0.254 || true"); !strings.Contains(out, "10.0.0.1/24") || !strings.HasSuffix(out, "\n0") {
 			t.Error("the network and the ruleset are not of the confirmed configuration: ", out)
 		}
 		l.signIn()
@@ -466,7 +466,7 @@ func TestLab(t *testing.T) {
 		set("confirm", func(x *model.Shell) {
 			x.Networks, x.Root, x.Passwords, x.Keys, x.Authorized = x.Networks[:1], "", false, false, nil
 		})
-		if out := l.run("gate", "ls -R /etc/ssh | grep astaro || true"); out != "" {
+		if out := l.run("gate", "ls -R /etc/ssh | grep brickgate || true"); out != "" {
 			t.Error("left behind: ", out)
 		}
 
@@ -476,13 +476,13 @@ func TestLab(t *testing.T) {
 		}); code/100 != 2 {
 			t.Fatalf("%d %s", code, out)
 		}
-		if out := l.run("gate", "hostname; date +%Z; getent hosts gate.example.com; cat /etc/hostname /etc/chrony/go-astaro.conf"); !strings.HasPrefix(out, "gate.example.com\n-03\n127.0.1.1") || !strings.Contains(out, "server 192.0.2.123 iburst") {
+		if out := l.run("gate", "hostname; date +%Z; getent hosts gate.example.com; cat /etc/hostname /etc/chrony/brickgate.conf"); !strings.HasPrefix(out, "gate.example.com\n-03\n127.0.1.1") || !strings.Contains(out, "server 192.0.2.123 iburst") {
 			t.Error(out)
 		}
 		if out, code := put("system", func(x any) { x.(*model.System).TimeZone = "Europe/Nowhere" }); code != 422 {
 			t.Errorf("an unknown zone: %d %s", code, out)
 		}
-		if out := l.run("gate", "journalctl -b --no-pager | grep -cF '"+password+"' || true; ls /var/lib/go-astaro* -R >/dev/null; grep -rlF '"+password+"' /var/lib/go-astaro /var/lib/go-astaro-agent || true"); out != "0" {
+		if out := l.run("gate", "journalctl -b --no-pager | grep -cF '"+password+"' || true; ls /var/lib/brickgate* -R >/dev/null; grep -rlF '"+password+"' /var/lib/brickgate /var/lib/brickgate-agent || true"); out != "0" {
 			t.Error("the password was written: ", out)
 		}
 	})
@@ -573,7 +573,7 @@ ip netns del c`)
 				To: netip.MustParseAddr("10.0.0.119"), Lease: 7200, Enabled: true}),
 			"chronyd": object("ntp", "ntp", "NTP", &model.NTP{Networks: []model.ID{"lan:network", "wan:network"}}),
 		} {
-			files := "cat /etc/unbound/go-astaro.conf /etc/kea/go-astaro/kea-dhcp4.conf /etc/chrony/go-astaro.conf"
+			files := "cat /etc/unbound/brickgate.conf /etc/kea/brickgate/kea-dhcp4.conf /etc/chrony/brickgate.conf"
 			before := l.run("gate", files+"; mount --bind /bin/false $(command -v "+program+")")
 			if out, code := l.call("PUT", "/api/objects/"+string(change.ID), change); code/100 == 2 {
 				t.Errorf("%s refuses, and the change was accepted: %s", program, out)
@@ -682,20 +682,20 @@ ip netns del c`)
 		if out := l.run("gate", "ps -C tcpdump -o user= | sort -u"); out != "tcpdump" {
 			t.Errorf("tcpdump runs as %q", out)
 		}
-		l.run("gate", "systemctl kill -s KILL --kill-whom=main go-astaro-agent.service; sleep 5")
-		if out := l.run("gate", "pgrep -a tcpdump; ls /var/lib/go-astaro-agent/capture.pcap 2>/dev/null; true"); out != "" {
+		l.run("gate", "systemctl kill -s KILL --kill-whom=main brickgate-agent.service; sleep 5")
+		if out := l.run("gate", "pgrep -a tcpdump; ls /var/lib/brickgate-agent/capture.pcap 2>/dev/null; true"); out != "" {
 			t.Error("left behind: ", out)
 		}
 		l.reach("after the agent was killed during a capture")
-		if out, err := l.try("gate", "command -v termshark >/dev/null && exit 0; go-astaro capture eth1"); err == nil && out != "" || err != nil && !strings.Contains(out, "sudo apt install termshark") {
+		if out, err := l.try("gate", "command -v termshark >/dev/null && exit 0; brickgate capture eth1"); err == nil && out != "" || err != nil && !strings.Contains(out, "sudo apt install termshark") {
 			t.Error("without termshark: ", out, err)
 		}
 	})
 
 	t.Run("unusable", func(t *testing.T) {
 		l := l.of(t)
-		spoil := `sed -i -E 's/"ruleset": ?"/&unusable /' /var/lib/go-astaro-agent/last-good.json && grep -q '"unusable ' /var/lib/go-astaro-agent/last-good.json && sync`
-		l.run("gate", spoil+" && systemctl mask -q go-astaro-agent.service && sync")
+		spoil := `sed -i -E 's/"ruleset": ?"/&unusable /' /var/lib/brickgate-agent/last-good.json && grep -q '"unusable ' /var/lib/brickgate-agent/last-good.json && sync`
+		l.run("gate", spoil+" && systemctl mask -q brickgate-agent.service && sync")
 		l.reboot()
 		l.signIn() // the console runs and is reached
 		for machine, targets := range map[string]string{"lan": wan4 + " [" + wan6 + "]", "wan": published + " [" + lan6 + "] " + gate4 + ":4444"} {
@@ -703,7 +703,7 @@ ip netns del c`)
 				t.Errorf("open from %s with an unusable ruleset: %s", machine, out)
 			}
 		}
-		l.run("gate", "systemctl unmask -q go-astaro-agent.service && systemctl start go-astaro-agent.service")
+		l.run("gate", "systemctl unmask -q brickgate-agent.service && systemctl start brickgate-agent.service")
 		time.Sleep(4 * time.Second)
 		l.reach("after the agent started again")
 		l.run("gate", spoil)
@@ -711,7 +711,7 @@ ip netns del c`)
 		l.signIn()
 		time.Sleep(3 * time.Second)
 		l.reach("after a boot with an unusable ruleset and the agent")
-		l.run("gate", "truncate -s 100 /var/lib/go-astaro-agent/last-good.json && sync")
+		l.run("gate", "truncate -s 100 /var/lib/brickgate-agent/last-good.json && sync")
 		l.reboot()
 		l.signIn()
 		time.Sleep(3 * time.Second)
@@ -809,7 +809,7 @@ ip netns del c`)
 				t.Errorf("open from %s: %s", machine, out)
 			}
 		}
-		if out := l.run("gate", "ss -Hltn | grep -E ':(3000|3001|6379) ' | grep -v 127.0.0.1:3000 || true; ps -o user= -C ntopng,redis-server | sort -u"); out != "go-asta+" && out != "go-astaro-usage" {
+		if out := l.run("gate", "ss -Hltn | grep -E ':(3000|3001|6379) ' | grep -v 127.0.0.1:3000 || true; ps -o user= -C ntopng,redis-server | sort -u"); out != "go-asta+" && out != "brickgate-usage" {
 			t.Error("it listens, or runs as another user: ", out)
 		}
 		var config struct{ Objects []model.Object }
@@ -822,15 +822,15 @@ ip netns del c`)
 			}
 		}
 
-		l.run("gate", "systemctl kill -s STOP go-astaro-usage.service")
+		l.run("gate", "systemctl kill -s STOP brickgate-usage.service")
 		l.reach("with a stuck ntopng")
 		is("failed", time.Minute)
-		l.run("gate", "systemctl kill -s CONT go-astaro-usage.service")
+		l.run("gate", "systemctl kill -s CONT brickgate-usage.service")
 		is("active", time.Minute)
-		l.run("gate", "systemctl set-property --runtime go-astaro-usage.service MemoryMax=40M")
+		l.run("gate", "systemctl set-property --runtime brickgate-usage.service MemoryMax=40M")
 		l.until("ntopng has no memory", time.Minute, func() bool { return strings.Contains(state().Problem, "memory") })
 		l.reach("with an ntopng out of memory")
-		l.run("gate", "systemctl set-property --runtime go-astaro-usage.service MemoryMax=50%")
+		l.run("gate", "systemctl set-property --runtime brickgate-usage.service MemoryMax=50%")
 		is("active", 90*time.Second)
 		measure(false)
 		is("off", 30*time.Second)
@@ -860,7 +860,7 @@ ip netns del c`)
 			t.Errorf("a change with a full disk: %d %.200s", code, out)
 		}
 		l.reach("after a change with a full disk")
-		l.run("gate", "systemctl kill -s KILL go-astaro.service go-astaro-agent.service")
+		l.run("gate", "systemctl kill -s KILL brickgate.service brickgate-agent.service")
 		time.Sleep(5 * time.Second)
 		l.reach("after a restart with a full disk")
 		l.run("gate", "rm -f /var/lib/full /var/lib/full2")
@@ -872,7 +872,7 @@ ip netns del c`)
 	t.Run("flood", func(t *testing.T) {
 		l := l.of(t)
 		size := func() (n int) {
-			fmt.Sscan(l.run("gate", "du -sk /var/log/go-astaro | cut -f1"), &n)
+			fmt.Sscan(l.run("gate", "du -sk /var/log/brickgate | cut -f1"), &n)
 			return
 		}
 		before := size()
@@ -881,7 +881,7 @@ ip netns del c`)
 		l.reach("during a flood")
 		l.signIn()
 		l.until("the flood ends", 30*time.Second, func() bool { _, err := l.try("wan", "systemctl is-active lab-flood"); return err != nil })
-		out := l.run("gate", "nft list counter inet go_astaro blocked | grep packets")
+		out := l.run("gate", "nft list counter inet brickgate blocked | grep packets")
 		grown := size() - before
 		t.Logf("%s; the log grew %d KiB", out, grown)
 		if grown > 20<<10 {
@@ -953,7 +953,7 @@ ip netns del c`)
 			t.Errorf("the second import made %d objects", len(now)-len(after))
 		}
 	})
-	if out := l.run("gate", "journalctl -b -q -p err -u 'go-astaro*' --no-pager | tail -5"); out != "" {
+	if out := l.run("gate", "journalctl -b -q -p err -u 'brickgate*' --no-pager | tail -5"); out != "" {
 		t.Log("errors in the journal of the last boot:\n", out)
 	}
 }

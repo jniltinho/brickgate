@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"go-astaro/internal/config"
-	"go-astaro/internal/service"
+	"brickgate/internal/config"
+	"brickgate/internal/service"
 )
 
 // TLSConfig returns the certificate the console serves: the one of the settings, or a self-signed one that is made
@@ -75,7 +75,7 @@ func selfSigned(certFile, keyFile, hosts string) error {
 		return err
 	}
 	tpl := x509.Certificate{
-		SerialNumber: serial, Subject: pkix.Name{CommonName: "go-astaro", Organization: []string{"go-astaro self-signed"}},
+		SerialNumber: serial, Subject: pkix.Name{CommonName: "brickgate", Organization: []string{"BrickGate self-signed"}},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().AddDate(5, 0, 0),
 		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true,
 		DNSNames: []string{"localhost"}, IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1), net.IPv6loopback},

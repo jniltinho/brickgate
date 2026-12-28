@@ -1,4 +1,4 @@
-module go-astaro
+module brickgate
 
 go 1.27.5
 

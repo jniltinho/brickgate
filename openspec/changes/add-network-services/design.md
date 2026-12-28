@@ -20,8 +20,8 @@ returned to the last good version on failure.
 | DHCPv4 | `kea-dhcp4` | JSON configuration, `-t` check, leases in a documented file; ISC dhcpd is discontinued |
 | NTP | `chrony` | in Debian, client and server in one |
 
-- The programs run as services of Debian, with a systemd drop-in that the agent writes: `/etc/unbound/go-astaro.conf`,
-  `/etc/kea/go-astaro/kea-dhcp4.conf` and `/etc/chrony/go-astaro.conf`. The AppArmor profiles of Debian let each program read only
+- The programs run as services of Debian, with a systemd drop-in that the agent writes: `/etc/unbound/brickgate.conf`,
+  `/etc/kea/brickgate/kea-dhcp4.conf` and `/etc/chrony/brickgate.conf`. The AppArmor profiles of Debian let each program read only
   its own directory. The dashboard warns when one of
   them should run and does not. Without its file a program does not start; when the package is removed the drop-ins go away.
 - They are rendered again when an address or a card appears. Kea refuses its whole configuration when one card is

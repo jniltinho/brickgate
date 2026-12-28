@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"go-astaro/internal/model"
+	"brickgate/internal/model"
 )
 
 // Machine is what a configuration says of the machine itself, besides its network. What is empty stays as it is.
@@ -17,10 +17,10 @@ type Machine struct {
 	SSHOff   bool
 }
 
-const heading = "# Written by go-astaro: a change made here is lost.\n"
+const heading = "# Written by brickgate: a change made here is lost.\n"
 
 // KeysDir has a file of authorized keys for each user.
-const KeysDir = "/etc/ssh/go-astaro"
+const KeysDir = "/etc/ssh/brickgate"
 
 // Settings renders the settings of the machine.
 func Settings(d *model.Document) Machine {

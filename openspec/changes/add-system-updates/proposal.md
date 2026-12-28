@@ -12,7 +12,7 @@ to the repositories stays old in silence. Everything else needs SSH and apt.
 - The dashboard warns of security updates, in red, of other updates, of a check that does not work, and of programs
   that still run the version from before an update.
 - The agent looks for updates once a day when Debian does not do it.
-- Out of scope: going to another release of Debian, removing packages, updating go-astaro itself, choosing the
+- Out of scope: going to another release of Debian, removing packages, updating BrickGate itself, choosing the
   repositories, and restarting the machine from the console.
 
 ## Capabilities

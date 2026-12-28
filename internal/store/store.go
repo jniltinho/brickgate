@@ -19,8 +19,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"go-astaro/internal/config"
-	"go-astaro/internal/model"
+	"brickgate/internal/config"
+	"brickgate/internal/model"
 )
 
 // States of a revision. A revision is pending from its writing until the agent has it in use.
@@ -66,7 +66,7 @@ type Store struct{ db *gorm.DB }
 // Open connects to the database of the settings and creates or upgrades its tables.
 func Open(cfg config.Config) (*Store, error) {
 	var dialect gorm.Dialector
-	file := filepath.Join(cfg.DataDir, "go-astaro.db")
+	file := filepath.Join(cfg.DataDir, "brickgate.db")
 	if cfg.DBDriver == "mariadb" {
 		dialect = mysql.Open(cfg.DBDSN)
 	} else {

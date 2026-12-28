@@ -1,17 +1,17 @@
 package server
 
 import (
+	"brickgate/internal/service"
 	"encoding/json"
 	"fmt"
-	"go-astaro/internal/service"
 	"net/netip"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/model"
+	"brickgate/internal/agent"
+	"brickgate/internal/model"
 )
 
 func TestVPNAccounts(t *testing.T) {

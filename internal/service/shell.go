@@ -1,6 +1,6 @@
 package service
 
-import "go-astaro/internal/agent"
+import "brickgate/internal/agent"
 
 // Shell tells what the SSH server does and who can use it; nothing without an agent.
 func (s *Service) Shell() (agent.ShellStatus, error) {

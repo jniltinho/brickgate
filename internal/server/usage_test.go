@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"go-astaro/internal/agent"
-	"go-astaro/internal/config"
+	"brickgate/internal/agent"
+	"brickgate/internal/config"
 )
 
 // Without anybody measured: what is refused, and what reaches the access log.
@@ -101,7 +101,7 @@ func TestUsage(t *testing.T) {
 	c.want(400, "DELETE", "/api/usage/hosts/x", "")
 
 	// without the line in the log, no answer
-	db, err := sql.Open("sqlite", filepath.Join(dir, "go-astaro.db"))
+	db, err := sql.Open("sqlite", filepath.Join(dir, "brickgate.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

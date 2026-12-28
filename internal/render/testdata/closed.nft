@@ -1,6 +1,6 @@
-add table inet go_astaro
-delete table inet go_astaro
-table inet go_astaro {
+add table inet brickgate
+delete table inet brickgate
+table inet brickgate {
 	limit log_rate {
 		rate 200/second burst 500 packets
 	}

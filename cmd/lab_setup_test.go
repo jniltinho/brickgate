@@ -8,10 +8,10 @@ import (
 	"os/exec"
 	"testing"
 
-	"go-astaro/internal/model"
-	"go-astaro/internal/netlab"
-	"go-astaro/internal/render"
-	"go-astaro/internal/service"
+	"brickgate/internal/model"
+	"brickgate/internal/netlab"
+	"brickgate/internal/render"
+	"brickgate/internal/service"
 )
 
 // What each choice of the setup lets through, with packets.

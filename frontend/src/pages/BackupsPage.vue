@@ -95,7 +95,7 @@ async function remove() {
         {{
           t('It has no key of the VPN. For a complete one, which keeps the delivered client files working on a new machine, run as root:')
         }}
-        <code class="text-fg">go-astaro backup FILE</code>
+        <code class="text-fg">brickgate backup FILE</code>
       </p>
     </div>
     <ConfirmDialog

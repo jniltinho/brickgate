@@ -1,8 +1,8 @@
 package render
 
 import (
+	"brickgate/internal/model"
 	"fmt"
-	"go-astaro/internal/model"
 	"net"
 	"net/netip"
 	"slices"

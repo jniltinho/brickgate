@@ -1,15 +1,15 @@
 # ntopng reads what strangers send, so it may do nothing else: it sees the packets of the chosen interfaces, answers on this
 # machine only and writes in one directory. The agent starts and restarts it: see internal/agent/usage.go.
 [Unit]
-Description=go-astaro network usage: ntopng
-BindsTo=go-astaro-usage-redis.service
-After=go-astaro-usage-redis.service
+Description=BrickGate network usage: ntopng
+BindsTo=brickgate-usage-redis.service
+After=brickgate-usage-redis.service
 
 [Service]
-User=go-astaro-usage
-StateDirectory=go-astaro-usage
+User=brickgate-usage
+StateDirectory=brickgate-usage
 StateDirectoryMode=0700
-ExecStart=/usr/bin/ntopng /run/go-astaro/ntopng.conf
+ExecStart=/usr/bin/ntopng /run/brickgate/ntopng.conf
 UMask=0077
 AmbientCapabilities=CAP_NET_RAW
 CapabilityBoundingSet=CAP_NET_RAW

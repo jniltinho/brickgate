@@ -25,7 +25,7 @@ that is not one of the expected ones makes the object unsupported. Binding defin
 
 **Goals:** nothing wider than before; nothing lost in silence; no secret kept.
 
-**Non-Goals:** identical behaviour where go-astaro decided otherwise (allow rules to Any and the firewall itself).
+**Non-Goals:** identical behaviour where BrickGate decided otherwise (allow rules to Any and the firewall itself).
 
 ## Decisions
 
@@ -50,7 +50,7 @@ that is not one of the expected ones makes the object unsupported. Binding defin
   it is unsupported.
 - **Order** comes from the lists in `main`. A rule absent from them is reported and not imported.
 - **Hidden and automatic objects** (Any, addresses of interfaces, predefined services) are linked to those of
-  go-astaro by meaning, not by name.
+  BrickGate by meaning, not by name.
 - Names and comments are data and are shown as text.
 
 ## Risks / Trade-offs
