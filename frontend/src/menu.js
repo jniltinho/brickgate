@@ -27,6 +27,7 @@ export const menu = [
         ],
       ],
       ['Backup/Restore', '/management/backups'],
+      ['Import from UTM', '/management/import'],
       ['Changelog', '/management/changelog'],
       ['Access log', '/management/access-log'],
     ],

@@ -93,6 +93,7 @@ func (a *api) routes() []route {
 		{"DELETE", "/api/backups/:id", changer, a.deleteBackup},
 		{"POST", "/api/backups/:id/file", changer, a.backupFile},
 		{"POST", "/api/restore", changer, a.restoreBackup},
+		{"POST", "/api/import", changer, a.importUTM},
 		{"GET", "/api/certificate", reader, a.certificate},
 		{"PUT", "/api/certificate", changer, a.putCertificate},
 		{"DELETE", "/api/certificate", changer, a.deleteCertificate},

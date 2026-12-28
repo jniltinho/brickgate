@@ -49,7 +49,7 @@ after the import or its cancellation, and SHALL NOT write its content to logs.
 #### Scenario: Import abandoned
 
 - **WHEN** the administrator leaves the preview without importing
-- **THEN** the file and what was read from it are discarded within one hour
+- **THEN** the server has nothing of the file, because it never keeps it after an answer
 
 ### Requirement: Preview
 
@@ -73,7 +73,12 @@ with the reason, and SHALL NOT replace what it does not support with Any.
 
 #### Scenario: Time period
 
-- **WHEN** an allow rule was limited to a time period
+- **WHEN** an allow rule was limited to a recurring time period
+- **THEN** the period is imported and the rule uses it
+
+#### Scenario: Time period of another kind
+
+- **WHEN** an allow rule was limited to a time period whose form is not known
 - **THEN** it arrives disabled, with a note that the period was not imported
 
 #### Scenario: Group with an unsupported member
@@ -168,7 +173,12 @@ The system SHALL apply an import as one revision, under the same confirmation an
 #### Scenario: Not confirmed
 
 - **WHEN** the import is not confirmed in time
-- **THEN** no imported object remains
+- **THEN** no imported object remains, also when it was the first configuration
+
+#### Scenario: Changed meanwhile
+
+- **WHEN** the configuration changed between the preview and the import
+- **THEN** the import is refused, and the preview is shown again
 
 ### Requirement: Report
 

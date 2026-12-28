@@ -54,11 +54,21 @@ test('every message of the server is translated', () => {
     'service/usage.go',
     'ntopng/client.go',
     'agent/usage.go',
+    'server/import.go',
+    'utmimport/backup.go',
+    'utmimport/translate.go',
+    'utmimport/rules.go',
+    'storable/storable.go',
   ]) {
     for (const line of read(`../../internal/${f}`).split('\n')) {
-      if (!/v\.(fail|check|address)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |warn\(|needs it"/.test(line)) continue
+      if (
+        !/v\.(fail|check|address)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |warn\(|needs it"|append\(\*?notes|append\(remarks|t\.add\(ref|\[\]string\{"[a-z]/.test(
+          line,
+        )
+      )
+        continue
       const joined = line.replace(/"\s*\+\s*\w+\s*\+\s*"/g, '%s').replace(/"\s*\+\s*[\w.[\]]+/g, '%s"')
-      messages.push(...[...joined.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).filter((m) => m.includes(' ')))
+      messages.push(...[...joined.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).filter((m) => m.includes(' ') && /[a-z]/.test(m)))
     }
   }
   expect(messages.length).toBeGreaterThan(80)

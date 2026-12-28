@@ -64,6 +64,7 @@ export const pages = [
   '/management/changelog',
   '/management/access-log',
   '/management/backups',
+  '/management/import',
   '/management/certificate',
   '/definitions',
   '/definitions/users',

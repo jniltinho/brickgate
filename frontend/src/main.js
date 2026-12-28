@@ -12,6 +12,7 @@ import ConnectionsPage from './pages/ConnectionsPage.vue'
 import DashboardPage from './pages/DashboardPage.vue'
 import DefinitionsPage from './pages/DefinitionsPage.vue'
 import EventsPage from './pages/EventsPage.vue'
+import ImportPage from './pages/ImportPage.vue'
 import HardwarePage from './pages/HardwarePage.vue'
 import ListPage from './pages/ListPage.vue'
 import LiveLogPage from './pages/LiveLogPage.vue'
@@ -30,6 +31,7 @@ const router = createRouter({
     { path: '/management/changelog', component: ChangelogPage },
     { path: '/management/access-log', component: EventsPage },
     { path: '/management/backups', component: BackupsPage },
+    { path: '/management/import', component: ImportPage },
     { path: '/management/certificate', component: CertificatePage },
     { path: '/definitions/users', component: AccountsPage },
     { path: '/site-to-site/ipsec', component: ListPage, props: { kind: 'ipsec_connection' } },

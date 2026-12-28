@@ -120,6 +120,10 @@ paths:
     post:
       summary: "What a restore of a stored copy (`id`) or of a `file` in base64 with its `passphrase` would do; with `apply`, do it and wait for a confirmation. `cards` maps each missing card to one of this machine, or to `-`"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/import:
+    post:
+      summary: "What the backup of a UTM 9 without encryption (`file`, in base64) would become here: `plan`, and the revision it was compared with, `base`. With `apply` and that `base`, do it in one revision. `options`: `interfaces` with their `cards`, or `links` to interfaces of here; `choices` for the conflicts; `off` to import every rule disabled. Nothing of the file is kept"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/certificate:
     get:
       summary: "The certificate of the console; never its key"
