@@ -96,11 +96,17 @@ const tone = (s) => (['error', 'critical', 'emergency'].includes(s) ? 'text-err'
           {{ t(label) }}
         </button>
       </nav>
-      <div v-if="view === 'now' && host" class="grid min-h-0 flex-1 grid-cols-[22rem_minmax(0,1fr)] items-start gap-3">
-        <section class="section fill max-h-full">
+      <div v-if="view === 'now' && host" class="pair-of-lists">
+        <section class="section fill">
           <h2 class="section-title">{{ t('Applications') }}</h2>
           <div class="scroller">
             <table class="list">
+              <thead>
+                <tr>
+                  <th>{{ t('Application') }}</th>
+                  <th>{{ t('Bytes') }}</th>
+                </tr>
+              </thead>
               <tbody>
                 <tr v-for="a in host.applications" :key="a.name">
                   <td>{{ a.name }}</td>
@@ -113,8 +119,8 @@ const tone = (s) => (['error', 'critical', 'emergency'].includes(s) ? 'text-err'
           </div>
           <p v-if="!host.applications.length" class="p-3 text-fg-muted">{{ t('Nothing found.') }}</p>
         </section>
-        <section class="section fill max-h-full">
-          <ListTools :list="list" />
+        <section class="section fill">
+          <ListTools :list="list" :title="t('Flows')" />
           <div class="scroller"><FlowTable :list="list" :inter="chosen" /></div>
           <p v-if="!list.found.value.length" class="p-3 text-fg-muted">{{ t('It has no open flow.') }}</p>
         </section>

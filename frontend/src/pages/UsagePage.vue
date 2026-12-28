@@ -72,11 +72,17 @@ const most = computed(() => now.value?.applications[0]?.rate || 1)
       </dl>
     </section>
     <LoadingState v-if="usage.state === 'active' && !now?.at && !error" />
-    <div v-if="now?.at" class="grid min-h-0 flex-1 grid-cols-[22rem_minmax(0,1fr)] items-start gap-3">
-      <section class="section fill max-h-full">
+    <div v-if="now?.at" class="pair-of-lists">
+      <section class="section fill">
         <h2 class="section-title">{{ t('Applications') }}</h2>
         <div class="scroller">
           <table class="list">
+            <thead>
+              <tr>
+                <th>{{ t('Application') }}</th>
+                <th>{{ t('Now') }}</th>
+              </tr>
+            </thead>
             <tbody>
               <tr v-for="a in now.applications" :key="a.name">
                 <td>
@@ -95,8 +101,8 @@ const most = computed(() => now.value?.applications[0]?.rate || 1)
         </div>
         <p v-if="!now.applications.length" class="p-3 text-fg-muted">{{ t('No traffic in the last seconds.') }}</p>
       </section>
-      <section class="section fill max-h-full">
-        <ListTools :list="list">
+      <section class="section fill">
+        <ListTools :list="list" :title="t('Hosts')">
           <select v-model="side" class="field" :aria-label="t('Which hosts')">
             <option value="local">{{ t('Hosts inside') }}</option>
             <option value="remote">{{ t('Hosts outside') }}</option>

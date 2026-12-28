@@ -128,8 +128,19 @@ body {
   border-bottom: 2px solid var(--color-header-bar);
   font-weight: 600;
 }
-.section-title .field {
+.section-title :is(.field, .btn) {
   height: 1.7rem;
+  font-weight: 400;
+}
+/* a short list beside a long one: heads in one line, and as high as the higher one, within the page */
+.pair-of-lists {
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, auto);
+  grid-template-columns: 22rem minmax(0, 1fr);
+  align-content: start;
+  gap: 0.75rem;
+  min-height: 0;
 }
 .field {
   height: var(--control);
@@ -775,14 +786,14 @@ input[type='number']::-webkit-inner-spin-button {
 }
 /* the sheet has the line of the tabs, and its first row the colour of the chosen one */
 .tabs + .section,
-.tabs + :not(.folder) > .section:first-child {
+.tabs + :not(.folder, .pair-of-lists) > .section:first-child {
   border-color: var(--color-line-strong);
   border-top-left-radius: 0;
 }
-:is(.tabs + .section, .tabs + :not(.folder) > .section:first-child) > :first-child {
+:is(.tabs + .section, .tabs + :not(.folder, .pair-of-lists) > .section:first-child) > :first-child {
   background: var(--color-surface);
 }
-:is(.tabs + .section, .tabs + :not(.folder) > .section:first-child) > .section-title:first-child {
+:is(.tabs + .section, .tabs + :not(.folder, .pair-of-lists) > .section:first-child) > .section-title:first-child {
   border-bottom: 1px solid var(--color-line);
 }
 .folder {

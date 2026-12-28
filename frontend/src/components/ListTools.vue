@@ -5,11 +5,12 @@ import { t } from '../i18n'
 import { sizes } from '../list'
 import ActionsMenu from './ActionsMenu.vue'
 
-defineProps({ list: Object, actions: Array, searched: Boolean }) // searched: the page has a search of its own
+defineProps({ list: Object, actions: Array, searched: Boolean, title: String }) // searched: the page has a search of its own; title: it is the head of its card
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+  <div class="flex items-center gap-2" :class="title ? 'section-title' : 'flex-wrap border-b border-line px-3 py-2'">
+    <h2 v-if="title" class="mr-2">{{ title }}</h2>
     <slot />
     <input v-if="!searched" v-model="list.state.find" type="search" class="field w-64" :placeholder="t('Find')" :aria-label="t('Find')" />
     <ActionsMenu
@@ -18,7 +19,7 @@ defineProps({ list: Object, actions: Array, searched: Boolean }) // searched: th
       :label="t('Chosen: {n}', { n: list.chosen.size })"
       :actions="actions"
     />
-    <div class="ml-auto flex items-center gap-1.5">
+    <div class="ml-auto flex items-center gap-1.5 font-normal">
       <span class="text-fg-muted" aria-live="polite">{{
         t('{n} of {total}', { n: list.found.value.length, total: list.total.value })
       }}</span>
