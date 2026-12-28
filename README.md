@@ -59,6 +59,8 @@ The changes, in order:
 5. [add-utm-import](openspec/changes/add-utm-import/proposal.md) — import of an Astaro / UTM 9 backup (`.abf`)
 6. [add-traffic-insight](openspec/changes/add-traffic-insight/proposal.md) — who uses the network and for what, with
    ntopng
+7. [add-packet-capture](openspec/changes/add-packet-capture/proposal.md) — see the packets of an interface, in the console
+   and, at the terminal, with termshark
 
 Independent project, not affiliated with or endorsed by Sophos. "Astaro" and "Sophos" are trademarks of their owner;
 the working name must be reviewed before the repository becomes public.
