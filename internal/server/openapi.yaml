@@ -69,8 +69,8 @@ paths:
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/revisions:
     get:
-      summary: "Changelog, 50 at a time; query `before`"
-      parameters: [{ name: before, in: query, required: false, schema: { type: integer } }]
+      summary: "Changelog from the newest, `limit` at a time (50, at most 500); query `before`"
+      parameters: [{ name: before, in: query, required: false, schema: { type: integer } }, { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500 } }]
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/revisions/{number}:
     parameters:
@@ -193,9 +193,20 @@ paths:
     post:
       summary: "End a tunnel, which then starts again"
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/shell:
+    get:
+      summary: "The SSH server of the machine now, whoever configured it, and the users that can have a shell"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/shell/users/{name}/password:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    put:
+      summary: "Give a user of the machine another password; only the machine keeps it, as a hash"
+      requestBody: { content: { application/json: { schema: { type: object, required: [password], properties: { password: { type: string } } } } } }
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/events:
     get:
-      summary: "Access log, last 200 lines"
+      summary: "Access log, last 5000 lines"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/status:
     get:

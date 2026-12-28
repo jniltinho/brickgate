@@ -3,11 +3,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
 import { t, when } from '../i18n'
+import { useList } from '../list'
+import ListTools from '../components/ListTools.vue'
+import SortHead from '../components/SortHead.vue'
 
 const list = ref([])
 const loaded = ref(false)
 const error = ref('')
-const search = ref('')
 onMounted(async () => {
   try {
     list.value = await api('GET', '/events')
@@ -16,33 +18,31 @@ onMounted(async () => {
   }
   loaded.value = true
 })
-const rows = computed(() => {
-  const words = search.value.toLowerCase().split(/\s+/).filter(Boolean)
-  return list.value.filter((e) => words.every((w) => `${e.username} ${e.source} ${e.action} ${e.result}`.toLowerCase().includes(w)))
-})
+const pages = useList(
+  computed(() =>
+    list.value.map((e) => ({ id: e.id, e, sort: e, text: `${e.username} ${e.source} ${e.action} ${e.result}`.toLowerCase() })),
+  ),
+)
 </script>
 
 <template>
   <section class="section fill">
-    <div class="flex items-center gap-2 border-b border-line p-2">
-      <input v-model="search" type="search" class="field w-72" :placeholder="t('Find')" :aria-label="t('Find')" />
-      <span class="ml-auto text-fg-muted" aria-live="polite">{{ t('{n} of {total}', { n: rows.length, total: list.length }) }}</span>
-    </div>
+    <ListTools :list="pages" />
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
     <p v-if="!loaded" class="loading">{{ t('Loading…') }}</p>
     <div class="scroller">
       <table class="list">
         <thead>
           <tr>
-            <th>{{ t('Date') }}</th>
-            <th>{{ t('User') }}</th>
-            <th>{{ t('From') }}</th>
-            <th>{{ t('Action') }}</th>
-            <th>{{ t('Result') }}</th>
+            <SortHead :list="pages" by="at">{{ t('Date') }}</SortHead>
+            <SortHead :list="pages" by="username">{{ t('User') }}</SortHead>
+            <SortHead :list="pages" by="source">{{ t('From') }}</SortHead>
+            <SortHead :list="pages" by="action">{{ t('Action') }}</SortHead>
+            <SortHead :list="pages" by="result">{{ t('Result') }}</SortHead>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="e in rows" :key="e.id">
+          <tr v-for="{ e } in pages.shown.value" :key="e.id">
             <td class="whitespace-nowrap">{{ when(e.at) }}</td>
             <td class="font-semibold">{{ e.username }}</td>
             <td>{{ e.source }}</td>

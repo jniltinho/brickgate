@@ -29,7 +29,8 @@ type request struct {
 	Held     bool            `json:"held,omitempty"` // the change waits for a confirmation in any case
 	Members  *Members        `json:"members,omitempty"`
 	Account  model.ID        `json:"account,omitempty"` // to issue a client file for
-	Text     string          `json:"text,omitempty"`    // the file of the other end of a tunnel, or its key
+	Text     string          `json:"text,omitempty"`    // the file of the other end of a tunnel, its key, or a password
+	User     string          `json:"user,omitempty"`    // of the machine, whose password it is
 	ID       uint64          `json:"id,omitempty"`      // of a connection to end, or of the last event seen
 }
 
@@ -43,10 +44,11 @@ type answer struct {
 	Sites   []SiteStatus    `json:"sites,omitempty"`
 	Names   map[string]Name `json:"names,omitempty"`
 	File    *ClientFile     `json:"file,omitempty"`
+	Shell   *ShellStatus    `json:"shell,omitempty"`
 }
 
 // refusals are answers, not failures: the client gives them back as they are.
-var refusals = []error{ErrWaiting, ErrNotWaiting, ErrOldAccounts, ErrVPNOff, ErrNoConnection, ErrNoSite}
+var refusals = []error{ErrWaiting, ErrNotWaiting, ErrOldAccounts, ErrVPNOff, ErrNoConnection, ErrNoSite, ErrNoShellUser, ErrShellPassword}
 
 // Handler is the fixed set of operations. None of them carries a command, a path or the content of a file.
 func (a *Agent) Handler() http.Handler {
@@ -103,6 +105,12 @@ func (a *Agent) Handler() http.Handler {
 		out.Names = a.Names()
 		return nil
 	})
+	reply("GET /shell", func(_ request, out *answer) error {
+		st, err := a.sys.Shell()
+		out.Shell = &st
+		return err
+	})
+	reply("POST /shell/password", func(in request, _ *answer) error { return a.setShellPassword(in.User, in.Text) })
 	reply("GET /sites", func(_ request, out *answer) error {
 		out.Sites = append(a.sites.status(), a.ipsec.status()...)
 		return nil
@@ -360,6 +368,21 @@ func (c *Client) RestartSite(id model.ID) error {
 // InstallSite puts the file that the other end made in use.
 func (c *Client) InstallSite(id model.ID, text string) error {
 	_, err := c.send("POST", "sites/install", request{Account: id, Text: text})
+	return err
+}
+
+// Shell tells what the SSH server does, and its users.
+func (c *Client) Shell() (ShellStatus, error) {
+	out, err := c.send("GET", "shell", request{})
+	if out.Shell == nil {
+		return ShellStatus{Users: []ShellUser{}}, err
+	}
+	return *out.Shell, err
+}
+
+// SetShellPassword gives a user of the machine another password.
+func (c *Client) SetShellPassword(user, password string) error {
+	_, err := c.send("POST", "shell/password", request{User: user, Text: password})
 	return err
 }
 

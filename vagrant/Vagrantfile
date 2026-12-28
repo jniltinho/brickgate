@@ -49,7 +49,7 @@ Vagrant.configure("2") do |config|
       if name == "gate" # what the package needs, so that the lab itself needs no Internet
         m.vm.provision "shell", inline: tools + "charon-systemd nftables conntrack openvpn procps kmod"
       else
-        m.vm.provision "shell", inline: tools + "curl openvpn python3 hping3 iproute2"
+        m.vm.provision "shell", inline: tools + "curl openvpn python3 hping3 iproute2 sshpass"
       end
     end
   end

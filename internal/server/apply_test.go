@@ -80,6 +80,8 @@ func (d *double) Names() (map[string]agent.Name, error)      { return d.names, d
 func (d *double) Sites() ([]agent.SiteStatus, error)         { return d.sites, d.err }
 func (d *double) IssueSite(id model.ID) (string, error)      { return "file for " + string(id), d.err }
 func (d *double) SetSiteKey(id model.ID, key string) error   { d.file = key; return d.err }
+func (d *double) Shell() (agent.ShellStatus, error)          { return agent.ShellStatus{}, d.err }
+func (d *double) SetShellPassword(string, string) error      { return d.err }
 func (d *double) RestartSite(model.ID) error                 { return d.err }
 func (d *double) InstallSite(id model.ID, text string) error { d.file = text; return d.err }
 func (d *double) Links() ([]agent.Link, error)               { return []agent.Link{{Name: "eth0", Up: true}}, d.err }

@@ -1,5 +1,79 @@
 // Brazilian Portuguese. i18n.test.js fails when a text of the console or a message of the server is missing here.
 export default {
+  Apply: 'Aplicar',
+  'New password': 'Nova senha',
+  'While the sign-in is as the machine has it, this has to be its port too':
+    'Enquanto a entrada for como a máquina tem, esta precisa ser também a porta dela',
+  'Sign-in of root': 'Entrada do root',
+  'As this machine has it': 'Como esta máquina tem',
+  Never: 'Nunca',
+  'Only with a public key': 'Só com chave pública',
+  'In every way': 'De todas as formas',
+  'As this machine has it: the files of its SSH server count, also for the two ways below':
+    'Como esta máquina tem: valem os arquivos do servidor SSH dela, também para as duas formas abaixo',
+  'Password authentication': 'Autenticação por senha',
+  'Shell users sign in with their passwords': 'Os usuários do shell entram com suas senhas',
+  'Public key authentication': 'Autenticação por chave pública',
+  'Shell users sign in with their keys': 'Os usuários do shell entram com suas chaves',
+  'Authorized keys': 'Chaves autorizadas',
+  Organization: 'Organização',
+  Organizational: 'Organizacional',
+  'Organizational information': 'Informações da organização',
+  City: 'Cidade',
+  Country: 'País',
+  'E-mail of the administrator': 'E-mail do administrador',
+  'Time zone': 'Fuso horário',
+  'Time servers': 'Servidores de hora',
+  'Time servers (NTP)': 'Servidores de hora (NTP)',
+  'Time and date': 'Hora e data',
+  'Name resolution': 'Resolução de nomes',
+  Authentication: 'Autenticação',
+  'Empty: the one that the machine has': 'Vazio: o que a máquina tem',
+  'Names or addresses. Empty: those that the machine has': 'Nomes ou endereços. Vazio: os que a máquina tem',
+  'Whose firewall this is. It is only information, for who looks after it.':
+    'De quem é este firewall. É só informação, para quem cuida dele.',
+  'The whole name of this firewall, as other machines know it. The machine takes this name too.':
+    'O nome completo deste firewall, como as outras máquinas o conhecem. A máquina também passa a ter este nome.',
+  'The DNS servers that the firewall itself asks. The machines of the networks do not use them through it.':
+    'Os servidores DNS que o próprio firewall consulta. As máquinas das redes não os usam através dele.',
+  'IPv6 has rules, routes and VPN addresses like IPv4. Turn it off only when no network uses it.':
+    'O IPv6 tem regras, rotas e endereços de VPN como o IPv4. Desligue só quando nenhuma rede o usa.',
+  'The logs and the daily backup follow it. The console shows the hours in the zone of your browser.':
+    'Os logs e o backup diário seguem este fuso. O console mostra as horas no fuso do seu navegador.',
+  'A right clock is needed by certificates, VPN and logs. The firewall asks these servers for it.':
+    'Certificados, VPN e logs precisam do relógio certo. O firewall o acerta com estes servidores.',
+  'Who reaches the SSH server of this machine. Name only the networks of administrators, or none.':
+    'Quem alcança o servidor SSH desta máquina. Informe só as redes dos administradores, ou nenhuma.',
+  'Keys are safer than passwords. The change is undone unless you confirm it: try a new sign-in by SSH before that.':
+    'Chaves são mais seguras que senhas. A alteração é desfeita se você não a confirmar: antes disso, teste uma nova entrada por SSH.',
+  'The public key of each person, one a line. They count besides the keys that a user has in the own home.':
+    'A chave pública de cada pessoa, uma por linha. Elas valem além das chaves que o usuário tem na própria pasta.',
+  'Public key': 'Chave pública',
+  'Add a key': 'Adicionar uma chave',
+  'Remove the key of {name}': 'Remover a chave de {name}',
+  SSH: 'SSH',
+  'SSH is on': 'O SSH está ligado',
+  'SSH is off': 'O SSH está desligado',
+  'SSH was turned on': 'O SSH foi ligado',
+  'SSH was turned off': 'O SSH foi desligado',
+  'root never signs in': 'o root nunca entra',
+  'root signs in only with a key': 'o root entra só com chave',
+  'root signs in in every way': 'o root entra de todas as formas',
+  'Passwords are accepted': 'Senhas são aceitas',
+  'Passwords are refused': 'Senhas são recusadas',
+  'Public keys are accepted': 'chaves públicas são aceitas',
+  'Public keys are refused': 'chaves públicas são recusadas',
+  'The state of SSH is shown when the agent of the firewall is running.':
+    'O estado do SSH aparece quando o agente do firewall está em execução.',
+  'The SSH server is not installed on this machine.': 'O servidor SSH não está instalado nesta máquina.',
+  'The SSH server is not running.': 'O servidor SSH não está em execução.',
+  'Passwords of the shell users': 'Senhas dos usuários do shell',
+  'Choose a user': 'Escolha um usuário',
+  'This user has no password yet': 'Este usuário ainda não tem senha',
+  'It is given to the machine at once and is not in the configuration, the backups or the changelog. At least 10 characters.':
+    'Ela vai para a máquina na hora e não fica na configuração, nos backups nem no histórico. No mínimo 10 caracteres.',
+  'Set the password': 'Definir a senha',
+  'The password of {name} was changed': 'A senha de {name} foi alterada',
   'Loading…': 'Carregando…',
   'Leave without saving?': 'Sair sem salvar?',
   'Discard the changes': 'Descartar as alterações',
@@ -355,8 +429,8 @@ export default {
   Overview: 'Visão geral',
   Total: 'Total',
   Traffic: 'Tráfego',
-  '{author} changed what reaches this console. Without a confirmation the change is undone in {n} seconds.':
-    '{author} mudou algo que dá acesso a este console. Sem confirmação, a alteração é desfeita em {n} segundos.',
+  '{author} changed who reaches this firewall, or how. Without a confirmation the change is undone in {n} seconds.':
+    '{author} mudou quem alcança este firewall, ou como. Sem confirmação, a alteração é desfeita em {n} segundos.',
   'Keep the change': 'Manter a alteração',
   'The change is final': 'A alteração é definitiva',
   'The change was undone': 'A alteração foi desfeita',
@@ -588,6 +662,20 @@ export default {
 
 // Messages of the server, with a {placeholder} where it puts a value.
 export const server = {
+  'one line of at most 200 characters': 'uma linha de no máximo 200 caracteres',
+  'not a time zone such as Europe/Berlin': 'não é um fuso horário como Europe/Berlin',
+  'this machine does not know this time zone': 'esta máquina não conhece este fuso horário',
+  'not the name or the address of a server': 'não é o nome nem o endereço de um servidor',
+  'root signs in never, with a key, or in every way': 'o root entra nunca, com chave, ou de todas as formas',
+  'nobody could sign in: allow passwords or public keys, or turn SSH off':
+    'ninguém conseguiria entrar: permita senhas ou chaves públicas, ou desligue o SSH',
+  'not the name of a user of the machine': 'não é o nome de um usuário da máquina',
+  'not a public key: a line such as ssh-ed25519 AAAA… name is needed':
+    'não é uma chave pública: é preciso uma linha como ssh-ed25519 AAAA… nome',
+  'the SSH server is not installed on this machine: install the package openssh-server':
+    'o servidor SSH não está instalado nesta máquina: instale o pacote openssh-server',
+  'this machine has no such shell user': 'esta máquina não tem esse usuário de shell',
+  'the password needs 10 to 256 characters, in one line': 'a senha precisa de 10 a 256 caracteres, em uma linha',
   'the console moves to https://{a} and the change has to be confirmed there':
     'o console muda para https://{a} e a alteração precisa ser confirmada lá',
   'the address that this console was opened with goes away': 'o endereço pelo qual este console foi aberto deixa de existir',

@@ -13,7 +13,7 @@ section: net
 priority: optional
 depends: [charon-systemd, nftables, conntrack, iproute2, kmod, "openvpn (>= 2.6)", passwd, procps, "systemd (>= 257)"]
 # the corrections of Debian reach the firewall by themselves
-recommends: [unattended-upgrades]
+recommends: [unattended-upgrades, openssh-server, systemd-timesyncd]
 contents:
   - { src: bin/go-astaro, dst: /usr/bin/go-astaro, file_info: { mode: 0755 } }
   - { src: packaging/systemd/go-astaro.service, dst: /usr/lib/systemd/system/go-astaro.service, file_info: { mode: 0644 } }

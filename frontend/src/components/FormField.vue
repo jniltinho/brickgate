@@ -2,6 +2,7 @@
 // The input of one field of a kind, by its type; the message of the server or the hint goes under it.
 import { t } from '../i18n'
 import AddressesField from './AddressesField.vue'
+import KeysField from './KeysField.vue'
 import PasswordField from './PasswordField.vue'
 import RefField from './RefField.vue'
 
@@ -29,6 +30,7 @@ const model = defineModel()
       <option v-for="[v, label] in field.options" :key="v" :value="v">{{ t(label) }}</option>
     </select>
     <AddressesField v-else-if="field.type === 'addresses'" v-model="model" :input-id="inputId" :invalid="!!issue" />
+    <KeysField v-else-if="field.type === 'keys'" v-model="model" :input-id="inputId" :invalid="!!issue" />
     <label v-else-if="field.type === 'checkbox'" class="flex min-h-[1.9rem] items-center gap-2">
       <input :id="inputId" v-model="model" type="checkbox" class="size-4" />
       <span v-if="field.hint" class="text-fg-muted">{{ t(field.hint) }}</span>
@@ -38,6 +40,7 @@ const model = defineModel()
       :id="inputId"
       :value="(model || []).join(', ')"
       class="field w-full"
+      :placeholder="field.example"
       :aria-invalid="!!issue"
       @change="model = $event.target.value.split(/[\s,]+/).filter(Boolean)"
     />

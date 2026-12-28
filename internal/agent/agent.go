@@ -40,6 +40,10 @@ type System interface {
 	Network(files map[string]string, links []render.Link) error // replaces them, and waits for the fixed addresses
 	Links() ([]Link, error)                                     // every device, for the console
 
+	Settings(render.Machine) error                // name, clock and SSH server of the machine; nothing when they are already so
+	Shell() (ShellStatus, error)                  // the SSH server now, and who may use it
+	SetShellPassword(user, password string) error // of a user of the machine
+
 	OpenVPN(ctx context.Context, config string) error // runs the server until it ends or the context does
 	IPsec(ctx context.Context, config string) error   // runs strongSwan until it ends or the context does
 	ClientKey(server string) (string, error)          // a new key of tls-crypt-v2, wrapped with the file of the server
@@ -207,12 +211,12 @@ func (a *Agent) apply(revision uint64, d *model.Document, held bool) (Status, er
 
 // risky tells whether a change could cut the administrator off. The closed ruleset is what reaches the console and
 // nothing else, so it differs exactly when access, anti-spoofing or an address that they use does. Who comes through the
-// VPN also needs its port.
+// VPN also needs its port, and who comes by SSH a way to sign in.
 func (a *Agent) risky(d *model.Document, f render.Facts) bool {
 	vpn := func(d *model.Document) (out []any) {
 		for _, o := range d.Objects {
 			switch o.Data.(type) {
-			case *model.VPN, *model.VPNProfile:
+			case *model.VPN, *model.VPNProfile, *model.Shell:
 				out = append(out, o.ID, o.Data)
 			}
 		}
@@ -227,6 +231,10 @@ func (a *Agent) risky(d *model.Document, f render.Facts) bool {
 // enter puts a configuration in use. While the network changes the ruleset is closed, so that no packet crosses a
 // mixture of two configurations; again tells networkd to read files that did not change.
 func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
+	settings := a.sys.Settings(render.Settings(s.Document))
+	if settings != nil && s != a.good {
+		return settings
+	}
 	files := render.Network(s.Document, f)
 	have, err := a.sys.Files()
 	if err != nil {
@@ -255,6 +263,9 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 	if err := a.load(s); err != nil {
 		s.Ruleset = old // it is not in use, and will be tried again
 		return err
+	}
+	if settings != nil {
+		slog.Error("the settings of the machine are not complete", "err", settings)
 	}
 	if problem != nil { // a card that does not answer must not close the firewall that was good
 		slog.Error("the network of the last good configuration is not complete", "err", problem)
@@ -442,7 +453,7 @@ func (a *Agent) empty() error {
 		err = errors.Join(err, a.sys.Network(map[string]string{}, nil))
 	}
 	a.Close()
-	return errors.Join(err, a.swap(render.None))
+	return errors.Join(err, a.sys.Settings(render.Machine{}), a.swap(render.None))
 }
 
 // save writes the last good configuration: complete, or not at all.

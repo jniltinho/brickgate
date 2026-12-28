@@ -29,6 +29,8 @@ type machine struct {
 	inUse     []uint8
 	forgot    []uint8
 	fail      string
+	settings  render.Machine
+	password  string
 }
 
 var errBroken = errors.New("broken")
@@ -75,8 +77,19 @@ func (m *machine) Network(files map[string]string, _ []render.Link) error {
 }
 func (m *machine) OpenVPN(ctx context.Context, _ string) error { <-ctx.Done(); return nil }
 func (m *machine) IPsec(ctx context.Context, _ string) error   { <-ctx.Done(); return nil }
-func (m *machine) ClientKey(string) (string, error)            { return "key", nil }
-func (m *machine) Forget(n uint8) error                        { m.forgot = append(m.forgot, n); return nil }
+func (m *machine) Shell() (ShellStatus, error) {
+	return ShellStatus{Installed: true, Users: []ShellUser{{Name: "ana"}}}, nil
+}
+func (m *machine) SetShellPassword(user, password string) error {
+	m.password = user + " " + password
+	return nil
+}
+func (m *machine) Settings(s render.Machine) error {
+	m.settings = s
+	return m.step("settings")
+}
+func (m *machine) ClientKey(string) (string, error) { return "key", nil }
+func (m *machine) Forget(n uint8) error             { m.forgot = append(m.forgot, n); return nil }
 
 // document is a firewall whose console is open to one network.
 func document(t *testing.T, console string) *model.Document {
@@ -189,7 +202,7 @@ func start(t *testing.T, m *machine, dir string) *Agent {
 }
 
 func TestFailures(t *testing.T) {
-	for _, step := range []string{"addresses", "counter", "check", "files", "network", "load", "verify", "save"} {
+	for _, step := range []string{"addresses", "counter", "check", "files", "settings", "network", "load", "verify", "save"} {
 		m := &machine{}
 		a := start(t, m, t.TempDir())
 		base := withRule(document(t, "192.0.2.0/24"))
@@ -218,6 +231,36 @@ func TestFailures(t *testing.T) {
 		if after, _ := os.ReadFile(stored); m.loaded != before || !maps.Equal(m.files, files) || string(after) != string(disk) || m.open {
 			t.Errorf("%s: the state is not the one from before", step)
 		}
+	}
+}
+
+func TestShell(t *testing.T) {
+	m := &machine{}
+	a := start(t, m, t.TempDir())
+	base := document(t, "192.0.2.0/24")
+	if _, err := a.Apply(1, base); err != nil {
+		t.Fatal(err)
+	}
+	next := base.Clone()
+	*next.Index()["shell"].Data.(*model.Shell) = model.Shell{Port: 22, Root: "no", Keys: true}
+	if st, err := a.Apply(2, next); err != nil || !st.Waiting || !strings.Contains(m.settings.SSH, "PasswordAuthentication no") {
+		t.Errorf("another way to sign in waits for a confirmation: %+v %v", st, err)
+	}
+	if _, err := a.Undo(2); err != nil || m.settings.SSH != "" {
+		t.Errorf("undone, the SSH server has what it had: %v %q", err, m.settings.SSH)
+	}
+	for _, x := range [][2]string{{"ana", "short"}, {"ana", "two lines\nroot:owned by me"}, {"daemon", "long enough 1"}} {
+		if err := a.setShellPassword(x[0], x[1]); err == nil || m.password != "" {
+			t.Errorf("%q was accepted", x)
+		}
+	}
+	if err := a.setShellPassword("ana", "long enough 1"); err != nil || m.password != "ana long enough 1" {
+		t.Error(err)
+	}
+	got := shellUsers("root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1::/:/usr/sbin/nologin\nbackup:x:34:34::/:/bin/sh\nana:x:1000:1000::/home/ana:/bin/bash\nnobody:x:65534:65534::/:/bin/sh\n",
+		"root:*:1::::::\nana:$y$abc:1::::::\n")
+	if want := []ShellUser{{"root", false}, {"ana", true}}; !slices.Equal(got, want) {
+		t.Errorf("shell users: %v", got)
 	}
 }
 

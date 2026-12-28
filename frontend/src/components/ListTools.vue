@@ -5,13 +5,13 @@ import { t } from '../i18n'
 import { sizes } from '../list'
 import ActionsMenu from './ActionsMenu.vue'
 
-defineProps({ list: Object, actions: Array })
+defineProps({ list: Object, actions: Array, searched: Boolean }) // searched: the page has a search of its own
 </script>
 
 <template>
   <div class="flex flex-wrap items-center gap-2 border-b border-line p-2">
     <slot />
-    <input v-model="list.state.find" type="search" class="field w-64" :placeholder="t('Find')" :aria-label="t('Find')" />
+    <input v-if="!searched" v-model="list.state.find" type="search" class="field w-64" :placeholder="t('Find')" :aria-label="t('Find')" />
     <ActionsMenu
       v-if="actions && list.chosen.size"
       :of="t('the chosen ones')"

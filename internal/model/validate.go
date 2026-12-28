@@ -1,6 +1,8 @@
 package model
 
 import (
+	"encoding/base64"
+	"encoding/binary"
 	"fmt"
 	"net/netip"
 	"regexp"
@@ -73,9 +75,17 @@ func (d *Document) Validate() error {
 			v.access(o, x.Networks, x.Port, x.AllowAny)
 		case *Shell:
 			v.access(o, x.Networks, x.Port, x.AllowAny)
+			v.shell(o, x)
 		case *System:
 			v.check(hostname(x.Hostname), o, "hostname", "not a valid host name")
 			v.addresses(o, "name_servers", x.NameServers)
+			for field, text := range map[string]string{"organization": x.Organization, "city": x.City, "country": x.Country, "contact": x.Contact} {
+				v.check(len(text) <= 200 && !strings.ContainsFunc(text, unicode.IsControl), o, field, "one line of at most 200 characters")
+			}
+			v.check(x.TimeZone == "" || zonePattern.MatchString(x.TimeZone), o, "time_zone", "not a time zone such as Europe/Berlin")
+			for _, s := range x.TimeServers {
+				v.check(PublicHost(s), o, "time_servers", "not the name or the address of a server")
+			}
 		case *VPN:
 			v.vpn(o, x)
 		case *Site:
@@ -656,6 +666,36 @@ func (v *validator) access(o Object, ids []ID, port uint16, allowAny bool) {
 			v.fail(o, "networks", "%s opens the access to everyone, which needs a separate acknowledgement", l.name)
 		}
 	}
+}
+
+var (
+	zonePattern = regexp.MustCompile(`^[A-Za-z0-9_+-]{1,32}(/[A-Za-z0-9_+-]{1,32}){0,2}$`)
+	userPattern = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
+	keyTypes    = []string{"ssh-ed25519", "ssh-rsa", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
+		"sk-ssh-ed25519@openssh.com", "sk-ecdsa-sha2-nistp256@openssh.com"}
+)
+
+// ShellUser tells whether a text is the name of a user of the machine, and nothing else.
+func ShellUser(s string) bool { return userPattern.MatchString(s) }
+
+func (v *validator) shell(o Object, x *Shell) {
+	v.check(slices.Contains([]string{"", "no", "keys", "yes"}, x.Root), o, "root", "root signs in never, with a key, or in every way")
+	v.check(x.Root == "" || x.Off || x.Passwords || x.Keys, o, "passwords", "nobody could sign in: allow passwords or public keys, or turn SSH off")
+	for _, k := range x.Authorized {
+		v.check(ShellUser(k.User), o, "authorized", "not the name of a user of the machine")
+		v.check(publicKey(k.Key), o, "authorized", "not a public key: a line such as ssh-ed25519 AAAA… name is needed")
+	}
+}
+
+// publicKey tells whether a text is one line of an authorized_keys file, without options.
+func publicKey(s string) bool {
+	f := strings.Fields(s)
+	if len(s) > 4000 || strings.ContainsFunc(s, unicode.IsControl) || len(f) < 2 || !slices.Contains(keyTypes, f[0]) {
+		return false
+	}
+	b, err := base64.StdEncoding.DecodeString(f[1])
+	n := len(f[0])
+	return err == nil && len(b) > 4+n+32 && binary.BigEndian.Uint32(b) == uint32(n) && string(b[4:4+n]) == f[0]
 }
 
 func (v *validator) addresses(o Object, field string, as []netip.Addr) {

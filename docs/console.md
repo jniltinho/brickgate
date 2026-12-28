@@ -49,6 +49,24 @@ kinds of VPN do not exist here.
   lines per page (10 to 250) are remembered by the browser. Rules are always in their order.
 - The **i** of a line opens its details: content, who uses it with a link and the place in the menu, what it uses, and
   when, by whom and from where it was changed last.
+- Every list has pages, also the changelog, the access log (its last 5000 lines), the backups, the connections and the
+  search in the firewall log. The live log has none: it shows what arrives.
+- Settings are in boxes, each with its own **Apply**: what was typed in another box stays there, not saved.
 - Several lines can be chosen and turned on, turned off or deleted in one change. When one is in use, none is deleted.
+
+## Shell access
+
+*Management › System settings › Shell access* is about the SSH server of the machine:
+
+- The switch stops the server and closes its port. Who is signed in stays.
+- **Sign-in of root** starts as *As this machine has it*: go-astaro then writes nothing to the SSH server, except the
+  authorized keys. Any other choice also makes the port and the two kinds of authentication those of the page. They go to
+  `/etc/ssh/sshd_config.d/00-go-astaro.conf`, and the agent asks the server whether it follows them.
+- Authorized keys are in `/etc/ssh/go-astaro/`, besides `~/.ssh/authorized_keys`.
+- A change here is undone unless it is confirmed: try a new sign-in before that.
+- A password goes to the machine at once. It is not in the configuration, the backups, the changelog or the logs.
+
+Removing the package takes these files away. The host name, the time zone and the passwords stay. The host name of the
+configuration is also that of the machine, from this version on.
 
 For whoever changes the console: `npx vp dev` in `frontend/` has at `/components` every piece in every state.

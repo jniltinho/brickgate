@@ -84,6 +84,8 @@ func (a *api) routes() []route {
 		{"PUT", "/api/sites/:id/file", changer, a.installSite},
 		{"PUT", "/api/sites/:id/key", changer, a.setSiteKey},
 		{"POST", "/api/sites/:id/restart", changer, a.restartSite},
+		{"GET", "/api/shell", reader, a.shell},
+		{"PUT", "/api/shell/users/:name/password", changer, a.setShellPassword},
 		{"GET", "/api/events", reader, a.events},
 		{"GET", "/api/backups", reader, a.backups},
 		{"POST", "/api/backups", changer, a.createBackup},
@@ -188,7 +190,7 @@ func errorHandler(c *echo.Context, err error) {
 		p.Status, p.Detail = 404, err.Error()
 	case errors.Is(err, model.ErrStale), errors.Is(err, model.ErrFixed), errors.Is(err, store.ErrConflict),
 		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin), errors.Is(err, agent.ErrWaiting), errors.Is(err, agent.ErrNotWaiting),
-		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent),
+		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, agent.ErrNoShellUser), errors.Is(err, agent.ErrShellPassword), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent),
 		errors.Is(err, service.ErrCertificateFile):
 		p.Status, p.Detail = 409, err.Error()
 	case errors.Is(err, backup.ErrNewer), errors.Is(err, backup.ErrFormat), errors.Is(err, backup.ErrPassphrase):
@@ -402,7 +404,11 @@ func (a *api) uses(c *echo.Context) error {
 
 func (a *api) revisions(c *echo.Context) error {
 	before, _ := strconv.ParseUint(c.QueryParam("before"), 10, 64) // absent: from the last
-	list, err := a.s.Store.Revisions(before, 50)
+	limit, err := strconv.Atoi(c.QueryParam("limit"))
+	if err != nil || limit < 1 || limit > 500 {
+		limit = 50
+	}
+	list, err := a.s.Store.Revisions(before, limit)
 	if err != nil {
 		return err
 	}
@@ -594,6 +600,32 @@ func (a *api) restartSite(c *echo.Context) error {
 	return c.NoContent(204)
 }
 
+func (a *api) shell(c *echo.Context) error {
+	st, err := a.s.Shell()
+	if err != nil {
+		return err
+	}
+	return c.JSON(200, st)
+}
+
+func (a *api) setShellPassword(c *echo.Context) error {
+	var in struct {
+		Password string `json:"password"`
+	}
+	if err := read(c, &in); err != nil {
+		return err
+	}
+	name := c.Param("name")
+	if !model.ShellUser(name) {
+		return agent.ErrNoShellUser
+	}
+	if err := a.s.SetShellPassword(name, in.Password); err != nil {
+		return err
+	}
+	a.s.Record(who(c), source(c), "password of the shell user "+name, "changed")
+	return c.NoContent(204)
+}
+
 func (a *api) vpn(c *echo.Context) error {
 	st, err := a.s.VPNStatus()
 	if err != nil {
@@ -616,7 +648,7 @@ func (a *api) endConnection(c *echo.Context) error {
 }
 
 func (a *api) events(c *echo.Context) error {
-	list, err := a.s.Store.Events(200)
+	list, err := a.s.Store.Events(5000)
 	if err != nil {
 		return err
 	}

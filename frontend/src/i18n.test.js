@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vite-plus/test'
-import { kinds } from './kinds'
+import { kinds, settings } from './kinds'
 import ptBR, { server } from './pt-BR'
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8')
@@ -12,6 +12,7 @@ test('every text of the console is translated', () => {
     ...(k.columns || []).map((c) => c.label),
     ...k.fields.flatMap((f) => [f.label, f.hint, f.section, ...(f.options || []).map((o) => o[1])]),
   ])
+  texts.push(...Object.values(settings).flatMap((boxes) => boxes.flatMap((b) => [b.label, b.about])))
   for (const f of readdirSync(new URL('.', import.meta.url), { recursive: true }).filter((f) =>
     /\.vue$|^(kinds|menu|objects)\.js$/.test(f),
   )) {
@@ -42,6 +43,7 @@ test('every message of the server is translated', () => {
     'agent/agent.go',
     'agent/socket.go',
     'agent/vpn.go',
+    'agent/machine.go',
     'service/vpn.go',
     'service/monitor.go',
     'service/backup.go',

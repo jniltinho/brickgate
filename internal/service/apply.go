@@ -33,6 +33,8 @@ type Agent interface {
 	InstallSite(id model.ID, text string) error
 	SetSiteKey(id model.ID, key string) error
 	RestartSite(id model.ID) error
+	Shell() (agent.ShellStatus, error)
+	SetShellPassword(user, password string) error
 	IssueClientFile(account model.ID) (*agent.ClientFile, error)
 }
 

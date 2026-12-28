@@ -67,7 +67,7 @@ test('a risky change is confirmed, or undone', async ({ page }) => {
     await expect(everyone).toBeVisible()
     await field.fill('Offices (Network)')
     await field.press('Enter')
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('button', { name: 'Apply', exact: true }).click()
     await expect(page.getByRole('alert').filter({ hasText: 'Without a confirmation' })).toBeVisible()
     await page.getByRole('button', { name: answer }).click()
     await expect(page.getByRole('alert').filter({ hasText: 'Without a confirmation' })).toBeHidden()
@@ -90,7 +90,7 @@ test('who would be cut off is asked before the change', async ({ page }) => {
       : route.continue()
   })
   await page.goto('/management/console')
-  const saves = () => page.getByRole('button', { name: 'Save', exact: true }).click()
+  const saves = () => page.getByRole('button', { name: 'Apply', exact: true }).click()
   const question = page.getByRole('dialog', { name: 'This may cut you off' })
   await saves()
   await expect(question).toContainText('192.0.2.9')
@@ -102,25 +102,82 @@ test('who would be cut off is asked before the change', async ({ page }) => {
   await expect(question).toBeHidden()
 })
 
-test('settings are saved, and what the form does not show stays', async ({ page }) => {
+const box = (page, name) => page.getByRole('region', { name, exact: true })
+const apply = (page, name) => box(page, name).getByRole('button', { name: 'Apply', exact: true }).click()
+
+test('settings are applied one box at a time, and what another one has typed stays', async ({ page }) => {
   await page.goto('/protection/firewall/icmp')
   await page.getByLabel('Forward other ICMP').check()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await apply(page, 'ICMP')
   await toast(page, /saved/i)
   await page.reload()
   await expect(page.getByLabel('Forward other ICMP')).toBeChecked()
-  await page.goto('/management/system')
-  await page.getByLabel('Host name').fill('fw.example.com')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+
+  await page.goto('/management/hostname')
+  await page.getByLabel('Name servers').fill('192.0.2.53')
+  await page.getByRole('textbox', { name: 'Host name' }).fill('fw.example.com')
+  await apply(page, 'Host name')
   await toast(page, /saved/i)
+  await expect(page.getByLabel('Name servers')).toHaveValue('192.0.2.53')
+  await page.reload()
+  await expect(page.getByLabel('Name servers')).toHaveValue('')
   await page.goto('/')
   await expect(page.getByText('fw.example.com')).toBeVisible()
+
+  await page.goto('/management/time')
+  await page.getByRole('combobox', { name: 'Time zone' }).fill('not a zone')
+  await apply(page, 'Time zone')
+  await expect(page.getByText('not a time zone such as Europe/Berlin')).toBeVisible()
+})
+
+test('SSH: its switch, who comes, how they sign in, their keys and passwords', async ({ page }) => {
+  const confirm = async () => {
+    const keep = page.getByRole('button', { name: /^keep/i })
+    await keep.click()
+    await expect(keep).toBeHidden()
+  }
   await page.goto('/management/shell')
   await page.getByLabel('Allowed networks').fill('Any')
   await page.getByLabel('Allowed networks').press('Enter')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await apply(page, 'Shell access')
   await expect(page.getByText('needs a separate acknowledgement')).toBeVisible()
   await expect(page.getByLabel('Open to everyone')).toBeVisible()
+
+  const ways = box(page, 'Authentication')
+  await ways.getByLabel('Sign-in of root').selectOption('Never')
+  await expect(ways.getByLabel('Password authentication')).toBeChecked() // as the machine does now
+  await ways.getByLabel('Password authentication').uncheck()
+  await ways.getByLabel('Public key authentication').uncheck()
+  await apply(page, 'Authentication')
+  await expect(ways.getByText('nobody could sign in')).toBeVisible()
+  await ways.getByLabel('Public key authentication').check()
+  await apply(page, 'Authentication')
+  await confirm()
+
+  const keys = box(page, 'Authorized keys')
+  await keys.getByRole('button', { name: 'Add a key' }).click()
+  await expect(keys.getByLabel('User', { exact: true })).toHaveValue('ana')
+  await keys.getByLabel('Public key', { exact: true }).fill('ssh-ed25519 broken')
+  await apply(page, 'Authorized keys')
+  await expect(keys.getByText('not a public key')).toBeVisible()
+
+  const passwords = box(page, 'Passwords of the shell users')
+  await passwords.getByLabel('User', { exact: true }).selectOption('ana')
+  await passwords.getByRole('button', { name: 'Generate a password' }).click()
+  const [sent] = await Promise.all([
+    page.waitForRequest((r) => r.url().endsWith('/shell/users/ana/password')),
+    passwords.getByRole('button', { name: 'Set the password' }).click(),
+  ])
+  const { password } = sent.postDataJSON()
+  await toast(page, /password of ana was changed/i)
+  await expect(passwords.getByLabel('New password')).toHaveValue('')
+  for (const path of ['config', 'events', 'revisions'])
+    expect(await (await page.request.get(`/api/${path}`)).text()).not.toContain(password)
+
+  await page.getByRole('switch', { name: 'SSH' }).click()
+  await confirm()
+  await expect(page.getByText('SSH is off')).toBeVisible()
+  await expect(page.getByText('The SSH server is not running.')).toBeVisible()
 })
 
 test('every text is translated', async ({ page }) => {
@@ -152,7 +209,7 @@ test('every text is translated', async ({ page }) => {
   }
   // names of groups and rules of the tested configuration, of cards, and examples
   const data =
-    /English|Português|Classic|ADManager|Steel|Graphite|Tape|High contrast|Windows|Mac OS|Matrix|LAN \(Network\)|search: Regra \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443/
+    /English|Português|Classic|ADManager|Steel|Graphite|Tape|High contrast|Windows|Mac OS|Matrix|LAN \(Network\)|search: Regra \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443|Europe\/Berlin|ntp\.org|shell: (root|ana)$/
   expect([...missing].filter((m) => !data.test(m))).toEqual([])
   await choose(page, 'Idioma', 'English')
   await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeVisible()

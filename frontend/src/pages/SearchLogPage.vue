@@ -4,12 +4,18 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { api, config } from '../api'
 import { t } from '../i18n'
 import { labelOf } from '../kinds'
+import { useList } from '../list'
 import { special } from '../log'
+import ListTools from '../components/ListTools.vue'
 import LogTable from '../components/LogTable.vue'
 
 const local = (d) => new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16)
 const form = reactive({ from: local(new Date(Date.now() - 24 * 3600e3)), to: '', address: '', port: '', action: '', rule: '', text: '' })
 const list = ref([])
+const pages = useList(
+  computed(() => list.value.map((e) => ({ id: e.key, e }))),
+  { ordered: true },
+)
 const next = ref('')
 const error = ref('')
 const busy = ref(false)
@@ -26,6 +32,7 @@ async function search(more) {
       const q = Object.entries(form).filter(([, v]) => v !== '' && v != null)
       asked = new URLSearchParams(q.map(([k, v]) => [k, k === 'from' || k === 'to' ? new Date(v).getTime() : v])).toString()
       list.value = []
+      pages.state.page = 1
     }
     const page = await api('GET', `/log?${asked}&before=${encodeURIComponent(more ? next.value : '')}`)
     list.value = [...list.value, ...page.entries.map((e) => ({ ...e, key: ++key }))]
@@ -71,7 +78,8 @@ onMounted(() => search(false))
       <button type="submit" class="btn btn-main" :disabled="busy">{{ t('Search') }}</button>
     </form>
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
-    <div class="scroller"><LogTable :entries="list" /></div>
+    <ListTools v-if="list.length" :list="pages" searched />
+    <div class="scroller"><LogTable :entries="pages.shown.value.map((r) => r.e)" /></div>
     <p v-if="done && !list.length && !next && !busy" class="p-4 text-fg-muted">{{ t('Nothing found.') }}</p>
     <p v-if="next" class="p-2">
       <button type="button" class="linkbtn" :disabled="busy" @click="search(true)">{{ t('Search further back') }}</button>

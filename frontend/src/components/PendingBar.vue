@@ -55,7 +55,10 @@ async function answer(action, message) {
     <TriangleAlert class="size-5 flex-none text-warn" aria-hidden="true" />
     <p class="flex-1">
       {{
-        t('{author} changed what reaches this console. Without a confirmation the change is undone in {n} seconds.', { author, n: left })
+        t('{author} changed who reaches this firewall, or how. Without a confirmation the change is undone in {n} seconds.', {
+          author,
+          n: left,
+        })
       }}
     </p>
     <template v-if="canChange()">

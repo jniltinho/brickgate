@@ -5,7 +5,7 @@ test('the VPN server, a profile, a client file and the end of a connection', asy
   await page.goto('/remote-access/settings')
   await page.getByLabel('Server on').check()
   await page.getByLabel('Public address').fill('vpn.example.com')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Apply', exact: true }).click()
   await keep(page)
   await page.goto('/remote-access/profiles')
   await page.getByRole('button', { name: 'New profile…' }).click()

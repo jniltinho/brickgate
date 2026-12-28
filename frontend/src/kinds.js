@@ -562,8 +562,35 @@ export const kinds = {
     label: 'Shell access',
     fields: [
       { key: 'networks', label: 'Allowed networks', type: 'refs', of: 'network', hint: 'Empty: SSH is closed to every network' },
-      { key: 'port', label: 'Port', type: 'number', hint: 'The one that the SSH server of this machine listens on' },
+      { key: 'port', label: 'Port', type: 'number', hint: 'While the sign-in is as the machine has it, this has to be its port too' },
       { key: 'allow_any', label: 'Open to everyone', type: 'checkbox', hint: everyone, when: open },
+      {
+        key: 'root',
+        label: 'Sign-in of root',
+        type: 'select',
+        options: [
+          ['', 'As this machine has it'],
+          ['no', 'Never'],
+          ['keys', 'Only with a public key'],
+          ['yes', 'In every way'],
+        ],
+        hint: 'As this machine has it: the files of its SSH server count, also for the two ways below',
+      },
+      {
+        key: 'passwords',
+        label: 'Password authentication',
+        type: 'checkbox',
+        hint: 'Shell users sign in with their passwords',
+        when: (d) => d.root,
+      },
+      {
+        key: 'keys',
+        label: 'Public key authentication',
+        type: 'checkbox',
+        hint: 'Shell users sign in with their keys',
+        when: (d) => d.root,
+      },
+      { key: 'authorized', label: 'Authorized keys', type: 'keys' },
     ],
   },
   icmp: {
@@ -605,6 +632,25 @@ export const kinds = {
         hint: 'Of the firewall itself, for its DNS definitions. Empty: those that the interfaces receive',
       },
       { key: 'ipv6', label: 'IPv6', type: 'checkbox', hint: 'Off: every IPv6 packet is dropped' },
+      { key: 'organization', label: 'Organization', type: 'text' },
+      { key: 'city', label: 'City', type: 'text' },
+      { key: 'country', label: 'Country', type: 'text' },
+      { key: 'contact', label: 'E-mail of the administrator', type: 'text', example: 'admin@example.com' },
+      {
+        key: 'time_zone',
+        label: 'Time zone',
+        type: 'text',
+        example: 'Europe/Berlin',
+        suggest: () => Intl.supportedValuesOf('timeZone'),
+        hint: 'Empty: the one that the machine has',
+      },
+      {
+        key: 'time_servers',
+        label: 'Time servers',
+        type: 'list',
+        example: 'pool.ntp.org',
+        hint: 'Names or addresses. Empty: those that the machine has',
+      },
     ],
   },
   vpn: {
@@ -650,6 +696,73 @@ export const classes = {
   service: ['service', 'service_group'],
   interface: ['interface'],
   account: [], // they have a page of their own
+}
+
+// The boxes of a page of settings: each has an explanation and is applied alone. A kind that is not here has one box
+// with all its fields.
+export const settings = {
+  organization: [
+    {
+      kind: 'system',
+      label: 'Organizational information',
+      about: 'Whose firewall this is. It is only information, for who looks after it.',
+      fields: ['organization', 'city', 'country', 'contact'],
+    },
+  ],
+  hostname: [
+    {
+      kind: 'system',
+      label: 'Host name',
+      about: 'The whole name of this firewall, as other machines know it. The machine takes this name too.',
+      fields: ['hostname'],
+    },
+    {
+      kind: 'system',
+      label: 'Name resolution',
+      about: 'The DNS servers that the firewall itself asks. The machines of the networks do not use them through it.',
+      fields: ['name_servers'],
+    },
+    {
+      kind: 'system',
+      label: 'IPv6',
+      about: 'IPv6 has rules, routes and VPN addresses like IPv4. Turn it off only when no network uses it.',
+      fields: ['ipv6'],
+    },
+  ],
+  time: [
+    {
+      kind: 'system',
+      label: 'Time zone',
+      about: 'The logs and the daily backup follow it. The console shows the hours in the zone of your browser.',
+      fields: ['time_zone'],
+    },
+    {
+      kind: 'system',
+      label: 'Time servers (NTP)',
+      about: 'A right clock is needed by certificates, VPN and logs. The firewall asks these servers for it.',
+      fields: ['time_servers'],
+    },
+  ],
+  shell: [
+    {
+      kind: 'shell',
+      label: 'Shell access',
+      about: 'Who reaches the SSH server of this machine. Name only the networks of administrators, or none.',
+      fields: ['networks', 'port', 'allow_any'],
+    },
+    {
+      kind: 'shell',
+      label: 'Authentication',
+      about: 'Keys are safer than passwords. The change is undone unless you confirm it: try a new sign-in by SSH before that.',
+      fields: ['root', 'passwords', 'keys'],
+    },
+    {
+      kind: 'shell',
+      label: 'Authorized keys',
+      about: 'The public key of each person, one a line. They count besides the keys that a user has in the own home.',
+      fields: ['authorized'],
+    },
+  ],
 }
 
 // labelOf names an object in a title or a message; what has no name of its own is known by its position.

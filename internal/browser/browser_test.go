@@ -39,6 +39,8 @@ type machine struct {
 	files  map[string]string
 	store  *store.Store
 	start  time.Time
+
+	settings render.Machine
 }
 
 func (m *machine) Addresses() (render.Facts, error) { return render.Facts{}, nil }
@@ -85,7 +87,20 @@ func (m *machine) Links() ([]agent.Link, error) {
 	return []agent.Link{link("lan0", "02:00:00:00:00:01", "10.0.0.1/24"), wan, {Name: "spare0", MAC: "02:00:00:00:00:03", Addresses: []netip.Prefix{}}}, nil
 }
 func (m *machine) IPsec(ctx context.Context, _ string) error { <-ctx.Done(); return nil }
-func (m *machine) ClientKey(string) (string, error)          { return "a key", nil }
+func (m *machine) Settings(s render.Machine) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.settings = s
+	return nil
+}
+func (m *machine) Shell() (agent.ShellStatus, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return agent.ShellStatus{Installed: true, Running: !m.settings.SSHOff, Passwords: true, Keys: true, Root: "keys",
+		Users: []agent.ShellUser{{Name: "root"}, {Name: "ana", Password: true}}}, nil
+}
+func (m *machine) SetShellPassword(string, string) error { return nil }
+func (m *machine) ClientKey(string) (string, error)      { return "a key", nil }
 
 // OpenVPN is a server to which the first account with a client file connects at once.
 func (m *machine) OpenVPN(ctx context.Context, conf string) error {

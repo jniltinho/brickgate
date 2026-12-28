@@ -152,7 +152,7 @@ func returnNames(keep string) error {
 // GiveBack takes go-astaro out of the network: no packet filter, no forwarding, the cards as they were before the setup.
 func GiveBack(l Linux, dir string) error {
 	have, err := l.Files()
-	problem := errors.Join(err, l.Load(render.None), l.forward(false), l.write(nil))
+	problem := errors.Join(err, l.Settings(render.Machine{}), l.Load(render.None), l.forward(false), l.write(nil))
 	for name := range have {
 		device, isNetwork := strings.CutSuffix(strings.TrimPrefix(name, render.NetworkPrefix), ".network")
 		if _, vlan := have[render.NetworkPrefix+device+".netdev"]; isNetwork && vlan {

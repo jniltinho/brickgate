@@ -154,7 +154,7 @@ func init() {
 				case *model.Console:
 					x.Networks, x.AllowAny = []model.ID{id}, false
 				case *model.Shell:
-					x.Networks = []model.ID{id}
+					x.Networks, x.Off = []model.ID{id}, false
 				}
 			}
 			return nil

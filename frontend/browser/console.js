@@ -57,6 +57,8 @@ export async function put(page, label, name) {
 export const pages = [
   '/',
   '/management/system',
+  '/management/hostname',
+  '/management/time',
   '/management/console',
   '/management/shell',
   '/management/changelog',

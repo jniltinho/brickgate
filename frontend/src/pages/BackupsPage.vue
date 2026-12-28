@@ -1,10 +1,13 @@
 <script setup>
 // The copies of the firewall: the ones made here, the daily ones, and files of them.
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Download, History, Trash2 } from 'lucide-vue-next'
 import { api, canChange } from '../api'
 import { t, when } from '../i18n'
+import { useList } from '../list'
 import { toast } from '../toast'
+import ListTools from '../components/ListTools.vue'
+import SortHead from '../components/SortHead.vue'
 import ActionsMenu from '../components/ActionsMenu.vue'
 import BackupFileDialog from '../dialogs/BackupFileDialog.vue'
 import ConfirmDialog from '../dialogs/ConfirmDialog.vue'
@@ -12,6 +15,11 @@ import RestoreDialog from '../dialogs/RestoreDialog.vue'
 
 const list = ref([])
 const loaded = ref(false)
+const pages = useList(
+  computed(() =>
+    list.value.map((b) => ({ id: b.id, b, sort: b, text: `${b.author} ${b.comment} ${b.version} ${when(b.at)}`.toLowerCase() })),
+  ),
+)
 const error = ref('')
 const comment = ref('')
 const asking = ref(null) // { kind: 'new' | 'file' | 'delete' | 'restore', backup }
@@ -50,10 +58,12 @@ async function remove() {
 
 <template>
   <section class="section fill">
-    <div v-if="canChange()" class="flex items-center gap-2 border-b border-line p-2">
-      <button type="button" class="btn btn-main" @click="ask('new')">{{ t('New backup') }}…</button>
-      <button type="button" class="btn" @click="ask('restore')">{{ t('Restore from a file') }}…</button>
-    </div>
+    <ListTools :list="pages">
+      <template v-if="canChange()">
+        <button type="button" class="btn btn-main" @click="ask('new')">{{ t('New backup') }}…</button>
+        <button type="button" class="btn" @click="ask('restore')">{{ t('Restore from a file') }}…</button>
+      </template>
+    </ListTools>
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
     <p v-if="!loaded" class="loading">{{ t('Loading…') }}</p>
     <div class="scroller">
@@ -61,14 +71,14 @@ async function remove() {
         <thead>
           <tr>
             <th class="w-28">{{ t('Actions') }}</th>
-            <th>{{ t('Date') }}</th>
-            <th>{{ t('Author') }}</th>
-            <th>{{ t('Comment') }}</th>
-            <th>{{ t('Version') }}</th>
+            <SortHead :list="pages" by="at">{{ t('Date') }}</SortHead>
+            <SortHead :list="pages" by="author">{{ t('Author') }}</SortHead>
+            <SortHead :list="pages" by="comment">{{ t('Comment') }}</SortHead>
+            <SortHead :list="pages" by="version">{{ t('Version') }}</SortHead>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="b in list" :key="b.id">
+          <tr v-for="{ b } in pages.shown.value" :key="b.id">
             <td><ActionsMenu :of="when(b.at)" :actions="actions(b)" /></td>
             <td class="font-semibold whitespace-nowrap">{{ when(b.at) }}</td>
             <td>{{ b.author }}</td>

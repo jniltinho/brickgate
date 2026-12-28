@@ -130,13 +130,18 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 		raw.add("fib saddr . iif oif 0 %s", r.sink("drop", "spoofed", true))
 	}
 
+	shell := r.index["shell"].Data.(*model.Shell)
+	sshFrom := shell.Networks
+	if shell.Off {
+		sshFrom = nil
+	}
 	// console and shell come before every rule and translation of the user
 	for _, a := range []struct {
 		networks []model.ID
 		port     uint16
 	}{
 		{r.index["console"].Data.(*model.Console).Networks, r.index["console"].Data.(*model.Console).Port},
-		{r.index["shell"].Data.(*model.Shell).Networks, r.index["shell"].Data.(*model.Shell).Port},
+		{sshFrom, shell.Port},
 	} {
 		ms := r.combine(r.places(a.networks...), anywhere, []traffic{{"tcp", fmt.Sprintf("tcp dport %d", a.port)}})
 		input.all(ms, "accept")

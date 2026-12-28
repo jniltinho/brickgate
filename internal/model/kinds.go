@@ -365,6 +365,20 @@ type (
 		Networks []ID   `json:"networks" ref:"network"`
 		Port     uint16 `json:"port"`
 		AllowAny bool   `json:"allow_any,omitempty"`
+		// Off stops the SSH server too.
+		Off bool `json:"off,omitempty"`
+		// Root says how root signs in: no, keys, yes. While it is empty the SSH server keeps the settings that it has,
+		// and Port, Passwords and Keys are not written to it.
+		Root      string `json:"root,omitempty"`
+		Passwords bool   `json:"passwords,omitempty"`
+		Keys      bool   `json:"keys,omitempty"`
+		// Authorized keys count besides those that a user has in the own home.
+		Authorized []AuthorizedKey `json:"authorized,omitempty"`
+	}
+	// AuthorizedKey lets who has its private part sign in as a user of the machine.
+	AuthorizedKey struct {
+		User string `json:"user"`
+		Key  string `json:"key"` // a line of an authorized_keys file, without options
 	}
 	// ICMP settings; errors and neighbour discovery always work.
 	ICMP struct {
@@ -385,6 +399,14 @@ type (
 		Hostname    string       `json:"hostname"`
 		NameServers []netip.Addr `json:"name_servers"`
 		IPv6        bool         `json:"ipv6"`
+		// whose firewall it is
+		Organization string `json:"organization,omitempty"`
+		City         string `json:"city,omitempty"`
+		Country      string `json:"country,omitempty"`
+		Contact      string `json:"contact,omitempty"`
+		// empty: those that the machine has
+		TimeZone    string   `json:"time_zone,omitempty"` // Europe/Berlin
+		TimeServers []string `json:"time_servers,omitempty"`
 	}
 	// VPN is the remote access server.
 	VPN struct {

@@ -3,6 +3,31 @@ import { action, dialog, expect, put, row, save, test, unfold } from './console.
 const line = (page, name) => page.getByRole('row').filter({ has: page.getByRole('checkbox', { name: `Choose ${name}`, exact: true }) })
 const question = (page) => page.getByRole('dialog', { name: 'Leave without saving?' })
 
+test('the changelog, the access log and the backups come in pages, of the size that is chosen', async ({ page }) => {
+  const made = Array.from({ length: 60 }, (_, i) => ({
+    id: 60 - i,
+    at: Date.now() - i,
+    username: `user${i}`,
+    source: '192.0.2.1',
+    action: 'sign-in',
+    result: 'accepted',
+  }))
+  await page.route('**/api/events', (r) => r.fulfill({ json: made }))
+  await page.goto('/management/access-log')
+  const rows = page.locator('tbody tr')
+  await page.getByLabel('Lines per page').selectOption('25')
+  await expect(rows).toHaveCount(25)
+  await page.getByRole('button', { name: 'Next page' }).click()
+  await page.getByRole('button', { name: 'Next page' }).click()
+  await expect(rows).toHaveCount(10)
+  await page.getByLabel('Find').fill('user59')
+  await expect(rows).toHaveCount(1)
+  for (const path of ['changelog', 'backups']) {
+    await page.goto(`/management/${path}`)
+    await expect(page.getByLabel('Lines per page')).toHaveValue('25')
+  }
+})
+
 test('the list is used while a form is open, and what was typed is not lost by surprise', async ({ page }) => {
   await page.goto('/definitions/networks')
   await page.getByLabel('Find').fill('Offices host 001')

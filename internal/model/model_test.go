@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/netip"
@@ -322,6 +323,42 @@ func TestJSON(t *testing.T) {
 		var is Issues
 		if err := json.Unmarshal([]byte(text), &o); !errors.As(err, &is) || is[0].Field != field {
 			t.Errorf("%s: want an issue on %s, got %v", text, field, err)
+		}
+	}
+}
+
+func TestShell(t *testing.T) {
+	key := "ssh-ed25519 " + base64.StdEncoding.EncodeToString(append([]byte("\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20"), make([]byte, 32)...))
+	with := func(user, key string) Shell {
+		return Shell{Port: 22, Authorized: []AuthorizedKey{{User: user, Key: key}}}
+	}
+	for name, x := range map[string]struct {
+		shell Shell
+		field string
+	}{
+		"of before these settings": {Shell{Port: 22}, ""},
+		"only keys":                {Shell{Port: 22, Root: "no", Keys: true}, ""},
+		"off needs no way in":      {Shell{Port: 22, Root: "no", Off: true}, ""},
+		"no way in":                {Shell{Port: 22, Root: "yes"}, "passwords"},
+		"unknown":                  {Shell{Port: 22, Root: "maybe", Keys: true}, "root"},
+		"a key":                    {with("ana", key+" ana at home"), ""},
+		"two lines":                {with("ana", key+"\n"+key), "authorized"},
+		"options":                  {with("ana", `command="sh" `+key), "authorized"},
+		"another type inside":      {with("ana", strings.Replace(key, "ssh-ed25519", "ssh-rsa", 1)), "authorized"},
+		"a path as user":           {with("../root", key), "authorized"},
+	} {
+		d := NewDocument()
+		*d.Index()["shell"].Data.(*Shell) = x.shell
+		got := ""
+		var issues Issues
+		errors.As(d.Validate(), &issues)
+		for _, i := range issues {
+			if i.Object == "shell" {
+				got = i.Field
+			}
+		}
+		if got != x.field {
+			t.Errorf("%s: refused %q, want %q", name, got, x.field)
 		}
 	}
 }

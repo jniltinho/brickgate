@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -318,6 +319,126 @@ func TestLab(t *testing.T) {
 		}
 		l.signIn()
 		l.reach("after a power cut with a change waiting")
+	})
+
+	// how people sign in by SSH: the LAN is let in, and each option is tried by who it is for
+	t.Run("shell", func(t *testing.T) {
+		l := &lab{t, l.ssh, l.password, l.http}
+		put := func(id string, change func(any)) ([]byte, int) {
+			t.Helper()
+			var config struct{ Objects []model.Object }
+			if err := json.Unmarshal(l.want("GET", "/api/config", nil), &config); err != nil {
+				t.Fatal(err)
+			}
+			i := slices.IndexFunc(config.Objects, func(o model.Object) bool { return string(o.ID) == id })
+			change(config.Objects[i].Data)
+			return l.call("PUT", "/api/objects/"+id, config.Objects[i])
+		}
+		answer := func(verb string) {
+			t.Helper()
+			var config struct {
+				Waiting *struct{ Revision int }
+			}
+			if err := json.Unmarshal(l.want("GET", "/api/config", nil), &config); err != nil || config.Waiting == nil {
+				t.Fatal("no change waits for a confirmation: ", err)
+			}
+			l.want("POST", fmt.Sprintf("/api/revisions/%d/%s", config.Waiting.Revision, verb), struct{}{})
+		}
+		set := func(verb string, change func(*model.Shell)) {
+			t.Helper()
+			if out, code := put("shell", func(x any) { change(x.(*model.Shell)) }); code/100 != 2 {
+				t.Fatalf("%d %s", code, out)
+			}
+			if verb != "" {
+				answer(verb)
+			}
+		}
+		l.run("gate", "id eva >/dev/null 2>&1 || useradd -m -s /bin/bash eva; rm -rf /home/eva/.ssh")
+		l.run("lan", "command -v sshpass >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -qy sshpass >/dev/null; rm -f /tmp/key*; ssh-keygen -q -t ed25519 -N '' -f /tmp/key; ssh-keygen -q -t ed25519 -N '' -f /tmp/key2")
+		public := l.run("lan", "cat /tmp/key.pub")
+		password := rand.Text()
+		if out, code := l.call("PUT", "/api/shell/users/eva/password", map[string]string{"password": password}); code != 204 {
+			t.Fatalf("%d %s", code, out)
+		}
+		if _, code := l.call("PUT", "/api/shell/users/daemon/password", map[string]string{"password": password}); code/100 != 4 {
+			t.Error("a user without a shell got a password: ", code)
+		}
+		port := 22
+		signs := func(what, user, with string, want bool) {
+			t.Helper()
+			options := fmt.Sprintf("-p %d -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=4 -o LogLevel=ERROR ", port)
+			command := "ssh -o BatchMode=yes -o IdentitiesOnly=yes -i " + with + " " + options
+			if with == "password" {
+				command = "SSHPASS='" + password + "' sshpass -e ssh -o PubkeyAuthentication=no " + options
+			}
+			if out, _ := l.try("lan", command+user+"@10.0.0.1 id -un"); (out == user) != want {
+				t.Errorf("%s: %s with %s: %q", what, user, with, out)
+			}
+		}
+
+		set("confirm", func(x *model.Shell) { x.Networks = append(x.Networks, "lan:network") })
+		signs("as the machine has it", "eva", "password", true)
+		set("confirm", func(x *model.Shell) {
+			x.Root, x.Keys = "no", true
+			x.Authorized = []model.AuthorizedKey{{User: "eva", Key: public}, {User: "root", Key: public}}
+		})
+		signs("only keys", "eva", "/tmp/key", true)
+		signs("only keys", "eva", "/tmp/key2", false)
+		signs("only keys", "eva", "password", false)
+		signs("root never", "root", "/tmp/key", false)
+		set("undo", func(x *model.Shell) { x.Root, x.Passwords, x.Keys = "keys", true, false })
+		signs("undone", "eva", "/tmp/key", true)
+		signs("undone", "eva", "password", false)
+		set("confirm", func(x *model.Shell) { x.Root = "keys" })
+		signs("root with a key", "root", "/tmp/key", true)
+		if out, code := put("shell", func(x any) { x.(*model.Shell).Keys = false }); code != 422 || !strings.Contains(string(out), "nobody could sign in") {
+			t.Errorf("no way in: %d %s", code, out)
+		}
+
+		// another port, for this computer too: it comes back before the end
+		set("confirm", func(x *model.Shell) { x.Authorized = x.Authorized[:1]; x.Passwords, x.Keys = true, false })
+		signs("only passwords", "eva", "password", true)
+		signs("only passwords", "eva", "/tmp/key", false)
+		set("", func(x *model.Shell) { x.Port, x.Keys = 2222, true })
+		port = 2222
+		signs("the other port", "eva", "/tmp/key", true)
+		port = 22
+		signs("the other port", "eva", "/tmp/key", false)
+		answer("undo")
+		signs("undone", "eva", "password", true)
+
+		// off: nobody comes in, until the change is undone
+		set("", func(x *model.Shell) { x.Off = true })
+		signs("off", "eva", "password", false)
+		if out := string(l.want("GET", "/api/shell", nil)); !strings.Contains(out, `"running":false`) {
+			t.Error("the server still runs: ", out)
+		}
+		answer("undo")
+		signs("on again", "eva", "password", true)
+
+		// as the machine has it again, which this computer needs for its key
+		set("confirm", func(x *model.Shell) {
+			x.Networks, x.Root, x.Passwords, x.Keys, x.Authorized = x.Networks[:1], "", false, false, nil
+		})
+		if out := l.run("gate", "ls -R /etc/ssh | grep astaro || true"); out != "" {
+			t.Error("left behind: ", out)
+		}
+
+		if out, code := put("system", func(x any) {
+			s := x.(*model.System)
+			s.Hostname, s.TimeZone, s.TimeServers = "gate.example.com", "America/Sao_Paulo", []string{"192.0.2.123"}
+		}); code/100 != 2 {
+			t.Fatalf("%d %s", code, out)
+		}
+		if out := l.run("gate", "hostname; date +%Z; getent hosts gate.example.com; cat /etc/hostname /etc/systemd/timesyncd.conf.d/go-astaro.conf"); !strings.HasPrefix(out, "gate.example.com\n-03\n127.0.1.1") || !strings.Contains(out, "NTP=192.0.2.123") {
+			t.Error(out)
+		}
+		if out, code := put("system", func(x any) { x.(*model.System).TimeZone = "Europe/Nowhere" }); code != 422 {
+			t.Errorf("an unknown zone: %d %s", code, out)
+		}
+		if out := l.run("gate", "journalctl -b --no-pager | grep -cF '"+password+"' || true; ls /var/lib/go-astaro* -R >/dev/null; grep -rlF '"+password+"' /var/lib/go-astaro /var/lib/go-astaro-agent || true"); out != "0" {
+			t.Error("the password was written: ", out)
+		}
 	})
 
 	t.Run("unusable", func(t *testing.T) {
