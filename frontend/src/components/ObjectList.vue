@@ -32,7 +32,7 @@ function start(e, o) {
 
 <template>
   <aside class="flex min-h-0 flex-col" :aria-label="t('Objects')">
-    <div class="space-y-1 border-b border-line p-2">
+    <div class="space-y-1.5 border-b border-line px-3 py-2">
       <div class="flex items-center justify-between">
         <b>{{
           { network: t('Networks'), service: t('Services'), interface: t('Interfaces'), time: t('Time periods'), account: t('Users') }[
@@ -48,7 +48,7 @@ function start(e, o) {
       </select>
       <input v-model="search" type="search" class="field w-full" :placeholder="t('Find')" :aria-label="t('Find')" @keydown.enter.prevent />
     </div>
-    <ul class="min-h-0 flex-1 overflow-auto p-1">
+    <ul class="min-h-0 flex-1 overflow-auto px-1 py-1">
       <!-- shortcut: draws the first 200, the search reaches the others; draw on scroll if that is not enough -->
       <li v-for="o in found.slice(0, 200)" :key="o.id">
         <button
@@ -66,7 +66,7 @@ function start(e, o) {
       </li>
       <li v-if="!found.length" class="p-2 text-fg-muted">{{ t('Nothing found.') }}</li>
     </ul>
-    <p class="border-t border-line px-2 py-1 text-fg-muted">
+    <p class="border-t border-line px-3 py-1.5 text-fg-muted">
       {{ t('Drag to a field, or click to add to {field}', { field: t(field.label) }) }}
     </p>
   </aside>

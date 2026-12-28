@@ -124,8 +124,8 @@ const fields = [
             <button class="btn btn-danger">Delete</button><button class="btn">Cancel</button>
           </footer>
         </section>
-        <p class="border border-warn bg-warn-soft px-3 py-2 text-fg">A warning over the page</p>
-        <p class="border border-err bg-err-soft px-3 py-2 text-fg">An error over the page</p>
+        <p class="rounded-(--radius) border border-warn bg-warn-soft px-3 py-2 text-fg">A warning over the page</p>
+        <p class="rounded-(--radius) border border-err bg-err-soft px-3 py-2 text-fg">An error over the page</p>
         <p class="toast ok">What was done</p>
         <p class="toast err">What was refused</p>
         <LoadingState />

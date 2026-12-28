@@ -75,7 +75,7 @@ function escape() {
         <input
           v-model="search"
           type="search"
-          class="field w-full !rounded-full !pl-7"
+          class="field w-full !rounded-(--radius) !pl-7"
           :placeholder="t('Search the menu')"
           :aria-label="t('Search the menu')"
         />

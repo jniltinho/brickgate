@@ -63,6 +63,39 @@ for (const [width, height, deviceScaleFactor] of [
         ])
       }
     })
+    test('pages and dialogs have the same measures', async ({ page }) => {
+      const seen = { height: new Set(), radius: new Set() }
+      const measure = async () => {
+        const all = await page.evaluate(() =>
+          [...document.querySelectorAll('main :is(.btn, .field), dialog :is(.btn, .field)')]
+            .filter((e) => e.checkVisibility() && !e.closest('td, .section-title'))
+            .map((e) => [e.getBoundingClientRect().height.toFixed(1), getComputedStyle(e).borderTopLeftRadius]),
+        )
+        for (const [height, radius] of all) {
+          seen.height.add(height)
+          seen.radius.add(radius)
+        }
+      }
+      const edge = (e) => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft)
+      for (const [path, button] of [
+        ['/definitions/users', 'New user…'],
+        ['/protection/firewall/rules', 'New rule…'],
+        ['/interfaces/interfaces', 'New interface…'],
+      ]) {
+        await page.goto(path)
+        await expect(page.getByRole('row').nth(1)).toBeVisible()
+        // the first button over the list, and what is under it, start on one line
+        const left = (await page.locator('main .section .btn').first().boundingBox()).x
+        expect(Math.abs((await page.locator('thead th').first().evaluate(edge)) - left), path).toBeLessThan(1)
+        await page.getByRole('button', { name: button }).click()
+        await measure()
+      }
+      await page.goto('/management/shell')
+      await expect(page.getByRole('button', { name: 'Apply' }).first()).toBeVisible()
+      await measure()
+      expect([...seen.height], 'one height').toHaveLength(1)
+      expect([...seen.radius], 'one corner').toHaveLength(1)
+    })
     test('nothing is cut or overlaps', async ({ page }) => {
       test.setTimeout(90_000)
       const wrong = []

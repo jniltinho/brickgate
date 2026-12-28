@@ -69,7 +69,7 @@ const create = () => (creating.value = { kind: classes[props.field.of][0], name:
         <input
           :id="inputId"
           v-model="text"
-          class="h-7 min-w-0 flex-1 bg-transparent px-2"
+          class="min-w-0 flex-1 bg-transparent px-2"
           :list="list"
           :placeholder="fits ? t('Drop here') : t('Search by name')"
           :aria-invalid="invalid || unknown"

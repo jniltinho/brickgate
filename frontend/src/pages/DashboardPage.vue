@@ -109,12 +109,12 @@ const states = {
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col gap-2">
-    <p v-if="error" class="border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
+  <div class="flex min-h-0 flex-1 flex-col gap-3">
+    <p v-if="error" class="rounded-(--radius) border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
     <template v-if="now">
       <ul
         v-if="now.warnings.length"
-        class="border border-warn bg-warn-soft max-h-20 flex-none overflow-auto px-3 py-1 text-fg"
+        class="rounded-(--radius) border border-warn bg-warn-soft max-h-20 flex-none overflow-auto px-3 py-1 text-fg"
         role="status"
       >
         <li v-for="w in now.warnings" :key="w.message" class="flex items-center gap-2 py-0.5">
@@ -123,7 +123,7 @@ const states = {
         </li>
       </ul>
       <!-- the charts take the height that is left: the whole page fits the window -->
-      <div class="grid flex-none grid-cols-4 gap-2">
+      <div class="grid flex-none grid-cols-4 gap-3">
         <section class="section">
           <h2 class="section-title">{{ t('This firewall') }}</h2>
           <dl class="grid grid-cols-[11rem_1fr] gap-y-1 px-3 py-2">
@@ -133,14 +133,14 @@ const states = {
             </template>
           </dl>
         </section>
-        <div class="flex flex-col gap-2">
+        <div class="flex flex-col gap-3">
           <section class="section">
             <h2 class="section-title">{{ t('Resources') }}</h2>
             <dl class="grid grid-cols-[5rem_1fr_auto_3rem] items-center gap-x-2 gap-y-1 px-3 py-2">
               <template v-for="[label, value, detail] in meters" :key="label">
                 <dt class="text-fg-muted">{{ label }}</dt>
                 <dd>
-                  <span class="block h-2 bg-surface-2 outline outline-line-strong">
+                  <span class="block h-2 overflow-hidden rounded-(--radius) bg-surface-2 outline outline-line-strong">
                     <span
                       class="block h-full"
                       :class="value > 90 ? 'bg-err' : 'bg-action'"
@@ -209,7 +209,7 @@ const states = {
           {{ label }}
         </button>
       </div>
-      <div class="grid min-h-80 flex-1 grid-cols-2 grid-rows-2 gap-2">
+      <div class="grid min-h-80 flex-1 grid-cols-2 grid-rows-2 gap-3">
         <TimeChart :title="t('Traffic')" :times="times" :series="traffic" :format="bits">
           <select v-if="devices.length" v-model="device" class="field font-normal" :aria-label="t('Interface')">
             <option v-for="[id, label] in devices" :key="id" :value="id">{{ label }}</option>

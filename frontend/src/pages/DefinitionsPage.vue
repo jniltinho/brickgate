@@ -109,7 +109,7 @@ const actions = (o) => [
         </tbody>
       </table>
     </div>
-    <p v-if="!list.found.value.length" class="p-4 text-fg-muted">{{ t('Nothing found.') }}</p>
+    <p v-if="!list.found.value.length" class="p-3 text-fg-muted">{{ t('Nothing found.') }}</p>
     <ObjectDialog v-if="editing" :object="editing" :choices="classes[of]" @close="editing = null" />
     <DeleteDialog v-if="deleting" :object="deleting" @close="deleting = null" />
     <DeleteManyDialog v-if="erasing" :objects="erasing" :action="erase" @close="erasing = null" />

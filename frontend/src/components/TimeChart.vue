@@ -13,6 +13,7 @@ const props = defineProps({ title: String, times: Array, series: Array, format: 
 const table = ref(false)
 const canvas = useTemplateRef('canvas')
 let chart
+const still = matchMedia('(prefers-reduced-motion: reduce)')
 
 // checked for colour blindness and contrast on the fields of the light and of the dark themes
 const palettes = { light: ['#257de0', '#f47230'], dark: ['#338ced', '#e76624'] }
@@ -22,6 +23,7 @@ const clock = (ms) => {
   return new Intl.DateTimeFormat(locale(), long ? { weekday: 'short', day: '2-digit' } : { hour: '2-digit', minute: '2-digit' }).format(ms)
 }
 
+// the lines grow from the axis when the chart appears, and glide to the new values when they come
 function draw() {
   if (!canvas.value) return
   const css = getComputedStyle(document.documentElement)
@@ -45,7 +47,8 @@ function draw() {
   }
   const [min, last] = [props.times[0], props.times.at(-1)]
   const options = {
-    animation: false,
+    animation: still.matches ? false : { duration: chart ? 450 : 800, easing: 'easeOutQuart' },
+    transitions: { resize: { animation: { duration: 0 } } },
     maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
     scales: {
@@ -86,7 +89,10 @@ function draw() {
     },
   }
   if (chart) {
-    Object.assign(chart, { data, options })
+    // the same sets with other values: new ones would grow from the axis again at every refresh
+    if (chart.data.datasets.length === data.datasets.length) data.datasets.forEach((d, i) => Object.assign(chart.data.datasets[i], d))
+    else chart.data = data
+    chart.options = options
     chart.update()
   } else chart = new Chart(canvas.value, { type: 'line', data, options })
 }

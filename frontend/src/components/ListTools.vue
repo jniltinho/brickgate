@@ -9,7 +9,7 @@ defineProps({ list: Object, actions: Array, searched: Boolean }) // searched: th
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2 border-b border-line p-2">
+  <div class="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
     <slot />
     <input v-if="!searched" v-model="list.state.find" type="search" class="field w-64" :placeholder="t('Find')" :aria-label="t('Find')" />
     <ActionsMenu

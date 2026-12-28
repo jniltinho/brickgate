@@ -62,7 +62,7 @@ const actions = (c) => (canChange() ? [{ label: t('End the connection'), icon: U
         </tbody>
       </table>
     </div>
-    <p v-else class="p-4 text-fg-muted">{{ t('Nobody is connected.') }}</p>
+    <p v-else class="p-3 text-fg-muted">{{ t('Nobody is connected.') }}</p>
     <ConfirmDialog
       v-if="ending"
       :title="t('End the connection of {name}?', { name: ending.username })"

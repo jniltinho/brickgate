@@ -34,7 +34,7 @@ const model = defineModel()
     <AddressesField v-else-if="field.type === 'addresses'" v-model="model" :input-id="inputId" :invalid="!!issue" />
     <WeekdaysField v-else-if="field.type === 'weekdays'" v-model="model" :input-id="inputId" :invalid="!!issue" />
     <KeysField v-else-if="field.type === 'keys'" v-model="model" :input-id="inputId" :invalid="!!issue" />
-    <label v-else-if="field.type === 'checkbox'" class="flex min-h-[1.9rem] items-center gap-2">
+    <label v-else-if="field.type === 'checkbox'" class="flex min-h-(--control) items-center gap-2">
       <input :id="inputId" v-model="model" type="checkbox" class="size-4" />
       <span v-if="field.hint" class="text-fg-muted">{{ t(field.hint) }}</span>
     </label>

@@ -53,6 +53,6 @@ const pages = useList(
         </tbody>
       </table>
     </div>
-    <p v-else class="p-4 text-fg-muted">{{ t('The cards are shown when the agent of the firewall is running.') }}</p>
+    <p v-else class="p-3 text-fg-muted">{{ t('The cards are shown when the agent of the firewall is running.') }}</p>
   </section>
 </template>

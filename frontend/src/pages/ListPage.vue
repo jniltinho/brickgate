@@ -247,7 +247,7 @@ const actions = (o) => [
         </tbody>
       </table>
     </div>
-    <p v-if="!list.found.value.length" class="p-4 text-fg-muted">
+    <p v-if="!list.found.value.length" class="p-3 text-fg-muted">
       {{ all.length ? t('Nothing found.') : t('There is nothing here yet.') }}
     </p>
     <ObjectDialog v-if="editing" :object="editing" :choices="[kind]" @close="editing = null" />

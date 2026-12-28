@@ -15,6 +15,13 @@
 
 /* Every size is in rem: the three steps make one layout fit Full HD, QHD and an unscaled 4K screen. A 4K screen with
  * 150–200 % scaling reports 1920–2560 px and lands in the first two. */
+/* the two measures of the whole console, pages and dialogs: the height of what is typed in or pressed, and the space
+ * between a box and what is in it, so that titles, buttons and columns start on one line */
+:root {
+  --control: 2rem;
+  --pad: 0.75rem;
+  accent-color: var(--color-action);
+}
 html {
   font-size: 14px;
 }
@@ -44,7 +51,9 @@ body {
 }
 
 /* a boxed section: its title over the accent line, then its content */
+/* pages and dialogs share the frame: a title over the accent line, the content, and a foot for the buttons */
 .section {
+  overflow: clip;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius);
@@ -80,40 +89,46 @@ body {
   grid-template-columns: 13rem minmax(0, 1fr);
   align-items: start;
   align-content: start;
-  gap: 0.6rem 1rem;
-  padding: 0.85rem;
+  gap: 0.75rem 1rem;
+  padding: var(--pad);
 }
 .setabout {
-  padding: 0.85rem;
+  padding: var(--pad);
   color: var(--color-fg-muted);
   border-left: 1px solid var(--color-line);
 }
 .setfoot {
   grid-column: 1 / -1;
-  padding: 0.5rem 0.85rem;
+  padding: 0.5rem var(--pad);
   border-top: 1px solid var(--color-line);
   background: var(--color-surface-2);
   display: flex;
   justify-content: flex-end;
 }
 .section-title {
-  padding: 0.45rem 0.85rem;
+  display: flex;
+  align-items: center;
+  min-height: 2.4rem;
+  padding: 0 var(--pad);
   color: var(--color-fg-strong);
   background: var(--color-surface-2);
   border-bottom: 2px solid var(--color-header-bar);
   font-weight: 600;
 }
+.section-title .field {
+  height: 1.7rem;
+}
 .field {
-  height: 1.9rem;
-  padding: 0 0.4rem;
+  height: var(--control);
+  padding: 0 0.6rem;
   color: var(--color-fg);
   background: var(--color-field);
   border: 1px solid var(--color-field-line);
   border-radius: var(--radius);
 }
 
-/* the volume surface: bars and titles darken towards their foot */
-[data-surface='volume'] :is(.bar, .section-title, .btn) {
+/* the volume surface: the bar at the top darkens towards its foot */
+[data-surface='volume'] .bar {
   background-image: linear-gradient(to bottom, transparent, var(--color-shade));
 }
 
@@ -121,7 +136,7 @@ body {
   padding-top: 0.3rem;
 }
 .btn {
-  height: 1.9rem;
+  height: var(--control);
   padding: 0 0.9rem;
   color: var(--color-on-action-2);
   background-color: var(--color-action-2);
@@ -151,7 +166,7 @@ body {
   cursor: default;
 }
 input[type='file']::file-selector-button {
-  height: 1.9rem;
+  height: var(--control);
   margin-right: 0.6rem;
   padding: 0 0.9rem;
   color: var(--color-on-action-2);
@@ -256,18 +271,14 @@ select.field:disabled {
     0 0.25rem 0.75rem rgba(0, 0, 0, 0.18),
     0 1.5rem 4rem rgba(0, 0, 0, 0.38);
 }
-/* softer than the pages, except in the themes that are square by nature */
-:root:not([data-theme='windows-98'], [data-theme='matrix']) .dialog {
-  --radius: 0.375rem;
-}
 .dialog-head {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.8rem 0.8rem 0.8rem 1.25rem;
+  padding: 0.65rem 0.75rem 0.65rem 1.25rem;
   color: var(--color-fg-strong);
-  border-bottom: 1px solid var(--color-line);
-  box-shadow: inset 0 3px var(--color-header-bar);
+  background: var(--color-surface-2);
+  border-bottom: 2px solid var(--color-header-bar);
 }
 .dialog-head h2 {
   font-size: 1.15rem;
@@ -280,27 +291,11 @@ select.field:disabled {
   place-items: center;
   width: 2.5rem;
   height: 2.5rem;
-  background: var(--color-surface-2);
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius);
 }
-.dialog :is(.field, .btn) {
-  height: 2.15rem;
-}
-.dialog .field {
-  padding-inline: 0.6rem;
-}
-.dialog select.field {
-  padding-right: 1.6rem;
-}
-.dialog .refbox :is(input, .refbtn) {
-  height: 2rem;
-}
-.dialog .lbl {
-  padding-top: 0.42rem;
-  font-weight: 500;
-}
-.dialog .form p {
+:is(.form, .setform) p {
   margin-top: 0.2rem;
   line-height: 1.35;
 }
@@ -486,7 +481,7 @@ dialog::backdrop {
   border-collapse: collapse;
 }
 .list :is(th, td) {
-  padding: 0.35rem 0.75rem;
+  padding: 0.4rem var(--pad);
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--color-line);
@@ -520,7 +515,7 @@ dialog::backdrop {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding-block: 0.35rem;
+  padding-block: 0.4rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -566,7 +561,7 @@ dialog::backdrop {
   height: 1.6rem;
   margin-block: -0.1rem;
   color: var(--color-link);
-  border-radius: 0.3rem;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 .info-btn:is(:hover, [aria-expanded='true']) {
@@ -609,6 +604,7 @@ dialog::backdrop {
   border-radius: var(--radius);
 }
 .refbox input {
+  height: calc(var(--control) - 2px);
   outline: none; /* the ring is drawn around the whole box */
 }
 .refbox:is(.current, :focus-within) {
@@ -631,7 +627,7 @@ dialog::backdrop {
   display: grid;
   place-items: center;
   width: 2rem;
-  height: 1.75rem;
+  height: calc(var(--control) - 2px);
   color: var(--color-link);
   border-left: 1px solid var(--color-line);
   cursor: pointer;
@@ -677,7 +673,7 @@ dialog::backdrop {
 /* the tabs over a page: the chosen one is open towards what it shows */
 .page-title {
   flex: none;
-  padding: 0.55rem 0.25rem 0.45rem;
+  padding: 0.55rem 0 0.45rem;
   color: var(--color-fg-strong);
   font-size: 1.1rem;
   font-weight: 600;
@@ -695,7 +691,7 @@ dialog::backdrop {
   background: var(--color-surface-2);
   border: 1px solid var(--color-line);
   border-bottom: 0;
-  border-radius: max(var(--radius), 0.25rem) max(var(--radius), 0.25rem) 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
   cursor: pointer;
 }
 .tab:hover {
@@ -920,7 +916,7 @@ a.menu-head.here {
   place-items: center;
   width: 1.9rem;
   height: 1.9rem;
-  border-radius: 0.4rem;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 .icon-btn:is(:hover, [aria-expanded='true']) {
@@ -934,7 +930,7 @@ a.menu-head.here {
   color: var(--color-fg);
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: 0.5rem;
+  border-radius: calc(var(--radius) * 1.6);
   box-shadow: 0 0.6rem 1.6rem rgba(0, 0, 0, 0.28);
 }
 .icon-menu button {
@@ -944,7 +940,7 @@ a.menu-head.here {
   width: 100%;
   padding: 0.4rem 0.6rem;
   text-align: left;
-  border-radius: 0.3rem;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 .icon-menu button:is(:hover, :focus-visible) {
@@ -993,6 +989,11 @@ a.menu-head.here {
   text-align: right;
 }
 
+/* what a row has to press or to type in is as high as the first line of its text needs, on one line with it */
+.list td .field {
+  height: 1.6rem;
+  margin-block: -0.1rem;
+}
 /* the actions of a row */
 .actions-btn {
   display: inline-flex;
@@ -1008,7 +1009,7 @@ a.menu-head.here {
 .actions-menu .danger {
   color: var(--color-err);
   border-top: 1px solid var(--color-line);
-  border-radius: 0 0 0.3rem 0.3rem;
+  border-radius: 0 0 var(--radius) var(--radius);
   margin-top: 0.25rem;
   padding-top: 0.5rem;
 }

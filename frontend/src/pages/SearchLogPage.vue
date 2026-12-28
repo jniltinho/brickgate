@@ -50,7 +50,7 @@ onMounted(() => search(false))
 
 <template>
   <section class="section fill">
-    <form class="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-line p-2" @submit.prevent="search(false)">
+    <form class="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-line px-3 py-2" @submit.prevent="search(false)">
       <label class="grid">{{ t('Since') }}<input v-model="form.from" type="datetime-local" class="field" /></label>
       <label class="grid">{{ t('Until') }}<input v-model="form.to" type="datetime-local" class="field" /></label>
       <label class="grid"
@@ -82,7 +82,7 @@ onMounted(() => search(false))
     <ListTools v-if="list.length" :list="pages" searched />
     <LoadingState v-if="busy && !list.length" />
     <div class="scroller"><LogTable :entries="pages.shown.value.map((r) => r.e)" /></div>
-    <p v-if="done && !list.length && !next && !busy" class="p-4 text-fg-muted">{{ t('Nothing found.') }}</p>
+    <p v-if="done && !list.length && !next && !busy" class="p-3 text-fg-muted">{{ t('Nothing found.') }}</p>
     <p v-if="next" class="p-2">
       <button type="button" class="linkbtn" :disabled="busy" @click="search(true)">{{ t('Search further back') }}</button>
     </p>

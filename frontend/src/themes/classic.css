@@ -20,7 +20,7 @@
   --color-action: #00558f;
   --color-action-hover: #004273;
   --color-on-action: #ffffff;
-  --color-action-2: #ececec;
+  --color-action-2: #fafafa;
   --color-action-2-hover: #dcdcdc;
   --color-on-action-2: #222222;
   --color-danger: #a5221a;
@@ -46,7 +46,7 @@
   --color-edge-light: rgba(255, 255, 255, 0.9);
   --color-edge-dark: rgba(0, 0, 0, 0.25);
   --color-shade: rgba(0, 0, 0, 0.08);
-  --radius: 0;
+  --radius: 0.25rem;
   --paint-page: oklch(from var(--color-action) 0.24 min(c, 0.06) h);
   --font-sans: Arial, 'Liberation Sans', 'Helvetica Neue', Helvetica, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;

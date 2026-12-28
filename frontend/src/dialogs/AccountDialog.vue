@@ -33,7 +33,7 @@ const fields = [
     ],
   },
   { key: 'vpn', label: 'Access to the VPN', type: 'checkbox', hint: 'With a client file, and a profile that gives it networks' },
-  { key: 'enabled', label: 'Account on', type: 'checkbox', hint: 'Off: no sign-in, and its VPN connection ends' },
+  { key: 'enabled', label: 'Account on', type: 'checkbox', hint: 'Without it: no sign-in, and its VPN connection ends' },
 ]
 const a = props.account
 const data = reactive({

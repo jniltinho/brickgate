@@ -252,3 +252,23 @@ test('a theme stays after a reload', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite')
   await choose(page, 'Theme', 'Classic')
 })
+
+test('the charts glide to other values, and not for who asked for less motion', async ({ page }) => {
+  const frames = (period) =>
+    page.evaluate(async (period) => {
+      const canvas = document.querySelector('main canvas')
+      const seen = new Set()
+      ;[...document.querySelectorAll('.tab')].find((e) => e.textContent.includes(period)).click()
+      for (const end = performance.now() + 1500; performance.now() < end;) {
+        await new Promise(requestAnimationFrame)
+        seen.add(canvas.toDataURL())
+      }
+      return seen.size
+    }, period)
+  await page.goto('/')
+  await expect(page.locator('main canvas')).toHaveCount(4)
+  await page.waitForTimeout(300)
+  expect(await frames('Last day')).toBeLessThanOrEqual(3)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  expect(await frames('Last hour')).toBeGreaterThan(5)
+})

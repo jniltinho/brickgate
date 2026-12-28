@@ -79,11 +79,11 @@ async function signOut() {
       <div id="panel"></div>
       <main ref="main" class="flex min-w-0 flex-1 flex-col overflow-auto px-3 pb-3">
         <h1 v-if="config.loaded" class="page-title">{{ t((place?.entry || [place?.group.label])[0]) }}</h1>
-        <p v-if="config.loaded && !config.applied" class="mb-3 border border-warn bg-warn-soft px-3 py-2 text-fg">
+        <p v-if="config.loaded && !config.applied" class="mb-3 rounded-(--radius) border border-warn bg-warn-soft px-3 py-2 text-fg">
           {{ t('Under development: changes are saved, but nothing is applied to the network of this machine yet.') }}
         </p>
         <PendingBar v-if="config.waiting" :key="config.waiting.revision" />
-        <p v-if="error" class="mb-3 border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
+        <p v-if="error" class="mb-3 rounded-(--radius) border border-err bg-err-soft px-3 py-2 text-fg" role="alert">{{ error }}</p>
         <LoadingState v-if="!config.loaded && !error" />
         <template v-if="config.loaded">
           <nav v-if="place?.entry?.[2]" class="tabs" :aria-label="t(place.entry[0])">

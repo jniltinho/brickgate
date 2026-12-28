@@ -127,7 +127,7 @@ async function signIn() {
   padding: 2.5rem 2.25rem 0;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
-  border-radius: 2px;
+  border-radius: var(--radius);
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.12),
     0 1.25rem 3rem rgba(0, 0, 0, 0.2);
@@ -160,7 +160,7 @@ async function signIn() {
   color: var(--color-fg-muted);
   background: var(--color-field);
   border: 1px solid var(--color-field-line);
-  border-radius: 2px;
+  border-radius: var(--radius);
 }
 .entry:focus-within {
   border-color: var(--color-focus);
@@ -185,7 +185,7 @@ async function signIn() {
   font-weight: 600;
   color: var(--color-on-action);
   background: var(--color-action);
-  border-radius: 2px;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 .submit:hover {

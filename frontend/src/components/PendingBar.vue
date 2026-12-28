@@ -51,7 +51,11 @@ async function answer(action, message) {
 </script>
 
 <template>
-  <div class="mb-3 flex items-center gap-3 border border-warn bg-warn-soft px-3 py-2 text-fg" role="alert" aria-live="off">
+  <div
+    class="mb-3 flex items-center gap-3 rounded-(--radius) border border-warn bg-warn-soft px-3 py-2 text-fg"
+    role="alert"
+    aria-live="off"
+  >
     <TriangleAlert class="size-5 flex-none text-warn" aria-hidden="true" />
     <p class="flex-1">
       {{

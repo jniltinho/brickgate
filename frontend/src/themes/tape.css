@@ -46,7 +46,7 @@
   --color-edge-light: rgba(255, 255, 255, 0.1);
   --color-edge-dark: rgba(0, 0, 0, 0.55);
   --color-shade: rgba(0, 0, 0, 0.2);
-  --radius: 0;
+  --radius: 0.25rem;
   --paint-page: var(--color-page);
   --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;

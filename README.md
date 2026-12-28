@@ -63,6 +63,7 @@ The changes, in order:
    and, at the terminal, with termshark
 8. [add-time-periods](openspec/changes/add-time-periods/proposal.md) — rules of the firewall that hold only at certain
    times
+9. [add-installer-iso](openspec/changes/add-installer-iso/proposal.md) — an image that installs Debian 13 with go-astaro
 
 Independent project, not affiliated with or endorsed by Sophos. "Astaro" and "Sophos" are trademarks of their owner;
 the working name must be reviewed before the repository becomes public.

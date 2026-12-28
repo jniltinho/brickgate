@@ -29,7 +29,7 @@ async function copy() {
       :id="inputId"
       v-model="model"
       :type="seen ? 'text' : 'password'"
-      class="h-7 min-w-0 flex-1 bg-transparent px-1.5"
+      class="min-w-0 flex-1 bg-transparent px-2"
       :class="{ 'font-mono': seen }"
       autocomplete="new-password"
       spellcheck="false"

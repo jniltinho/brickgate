@@ -86,7 +86,7 @@ onMounted(() => props.backup && send(false))
           </select>
         </div>
       </section>
-      <ul class="space-y-1 border border-warn bg-warn-soft px-3 py-2">
+      <ul class="space-y-1 rounded-(--radius) border border-warn bg-warn-soft px-3 py-2">
         <li class="flex gap-2">
           <TriangleAlert class="mt-0.5 size-4 flex-none" />{{
             t('Everybody is signed out. Sign in with an account of the backup ({names}) and its password of then, and keep the change.', {

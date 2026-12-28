@@ -411,7 +411,7 @@ export default {
   'At least 10 characters': 'Pelo menos 10 caracteres',
   'Lower-case letters, digits, dot, dash and underscore': 'Letras minúsculas, dígitos, ponto, hífen e sublinhado',
   'With a client file, and a profile that gives it networks': 'Com um arquivo do cliente e um perfil que lhe dê redes',
-  'Off: no sign-in, and its VPN connection ends': 'Desligada: não entra, e a conexão VPN dela é encerrada',
+  'Without it: no sign-in, and its VPN connection ends': 'Desligada: não entra, e a conexão VPN dela é encerrada',
   'Auditor: sees everything, changes nothing': 'Auditor: vê tudo, não altera nada',
   Administrator: 'Administrador',
   Auditor: 'Auditor',

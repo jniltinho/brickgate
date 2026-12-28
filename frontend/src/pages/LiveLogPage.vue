@@ -37,7 +37,7 @@ const shown = computed(() => list.value.filter((e) => matches(e, words.value)))
 
 <template>
   <section class="section fill">
-    <div class="flex items-center gap-2 border-b border-line p-2">
+    <div class="flex items-center gap-2 border-b border-line px-3 py-2">
       <button type="button" class="btn flex items-center gap-1.5" :class="{ 'btn-main': paused }" @click="paused = !paused">
         <component :is="paused ? Play : Pause" class="size-4" />{{ paused ? t('Continue') : t('Pause') }}
       </button>
@@ -54,6 +54,6 @@ const shown = computed(() => list.value.filter((e) => matches(e, words.value)))
     </div>
     <p v-if="error" class="p-3 text-err" role="alert">{{ error }}</p>
     <div class="scroller"><LogTable :entries="shown" /></div>
-    <p v-if="!shown.length" class="p-4 text-fg-muted">{{ t('Nothing yet. Rules with "Log" on, and what no rule allows, appear here.') }}</p>
+    <p v-if="!shown.length" class="p-3 text-fg-muted">{{ t('Nothing yet. Rules with "Log" on, and what no rule allows, appear here.') }}</p>
   </section>
 </template>
