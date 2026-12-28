@@ -379,7 +379,7 @@ func TestLab(t *testing.T) {
 			return
 		}
 		before := size()
-		l.run("wan", "systemd-run -q --unit lab-flood timeout 15 hping3 -q --flood --udp -p ++1 "+gate4)
+		l.run("wan", "systemd-run -q --collect --unit lab-flood timeout 15 hping3 -q --flood --udp -p ++1 "+gate4)
 		time.Sleep(2 * time.Second)
 		l.reach("during a flood")
 		l.signIn()
