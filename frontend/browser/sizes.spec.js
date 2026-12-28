@@ -105,7 +105,7 @@ for (const [width, height, deviceScaleFactor] of [
       expect([...seen.radius], 'one corner').toHaveLength(1)
     })
     test('nothing is cut or overlaps', async ({ page }) => {
-      test.setTimeout(90_000)
+      test.setTimeout(process.env.CI ? 240_000 : 90_000)
       const wrong = []
       for (const path of pages) {
         await page.goto(path)

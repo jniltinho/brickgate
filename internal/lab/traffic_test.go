@@ -479,6 +479,9 @@ func TestTraffic(t *testing.T) {
 	l := newLab(t, 4446, "gate", "lan", "wan", "server")
 	var wait sync.WaitGroup
 	wait.Go(l.street)
+	// the firewall asks for updates by itself, and its questions for names would look like something that it let out
+	l.run("gate", `printf 'Dir::Etc::sourcelist "/dev/null";\nDir::Etc::sourceparts "/dev/null";\n' >/etc/apt/apt.conf.d/99lab`)
+	t.Cleanup(func() { l.run("gate", "rm -f /etc/apt/apt.conf.d/99lab") })
 	wait.Go(func() { l.purge("gate"); l.install("gate", town()) })
 	wait.Wait()
 	l.signIn()
