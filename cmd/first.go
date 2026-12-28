@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -136,12 +137,21 @@ func lockSetup() (unlock func(), _ error) {
 
 // unfinished tells whether a setup was confirmed and the power was cut before it made the administrator: only that is
 // left to do.
-func unfinished(s *store.Store) (bool, error) {
-	_, r, err := s.Current()
+func unfinished(s *service.Service, state string) (bool, error) {
+	if _, err := os.Stat(filepath.Join(state, "last-good.json")); err != nil {
+		return false, nil // nothing was confirmed
+	}
+	// the agent may know of the confirmation and the database not yet
+	if client, ok := s.Agent.(*agent.Client); ok {
+		if err := errors.Join(systemctl("start", "go-astaro-agent.service"), client.WaitSocket(20*time.Second), s.Start()); err != nil {
+			return false, err
+		}
+	}
+	_, r, err := s.Store.Current()
 	if err != nil || r.Number == 0 || r.State == store.Pending {
 		return false, err
 	}
-	list, err := s.Accounts()
+	list, err := s.Store.Accounts()
 	return err == nil && len(list) == 0, err
 }
 

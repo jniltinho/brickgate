@@ -10,7 +10,7 @@
 - [x] 2.2 Render and control Kea (ranges, options, static assignments, only known hosts) and read the leases; an integration test gets an address with a real client in each scenario
 - [x] 2.3 Render and control chrony; tests cover a client answered, one refused and the "not synchronised" state
 - [x] 2.4 Add the three services to apply and undo; a test makes each program refuse its configuration and checks that everything returns to the last good one
-- [ ] 2.5 Update the package dependencies and the change from `systemd-timesyncd` to chrony; checked in a clean virtual machine for install, upgrade and removal
+- [x] 2.5 Update the package dependencies and the change from `systemd-timesyncd` to chrony; checked in a clean virtual machine for install, upgrade and removal
 
 ## 3. Console and lab
 

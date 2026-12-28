@@ -17,13 +17,13 @@
 
 ## 3. First start
 
-- [ ] 3.1 Add the setup to the login of the first terminal and of a serial one, in the image only; tests cover interrupted, not confirmed, power cut and done
-- [ ] 3.2 Keep the machine closed until the confirmation: no address, no SSH, no port; scan it from both cards
-- [ ] 3.3 Show the address of the console and its certificate fingerprint above the login; a test changes the address
+- [x] 3.1 Add the setup to the login of the first terminal and of a serial one, in the image only; tests cover interrupted, not confirmed, power cut and done
+- [x] 3.2 Keep the machine closed until the confirmation: no address, no SSH, no port; scan it from both cards
+- [x] 3.3 Show the address of the console and its certificate fingerprint above the login; a test changes the address
 
 ## 4. Whole installation
 
-- [ ] 4.1 Test the image in VirtualBox with BIOS and UEFI, answering at the serial terminal: install, set up, open the console, send packets, restart; no service failed
-- [ ] 4.2 Test a disk with data that nobody confirmed, a disk that is too small, and a machine without a known card
+- [x] 4.1 Test the image in VirtualBox with BIOS and UEFI, answering at the serial terminal: install, set up, open the console, send packets, restart; no service failed
+- [x] 4.2 Test a disk with data that nobody confirmed, a disk that is too small, and a machine without a known card
 - [x] 4.3 Test with Secure Boot on; write the result in the documentation
 - [x] 4.4 Write `docs/iso.md`: building, writing to a stick, installing, restoring a backup on the new machine, and what has to be decided before publishing

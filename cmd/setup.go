@@ -112,7 +112,7 @@ first line of the standard input; it is never an argument.`,
 					return err
 				}
 				defer unlock()
-				if ok, err := unfinished(s.Store); err != nil || !ok {
+				if ok, err := unfinished(s, state); err != nil || !ok {
 					return errors.Join(taken, err)
 				}
 				fmt.Println("The network is set up, but the power was cut before the administrator was made.")

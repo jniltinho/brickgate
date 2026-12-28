@@ -231,18 +231,14 @@ def installed(mode, image, work, root):
 
 def packets():
     """what the choice "web" lets through, and that nothing comes in"""
-    host("wan", "ip addr replace 203.0.113.2/24 dev eth1; ip link set eth1 up; ip neigh flush dev eth1; pkill -f 'http.serve[r]'; "
-                "for p in 80 81; do setsid python3 -m http.server $p --directory /etc/apt >/dev/null 2>&1 </dev/null & done; sleep 1")
+    host("wan", "ip addr replace 203.0.113.2/24 dev eth1; ip link set eth1 up; ip neigh flush dev eth1; systemctl restart lab-web; sleep 1")
     host("lan", "ip addr replace 192.168.100.10/24 dev eth1; ip link set eth1 up; ip neigh flush dev eth1; ip route replace 203.0.113.0/24 via 192.168.100.1; "
                 "pkill -f 'http.serve[r]'; setsid python3 -m http.server 80 --directory /etc/apt >/dev/null 2>&1 </dev/null & sleep 1")
     get = "curl -sk -m 4 -o /dev/null -w '%{http_code}\\n' "
     out = host("lan", get + "https://192.168.100.1:4444/; " + get + "http://203.0.113.2/; " + get + "http://203.0.113.2:81/; timeout 3 bash -c '</dev/tcp/192.168.100.1/22' && echo ssh")
     want(out.split()[:3] == ["200", "200", "000"] and "ssh" not in out, "from inside: " + out)
-    p = subprocess.Popen(["vagrant", "ssh", "wan", "-c", "sudo timeout 12 tcpdump -lnni eth1 -c 1 tcp dst port 80 2>/dev/null"], cwd=VAGRANT, stdout=subprocess.PIPE, text=True)
-    time.sleep(5)
-    host("lan", get + "http://203.0.113.2/")
-    seen = p.communicate()[0]
-    want(" 203.0.113.1." in seen, "the address outside is not the one of the firewall: " + seen)
+    seen = host("lan", "curl -s -m 4 http://203.0.113.2/")  # lab-web of the lab says who asked
+    want(seen.split()[-1:] == ["203.0.113.1"], "the address outside is not the one of the firewall: " + seen)
     out = host("wan", "ip route replace 192.168.100.0/24 via 203.0.113.1; " + get + "https://203.0.113.1:4444/; " + get + "https://192.168.100.1:4444/; " +
                get + "http://192.168.100.10/; timeout 3 bash -c '</dev/tcp/203.0.113.1/22' && echo ssh")
     want(out.split() == ["000", "000", "000"], "from outside: " + out)

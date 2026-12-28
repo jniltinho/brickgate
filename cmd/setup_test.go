@@ -201,9 +201,10 @@ func TestUnfinished(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
+	s, state := service.New(st, time.Minute), t.TempDir()
 	is := func(when string, want bool) {
 		t.Helper()
-		if got, err := unfinished(st); err != nil || got != want {
+		if got, err := unfinished(s, state); err != nil || got != want {
 			t.Errorf("%s: %v, %v", when, got, err)
 		}
 	}
@@ -216,11 +217,14 @@ func TestUnfinished(t *testing.T) {
 		t.Fatal(err)
 	}
 	is("waiting for the confirmation", false)
+	if err := os.WriteFile(filepath.Join(state, "last-good.json"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := st.Finish(r.Number, store.Active); err != nil {
 		t.Fatal(err)
 	}
 	is("the power was cut before the administrator", true)
-	if _, err := service.New(st, time.Minute).SaveAccount(0, service.AccountInput{Username: "ana", Password: "long-enough-for-a-test", Role: store.Admin, Enabled: true}, ""); err != nil {
+	if _, err := s.SaveAccount(0, service.AccountInput{Username: "ana", Password: "long-enough-for-a-test", Role: store.Admin, Enabled: true}, ""); err != nil {
 		t.Fatal(err)
 	}
 	is("done", false)
