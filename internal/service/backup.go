@@ -205,7 +205,7 @@ func (s *Service) PlanRestore(c *backup.Content, cards map[string]string) (*Rest
 
 	same := c.Authority != "" && c.Authority == s.authority()
 	addresses := map[model.ID][]netip.Addr{}
-	pool := p.document.Index()["vpn"].Data.(*model.VPN)
+	pool := p.document.Index()["vpn"].Data.(*model.VPN).Pool
 	for i := range p.accounts {
 		a := &p.accounts[i]
 		if a.VPNSerial != "" && !same {

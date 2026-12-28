@@ -9,9 +9,9 @@ import { useList } from '../list'
 import ListTools from '../components/ListTools.vue'
 import SortHead from '../components/SortHead.vue'
 import { toast } from '../toast'
-import { loadVPN, useVPN, vpn } from '../vpn'
+import { loadVPN, useVPN, vpn } from '../openvpn'
 import ActionsMenu from '../components/ActionsMenu.vue'
-import VPNState from '../components/VPNState.vue'
+import OpenVPNState from '../components/OpenVPNState.vue'
 import ConfirmDialog from '../dialogs/ConfirmDialog.vue'
 
 useVPN()
@@ -31,7 +31,7 @@ const actions = (c) => (canChange() ? [{ label: t('End the connection'), icon: U
 
 <template>
   <section class="section fill">
-    <VPNState><template v-if="vpn.known">{{ t('Connected: {n}', { n: vpn.connections.length }) }}</template></VPNState>
+    <OpenVPNState><template v-if="vpn.known">{{ t('Connected: {n}', { n: vpn.connections.length }) }}</template></OpenVPNState>
     <ListTools v-if="vpn.connections.length" :list="pages" />
     <div class="scroller" v-if="vpn.connections.length">
       <table class="list">

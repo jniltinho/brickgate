@@ -128,7 +128,7 @@ func NewDocument() *Document {
 		{ID: "advanced", Kind: "advanced", Name: "Advanced", Data: &Advanced{AntiSpoofing: true, BlockInvalid: true}},
 		{ID: "system", Kind: "system", Name: "System", Data: &System{Hostname: "firewall", IPv6: true}},
 		{ID: "vpn", Kind: "vpn", Name: "VPN server", Data: &VPN{Protocol: "udp", Port: 1194,
-			PoolIPv4: netip.MustParsePrefix("10.242.2.0/24"), PoolIPv6: netip.PrefixFrom(netip.AddrFrom16(ula), 64)}},
+			Pool: Pool{netip.MustParsePrefix("10.242.2.0/24"), netip.PrefixFrom(netip.AddrFrom16(ula), 64)}}},
 	}, later()...)}
 }
 

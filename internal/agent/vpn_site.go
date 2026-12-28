@@ -62,6 +62,10 @@ type sites struct {
 	open map[model.ID]*tunnel
 }
 
+func newSites(sys System, dir string) *sites {
+	return &sites{sys: sys, dir: filepath.Join(dir, "sites"), open: map[model.ID]*tunnel{}}
+}
+
 func (s *sites) of(id model.ID) string { return filepath.Join(s.dir, string(id)) }
 
 // conf is empty when the tunnel has no files yet, or those of the other end.
@@ -93,7 +97,7 @@ func (s *sites) conf(id model.ID, x *model.Site) string {
 }
 
 // use follows the configuration in use.
-func (s *sites) use(d *model.Document) {
+func (s *sites) use(d *model.Document, _ render.Facts) {
 	s.mu.Lock()
 	s.doc = d
 	want := map[model.ID]string{}
@@ -123,59 +127,21 @@ func (s *sites) use(d *model.Document) {
 		if s.open[id] != nil {
 			continue
 		}
-		ctx, cancel := context.WithCancel(context.Background())
-		done := make(chan struct{})
-		t := &tunnel{SiteStatus: SiteStatus{ID: id, State: "down"}, conf: conf, stop: func() { cancel(); <-done }}
+		t := &tunnel{SiteStatus: SiteStatus{ID: id, State: "down"}, conf: conf}
 		s.open[id] = t
-		go func() {
-			defer close(done)
-			for ctx.Err() == nil {
-				err := s.serve(ctx, t)
-				s.mu.Lock()
-				if t.State == "up" {
-					slog.Info("tunnel down", "connection", id)
-				}
-				t.State, t.Since, t.Received, t.Sent = "down", time.Time{}, 0, 0
-				if err != nil && ctx.Err() == nil {
-					t.Problem = err.Error()
-				}
-				s.mu.Unlock()
-				select {
-				case <-ctx.Done():
-				case <-time.After(3 * time.Second):
-				}
+		t.stop = keep(3*time.Second, func(ctx context.Context) {
+			err := manageOpenVPN(ctx, s.sys, s.of(id), "tunnel.conf", conf, func(c net.Conn) { s.follow(c, t) })
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if t.State == "up" {
+				slog.Info("tunnel down", "connection", id)
 			}
-		}()
+			t.State, t.Since, t.Received, t.Sent = "down", time.Time{}, 0, 0
+			if err != nil && ctx.Err() == nil {
+				t.Problem = err.Error()
+			}
+		})
 	}
-}
-
-func (s *sites) serve(ctx context.Context, t *tunnel) error {
-	dir := s.of(t.ID)
-	file, socket := filepath.Join(dir, "tunnel.conf"), filepath.Join(dir, "management")
-	if err := replace(file, []byte(t.conf), 0o600); err != nil {
-		return err
-	}
-	if err := os.Remove(socket); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	l, err := net.Listen("unix", socket)
-	if err != nil {
-		return err
-	}
-	defer l.Close()
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	ended := make(chan error, 1)
-	go func() {
-		ended <- s.sys.OpenVPN(ctx, file)
-		l.Close()
-	}()
-	if c, err := l.Accept(); err == nil {
-		s.follow(c, t)
-		c.Close()
-	}
-	cancel()
-	return <-ended
 }
 
 // follow reads the state of a tunnel until its program ends.
@@ -278,7 +244,7 @@ func (s *sites) issue(id model.ID) (string, error) {
 	if err := s.keep(id, map[string][]byte{"self.crt": cert, "self.key": key, "tls-crypt.key": []byte(static.String()), "peer": []byte(fingerprint(peerCert))}); err != nil {
 		return "", err
 	}
-	s.use(d)
+	s.use(d, render.Facts{})
 	return render.SiteFile(x) + "peer-fingerprint " + fingerprint(cert) + "\n<cert>\n" + string(peerCert) + "</cert>\n<key>\n" + string(peerKey) + "</key>\n<tls-crypt>\n" + static.String() + "</tls-crypt>\n", nil
 }
 
@@ -292,7 +258,7 @@ func (s *sites) restart(id model.ID) error {
 		return ErrNoSite
 	}
 	t.stop()
-	s.use(d)
+	s.use(d, render.Facts{})
 	return nil
 }
 
@@ -334,7 +300,7 @@ func (s *sites) install(id model.ID, text string) error {
 	if err := s.keep(id, files); err != nil {
 		return err
 	}
-	s.use(d)
+	s.use(d, render.Facts{})
 	return nil
 }
 

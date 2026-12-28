@@ -10,6 +10,7 @@ import (
 
 	"go-astaro/internal/model"
 	"go-astaro/internal/netlab"
+	"go-astaro/internal/render"
 )
 
 // Two firewalls joined over the Internet side: this one has the server, and the host outside the client and a network.
@@ -59,9 +60,9 @@ func TestLabSite(t *testing.T) {
 	other := document(t, "10.0.0.0/24")
 	other.Objects = append(other.Objects, net("here", "10.9.0.0/24", "fd00:9:9::/64"), net("office", "10.0.0.0/24", "fd00:1::/64"))
 	put(other, model.Site{Role: model.SiteClient, Local: []model.ID{"here"}, Remote: []model.ID{"office"}, Enabled: true})
-	b := &sites{sys: Linux{Prefix: []string{"nsenter", "--net=/run/netns/" + netlab.WAN}}, dir: t.TempDir(), open: map[model.ID]*tunnel{}}
-	b.use(other)
-	t.Cleanup(func() { b.use(nil) })
+	b := newSites(Linux{Prefix: []string{"nsenter", "--net=/run/netns/" + netlab.WAN}}, t.TempDir())
+	b.use(other, render.Facts{})
+	t.Cleanup(func() { b.use(nil, render.Facts{}) })
 	sh(netlab.WAN, `ip tuntap add ga-o1 mode tun; ip link set ga-o1 up
 		ip addr add 10.9.0.1/24 dev lo; ip addr add fd00:9:9::1/64 dev lo nodad
 		ip route add 10.0.0.0/24 dev ga-o1 src 10.9.0.1; ip -6 route add fd00:1::/64 dev ga-o1 src fd00:9:9::1
@@ -116,10 +117,10 @@ func TestLabSite(t *testing.T) {
 		t.Error("a source outside of the remote networks was answered")
 	}
 	// the other firewall goes away, and comes back
-	b.use(nil)
+	b.use(nil, render.Facts{})
 	reach("the other end is gone", false)
 	inClear("the other end is gone")
-	b.use(other)
+	b.use(other, render.Facts{})
 	up("again")
 	start := time.Now() // this end only sees that the session is another one when the keys change
 	for time.Since(start) < 5*time.Second && !netlab.Pings(netlab.LAN, "10.9.0.1") {

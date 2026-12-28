@@ -61,7 +61,7 @@ func TestLabVPN(t *testing.T) {
 	members := Members{Version: 1}
 	files := map[string]string{}
 	for i, name := range []string{"ana", "bia", "caio", "davi"} { // caio has no profile
-		f, err := a.vpn.issue(model.Account(uint(i + 1)))
+		f, err := a.openvpn.issue(model.Account(uint(i + 1)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,11 +82,11 @@ func TestLabVPN(t *testing.T) {
 		t.Helper()
 		for start := time.Now(); !ok(); time.Sleep(100 * time.Millisecond) {
 			if time.Since(start) > 10*time.Second {
-				t.Fatalf("not within ten seconds: %s (%+v)", what, a.vpn.status(0))
+				t.Fatalf("not within ten seconds: %s (%+v)", what, a.openvpn.status(0))
 			}
 		}
 	}
-	eventually("the server runs", func() bool { return a.vpn.status(0).Running })
+	eventually("the server runs", func() bool { return a.openvpn.status(0).Running })
 
 	// connect starts a client and waits for its result: "up" or what its log says
 	attempt := 0
@@ -138,9 +138,9 @@ func TestLabVPN(t *testing.T) {
 		}
 		return out
 	}
-	connections := func() int { return len(a.vpn.status(0).Connections) }
+	connections := func() int { return len(a.openvpn.status(0).Connections) }
 	listed := func(result string) bool {
-		for _, e := range a.vpn.status(0).Events {
+		for _, e := range a.openvpn.status(0).Events {
 			if strings.Contains(e.Result, result) {
 				return e.Source == netlab.WAN4
 			}
@@ -200,10 +200,10 @@ func TestLabVPN(t *testing.T) {
 	wan("ip addr del 10.242.2.3/32 dev tun0")
 
 	// a second connection replaces the first
-	first := a.vpn.status(0).Connections[0].ID
+	first := a.openvpn.status(0).Connections[0].ID
 	again := want("ana again", files["ana"], "ana", vpnPassword, "up")
 	eventually("one connection, the new one", func() bool {
-		c := a.vpn.status(0).Connections
+		c := a.openvpn.status(0).Connections
 		return len(c) == 1 && c[0].ID != first && c[0].Username == "ana" && c[0].IPv4 == netip.MustParseAddr("10.242.2.2")
 	})
 	stop()
@@ -221,14 +221,14 @@ func TestLabVPN(t *testing.T) {
 	}
 
 	// a new file: the one before is over
-	f, err := a.vpn.issue("account:1")
+	f, err := a.openvpn.issue("account:1")
 	if err != nil {
 		t.Fatal(err)
 	}
 	set(func(m *Members) { m.List[0].Serial = f.Serial })
 	want("the file before", files["ana"], "ana", vpnPassword, "refused")
 	stop = want("the new file", f.Text, "ana", vpnPassword, "up")
-	if err := a.vpn.end(a.vpn.status(0).Connections[0].ID); err != nil {
+	if err := a.openvpn.end(a.openvpn.status(0).Connections[0].ID); err != nil {
 		t.Error(err)
 	}
 	stop()
@@ -293,7 +293,7 @@ func TestLabVPN(t *testing.T) {
 	d = d.Clone()
 	d.Index()["vpn"].Data.(*model.VPN).Enabled = false
 	apply(d)
-	if st := a.vpn.status(0); st.Running || len(st.Connections) != 0 {
+	if st := a.openvpn.status(0); st.Running || len(st.Connections) != 0 {
 		t.Errorf("off: %+v", st)
 	}
 	if _, failed := netlab.Run(netlab.FW, "", "ip", "link", "show", "tun-ga0"); !failed {
@@ -325,9 +325,9 @@ func TestLabVPNServer(t *testing.T) {
 		if _, err := a.Apply(uint64(i+1), d); err != nil {
 			t.Fatal(err)
 		}
-		for start := time.Now(); !a.vpn.status(0).Running; time.Sleep(50 * time.Millisecond) {
+		for start := time.Now(); !a.openvpn.status(0).Running; time.Sleep(50 * time.Millisecond) {
 			if time.Since(start) > 8*time.Second {
-				t.Fatalf("%+v does not start: %+v", x, a.vpn.status(0))
+				t.Fatalf("%+v does not start: %+v", x, a.openvpn.status(0))
 			}
 		}
 		if i > 0 {

@@ -44,6 +44,32 @@ The decisions, with their reasons and the alternatives, are in
 
 Accounts are not in the document: undoing a rule must not bring an old password back.
 
+## VPN modules
+
+Each kind of VPN has a file of its own in each layer, and what the kinds share is in `vpn.go` beside them.
+
+| Kind | `internal/render` | `internal/agent` | `internal/service` | Console |
+|---|---|---|---|---|
+| Shared | `vpn.go`: places in a pool, profiles, guards against leaks and false sources, ports, size of TCP segments | `vpn.go`: the accounts, the end of connections when a pool changes, keeping a program running | `vpn.go`: accounts and their addresses | `kinds.js` |
+| OpenVPN, accounts | `vpn_openvpn.go` | `vpn_openvpn.go`, `authority.go` | `vpn_openvpn.go` | `openvpn.js`, `OpenVPNConnectionsPage.vue` |
+| OpenVPN, site to site | `vpn_site.go` | `vpn_site.go` | `vpn_site.go` | `sites.js` |
+| IPsec, site to site | `vpn_ipsec.go` | `vpn_ipsec.go` | `vpn_ipsec.go` | `sites.js` |
+
+The ruleset asks every enabled object that is a `model.RemoteAccess` (a server for the accounts) or a `model.Tunnel` (a
+connection to another firewall) for its device, addresses and port. From that come the guards of `forward` and `output`, the
+source check, the rules of the profiles, the TCP limit, the overlap check of the pools and the confirmation of a risky change.
+
+A new kind for the accounts:
+
+1. `internal/model`: its settings with an embedded `Pool` and the methods of `RemoteAccess`; one line in `kinds`, one in
+   `later()` and one in `Validate`.
+2. `internal/render/vpn_NAME.go`: its configuration and the file of a client. Nothing in `ruleset.go`.
+3. `internal/agent/vpn_NAME.go`: a type with `use`, and with `review` for a change of the accounts; one line in the list
+   `vpns` of `New`.
+4. `internal/service/vpn_NAME.go`, its routes, and its page.
+
+A new kind of tunnel is the same with `Tunnel` in place of `RemoteAccess`, and one line in `kind` of `internal/render/vpn.go`.
+
 ## Tests
 
 | Command | What it needs | What it tests |

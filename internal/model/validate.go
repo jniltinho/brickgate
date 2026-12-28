@@ -745,9 +745,7 @@ func (v *validator) addresses(o Object, field string, as []netip.Addr) {
 func (v *validator) vpn(o Object, x *VPN) {
 	v.check(x.Protocol == "udp" || x.Protocol == "tcp", o, "protocol", "the protocol is udp or tcp")
 	v.check(x.Port != 0, o, "port", "a port is needed")
-	v.check(x.PoolIPv4.IsValid() && is4(x.PoolIPv4.Addr()) && x.PoolIPv4 == x.PoolIPv4.Masked() && x.PoolIPv4.Bits() >= 16 && x.PoolIPv4.Bits() <= 29,
-		o, "pool_ipv4", "an IPv4 network from /16 to /29 is needed")
-	v.check(x.PoolIPv6.IsValid() && is6(x.PoolIPv6.Addr()) && x.PoolIPv6 == x.PoolIPv6.Masked() && x.PoolIPv6.Bits() == 64, o, "pool_ipv6", "an IPv6 /64 network is needed")
+	v.pool(o, x)
 	v.check(x.Domain == "" || hostname(x.Domain), o, "domain", "not a valid domain")
 	v.addresses(o, "dns", x.DNS)
 	if x.Address != "" {
@@ -760,10 +758,33 @@ func (v *validator) vpn(o Object, x *VPN) {
 	if !x.Enabled {
 		return
 	}
+	for _, s := range v.d.Objects {
+		var port uint16
+		switch a := s.Data.(type) {
+		case *Console:
+			port = a.Port
+		case *Shell:
+			port = a.Port
+		}
+		if x.Protocol == "tcp" && port == x.Port {
+			v.fail(o, "port", "TCP port %d belongs to %s", port, s.Name)
+		}
+	}
+}
+
+// pool checks the addresses that a server for the accounts gives.
+func (v *validator) pool(o Object, x RemoteAccess) {
+	clients := x.Clients()
+	p4, p6 := clients.PoolIPv4, clients.PoolIPv6
+	v.check(p4.IsValid() && is4(p4.Addr()) && p4 == p4.Masked() && p4.Bits() >= 16 && p4.Bits() <= 29, o, "pool_ipv4", "an IPv4 network from /16 to /29 is needed")
+	v.check(p6.IsValid() && is6(p6.Addr()) && p6 == p6.Masked() && p6.Bits() == 64, o, "pool_ipv6", "an IPv6 /64 network is needed")
+	if !x.On() {
+		return
+	}
 	for _, p := range []struct {
 		field string
 		pool  netip.Prefix
-	}{{"pool_ipv4", x.PoolIPv4}, {"pool_ipv6", x.PoolIPv6}} {
+	}{{"pool_ipv4", clients.PoolIPv4}, {"pool_ipv6", clients.PoolIPv6}} {
 		for _, c := range v.connected() {
 			if p.pool.IsValid() && p.pool.Overlaps(c.prefix) {
 				v.fail(o, p.field, "the pool overlaps the network of %s", c.object.Name)
@@ -779,18 +800,6 @@ func (v *validator) vpn(o Object, x *VPN) {
 					v.fail(o, p.field, "the pool overlaps the route to %s", l.name)
 				}
 			}
-		}
-	}
-	for _, s := range v.d.Objects {
-		var port uint16
-		switch a := s.Data.(type) {
-		case *Console:
-			port = a.Port
-		case *Shell:
-			port = a.Port
-		}
-		if x.Protocol == "tcp" && port == x.Port {
-			v.fail(o, "port", "TCP port %d belongs to %s", port, s.Name)
 		}
 	}
 }
@@ -853,9 +862,9 @@ func (v *validator) tunnel(o Object, x Tunnel) (remote []netip.Prefix) {
 					conflict(v.d.Label(other), l.p4, l.p6)
 				}
 			}
-		case *VPN:
-			if y.Enabled {
-				conflict(other.Name, y.PoolIPv4, y.PoolIPv6)
+		case RemoteAccess:
+			if y.On() {
+				conflict(other.Name, y.Clients().Networks()...)
 			}
 		case Tunnel:
 			if y.On() && other.ID != o.ID {

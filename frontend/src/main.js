@@ -9,7 +9,7 @@ import BackupsPage from './pages/BackupsPage.vue'
 import CapturePage from './pages/CapturePage.vue'
 import CertificatePage from './pages/CertificatePage.vue'
 import ChangelogPage from './pages/ChangelogPage.vue'
-import ConnectionsPage from './pages/ConnectionsPage.vue'
+import OpenVPNConnectionsPage from './pages/OpenVPNConnectionsPage.vue'
 import DashboardPage from './pages/DashboardPage.vue'
 import DefinitionsPage from './pages/DefinitionsPage.vue'
 import EventsPage from './pages/EventsPage.vue'
@@ -41,7 +41,7 @@ const router = createRouter({
     { path: '/site-to-site/ipsec', component: ListPage, props: { kind: 'ipsec_connection' } },
     { path: '/site-to-site/openvpn', component: ListPage, props: { kind: 'vpn_site' } },
     { path: '/remote-access/profiles', component: ListPage, props: { kind: 'vpn_profile' } },
-    { path: '/remote-access/connections', component: ConnectionsPage },
+    { path: '/remote-access/connections', component: OpenVPNConnectionsPage },
     { path: '/remote-access/settings', component: SettingsPage, props: { kind: 'vpn' } },
     { path: '/management/system', component: SettingsPage, props: { kind: 'organization' } },
     { path: '/management/hostname', component: SettingsPage, props: { kind: 'hostname' } },

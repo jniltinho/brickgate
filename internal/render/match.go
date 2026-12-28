@@ -3,6 +3,7 @@ package render
 import (
 	"cmp"
 	"fmt"
+	"math/bits"
 	"net/netip"
 	"slices"
 	"strings"
@@ -28,6 +29,28 @@ func prefixSpan(p netip.Prefix) span {
 	}
 	last, _ := netip.AddrFromSlice(b)
 	return span{p.Masked().Addr(), last}
+}
+
+// prefixes covers a span with networks, as few as possible.
+func prefixes(s span) (out []netip.Prefix) {
+	for from := s.from; from.IsValid() && from.Compare(s.to) <= 0; {
+		size := from.BitLen()
+		b := from.AsSlice()
+		zeros := 0
+		for i := len(b) - 1; i >= 0; i-- {
+			zeros += bits.TrailingZeros8(b[i])
+			if b[i] != 0 {
+				break
+			}
+		}
+		n := netip.PrefixFrom(from, size-zeros)
+		for prefixSpan(n).to.Compare(s.to) > 0 {
+			n = netip.PrefixFrom(from, n.Bits()+1)
+		}
+		out = append(out, n)
+		from = prefixSpan(n).to.Next()
+	}
+	return out
 }
 
 var everything = map[bool]span{
@@ -104,7 +127,7 @@ func (r *renderer) places(ids ...model.ID) []place {
 		}
 		if id.IsAccount() {
 			for _, a := range r.facts.Accounts[id] {
-				add(VPNDevice, false, host(a))
+				add(r.deviceOf(a), false, host(a))
 			}
 			continue
 		}

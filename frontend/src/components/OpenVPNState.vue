@@ -2,7 +2,7 @@
 // One line about the VPN server: off, running, or why it does not run.
 import { byId } from '../api'
 import { t } from '../i18n'
-import { vpn } from '../vpn'
+import { vpn } from '../openvpn'
 
 const enabled = () => byId('vpn')?.data.enabled
 </script>

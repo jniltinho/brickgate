@@ -5,13 +5,13 @@ import { canChange } from '../api'
 import { settings } from '../kinds'
 import { loadShell } from '../shell'
 import { every, loadUsage } from '../usage'
-import { useVPN } from '../vpn'
+import { useVPN } from '../openvpn'
 import SettingsBox from '../components/SettingsBox.vue'
 import ResolverCache from '../components/ResolverCache.vue'
 import ShellPasswords from '../components/ShellPasswords.vue'
 import ShellState from '../components/ShellState.vue'
 import UsageState from '../components/UsageState.vue'
-import VPNState from '../components/VPNState.vue'
+import OpenVPNState from '../components/OpenVPNState.vue'
 
 const props = defineProps({ kind: String })
 if (props.kind === 'vpn') useVPN()
@@ -26,7 +26,7 @@ const browsing = ref('') // one list of objects for all the boxes
   <div :class="kind === 'shell' ? 'setpair' : 'max-w-5xl space-y-3'">
     <ShellState v-if="kind === 'shell'" class="col-span-full" />
     <SettingsBox v-for="b in boxes" :key="b.label" :box="b" :browsing="browsing" @browse="browsing = $event">
-      <VPNState v-if="kind === 'vpn'" />
+      <OpenVPNState v-if="kind === 'vpn'" />
       <UsageState v-if="kind === 'usage'" guide />
     </SettingsBox>
     <ResolverCache v-if="kind === 'dns' && canChange()" />

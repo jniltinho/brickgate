@@ -96,7 +96,7 @@ func (a *Agent) Handler() http.Handler {
 		return a.SetMembers(*in.Members)
 	})
 	reply("POST /vpn", func(in request, out *answer) error { // a POST, because it forgets the events that were seen
-		st := a.vpn.status(in.ID)
+		st := a.openvpn.status(in.ID)
 		out.VPN = &st
 		return nil
 	})
@@ -158,9 +158,9 @@ func (a *Agent) Handler() http.Handler {
 		return a.sites.restart(in.Account)
 	})
 	reply("POST /sites/install", func(in request, _ *answer) error { return a.sites.install(in.Account, in.Text) })
-	reply("POST /vpn/end", func(in request, _ *answer) error { return a.vpn.end(in.ID) })
+	reply("POST /vpn/end", func(in request, _ *answer) error { return a.openvpn.end(in.ID) })
 	reply("POST /vpn/issue", func(in request, out *answer) (err error) {
-		out.File, err = a.vpn.issue(in.Account)
+		out.File, err = a.openvpn.issue(in.Account)
 		return err
 	})
 	handle("GET /status", func(request) (Status, error) { return a.Status(), nil })
