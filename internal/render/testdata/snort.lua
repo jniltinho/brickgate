@@ -64,6 +64,7 @@ ips =
     variables = default_variables,
     include = '/etc/ips.rules',
     states = [[
+block ( gid:1; sid:1999999999; enable:yes; )
 block ( gid:1; sid:9000001; enable:yes; )
 alert ( gid:1; sid:9000002; enable:yes; )
 ]]

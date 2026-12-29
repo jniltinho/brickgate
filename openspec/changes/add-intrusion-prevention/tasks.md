@@ -19,12 +19,12 @@ Each result goes to `design.md`. A task that misses its limit stops the change, 
 
 ## 3. Agent
 
-- [ ] 3.1 Add the unit, its user and its limits, with `postinst` and `prerm`; the lab installs, removes and purges
-- [ ] 3.2 Follow the states of decision 2, without holding another change back; a test for each cell of the table, with a double
-- [ ] 3.3 Notice one hung worker and an idle engine that hangs; the lab stops them with a signal, right after a test packet, with a full socket, and with a change of the filter every second, and measures the seconds without network
-- [ ] 3.4 Change engines as in decision 4; tests fail each of the four steps and find the old one in use
-- [ ] 3.5 Check again all that comes from the console process; tests send what 2.1 refuses straight to the socket
-- [ ] 3.6 Add the reader and read the events; tests cover a broken line, a flood, and a reader that ends; the lab stops the agent under a flood of events and sees the traffic go on
+- [x] 3.1 Add the unit, its user and its limits, with `postinst` and `prerm`; the lab installs, removes and purges
+- [x] 3.2 Follow the states of decision 2, without holding another change back; a test for each cell of the table, with a double
+- [x] 3.3 Notice one hung worker and an idle engine that hangs; the lab stops them with a signal, right after a test packet, with a full socket, and with a change of the filter every second, and measures the seconds without network
+- [x] 3.4 Change engines as in decision 4; tests fail each of the four steps and find the old one in use
+- [x] 3.5 Check again all that comes from the console process; tests send what 2.1 refuses straight to the socket
+- [x] 3.6 Add the reader and read the events; tests cover a broken line, a flood, and a reader that ends; the lab stops the agent under a flood of events and sees the traffic go on
 
 ## 4. Package
 

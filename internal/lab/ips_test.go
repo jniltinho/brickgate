@@ -1,0 +1,297 @@
+//go:build lab
+
+package lab
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+
+	"brickgate/internal/agent"
+	"brickgate/internal/model"
+)
+
+// copy puts a file of this computer on a machine.
+func (l *lab) copy(machine, from, to string) {
+	l.Helper()
+	f, err := os.Open(from)
+	if err != nil {
+		l.Fatal(err)
+	}
+	defer f.Close()
+	c := exec.Command("ssh", "-q", "-F", l.ssh, machine, "cat >"+to)
+	c.Stdin = f
+	if out, err := c.CombinedOutput(); err != nil {
+		l.Fatalf("%v: %s", err, out)
+	}
+}
+
+const ourRules = `alert tcp $EXTERNAL_NET any -> $HOME_NET any ( msg:"SERVER-WEBAPP lab attack"; flow:to_server,established; http_uri; content:"/brickgate-attack"; metadata:policy balanced-ips drop; classtype:web-application-attack; service:http; sid:1000001; rev:1; )
+alert tcp $EXTERNAL_NET any -> $HOME_NET any ( msg:"SERVER-WEBAPP lab flood"; flow:to_server; content:"brickgate-flood"; metadata:policy balanced-ips drop; classtype:web-application-attack; sid:1000002; rev:1; )
+`
+
+// ipsAsk calls the agent as the console does.
+func (l *lab) ipsAsk(path string, body any) string {
+	l.Helper()
+	b, _ := json.Marshal(body)
+	return l.run("gate", "curl -s --unix-socket /run/brickgate/agent.sock -d @- http://agent/"+path+" <<'EOF'\n"+string(b)+"\nEOF")
+}
+
+func (l *lab) ipsStatus() agent.IPSStatus {
+	l.Helper()
+	var out struct{ IPS agent.IPSStatus }
+	if text := l.ipsAsk("ips", struct{}{}); json.Unmarshal([]byte(text), &out) != nil {
+		l.Fatal(text)
+	}
+	return out.IPS
+}
+
+func (l *lab) ipsState(want string, limit time.Duration) (st agent.IPSStatus) {
+	l.Helper()
+	for start := time.Now(); ; time.Sleep(500 * time.Millisecond) {
+		if st = l.ipsStatus(); st.State == want {
+			return st
+		}
+		if time.Since(start) > limit {
+			l.Fatalf("not %s within %v: %+v\n%s", want, limit, st, l.run("gate", "journalctl -u 'brickgate-ips@*' -u brickgate-agent -n 40 --no-pager -o cat"))
+		}
+	}
+}
+
+// setIPS changes the settings, and confirms the change when it waits.
+func (l *lab) setIPS(change func(*model.IPS)) {
+	l.Helper()
+	var config struct {
+		Objects []model.Object
+		Waiting *struct{ Revision int }
+	}
+	if err := json.Unmarshal(l.want("GET", "/api/config", nil), &config); err != nil {
+		l.Fatal(err)
+	}
+	for _, o := range config.Objects {
+		if x, ok := o.Data.(*model.IPS); ok {
+			change(x)
+			l.want("PUT", "/api/objects/ips", o)
+		}
+	}
+	config.Waiting = nil
+	if err := json.Unmarshal(l.want("GET", "/api/config", nil), &config); err != nil {
+		l.Fatal(err)
+	}
+	if config.Waiting != nil {
+		l.want("POST", fmt.Sprintf("/api/revisions/%d/confirm", config.Waiting.Revision), struct{}{})
+	}
+}
+
+// outage starts a new connection each tenth of a second from the Internet, does something, and gives the longest time
+// without an answer.
+func (l *lab) outage(seconds int, do func()) time.Duration {
+	l.Helper()
+	done := make(chan string)
+	go func() {
+		out, _ := l.try("wan", fmt.Sprintf(`cat >/tmp/gap.py <<'EOF'
+import socket, threading, time
+end, good = time.time() + %d, []
+def one():
+    t = time.time()
+    try:
+        with socket.create_connection(("%s", 80), 1) as s:
+            s.sendall(b"GET / HTTP/1.0\r\n\r\n")
+            if s.recv(100): good.append(t)
+    except OSError: pass
+start = time.time()
+while time.time() < end:
+    threading.Thread(target=one).start(); time.sleep(0.1)
+time.sleep(1.2)
+good = [start] + sorted(good) + [end]
+print(max(b - a for a, b in zip(good, good[1:])))
+EOF
+python3 /tmp/gap.py`, seconds, published))
+		done <- out
+	}()
+	time.Sleep(2 * time.Second)
+	do()
+	d, err := time.ParseDuration(<-done + "s")
+	if err != nil {
+		l.Fatal(err)
+	}
+	return d
+}
+
+func (l *lab) attacked() bool { // whether the attack arrives
+	out, _ := l.try("wan", "curl -s -m 3 http://"+published+"/brickgate-attack")
+	return strings.HasPrefix(out, "lan ")
+}
+
+// TestIPS has the firewall, with Snort, between a host of the LAN and one of the Internet.
+func TestIPS(t *testing.T) {
+	l := newLab(t, 4446, "gate", "lan", "wan")
+	l.host("lan", lan4, lan6, "10.0.0.1", "fd00:1::1")
+	l.host("wan", wan4, wan6, gate4, gate6)
+	l.run("gate", "dpkg --purge brickgate-snort 2>&1 || true")
+	l.purge("gate")
+	l.copy("gate", "../../dist/brickgate-snort_amd64.deb", "/var/tmp/snort.deb")
+	// what it needs, by the card of VirtualBox: the Internet of the lab leads nowhere
+	l.run("gate", "for half in 0.0.0.0/1 128.0.0.0/1; do ip route replace $half via 10.0.2.2 dev eth0; done; apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -qy /var/tmp/snort.deb; e=$?; ip route del 0.0.0.0/1; ip route del 128.0.0.0/1; dpkg --purge brickgate-snort; exit $e")
+	l.install("gate", document())
+	l.signIn()
+	defer func() {
+		l.T = t
+		l.run("gate", "dpkg --purge brickgate-snort 2>&1 || true")
+	}()
+
+	l.setIPS(func(x *model.IPS) { x.Enabled, x.Networks = true, []model.ID{"lan:network"} })
+	l.ipsState(agent.IPSMissing, 15*time.Second)
+	time.Sleep(3 * time.Second)
+	l.reach("on, and not installed")
+	if st := l.ipsAsk("ips/rules", map[string]any{"rules": agent.IPSFile{Source: "lab", Fetched: time.Now(), Text: ourRules}}); strings.Contains(st, `"error"`) {
+		t.Fatal(st)
+	}
+	l.run("gate", "dpkg -i /var/tmp/snort.deb 2>&1")
+	st := l.ipsState(agent.IPSActive, 60*time.Second)
+	t.Logf("%+v", st)
+	l.reach("with the engine")
+	if out := l.run("gate", "ps -o user:20= -C snort3; grep -h CapEff /proc/$(systemctl show -P MainPID brickgate-ips@"+fmt.Sprint(l.first())+")/status; ls -ln /run/brickgate-ips/*"); !strings.HasPrefix(out, "brickgate-ips") || !strings.Contains(out, "CapEff:\t0000000000000000") {
+		t.Error("the rights of the service: ", out)
+	}
+
+	t.Run("warn and block", func(t *testing.T) {
+		l := l.of(t)
+		if !l.attacked() {
+			t.Error("a warning stopped it")
+		}
+		first := l.first()
+		l.setIPS(func(x *model.IPS) { x.Groups["servers"] = model.IPSBlock })
+		l.until("the other queues are used", 60*time.Second, func() bool { return l.first() != first })
+		if l.attacked() {
+			t.Error("it was not blocked")
+		}
+		l.reach("blocking")
+		l.until("both events", 10*time.Second, func() bool {
+			seen := map[string]bool{}
+			for _, e := range l.ipsStatus().Events {
+				seen[e.Outcome] = seen[e.Outcome] || e.SID == 1000001 && e.Source.String() == wan4 && e.Destination.String() == lan4
+			}
+			return seen["warned"] && seen["blocked"]
+		})
+	})
+
+	stop := func(signal string) string { return "pkill -" + signal + " -x snort3" }
+	hang := map[string]func(l *lab){
+		"stopped": func(l *lab) { l.run("gate", stop("STOP")) },
+		"right after a test packet": func(l *lab) {
+			l.run("gate", "timeout 5 tcpdump -qni lo -c 1 'udp and greater 40' >/dev/null 2>&1; "+stop("STOP"))
+		},
+		"with a full socket": func(l *lab) {
+			l.run("gate", stop("STOP"))
+			_, _ = l.try("wan", "timeout 4 hping3 -q --udp --flood -d 1000 -p 80 "+published+" >/dev/null 2>&1")
+			_, _ = l.try("wan", "timeout 4 hping3 -q -S --flood -p 80 "+published+" >/dev/null 2>&1")
+		},
+		"with a change of the filter every second": func(l *lab) {
+			l.run("gate", stop("STOP")+"; for i in 1 2 3 4 5 6 7 8 9; do nft 'add table inet lab; delete table inet lab; add table inet lab { chain x { type filter hook forward priority 9; }; }'; sleep 1; done; nft delete table inet lab")
+		},
+	}
+	for _, failure := range []string{model.IPSPass, model.IPSStop} {
+		t.Run(failure, func(t *testing.T) {
+			l := l.of(t)
+			l.setIPS(func(x *model.IPS) { x.Failure = failure })
+			l.ipsState(agent.IPSActive, 30*time.Second)
+			gap := l.outage(15, func() { l.run("gate", stop("KILL")) })
+			t.Logf("killed: %v without the network", gap)
+			if failure == model.IPSPass && gap > 2*time.Second || gap > 12*time.Second {
+				t.Error("too long")
+			}
+			for name, do := range hang {
+				l.ipsAsk("ips/retry", struct{}{})
+				l.ipsState(agent.IPSActive, 30*time.Second)
+				gap := l.outage(32, func() { do(l) })
+				t.Logf("%s: %v without the network", name, gap)
+				if failure == model.IPSPass && gap > 11*time.Second || gap > 22*time.Second {
+					t.Errorf("%s: too long", name)
+				}
+				l.ipsState(agent.IPSActive, 30*time.Second)
+			}
+		})
+	}
+
+	t.Run("without the agent", func(t *testing.T) {
+		l := l.of(t)
+		l.ipsAsk("ips/retry", struct{}{})
+		first, changed := l.first(), false
+		l.setIPS(func(x *model.IPS) { // a blocked connection has only one event
+			changed = x.Groups["servers"] != model.IPSWarn
+			x.Groups["servers"] = model.IPSWarn
+		})
+		l.until("the other queues are used", 60*time.Second, func() bool { return !changed || l.first() != first })
+		time.Sleep(2 * time.Second) // the old one ends
+		engine := l.run("gate", "pgrep -x snort3")
+		l.run("gate", "systemctl stop brickgate.service brickgate-agent.service")
+		gap := l.outage(14, func() {
+			_, _ = l.try("wan", `python3 - <<'EOF'
+import socket, time
+end = time.time() + 10
+s = [socket.create_connection(("`+published+`", 80), 3) for _ in range(20)]
+n = 0
+while time.time() < end:
+    for i in range(20):
+        try: s[i].sendall(b"brickgate-flood" * 50 + b"\n"); n += 1
+        except OSError:
+            s[i].close()
+            try: s[i] = socket.create_connection(("`+published+`", 80), 1)
+            except OSError: pass
+EOF`)
+		})
+		if gap > 2*time.Second {
+			t.Errorf("%v without the network", gap)
+		}
+		l.run("gate", "systemctl start brickgate.service")
+		l.signIn()
+		st := l.ipsState(agent.IPSActive, 30*time.Second)
+		if t.Logf("%d events, %d lost", len(st.Events), st.Lost); st.Lost == 0 {
+			t.Error("not a flood")
+		}
+		if now := l.run("gate", "pgrep -x snort3"); now != engine {
+			t.Error("the engine started again: ", engine, now)
+		}
+	})
+
+	t.Run("boot", func(t *testing.T) { // blocking was chosen
+		l := l.of(t)
+		l.run("gate", "systemctl disable -q brickgate-agent.service brickgate.service")
+		l.reboot()
+		if out := l.run("gate", "nft list table inet brickgate_ips"); !strings.Contains(out, "drop") {
+			t.Error(out)
+		}
+		l.run("gate", "systemctl enable -q --now brickgate-agent.service brickgate.service")
+		l.signIn()
+		l.ipsState(agent.IPSActive, 60*time.Second)
+		l.reach("after the boot")
+	})
+
+	t.Run("removed", func(t *testing.T) {
+		l := l.of(t)
+		l.run("gate", "dpkg --purge brickgate-snort 2>&1")
+		l.ipsState(agent.IPSMissing, 20*time.Second)
+		l.reach("without the engine")
+		l.run("gate", "dpkg -i /var/tmp/snort.deb 2>&1")
+		l.ipsState(agent.IPSActive, 60*time.Second)
+		l.run("gate", "dpkg --remove brickgate 2>&1")
+		if out := l.run("gate", "nft list tables; pgrep -x snort3; ls -d /run/brickgate-ips/* 2>/dev/null; true"); out != "" {
+			t.Error("left behind: ", out)
+		}
+		l.run("gate", "dpkg --purge brickgate 2>&1; ! getent passwd brickgate-ips")
+	})
+}
+
+// first is the queue from which the engine in use has its own.
+func (l *lab) first() int {
+	l.Helper()
+	if strings.Contains(l.run("gate", "nft list table inet brickgate_ips"), " to 4") {
+		return 4
+	}
+	return 0
+}

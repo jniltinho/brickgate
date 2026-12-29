@@ -51,7 +51,7 @@ func TestInspection(t *testing.T) {
 	golden("testdata/ips.nft", working)
 	config, rules := Snort(d, f, used, "/etc/ips.rules")
 	golden("testdata/snort.lua", config)
-	if strings.Count(rules, "\n") != 2 || strings.Contains(config, "BRICKGATE") {
+	if strings.Count(rules, "\n") != 3 || strings.Contains(config, "BRICKGATE") {
 		t.Errorf("rules:\n%s", rules)
 	}
 

@@ -3,6 +3,7 @@ set -e
 case "$1" in remove | purge) rm -f /etc/issue.d/brickgate-setup.issue ;; esac
 if [ "$1" = purge ]; then
 	rm -rf /var/lib/brickgate /var/lib/brickgate-agent /var/lib/brickgate-usage /var/log/brickgate /etc/brickgate
+	userdel brickgate-ips 2>/dev/null || true
 	userdel brickgate-usage 2>/dev/null || true
 	userdel brickgate 2>/dev/null || true
 fi

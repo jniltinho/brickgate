@@ -1,0 +1,48 @@
+# Snort reads what strangers send. It needs CAP_NET_ADMIN for its queues, which is also the right to change the packet
+# filter, so everything else is closed. The agent starts it, watches it and ends it: see internal/agent/ips.go.
+[Unit]
+Description=BrickGate intrusion prevention, queues from %i
+
+[Service]
+Type=exec
+User=brickgate-ips
+Group=brickgate-ips
+RuntimeDirectory=brickgate-ips-%i
+RuntimeDirectoryMode=0700
+ExecStartPre=/usr/bin/brickgate ips-engine test %i
+ExecStart=/usr/bin/brickgate ips-engine run %i
+TimeoutStartSec=90
+# one that hangs listens to nothing else, and nothing of it is worth keeping
+KillSignal=SIGKILL
+TimeoutStopSec=5
+UMask=0077
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+IPAddressDeny=any
+MemoryMax=50%
+OOMScoreAdjust=500
+TasksMax=64
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# with it the reader of the events gives its rights up
+SystemCallFilter=capset
+SystemCallErrorNumber=EPERM

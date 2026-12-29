@@ -14,8 +14,8 @@ priority: optional
 depends: [charon-systemd, chrony, "default-dbus-system-bus | dbus-system-bus", nftables, conntrack, dns-root-data, iproute2, kea-dhcp4-server, kmod, "openvpn (>= 2.6)", passwd, procps, tcpdump, "systemd (>= 257)", unbound, wireguard-tools]
 # the corrections of Debian reach the firewall by themselves
 recommends: [unattended-upgrades, openssh-server]
-# brickgate capture shows the packets in it
-suggests: [termshark]
+# brickgate capture shows the packets in the first; the second is the engine of the intrusion prevention
+suggests: [termshark, brickgate-snort]
 contents:
   - { src: packaging/apt/brickgate.sources, dst: /etc/apt/sources.list.d/brickgate.sources, type: config|noreplace, file_info: { mode: 0644 } }
   - { src: packaging/apt/brickgate.asc, dst: /usr/share/keyrings/brickgate.asc, file_info: { mode: 0644 } }
@@ -28,6 +28,7 @@ contents:
   - { src: packaging/systemd/strongswan.conf, dst: /usr/lib/systemd/system/strongswan.service.d/brickgate.conf, file_info: { mode: 0644 } }
   - { src: packaging/systemd/brickgate-usage.service, dst: /usr/lib/systemd/system/brickgate-usage.service, file_info: { mode: 0644 } }
   - { src: packaging/systemd/brickgate-usage-redis.service, dst: /usr/lib/systemd/system/brickgate-usage-redis.service, file_info: { mode: 0644 } }
+  - { src: packaging/systemd/brickgate-ips@.service, dst: /usr/lib/systemd/system/brickgate-ips@.service, file_info: { mode: 0644 } }
   - { src: packaging/systemd/ntopng.conf, dst: /usr/lib/systemd/system/ntopng.service.d/brickgate.conf, file_info: { mode: 0644 } }
 scripts:
   preinstall: packaging/deb/preinst

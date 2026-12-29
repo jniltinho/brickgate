@@ -116,7 +116,7 @@ func TestLabInspection(t *testing.T) {
 
 // The real engine reads what we write. BRICKGATE_RULES is the path of another file of rules, as the community one.
 func TestLabSnort(t *testing.T) {
-	const snort = Engine + "/bin/snort"
+	const snort = ips.Home + "/bin/snort"
 	if _, err := os.Stat(snort); err != nil {
 		if os.Getenv("BRICKGATE_SNORT") != "" {
 			t.Fatal(err)
@@ -133,7 +133,7 @@ func TestLabSnort(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		b, err := exec.Command(snort, "-T", "--warn-all", "-c", filepath.Join(dir, "snort.lua"), "--daq-dir", Engine+"/lib/daq", "--daq", "nfq", "-Q", "-i", "0", "-z", "1").CombinedOutput()
+		b, err := exec.Command(snort, "-T", "--warn-all", "-c", filepath.Join(dir, "snort.lua"), "--daq-dir", ips.Home+"/lib/daq", "--daq", "nfq", "-Q", "-i", "0", "-z", "1").CombinedOutput()
 		out := string(b)
 		loaded := ""
 		for line := range strings.Lines(out) {
@@ -141,7 +141,7 @@ func TestLabSnort(t *testing.T) {
 				loaded = strings.TrimSpace(n)
 			}
 		}
-		if ok := err == nil && loaded == strconv.Itoa(len(used)); ok != want {
+		if ok := err == nil && loaded == strconv.Itoa(len(used)+1); ok != want {
 			t.Errorf("%s: %s of %d rules\n%s", what, loaded, len(used), out)
 		}
 		return out

@@ -146,11 +146,11 @@ Turning the feature on with *Block*, or changing to it, waits for a confirmation
 and the answers of the firewall itself are `input` and `output`, which are not inspected.
 
 **Hang.** The agent sends a test packet (decision 4) to each queue every second. An engine is hung when in 5 seconds none came back **and** *last number, minus waiting, minus
-refused* did not grow. The second part keeps an engine that is only too busy. Loading a table empties the queues, which looks like answers, so a second in which the agent loaded one does not count
+refused* did not grow. The second part keeps an engine that is only too busy. Loading a table empties the queues, which looks like work, so a second in which the generation number of nftables changed, whoever loaded one, does not count
 as growth. The numbers have 32 bits and begin again with a new queue: only differences of one owner count. The worst case is about 7 seconds. The agent ends the engine with SIGKILL: one
 that hangs may not listen to anything else. The packets that waited are lost.
 
-The agent is who watches. While it is being updated or starts again nobody does, and `bypass` does not help with a hang: systemd starts it again, and the page shows
+The agent is who watches. While it is being updated or starts again nobody does, and `bypass` does not help with a hang: systemd starts the agent again, and the page shows
 the time without a watch afterwards.
 
 ### 3. A service with little
@@ -173,7 +173,7 @@ settings need a restart, and its answer does not prove what is in use.
 1. `snort -T` reads the new files in the closed service, with limits of memory and time. Fewer rules loaded than sent is a failure.
 2. A second engine starts with the queues that are free (0-3 or 4-7), and all of them have an owner in `/proc/net/netfilter/nfnetlink_queue`.
 3. The agent sends test packets over `lo`, with a packet mark that a rule in `output` sends to each new queue. One matches a rule of ours
-   and must not arrive; the other must.
+   and must not arrive; the other must. They have sockets of their own, because an engine that blocks a packet blocks its connection, and a table of their own.
 4. The table changes to the new queues, the files become the last good ones, and the old engine ends.
 
 If a step fails the old one goes on, and the page shows why. Connections that are open are followed by the new engine from the middle, and **one that was blocked is forgotten**: what comes
@@ -247,10 +247,24 @@ Snort waits for who reads its log: a pipe that is full, or a file system that is
 service and with none of its rights) does nothing but empty the pipe into memory, at most 10,000 events, and throws the oldest away and counts them. The agent takes them from there; the reader never waits for
 the agent. If the reader ends, the service ends with it, as in decision 2.
 
-Fields: time in seconds, `gid`, `sid`, `rev`, message, class, protocol, addresses, ports, action. No content of packets. The group comes from the set in use. `block` and `drop` are *Blocked*, `alert` is
+Fields: time in seconds, `gid`, `sid`, `rev`, message, class, protocol, addresses, ports, action. No content of packets. The group comes from the set in use. `block` and `drop` are *Blocked*, `allow` (what Snort writes for a rule that only alerts) is
 *Warned*, and `would_…` and `cant_…` are *Not blocked*, with the reason.
 
 Events of one minute with the same rule, addresses, protocol, port of the server and outcome are one line with a count. At most 100 lines per second and 200,000 in all, 30 days by default.
+
+The output of Snort is set to be written line by line: into a pipe the C library waits for 4 kB, and an event would wait for the next ones.
+
+### Results of group 3
+
+In the lab, with a connection each tenth of a second from outside, and the longest time without an answer:
+
+| | *Let pass* | *Block* |
+|---|---|---|
+| The engine is killed | 0.1 s | 5.8 s |
+| It is stopped with a signal | 5.7 s | 9.3 s |
+| … right after a test packet | 7.2 s | 8.6 s |
+| … with a full queue | 5.9 s | 9.9 s |
+| … with a change of the filter each second | 7.1 s | 8.2 s |
 
 ## Risks / Trade-offs
 

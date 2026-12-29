@@ -3,6 +3,7 @@ set -e
 [ "$1" = configure ] || exit 0
 getent passwd brickgate >/dev/null || useradd --system --user-group --home-dir /var/lib/brickgate --no-create-home --shell /usr/sbin/nologin brickgate
 getent passwd brickgate-usage >/dev/null || useradd --system --user-group --home-dir /var/lib/brickgate-usage --no-create-home --shell /usr/sbin/nologin brickgate-usage
+getent passwd brickgate-ips >/dev/null || useradd --system --user-group --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin brickgate-ips
 # who signs in by SSH without being root, as in UTM: it has no password and no key until the console gives it one
 getent passwd loginuser >/dev/null || useradd --create-home --shell /bin/bash --comment "Shell access of BrickGate" loginuser
 chgrp brickgate /etc/brickgate /etc/brickgate/config.toml

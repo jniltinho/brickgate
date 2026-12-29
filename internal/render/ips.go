@@ -15,8 +15,22 @@ const IPSTable = "brickgate_ips"
 // NoInspection removes it.
 const NoInspection = "add table inet " + IPSTable + "\ndelete table inet " + IPSTable + "\n"
 
-// Engine is where the engine and its settings of BrickGate's package are.
-const Engine = "/usr/lib/brickgate-snort"
+// ProbeMark plus the number of a queue is the mark of a test packet for it.
+const ProbeMark = 0x62670000
+
+// IPSProbes is the table that takes the test packets of the agent to each queue, on this machine only. It is apart,
+// because it is there before the engine is trusted with the traffic. A queue without an engine drops them.
+var IPSProbes = func() string {
+	const table = "table inet " + IPSTable + "_probes"
+	var c chain
+	for q := range 8 {
+		c.add(`oifname "lo" meta mark 0x%08x queue to %d`, ProbeMark+q, q)
+	}
+	return NoProbes + table + " {\n\tchain probes {\n\t\ttype filter hook output priority 5; policy accept;\n" + c.String() + "\t}\n}\n"
+}()
+
+// NoProbes removes it.
+const NoProbes = "add table inet " + IPSTable + "_probes\ndelete table inet " + IPSTable + "_probes\n"
 
 // Queues are those that an engine which was seen to work reads: Count of them, from First. None: no engine works.
 type Queues struct{ First, Count int }
@@ -148,7 +162,8 @@ func (r *renderer) opened(ids ...model.ID) (out []traffic) {
 	return out
 }
 
-// Snort gives the configuration of the engine and the file of rules at a path, for the rules in use. Both are empty when
+// Snort gives the configuration of the engine and the file of rules at a path, for the rules in use and the one of the
+// test. Both are empty when
 // it is off, or no protected network has an address now. No text of a rule is in the configuration, which is a program.
 func Snort(d *model.Document, f Facts, used []ips.Used, path string) (config, rules string) {
 	r := &renderer{facts: f, index: d.Index(), gateway: map[bool][]string{}}
@@ -164,6 +179,8 @@ func Snort(d *model.Document, f Facts, used []ips.Used, path string) (config, ru
 		return "", ""
 	}
 	var states, text strings.Builder
+	fmt.Fprintf(&states, "block ( gid:1; sid:%d; enable:yes; )\n", ips.TestSID)
+	fmt.Fprintf(&text, "alert udp 127.0.0.1 any -> 127.0.0.1 any ( msg:\"BrickGate test\"; content:\"%s\"; sid:%d; rev:1; )\n", ips.TestText, ips.TestSID)
 	for _, u := range used {
 		action := "alert"
 		if u.Block {
@@ -172,7 +189,7 @@ func Snort(d *model.Document, f Facts, used []ips.Used, path string) (config, ru
 		fmt.Fprintf(&states, "%s ( gid:1; sid:%d; enable:yes; )\n", action, u.SID)
 		text.WriteString(u.Text + "\n")
 	}
-	return fmt.Sprintf(snort, strings.Join(home, " "), Engine, path, states.String()), text.String()
+	return fmt.Sprintf(snort, strings.Join(home, " "), ips.Home, path, states.String()), text.String()
 }
 
 // jit.off: the compiler of Lua writes programs into memory, which the service forbids. normalizer.tcp.ips: without it a

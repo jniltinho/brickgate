@@ -23,6 +23,9 @@ import (
 // The largest configuration that is accepted: the size target of the design is under 2 MiB.
 const maxBody = 32 << 20
 
+// The largest set of rules, as JSON.
+const maxRules = 96 << 20
+
 type request struct {
 	Revision uint64          `json:"revision"`
 	Document *model.Document `json:"document,omitempty"`
@@ -30,6 +33,7 @@ type request struct {
 	Members  *Members        `json:"members,omitempty"`
 	Capture  *Capture        `json:"capture,omitempty"`
 	Update   *Update         `json:"update,omitempty"`
+	Rules    *IPSFile        `json:"rules,omitempty"`
 	After    int64           `json:"after,omitempty"`   // a place in the output of an update
 	Account  model.ID        `json:"account,omitempty"` // to issue a client file for
 	Text     string          `json:"text,omitempty"`    // the file of the other end of a tunnel, its key, or a password
@@ -51,6 +55,7 @@ type answer struct {
 	Shell     *ShellStatus     `json:"shell,omitempty"`
 	Usage     *UsageStatus     `json:"usage,omitempty"`
 	Uplinks   *UplinksStatus   `json:"uplinks,omitempty"`
+	IPS       *IPSStatus       `json:"ips,omitempty"`
 	Leases    []Lease          `json:"leases,omitempty"`
 	Capture   *CaptureStatus   `json:"capture,omitempty"`
 	Updates   *UpdateStatus    `json:"updates,omitempty"`
@@ -58,7 +63,7 @@ type answer struct {
 }
 
 // refusals are answers, not failures: the client gives them back as they are.
-var refusals = []error{ErrWaiting, ErrNotWaiting, ErrOldAccounts, ErrVPNOff, ErrNoConnection, ErrNoSite, ErrNoShellUser, ErrShellPassword, ErrCapturing, ErrNoCapture, ErrUpdating, ErrNoUpdate}
+var refusals = []error{ErrWaiting, ErrNotWaiting, ErrOldAccounts, ErrVPNOff, ErrNoConnection, ErrNoSite, ErrNoShellUser, ErrShellPassword, ErrCapturing, ErrNoCapture, ErrUpdating, ErrNoUpdate, ErrNoHeld}
 
 // Handler is the fixed set of operations. None of them carries a command, a path or the content of a file.
 func (a *Agent) Handler() http.Handler {
@@ -67,7 +72,11 @@ func (a *Agent) Handler() http.Handler {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			var in request
 			if r.Method != http.MethodGet {
-				d := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+				most := int64(maxBody)
+				if r.URL.Path == "/ips/rules" {
+					most = maxRules
+				}
+				d := json.NewDecoder(http.MaxBytesReader(w, r.Body, most))
 				d.DisallowUnknownFields()
 				if err := d.Decode(&in); err != nil {
 					write(w, answer{Status: a.Status(), Error: "not a valid request: " + err.Error()}, http.StatusBadRequest)
@@ -130,6 +139,19 @@ func (a *Agent) Handler() http.Handler {
 		out.Uplinks = &st
 		return nil
 	})
+	reply("POST /ips", func(in request, out *answer) error { // a POST, because it forgets the events that were seen
+		st := a.inspection.status(in.ID)
+		out.IPS = &st
+		return nil
+	})
+	reply("POST /ips/rules", func(in request, _ *answer) error {
+		if in.Rules == nil {
+			return model.Issues{{Message: "a set of rules is needed"}}
+		}
+		return a.inspection.setRules(*in.Rules)
+	})
+	reply("POST /ips/accept", func(request, *answer) error { return a.inspection.accept() })
+	reply("POST /ips/retry", func(request, *answer) error { a.inspection.retry(); return nil })
 	reply("GET /leases", func(_ request, out *answer) (err error) {
 		out.Leases, err = a.sys.Leases()
 		return err
@@ -520,6 +542,33 @@ func (c *Client) Uplinks() (UplinksStatus, error) {
 		return UplinksStatus{}, err
 	}
 	return *out.Uplinks, nil
+}
+
+// IPS tells how the intrusion prevention is, and says up to which event is already stored.
+func (c *Client) IPS(seen uint64) (IPSStatus, error) {
+	out, err := c.send("POST", "ips", request{ID: seen})
+	if err != nil || out.IPS == nil {
+		return IPSStatus{}, errors.Join(err, errors.New("the agent gave no state of the intrusion prevention"))
+	}
+	return *out.IPS, nil
+}
+
+// SetIPSRules sends a new set of rules, which is used once an engine works with it.
+func (c *Client) SetIPSRules(f IPSFile) error {
+	_, err := c.send("POST", "ips/rules", request{Rules: &f})
+	return err
+}
+
+// AcceptIPSRules lets a set that is much smaller than the one of before come into use.
+func (c *Client) AcceptIPSRules() error {
+	_, err := c.send("POST", "ips/accept", request{})
+	return err
+}
+
+// RetryIPS starts the engine again after it failed too often.
+func (c *Client) RetryIPS() error {
+	_, err := c.send("POST", "ips/retry", request{})
+	return err
 }
 
 // Usage tells how ntopng is, with the token that it accepts.

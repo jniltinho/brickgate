@@ -34,6 +34,7 @@ func TestParse(t *testing.T) {
 		ErrOption: {rule(`replace:"x";`), rule(`include:rules;`), rule(`soid:1;`), rule(`logto:"/tmp/x";`), rule(`react;`)},
 		ErrValue: {rule(`content:x;`), rule(`content:"x;`), rule(`content:"x" "y";`), rule(`dsize:1) alert tcp any any -> any any (;`), rule(`pkt_data:1;`),
 			rule(`dsize:"1";`), rule(`reference:url,a/*b;`), rule(`rev:99999999999;`), rule(`flow`), rule(`# x;`), rule(`sid:99999999999;`)},
+		ErrRepeated:   {`alert http ( msg:"x"; sid:1999999999; )`},
 		ErrIncomplete: {rule(`sid:7;`), rule(`msg:"again";`), `alert http ( msg:"x"; )`, `alert http ( sid:1; )`, `alert http ( )`, `alert http ( msg:"x"; sid:0; )`},
 	} {
 		for _, line := range lines {

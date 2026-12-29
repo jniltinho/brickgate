@@ -4,6 +4,7 @@ set -e
 if systemctl -q is-enabled brickgate-agent.service 2>/dev/null || [ -e /var/lib/brickgate-agent/before-setup ]; then
 	systemctl disable -q --now brickgate.service brickgate-agent.service brickgate-boot.service
 	systemctl stop brickgate-usage.service brickgate-usage-redis.service || true # the agent did, unless it was killed
+	systemctl stop 'brickgate-ips@*.service' || true # give-back removes its table
 	brickgate give-back || echo "brickgate: the network could not be returned completely: see above" >&2
 	echo "BrickGate is removed: THIS MACHINE NO LONGER FILTERS OR FORWARDS PACKETS."
 fi

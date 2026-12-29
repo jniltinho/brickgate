@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"brickgate/internal/ips"
 	"brickgate/internal/render"
 )
 
@@ -56,6 +57,9 @@ func Boot(l Linux, dir string) error {
 		files = render.Network(s.Document, render.Facts{Counter: s.Counter})
 	}
 	problem := l.write(files)
+	if _, err := os.Stat(ips.Home); err == nil && s.Inspection != "" { // stops the protected networks until the engine works, if that was chosen
+		problem = errors.Join(problem, l.Inspect(s.Inspection))
+	}
 	if err := l.Load(s.Ruleset); err == nil {
 		return errors.Join(problem, l.forward(true))
 	} else {
@@ -152,7 +156,7 @@ func returnNames(keep string) error {
 // GiveBack takes BrickGate out of the network: no packet filter, no forwarding, the cards as they were before the setup.
 func GiveBack(l Linux, dir string) error {
 	have, err := l.Files()
-	problem := errors.Join(err, l.Settings(render.Machine{}), l.Services(render.Services{}), l.Load(render.None), l.forward(false), l.write(nil))
+	problem := errors.Join(err, l.Settings(render.Machine{}), l.Services(render.Services{}), l.Load(render.None), l.Inspect(render.NoInspection+render.NoProbes), l.StopEngine(0), l.StopEngine(4), l.forward(false), l.write(nil))
 	for name := range have {
 		device, isNetwork := strings.CutSuffix(strings.TrimPrefix(name, render.NetworkPrefix), ".network")
 		if _, vlan := have[render.NetworkPrefix+device+".netdev"]; isNetwork && vlan {

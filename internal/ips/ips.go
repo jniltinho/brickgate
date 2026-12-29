@@ -152,6 +152,9 @@ func Parse(line string) (Rule, error) {
 	if r.SID == 0 || r.Message == "" {
 		return r, ErrIncomplete
 	}
+	if r.SID == TestSID {
+		return r, ErrRepeated
+	}
 	r.Group = groupOf(r.Message)
 	return r, nil
 }

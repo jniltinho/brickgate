@@ -18,6 +18,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"brickgate/internal/ips"
 	"brickgate/internal/model"
 	"brickgate/internal/render"
 )
@@ -141,13 +142,24 @@ func (m *machine) StartUpdate(_ string, want Update) error {
 	m.update, m.updating = &want, true
 	return nil
 }
-func (m *machine) Updating() bool                             { return m.updating }
-func (m *machine) Idle(s render.Services) []string            { return m.idle }
-func (m *machine) ForgetNames() error                         { return nil }
-func (m *machine) Leases() ([]Lease, error)                   { return m.leases, nil }
-func (m *machine) Usage() (UsageService, error)               { return UsageService{}, nil }
-func (m *machine) PrepareUsage(string) error                  { return nil }
-func (m *machine) StartUsage() error                          { return nil }
+func (m *machine) Updating() bool                           { return m.updating }
+func (m *machine) Idle(s render.Services) []string          { return m.idle }
+func (m *machine) ForgetNames() error                       { return nil }
+func (m *machine) Leases() ([]Lease, error)                 { return m.leases, nil }
+func (m *machine) Usage() (UsageService, error)             { return UsageService{}, nil }
+func (m *machine) PrepareUsage(string) error                { return nil }
+func (m *machine) StartUsage() error                        { return nil }
+func (m *machine) EngineVersion() (string, error)           { return "", nil }
+func (m *machine) Engine(int) EngineState                   { return EngineState{} }
+func (m *machine) StartEngine(int, map[string]string) error { return nil }
+func (m *machine) StopEngine(int) error                     { return nil }
+func (m *machine) EngineEvents(int) (ips.Batch, error)      { return ips.Batch{}, nil }
+func (m *machine) Queues() (map[int]Queue, error)           { return nil, nil }
+func (m *machine) Generation() (uint32, error)              { return 0, nil }
+func (m *machine) Inspect(string) error                     { return nil }
+func (m *machine) Probes(func(int, bool, uint16)) (Probes, error) {
+	return nil, errors.New("no sockets here")
+}
 func (m *machine) Offload(string, []int, bool) ([]int, error) { return nil, nil }
 func (m *machine) ClientKey(string) (string, error)           { return "key", nil }
 func (m *machine) ForgetNetwork(n netip.Prefix) error {

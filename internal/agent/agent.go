@@ -19,6 +19,7 @@ import (
 
 	"brickgate/internal/clock"
 	"brickgate/internal/fwlog"
+	"brickgate/internal/ips"
 	"brickgate/internal/model"
 	"brickgate/internal/render"
 )
@@ -65,6 +66,15 @@ type System interface {
 	Usage() (UsageService, error)                            // ntopng: its package, and whether its service runs
 	PrepareUsage(options string) error                       // stops it and forgets all it knew; with options its Redis starts again, empty
 	StartUsage() error
+	EngineVersion() (string, error)                                          // of brickgate-snort; empty: not installed; an error: not known now
+	Engine(first int) EngineState                                            // that has the queues from this one
+	StartEngine(first int, files map[string]string) error                    // does not wait until it is ready
+	StopEngine(first int) error                                              // at once, and its files go away
+	EngineEvents(first int) (ips.Batch, error)                               // those since the last time
+	Queues() (map[int]Queue, error)                                          // that have an owner
+	Generation() (uint32, error)                                             // of nftables: another one after each change of any table
+	Inspect(ruleset string) error                                            // loads only this
+	Probes(arrived func(queue int, bad bool, number uint16)) (Probes, error) // over the loopback
 	// Offload turns on or off what joins packets of a device (0, 1, 2: TSO, GSO, GRO), and gives those that it changed
 	Offload(device string, which []int, on bool) ([]int, error)
 	Packages() (Packages, error)                                                                          // that have a newer version, as the lists of the machine say
@@ -78,11 +88,12 @@ type System interface {
 
 // saved is a configuration with what was rendered from it.
 type saved struct {
-	Revision uint64            `json:"revision"`
-	Counter  uint8             `json:"counter"`
-	Document *model.Document   `json:"document"`
-	Ruleset  string            `json:"ruleset"`
-	Files    map[string]string `json:"files"` // of networkd, for the next boot
+	Revision   uint64            `json:"revision"`
+	Counter    uint8             `json:"counter"`
+	Document   *model.Document   `json:"document"`
+	Ruleset    string            `json:"ruleset"`
+	Files      map[string]string `json:"files"`                // of networkd, for the next boot
+	Inspection string            `json:"inspection,omitempty"` // while the engine starts
 }
 
 // Status is what the agent has in use.
@@ -95,26 +106,27 @@ type Status struct {
 
 // Agent applies one configuration at a time.
 type Agent struct {
-	sys       System
-	dir       string
-	window    time.Duration
-	accounts  *accounts // of the VPN
-	vpns      []vpn     // all the kinds; those below are the ones that something asks by name
-	openvpn   *openvpn
-	wireguard *wireguard
-	names     *names
-	sites     *sites
-	ipsec     *ipsec
-	usage     *usage
-	captures  *captures
-	updates   *updates
-	uplinks   *uplinks
-	counts    counts
-	now       func() time.Time
-	adrift    atomic.Bool
-	idle      atomic.Pointer[[]string]
-	served    render.Services // what the programs were given last
-	Log       *fwlog.Writer   // set before Serve; nil: no firewall log
+	sys        System
+	dir        string
+	window     time.Duration
+	accounts   *accounts // of the VPN
+	vpns       []vpn     // all the kinds; those below are the ones that something asks by name
+	openvpn    *openvpn
+	wireguard  *wireguard
+	names      *names
+	sites      *sites
+	ipsec      *ipsec
+	usage      *usage
+	captures   *captures
+	updates    *updates
+	uplinks    *uplinks
+	inspection *inspection
+	counts     counts
+	now        func() time.Time
+	adrift     atomic.Bool
+	idle       atomic.Pointer[[]string]
+	served     render.Services // what the programs were given last
+	Log        *fwlog.Writer   // set before Serve; nil: no firewall log
 
 	mu      sync.Mutex
 	good    *saved // the last confirmed one, also on disk
@@ -133,7 +145,7 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Agent{sys: sys, dir: dir, window: window, accounts: list, openvpn: newOpenVPN(sys, dir, list), wireguard: newWireGuard(sys, dir, list), names: newNames(dir), sites: newSites(sys, dir), ipsec: newIPsec(sys, dir), usage: newUsage(sys), captures: newCaptures(sys, dir), updates: newUpdates(sys, dir), uplinks: newUplinks(sys, dir), now: time.Now}
+	a := &Agent{sys: sys, dir: dir, window: window, accounts: list, openvpn: newOpenVPN(sys, dir, list), wireguard: newWireGuard(sys, dir, list), names: newNames(dir), sites: newSites(sys, dir), ipsec: newIPsec(sys, dir), usage: newUsage(sys), captures: newCaptures(sys, dir), updates: newUpdates(sys, dir), uplinks: newUplinks(sys, dir), inspection: newInspection(sys, dir), now: time.Now}
 	a.vpns = []vpn{a.openvpn, a.wireguard, a.sites, a.ipsec}
 	b, err := os.ReadFile(a.file())
 	if errors.Is(err, os.ErrNotExist) {
@@ -264,7 +276,11 @@ func (a *Agent) risky(d *model.Document, f render.Facts) bool {
 		}
 		return
 	}
-	return render.Ruleset(d, f, true) != render.Ruleset(a.good.Document, f, true) ||
+	stops := func(d *model.Document) bool { // traffic, when the engine does not work
+		x := d.Index()["ips"].Data.(*model.IPS)
+		return x.Enabled && x.Failure == model.IPSStop
+	}
+	return stops(d) && !stops(a.good.Document) || render.Ruleset(d, f, true) != render.Ruleset(a.good.Document, f, true) ||
 		render.VPNEntrance(d, f) != render.VPNEntrance(a.good.Document, f) ||
 		!maps.Equal(render.Network(d, f), render.Network(a.good.Document, f)) ||
 		!reflect.DeepEqual(vpn(d), vpn(a.good.Document))
@@ -301,7 +317,10 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 	}
 	s.Files = files
 	old := s.Ruleset
-	s.Ruleset = render.Ruleset(s.Document, f, false)
+	s.Ruleset, s.Inspection = render.Ruleset(s.Document, f, false), ""
+	if s.Document.Index()["ips"].Data.(*model.IPS).Enabled {
+		s.Inspection = render.Inspection(s.Document, f, render.Queues{})
+	}
 	if err := a.load(s); err != nil {
 		s.Ruleset = old // it is not in use, and will be tried again
 		return err
@@ -349,13 +368,14 @@ func (a *Agent) SetMembers(in Members) error {
 	return a.Refresh()
 }
 
-// Close stops the VPN; the packet filter stays.
+// Close stops the VPN; the packet filter and the intrusion prevention stay.
 func (a *Agent) Close() {
 	for _, v := range a.vpns {
 		v.use(nil, render.Facts{})
 	}
 	a.usage.close()
 	a.uplinks.close()
+	a.inspection.close()
 }
 
 // load puts a ruleset in the kernel and reads it back.
@@ -378,6 +398,7 @@ func (a *Agent) load(s *saved) error {
 	}
 	a.usage.use(s.Document, facts)
 	a.uplinks.use(s.Document)
+	a.inspection.use(s.Document, facts)
 	return nil
 }
 
@@ -414,7 +435,7 @@ func (a *Agent) Refresh() error {
 	}
 	facts.Counter = now.Counter
 	files, err := a.sys.Files()
-	if err != nil || render.Ruleset(now.Document, facts, false) == now.Ruleset && render.ServicesOf(now.Document, facts) == a.served && maps.Equal(files, render.Network(now.Document, facts)) {
+	if err != nil || render.Ruleset(now.Document, facts, false) == now.Ruleset && render.ServicesOf(now.Document, facts) == a.served && inspectionKey(now.Document, facts) == a.inspection.inUse() && maps.Equal(files, render.Network(now.Document, facts)) {
 		return err
 	}
 	slog.Info("the addresses or the date changed: rendering again", "revision", now.Revision)
@@ -550,6 +571,7 @@ func (a *Agent) empty() error {
 		err = errors.Join(err, a.sys.Network(map[string]string{}, nil))
 	}
 	a.uplinks.use(nil)
+	a.inspection.use(nil, render.Facts{})
 	a.Close()
 	return errors.Join(err, a.sys.Settings(render.Machine{}), a.sys.Services(render.Services{}), a.swap(render.None))
 }
