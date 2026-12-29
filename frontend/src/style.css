@@ -634,10 +634,10 @@ input[type='number']::-webkit-inner-spin-button {
   flex: none;
   width: 2.9rem;
   height: 1.25rem;
-  background: linear-gradient(#6d757e, #828a93);
-  border: 1px solid #565d65;
+  background: linear-gradient(#e4e4e4, #f6f6f6);
+  border: 1px solid #a9adb1;
   border-radius: 3px;
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.15);
   cursor: pointer;
 }
 .switch::before,
@@ -657,7 +657,7 @@ input[type='number']::-webkit-inner-spin-button {
   right: 0.36rem;
   width: 0.55rem;
   height: 0.55rem;
-  border: 2px solid #fff;
+  border: 2px solid #7f7f7f;
   border-radius: 50%;
 }
 .switch i {
@@ -671,8 +671,8 @@ input[type='number']::-webkit-inner-spin-button {
   transition: transform 0.15s ease-out;
 }
 .switch[aria-checked='true'] {
-  background: linear-gradient(#35820f, #45981b);
-  border-color: #2b6a0c;
+  background: linear-gradient(#5fae28, #70c03f);
+  border-color: #528a2e;
 }
 .switch[aria-checked='true'] i {
   transform: translateX(calc(2.9rem - 2px - 1.5rem));
