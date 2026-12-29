@@ -11,7 +11,7 @@ test('updates', async ({ page }) => {
   await expect(page.getByRole('log')).toContainText('Setting up openssl')
   await page.screenshot({ path: `${process.env.SCREENS}/updates.png`, animations: 'disabled' })
 })
-test.use({ viewport: { width: 1600, height: 900 } })
+test.use({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1.5 }) // sharp on a screen of 4K
 
 for (const [name, path, theme] of [
   ['dashboard', '/', 'classic'],

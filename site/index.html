@@ -1,36 +1,132 @@
 {{head}}
 <main>
   <section class="hero">
-    <div class="wrap hero-in">
-      <div class="hero-text">
-        <h1>[[The firewall that won't lock you out]]</h1>
-        <p>[[BrickGate turns a Debian 13 machine into your network firewall, with rules, NAT and VPN in one web console. A change that could cut off your access rolls back by itself unless you confirm it.]]</p>
-        <p class="buttons">
-          <a class="btn main" href="{{iso_url}}">[[Download the ISO]]</a>
-          <a class="btn" href="{{deb_url}}">[[Download the package]]</a>
-        </p>
-        <p class="small">[[Version {version}. Free and open source, MIT license.]] <a href="{{notes_url}}">[[What is new]]</a></p>
+    <canvas class="blocks" aria-hidden="true"></canvas>
+    <div class="wrap">
+      <h1>[[One wall between all of it]]</h1>
+      <div class="say">
+        <p>[[BrickGate turns a Debian 13 machine into the firewall of your network. It stands between the Internet, the office, the servers and the people away, and decides who reaches whom.]]</p>
+        <p class="buttons"><a class="btn main" href="{{iso_url}}">[[Download the ISO]]</a><a class="btn" href="{{deb_url}}">[[Download the package]]</a></p>
       </div>
-      <div class="demo">
-        <ol class="wall" aria-label="[[Example rules]]">
-          <li class="allow"><i></i><i></i><i></i><div><b>[[Office → Internet]]</b><span>[[Web and DNS]]</span></div></li>
-          <li class="drop"><i></i><i></i><i></i><div><b>[[Guests → Office]]</b><span>[[Any service]]</span></div></li>
-          <li class="allow"><i></i><i></i><i></i><div><b>[[Internet → Web server]]</b><span>HTTPS</span></div></li>
-          <li class="allow own"><i></i><i></i><i></i><div><b>[[You → This console]]</b><span>HTTPS</span></div></li>
-          <li class="drop fixed"><i></i><i></i><i></i><div><b>[[Everything else]]</b><span>[[Blocked until a rule allows it]]</span></div></li>
-        </ol>
-        <div class="keep" data-allow="[[Allow]]" data-drop="[[Drop]]" data-ask="[[This cuts off your access. It rolls back in {n} seconds unless you confirm.]]" data-back="[[Rolled back. You are in again, and nobody had to drive to the office.]]" data-kept="[[Applied. Traffic follows the new rule at once.]]" data-start="[[Try it: block your own access to the console.]]">
-          <p role="status"></p>
-          <button type="button" class="btn main" hidden>[[Confirm]]</button>
+      <!-- the machine: each port has a cable to a place of the network, drawn by site.js -->
+      <div class="net">
+        <div class="unit">
+          <div class="lid"></div>
+          <div class="box">
+            <u></u><u></u><u></u><u></u>
+            <div class="grip"><img src="{{root}}favicon.svg" alt="" width="44" height="44"></div>
+            <div class="lcd" role="status" aria-atomic="true"><b>BrickGate</b><span>[[Choose a port to see what the wall does there.]]</span><em></em><div class="load" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+            <div class="ports">
+              <button type="button" data-at="internet" data-say="[[New connections from outside are refused, unless a rule allows them.]]" data-now="[[firewall and NAT on]]">Internet<i></i><i></i><span></span></button>
+              <button type="button" data-at="guests" data-say="[[They reach the web, and nothing of yours.]]" data-now="[[web only]]">[[Guests]]<i></i><i></i><span></span></button>
+              <button type="button" data-at="office" data-say="[[Addresses, names, time and the way out.]]" data-now="[[DHCP, DNS, NTP on]]">[[Office]]<i></i><i></i><span></span></button>
+              <button type="button" data-at="servers" data-say="[[Published by one address, each with its own rule.]]" data-now="[[DNAT on]]">[[Servers]]<i></i><i></i><span></span></button>
+              <button type="button" data-at="away" data-say="[[At home as at the desk, by OpenVPN or WireGuard.]]" data-now="[[remote access on]]">[[People away]]<i></i><i></i><span></span></button>
+              <button type="button" data-at="branch" data-say="[[The two networks as one, by IPsec or OpenVPN.]]" data-now="[[tunnel up]]">[[Other office]]<i></i><i></i><span></span></button>
+            </div>
+          </div>
+        </div>
+        <svg class="cables" aria-hidden="true"></svg>
+        <ul class="places">
+          <li><button type="button" data-at="internet">Internet</button></li>
+          <li><button type="button" data-at="guests">[[Guests]]</button></li>
+          <li><button type="button" data-at="office">[[Office]]</button></li>
+          <li><button type="button" data-at="servers">[[Servers]]</button></li>
+          <li><button type="button" data-at="away">[[People away]]</button></li>
+          <li><button type="button" data-at="branch">[[Other office]]</button></li>
+        </ul>
+        <button type="button" class="pause" data-play="[[Play the animation]]">[[Pause the animation]]</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="firm" aria-label="[[For companies]]">
+    <div class="wrap">
+      <p><b>[[No license per user]]</b>[[Ten people or a thousand, the price is the same: none.]]</p>
+      <p><b>[[Every change has a name]]</b>[[Who changed what, and when, in a list that auditors can read.]]</p>
+      <p><b>[[Debian underneath]]</b>[[Security updates come from Debian, and you install them in the browser.]]</p>
+      <p><b>[[Leaves UTM 9 behind]]</b>[[See what each object of its backup becomes, then import it.]]</p>
+    </div>
+  </section>
+
+  <section class="story" id="features">
+    <div class="wrap">
+      <h2>[[Stop at each place on the map]]</h2>
+      <div class="walk">
+        <div>
+          <article data-at="internet">
+            <h3>[[Where the Internet arrives]]</h3>
+            <h4>[[Firewall]]</h4>
+            <p>[[Rules are read from the top, and the first that fits decides.]]</p>
+            <ul><li>[[IPv4 and IPv6 over nftables]]</li><li>[[Groups of hosts, networks and services]]</li><li>[[Hours: a rule for office time only]]</li><li>[[Refuses forged source addresses]]</li><li>[[Drag definitions into a rule]]</li></ul>
+            <h4>NAT</h4>
+            <p>[[Let everybody out by one address, and lead visitors to the right server.]]</p>
+            <ul><li>[[Masquerading and SNAT]]</li><li>[[DNAT: publish a server in one form]]</li><li>[[Full NAT and 1:1 NAT]]</li><li>[[Firewall rule made automatically, if you want]]</li><li>[[Whole networks mapped at once]]</li></ul>
+          </article>
+          <article data-at="office">
+            <h3>[[In the office]]</h3>
+            <h4>[[Networks]]</h4>
+            <p>[[The services that the inside asks for, in the same place.]]</p>
+            <ul><li>[[Interfaces, VLANs and more addresses]]</li><li>[[Static routes]]</li><li>[[DHCP with fixed addresses]]</li><li>[[DNS with its own names]]</li><li>[[Time server]]</li></ul>
+          </article>
+          <article data-at="servers">
+            <h3>[[Around the servers]]</h3>
+            <h4>[[See what happens]]</h4>
+            <p>[[Know who was refused, and who uses the line.]]</p>
+            <ul><li>[[Dashboard with charts]]</li><li>[[Live log, with the reason of each drop]]</li><li>[[Search in the firewall log]]</li><li>[[Packet capture for Wireshark]]</li><li>[[Use by host, country and application]]</li></ul>
+          </article>
+          <article data-at="away">
+            <h3>[[With the people away]]</h3>
+            <h4>[[VPN for people]]</h4>
+            <p>[[Work from anywhere as if you were at your desk.]]</p>
+            <ul><li>[[OpenVPN and WireGuard]]</li><li>[[Profiles say who reaches what]]</li><li>[[A file for OpenVPN, a QR code for WireGuard]]</li><li>[[A password, or a key for each device]]</li><li>[[Who is connected, right now]]</li></ul>
+          </article>
+          <article data-at="branch">
+            <h3>[[At the other office]]</h3>
+            <h4>[[VPN between offices]]</h4>
+            <p>[[Two offices, one network, over any Internet line.]]</p>
+            <ul><li>[[OpenVPN or IPsec]]</li><li>[[Shared key or certificates]]</li><li>[[Tested against Sophos UTM 9]]</li><li>[[Works with a gateway behind NAT]]</li><li>[[State of each tunnel]]</li></ul>
+          </article>
+        </div>
+        <div class="stick">
+          <svg class="map at-internet" viewBox="0 0 640 580" role="img" aria-label="[[Map: BrickGate between the Internet, guests, the office, the servers, people away and another office]]">
+            <path class="wire internet" d="M320 290V70"/><path class="flow internet" d="M320 290V70"/>
+            <path class="wire guests" d="M320 270H110V150"/><path class="flow guests" d="M320 270H110V150"/>
+            <path class="wire office" d="M320 310H110V430"/><path class="flow office" d="M320 310H110V430"/>
+            <path class="wire servers" d="M320 290V510"/><path class="flow servers" d="M320 290V510"/>
+            <path class="wire away" d="M320 270H530V150"/><path class="flow away" d="M320 270H530V150"/>
+            <path class="wire branch" d="M320 310H530V430"/><path class="flow branch" d="M320 310H530V430"/>
+            <g class="dev"><path class="top" d="M222 232H418L440 254H200Z"/><rect class="front" x="200" y="254" width="240" height="74"/><rect class="red" x="210" y="264" width="34" height="54"/><rect class="b" x="215" y="276" width="9" height="9"/><rect class="b" x="226" y="276" width="9" height="9"/><rect class="b" x="215" y="287" width="9" height="9"/><rect class="b" x="226" y="287" width="9" height="9"/><rect class="b" x="215" y="298" width="9" height="9"/><rect class="b" x="226" y="298" width="9" height="9"/><rect class="scr" x="254" y="264" width="66" height="54"/><rect class="bar" x="261" y="292" width="5" height="14"/><rect class="bar" x="270" y="280" width="5" height="26"/><rect class="bar" x="279" y="288" width="5" height="18"/><rect class="bar" x="288" y="274" width="5" height="32"/><rect class="bar" x="297" y="296" width="5" height="10"/><rect class="bar" x="306" y="284" width="5" height="22"/><rect class="jack" x="332" y="266" width="26" height="20"/><rect class="led" x="332" y="262" width="8" height="3"/><rect class="jack" x="332" y="294" width="26" height="20"/><rect class="led" x="332" y="290" width="8" height="3"/><rect class="jack" x="365" y="266" width="26" height="20"/><rect class="led" x="365" y="262" width="8" height="3"/><rect class="jack" x="365" y="294" width="26" height="20"/><rect class="led" x="365" y="290" width="8" height="3"/><rect class="jack" x="398" y="266" width="26" height="20"/><rect class="led" x="398" y="262" width="8" height="3"/><rect class="jack" x="398" y="294" width="26" height="20"/><rect class="led" x="398" y="290" width="8" height="3"/></g>
+            <g class="node internet"><rect x="240" y="34" width="160" height="52"/><text x="320" y="66">Internet</text></g>
+            <g class="node guests"><rect x="30" y="124" width="160" height="52"/><text x="110" y="156">[[Guests]]</text></g>
+            <g class="node office"><rect x="30" y="404" width="160" height="52"/><text x="110" y="436">[[Office]]</text></g>
+            <g class="node servers"><rect x="240" y="494" width="160" height="52"/><text x="320" y="526">[[Servers]]</text></g>
+            <g class="node away"><rect x="450" y="124" width="160" height="52"/><text x="530" y="156">[[People away]]</text></g>
+            <g class="node branch"><rect x="450" y="404" width="160" height="52"/><text x="530" y="436">[[Other office]]</text></g>
+          </svg>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="shot">
+  <section class="undo">
     <div class="wrap">
-    <h2>[[Firewall rules and traffic charts in one console]]</h2>
-    <p class="lead">[[In English and Portuguese, with 22 themes, from Full HD to 4K. The data in these screenshots is made up.]]</p>
+      <div>
+        <h2>[[You cannot lock yourself out]]</h2>
+        <p class="lead">[[A change that may cut your own access waits for you. If you do not confirm it, the firewall goes back by itself. Try it.]]</p>
+      </div>
+      <div class="demo" data-ask="[[Simulation: this cuts off your access. It goes back in {n} seconds unless you confirm.]]" data-back="[[Simulation: it went back by itself, and you are in again.]]" data-kept="[[Simulation: confirmed, so the rule stays and you are cut off.]]" data-confirm="[[Confirm]]">
+        <p class="say" role="status">[[Simulation: your computer reaches the console.]]</p>
+        <div class="bar"><i></i></div>
+        <button type="button">[[Block my own access]]</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="shot" id="console">
+    <div class="wrap">
+      <h2>[[One console for all of it]]</h2>
+      <p class="lead">[[In English and Portuguese, with 22 themes, from Full HD to 4K. The data in these screenshots is made up.]]</p>
     </div>
     <div class="gallery" tabindex="0" role="region" aria-label="[[Pictures of the console]]">
       <figure><img src="{{root}}img/dashboard.png" width="1600" height="900" alt="[[Dashboard with resources, interfaces and charts]]"><figcaption>[[Dashboard: traffic, system resources and alerts]]</figcaption></figure>
@@ -42,42 +138,101 @@
     </div>
   </section>
 
-  <section class="does">
+  <section class="rack">
     <div class="wrap">
-      <h2>[[What BrickGate can do]]</h2>
-      <ul class="bricks">
-        <li><h3>[[Firewall]]</h3><p>[[Ordered IPv4 and IPv6 firewall rules using nftables, with groups, schedules and protection against address spoofing.]]</p></li>
-        <li><h3>NAT</h3><p>[[Masquerading, SNAT, DNAT, full NAT and 1:1 NAT, with optional automatic firewall rules for published servers.]]</p></li>
-        <li><h3>[[Networks]]</h3><p>[[Interfaces, VLANs, routes, DNS, DHCP and NTP for your internal network.]]</p></li>
-        <li><h3>[[VPN for people]]</h3><p>[[OpenVPN and WireGuard, with profiles that say who reaches what.]]</p></li>
-        <li><h3>[[VPN between offices]]</h3><p>[[Connect offices with OpenVPN or IPsec. IPsec supports pre-shared keys or certificates and has been tested with Sophos UTM 9.]]</p></li>
-        <li><h3>[[See what happens]]</h3><p>[[Search live firewall logs, capture packets, and view traffic by host and application with ntopng, installed separately.]]</p></li>
-        <li><h3>[[Administration]]</h3><p>[[Daily backups, a list of every change, administrators and auditors, two-factor authentication for the web console.]]</p></li>
-        <li><h3>[[Updates]]</h3><p>[[Security updates of Debian in red on the dashboard. Install one, some or all, from the browser.]]</p></li>
-        <li><h3>API</h3><p>[[Read and update firewall configuration through a token-authenticated API with an OpenAPI specification.]]</p></li>
-      </ul>
+      <h2>[[And inside the machine]]</h2>
+      <div class="rails">
+        <article>
+          <h3>[[Administration]]</h3>
+          <div><p>[[More than one person can look after it, and each change has a name.]]</p><ul><li>[[Administrators and auditors]]</li><li>[[Second factor to sign in]]</li><li>[[A list of who changed what]]</li><li>[[A backup every day, and restore in one file]]</li><li>[[22 themes, from Full HD to 4K]]</li></ul></div>
+          <samp>[[3 administrators]]</samp>
+        </article>
+        <article>
+          <h3>[[Updates]]</h3>
+          <div><p>[[Security updates show up in red. You choose when.]]</p><ul><li>[[Packages of Debian and BrickGate]]</li><li>[[Install one, some or all]]</li><li>[[See the progress and the output]]</li><li>[[Signed repository]]</li></ul></div>
+          <samp>[[4 waiting, 1 security]]</samp>
+        </article>
+        <article>
+          <h3>API</h3>
+          <div><p>[[A program can do what the pages do.]]</p><ul><li>[[Tokens with only the rights you give]]</li><li>[[Described in OpenAPI]]</li><li>[[Same checks as the console]]</li><li>[[Keys, backups and users still ask for a person]]</li></ul></div>
+          <samp>openapi 3.1</samp>
+        </article>
+        <article>
+          <h3>[[Rescue at the machine]]</h3>
+          <div><p>[[No browser needed when things go wrong.]]</p><ul><li>[[Setup wizard in the terminal]]</li><li>[[Numbered menu for addresses and access]]</li><li>[[New administrator password]]</li><li>[[Open the console to any address, and close it again]]</li></ul></div>
+          <samp>[[menu ready]]</samp>
+        </article>
+        <article>
+          <h3>[[Coming from UTM 9]]</h3>
+          <div><p>[[Bring the backup, see what each object becomes, then import.]] <a href="{{repo}}/blob/main/docs/import-from-utm.md">[[How to move, step by step]]</a></p><ul><li>[[Definitions, services and interfaces]]</li><li>[[Firewall rules and NAT, in order]]</li><li>[[Words and menus you already know]]</li><li>[[What does not fit arrives disabled, and says why]]</li></ul></div>
+          <samp>[[backup read]]</samp>
+        </article>
+      </div>
     </div>
   </section>
 
-  <section class="wrap two">
-    <div>
-      <h2>[[Coming from Sophos UTM 9?]]</h2>
-      <p>[[Give BrickGate the backup file of your UTM. It shows what each object becomes before anything changes: definitions, services, interfaces, routes, firewall rules and NAT.]]</p>
-      <p>[[Rules with missing or unsupported conditions are imported disabled, with an explanation in their comments. Review them carefully: disabling a blocking rule can allow traffic through later rules.]]</p>
-      <p><a href="{{repo}}/blob/main/docs/import-from-utm.md">[[How to move, step by step]]</a></p>
+  <section class="size" id="hardware">
+    <div class="wrap">
+      <h2>[[What machine do you need?]]</h2>
+      <p class="lead">[[Most amd64 computers will do, if Debian knows their network cards. Count your people, servers and VPN connections, and take the row where all three fit. In each cell the first line is the minimum and the second, in green, is what we recommend.]]</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="[[Hardware by size of the network]]">
+        <table>
+          <thead><tr><th scope="col">[[Network]]</th><th scope="col">[[People]]</th><th scope="col">[[Servers]]</th><th scope="col">[[VPN at once]]</th><th scope="col">[[Processor]]</th><th scope="col">[[Memory]]</th><th scope="col">[[Disk]]</th><th scope="col">[[Network cards]]</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">[[Home or shop]]</th><td>[[up to]] 10</td><td>2</td><td>5</td><td>2 [[cores]] <b>2 [[cores]]</b></td><td>2 GB <b>4 GB</b></td><td>8 GB, [[any disk]] <b>32 GB SSD</b></td><td>2 × 1 GbE <b>2 × 1 GbE</b></td></tr>
+            <tr><th scope="row">[[Small office]]</th><td>[[up to]] 50</td><td>5</td><td>15</td><td>2 [[cores]] <b>4 [[cores]]</b></td><td>2 GB <b>4 GB</b></td><td>16 GB, [[any disk]] <b>64 GB SSD</b></td><td>2 × 1 GbE <b>3 × 1 GbE</b></td></tr>
+            <tr><th scope="row">[[Company]]</th><td>[[up to]] 200</td><td>15</td><td>50</td><td>4 [[cores]] <b>4 [[cores]], 3 GHz</b></td><td>4 GB <b>8 GB</b></td><td>32 GB SSD <b>120 GB SSD</b></td><td>3 × 1 GbE <b>4 × 1 GbE</b></td></tr>
+            <tr><th scope="row">[[Large company]]</th><td>[[up to]] 500</td><td>40</td><td>150</td><td>4 [[cores]] <b>8 [[cores]], 3 GHz</b></td><td>8 GB <b>16 GB</b></td><td>64 GB SSD <b>240 GB NVMe</b></td><td>4 × 1 GbE <b>4 × 1 GbE + 2 × 10 GbE</b></td></tr>
+            <tr><th scope="row">[[Campus or data centre]]</th><td>[[up to]] 1000</td><td>100</td><td>300</td><td>8 [[cores]] <b>12 [[cores]], 3 GHz</b></td><td>16 GB <b>32 GB</b></td><td>120 GB SSD <b>2 × 480 GB NVMe, [[mirrored]]</b></td><td>2 × 10 GbE <b>4 × 10 GbE</b></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mem">
+        <div>
+          <h3>[[Where the memory goes]]</h3>
+          <table>
+            <thead><tr><th scope="col">[[Part]]</th><th scope="col">[[Runs]]</th><th scope="col">[[Memory]]</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">[[Debian, console and agent]]</th><td>[[Always on]]</td><td>450 MB</td></tr>
+              <tr><th scope="row">[[Connections being followed]]</th><td>[[Always on]]</td><td>[[About 25 MB for 65,000, by calculation]]</td></tr>
+              <tr><th scope="row">[[DNS, DHCP and time]]</th><td>[[When turned on]]</td><td>45 MB</td></tr>
+              <tr><th scope="row">OpenVPN</th><td>[[When turned on]]</td><td>[[11 MB before anybody connects]]</td></tr>
+              <tr><th scope="row">IPsec</th><td>[[When turned on]]</td><td>[[10 MB before the first tunnel]]</td></tr>
+              <tr><th scope="row">WireGuard</th><td>[[When turned on]]</td><td>[[Part of the kernel, almost nothing]]</td></tr>
+              <tr><th scope="row">[[Network usage (ntopng)]]</th><td>[[Optional package]]</td><td>[[260 MB at rest, up to half of the memory]]</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3>[[Where to spend]]</h3>
+          <dl>
+            <dt>[[Memory]]</dt><dd>[[With 4 GB or less, Linux follows 65,536 connections at a time. Above 4 GB it follows 262,144. People come to 100 or 200 each, so go over 4 GB before 300 people.]]</dd>
+            <dt>[[Disk]]</dt><dd>[[Rules live in memory, so a hard disk is enough to filter. Choose an SSD for the log and its search, and NVMe for months of network usage.]]</dd>
+            <dt>[[Processor]]</dt><dd>[[A VPN asks more of it than the rules do. Take one with AES instructions. The table counts connections, not speed: for more than 1 Gbit/s of VPN, measure first.]]</dd>
+            <dt>[[Network cards]]</dt><dd>[[Two at least: the Internet and the inside. Add one for servers and one for guests. VLANs share a card when there are not enough.]]</dd>
+          </dl>
+        </div>
+      </div>
+      <p class="note">[[Memory was measured on a virtual machine at rest. The sizes of networks are our estimate, not a measured limit.]]</p>
     </div>
-    <div>
+  </section>
+
+  <section class="safe">
+    <div class="wrap">
       <h2>[[Designed to contain mistakes]]</h2>
-      <p>[[The web server runs without root privileges. It sends structured configuration, not shell commands, to a separate privileged agent that validates it again.]]</p>
-      <p>[[The rules live in the kernel and are in place before the network starts. If the console stops, the network stays protected.]]</p>
-      <p><a href="{{repo}}/blob/main/docs/architecture.md">[[How it works inside]]</a></p>
+      <ul>
+        <li><b>[[The web page has no power.]]</b> [[The web server runs without root privileges. It sends structured configuration, not shell commands, to a separate privileged agent that validates it again.]]</li>
+        <li><b>[[It filters without the console.]]</b> [[The rules live in the kernel and are in place before the network starts. If the console stops, the network stays protected.]]</li>
+        <li><b>[[It keeps no secret in the open.]]</b> [[No password appears in a log, in the list of changes or in the API.]]</li>
+        <li><b>[[Still in development]]</b> [[BrickGate is new. Its features are tested with real packets between virtual machines, with power cuts, full disks and broken links, but it has not had years of use yet. Try it in a virtual machine before you trust a network to it.]]</li>
+      </ul>
     </div>
   </section>
 
   <section class="get" id="download">
     <div class="wrap">
-      <h2>[[Put it to work]]</h2>
-      <p class="lead">[[Use an amd64 physical or virtual machine with at least 2 GB of RAM, 8 GB of disk space and two network interfaces.]]</p>
+      <h2>[[Put it to work today]]</h2>
+      <p class="lead">[[Free and open source, under the MIT license.]] [[Use an amd64 physical or virtual machine with at least 2 GB of RAM, 8 GB of disk space and two network interfaces.]]</p>
       <div class="ways">
         <div>
           <h3>[[On an empty machine]]</h3>
@@ -96,18 +251,13 @@
           <pre><code>wget {{deb_url}}
 sudo apt install ./brickgate_amd64.deb
 sudo brickgate setup</code></pre>
-          <a class="btn main" href="{{deb_url}}">[[Package {version}, {deb_size}]]</a>
+          <a class="btn" href="{{deb_url}}">[[Package {version}, {deb_size}]]</a>
           <p class="sum">SHA-256 <code>{{deb_sum}}</code></p>
         </div>
       </div>
       <p>[[New versions appear in the console, under System updates, from a repository signed by the project. BrickGate upgrades require your approval. Debian security updates may be installed automatically by unattended-upgrades.]] <a href="{{guide}}">[[Read the guide]]</a></p>
+      <p>[[Found a problem or need help deploying BrickGate at work?]] <a href="{{repo}}/issues">[[Write to us on GitHub]]</a></p>
     </div>
-  </section>
-
-  <section class="wrap honest">
-    <h2>[[Still in development]]</h2>
-    <p>[[BrickGate is new. Its features are tested with real packets between virtual machines, with power cuts, full disks and broken links, but it has not had years of use yet. Try it in a virtual machine before you trust a network to it.]]</p>
-    <p>[[Found a problem or need help deploying BrickGate at work?]] <a href="{{repo}}/issues">[[Write to us on GitHub]]</a></p>
   </section>
 </main>
 {{foot}}

@@ -34,17 +34,17 @@ HEAD = """<!doctype html>
 <meta property="og:url" content="{{self}}">
 <meta property="og:image" content="{{site}}img/dashboard.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#a81f17">
+<meta name="theme-color" content="#360d0b">
 <link rel="icon" href="{{root}}favicon.svg">
-<link rel="preload" href="{{root}}fonts/condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{root}}fonts/grotesk-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{root}}style.css">
 <script src="{{root}}site.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#top">[[Skip to the content]]</a>
-<header class="bar"><div class="wrap">
+<header class="top"><div class="wrap">
 <a class="brand" href="{{home}}"><img src="{{root}}favicon.svg" alt="" width="30" height="30">BrickGate</a>
-<nav aria-label="[[Site]]"><a href="{{home}}#download">[[Download]]</a><a href="{{guide}}">[[Guide]]</a><a href="{{repo}}">GitHub</a>{{others}}</nav>
+<nav aria-label="[[Site]]"><a href="{{home}}#features">[[Features]]</a><a href="{{home}}#hardware">[[Hardware]]</a><a href="{{home}}#download">[[Download]]</a><a href="{{guide}}">[[Guide]]</a><a href="{{repo}}">GitHub</a>{{others}}</nav>
 </div></header>
 <div id="top"></div>"""
 FOOT = """<footer><div class="wrap">
