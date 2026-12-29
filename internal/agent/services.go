@@ -208,28 +208,33 @@ func leases(name string, now time.Time) ([]Lease, error) {
 // leaseFiles opens what there is, the oldest first. Kea renames them while it cleans up: they are of one moment only when
 // the names still lead to the same files after all were opened.
 func leaseFiles(name string) ([]*os.File, error) {
+	ends := []string{".completed", ".2", ".1", ""}
 	look := func() (list [4]os.FileInfo) {
-		for i, end := range []string{".completed", ".2", ".1", ""} {
+		for i, end := range ends {
 			list[i], _ = os.Stat(name + end)
 		}
 		return
 	}
 	for range 50 {
 		before, files := look(), []*os.File{}
-		names := []string{name + ".2", name + ".1", name}
+		which := []int{1, 2, 3}
 		if before[0] != nil {
-			names = []string{name + ".completed", name}
+			which = []int{0, 3}
 		}
 		var failed error
-		for _, n := range names {
-			h, err := os.Open(n)
+		same := true
+		for _, i := range which {
+			h, err := os.Open(name + ends[i])
 			if err == nil {
 				files = append(files, h)
-			} else if !errors.Is(err, fs.ErrNotExist) {
+				x, _ := h.Stat() // what is open keeps its number, which a new file cannot get then
+				same = same && x != nil && before[i] != nil && os.SameFile(x, before[i])
+			} else if errors.Is(err, fs.ErrNotExist) {
+				same = same && before[i] == nil
+			} else {
 				failed = err
 			}
 		}
-		same := true
 		for i, x := range look() {
 			same = same && (x == nil) == (before[i] == nil) && (x == nil || os.SameFile(x, before[i]))
 		}
