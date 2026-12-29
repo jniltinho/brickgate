@@ -267,6 +267,8 @@
   "Installation and settings": "Instalação e ajustes",
   "Moving from Sophos UTM 9": "Migração do Sophos UTM 9",
   "Connecting to the VPN": "Conexão à VPN",
+  "Joining two offices with OpenVPN, step by step": "Unir dois escritórios com OpenVPN, passo a passo",
+  "Joining two offices with IPsec, step by step": "Unir dois escritórios com IPsec, passo a passo",
   "Recovery": "Recuperação",
   "Documentation index": "Índice da documentação"
 }

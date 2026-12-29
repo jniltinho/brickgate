@@ -223,6 +223,146 @@ def setup():
     p.save("setup")
 
 
+def two_offices(name, waits, connects, tunnel):
+    p = Picture(1500, 900, "Two offices, one network", "Each office keeps its own Internet and its own NAT. Only what goes to the other office enters the tunnel")
+    V, G = KINDS["vpn"][1], KINDS["good"][1]
+    for x, office in ((50, "Head office"), (1050, "Branch office")):
+        p.group(x, 140, 400, 700, office, "web")
+    p.box(80, 200, 340, 130, "BrickGate", waits, "External: 203.0.113.1", "Internal: 10.0.0.1", kind="root", number=1)
+    p.box(1080, 200, 340, 130, "BrickGate", connects, "External: 192.168.77.2", "Internal: 10.9.0.1", kind="root", number=2)
+    p.box(80, 470, 340, 90, "Internal network", "10.0.0.0/24", kind="good")
+    p.box(1080, 470, 340, 90, "Internal network", "10.9.0.0/24", kind="good")
+    p.box(80, 690, 160, 100, "Server", "10.0.0.20")
+    p.box(260, 690, 160, 100, "Computers", "by DHCP")
+    p.box(1080, 690, 160, 100, "Computers", "by DHCP")
+    p.box(1260, 690, 160, 100, "Printer", "10.9.0.30")
+    for x in (250, 1250):
+        p.arrow((x, 330), (x, 470), both=True)
+        for d in (-90, 90):
+            p.arrow((x, 560), (x, 625), (x + d, 625), (x + d, 690), both=True)
+    p.arrow((420, 235), (1080, 235), color=V, both=True)
+    p.text(750, 222, tunnel, 19, True, V, middle=True)
+    p.box(490, 330, 250, 110, "Internet", "sees only the tunnel", "and the two addresses")
+    p.box(810, 330, 210, 110, "Router", "of the provider, with", "NAT: 198.51.100.7", kind="warn")
+    p.arrow((420, 300), (455, 300), (455, 385), (490, 385), both=True)
+    p.arrow((740, 385), (810, 385), both=True)
+    p.arrow((1020, 385), (1050, 385), (1050, 300), (1080, 300), both=True)
+    p.box(490, 520, 530, 130, "To the other office", "10.9.0.0/24 or 10.0.0.0/24: into the tunnel", "with its own address, no NAT", kind="vpn")
+    p.box(490, 690, 530, 130, "To the Internet", "everything else: out by its own provider", "masquerading, as before", kind="good")
+    p.save(name)
+
+
+def site_to_site():
+    two_offices("site-to-site", "the server end: waits", "the client end: connects", "the tunnel: OpenVPN, UDP 1195, encrypted")
+
+
+def site_to_site_ipsec():
+    two_offices("site-to-site-ipsec", "respond only: waits", "initiates: connects", "the tunnel: IPsec, UDP 500 and 4500, encrypted")
+
+
+def two_columns(name, subtitle, heads, columns, link, foot):
+    p = Picture(1500, 960, "The order of the work", subtitle)
+    kinds = ("plain", "plain", "warn", "good", "vpn")
+    for x, head, steps in zip((50, 820), heads, columns):
+        p.group(x, 140, 630, 710, head, "web")
+        for i, (n, title, line) in enumerate(steps):
+            y = 200 + 130 * i
+            p.box(x + 50, y, 530, 96, title, line, kind=kinds[i], number=n)
+            if i:
+                p.arrow((x + 315, y - 34), (x + 315, y))
+    p.arrow((630, 508), (870, 508), color=KINDS["warn"][1])
+    for y, line in zip((458, 484, 538), link):
+        p.text(750, y, line, 17, color=SOFT, middle=True)
+    p.text(50, 910, foot, 19, True)
+    p.save(name)
+
+
+UP = (7, "The tunnel says Up", "try it from a computer, not from the firewall")
+RULES = ((6, "Rules", "what the branch may do here"), (6, "Rules", "what the head office may do here"))
+
+
+def site_to_site_steps():
+    two_columns("site-to-site-steps", "Two people, or one with both consoles open. The file is what joins the two ends",
+        ("Head office: the server end", "Branch office: the client end"),
+        (((1, "Name the other network", "Definitions: Branch office, 10.9.0.0/24"),
+          (2, "New connection, Server", "public address, port, both networks; turn it on"),
+          (4, "File for the other end", "Make and download: Branch.ovpn"), RULES[0], UP),
+         ((1, "Name the other network", "Definitions: Head office, 10.0.0.0/24"),
+          (3, "New connection, Client", "only both networks; turn it on"),
+          (5, "Import the file", "Actions: Import the file"), RULES[1], UP)),
+        ("has a key:", "send it", "by a safe way"),
+        "The port of the tunnel opens by itself at the head office. No NAT rule and no route is needed in either BrickGate.")
+
+
+def site_to_site_ipsec_steps():
+    two_columns("site-to-site-ipsec-steps", "Two people, or one with both consoles open. The same key and the same policy at both ends",
+        ("Head office: waits", "Branch office: connects"),
+        (((1, "Name the other end", "its network, and the address of its firewall"),
+          (2, "New connection, Respond only", "gateway, networks, identities; turn it on"),
+          (4, "Set the key: Generate", "copy it now, it is not shown again"), RULES[0], UP),
+         ((1, "Name the other end", "its network, and the address of its firewall"),
+          (3, "New connection, Initiate", "the same, identities exchanged; turn it on"),
+          (5, "Set the key", "the one of the head office"), RULES[1], UP)),
+        ("the key:", "send it", "by a safe way"),
+        "UDP 500 and 4500 and ESP open by themselves, only for the gateway of the connection. No NAT rule and no route is needed.")
+
+
+def site_to_site_packet():
+    p = Picture(1500, 880, "One packet, two firewalls", "A computer of the branch opens a page of the server of the head office. Both firewalls look at it")
+    V = KINDS["vpn"][1]
+    p.group(50, 140, 660, 480, "Branch office", "web")
+    p.group(790, 140, 660, 480, "Head office", "web")
+    p.box(90, 200, 270, 100, "Computer", "10.9.0.50")
+    p.box(90, 370, 270, 110, "Rules of the branch", "Internal to Head office:", "may it leave?", kind="warn", number=1)
+    p.box(400, 370, 270, 110, "No NAT", "masquerading is only for", "what leaves by External", kind="good", number=2)
+    p.box(400, 520, 270, 80, "Into the tunnel", "encrypted", kind="vpn", number=3)
+    p.box(830, 520, 270, 80, "Out of the tunnel", "is the source of the branch?", kind="vpn", number=4)
+    p.box(830, 370, 270, 110, "Rules of the head office", "Branch office to the server:", "may it come in?", kind="warn", number=5)
+    p.box(1140, 370, 270, 110, "Server", "10.0.0.20, sees", "10.9.0.50 as the source")
+    p.arrow((225, 300), (225, 370))
+    p.arrow((360, 425), (400, 425))
+    p.arrow((535, 480), (535, 520))
+    p.arrow((670, 560), (830, 560), color=V)
+    p.text(750, 545, "tunnel", 17, True, V, middle=True)
+    p.arrow((965, 520), (965, 480))
+    p.arrow((1100, 425), (1140, 425))
+    p.text(1140, 250, "The answer goes back the same way", 17, color=SOFT)
+    p.text(1140, 274, "and needs no rule of its own.", 17, color=SOFT)
+    p.box(50, 670, 680, 150, "Automatic firewall rule: on", "both firewalls allow everything between the two networks;", "a drop rule of yours still comes first", kind="good", size=22)
+    p.box(770, 670, 680, 150, "Automatic firewall rule: off", "nothing passes without a rule of yours, in both firewalls:", "in the one it leaves, and in the one it enters", kind="warn", size=22)
+    p.save("site-to-site-packet")
+
+
+def behind_routers(name, good, other, rows, foot):
+    p = Picture(1500, 800, "When a firewall is behind the router of the provider", "The end that connects needs nothing there. The end that waits needs its port forwarded")
+    p.group(50, 140, 1400, 270, good, "good")
+    p.group(50, 440, 1400, 270, other, "warn")
+    for y, kind, boxes in zip((220, 520), ("good", "warn"), rows):
+        for x, box, k in zip((90, 570, 1050), boxes, ("root", kind, "root")):
+            p.box(x, y, 370, 130, *box, kind=k)
+        for x in (460, 940): # the arrow goes to the end that waits
+            p.arrow(*((x + 110, y + 65), (x, y + 65))[::1 if kind == "good" else -1], color=KINDS["vpn"][1])
+    p.text(50, 760, foot, 19, True)
+    p.save(name)
+
+
+BOTH = "Both behind a router that you cannot change: the tunnel cannot start. Ask one provider for a public address or for the port."
+
+
+def site_to_site_nat():
+    behind_routers("site-to-site-nat", "Good: the end behind the router is the client", "Also possible: the server is behind a router", (
+        (("Server end", "public address 203.0.113.1", "on its own card"), ("Router with NAT", "nothing to change", "any address, also a changing one"), ("Client end", "192.168.77.2", "connects outwards")),
+        (("Client end", "anywhere", "connects outwards"), ("Router with NAT", "forward UDP 1195", "to 192.168.77.2"), ("Server end", "192.168.77.2", "Public address: of the router")),
+    ), BOTH)
+
+
+def site_to_site_ipsec_nat():
+    behind_routers("site-to-site-ipsec-nat", "Good: the end behind the router initiates", "Also possible: the end that waits is behind a router", (
+        (("Respond only", "gateway: 198.51.100.7, the router", "local identity: office.example.com"), ("Router with NAT", "nothing to change", "outside it is 198.51.100.7"), ("Initiate connection", "gateway: 203.0.113.1", "local identity: branch.example.com")),
+        (("Initiate connection", "gateway: 198.51.100.7, the router", "local identity: branch.example.com"), ("Router with NAT", "forward UDP 500 and UDP 4500", "to 192.168.77.2"), ("Respond only", "192.168.77.2", "local identity: office.example.com")),
+    ), BOTH)
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["architecture", "network", "packet", "change", "vpn", "setup"]:
-        globals()[name]()
+    for name in sys.argv[1:] or ["architecture", "network", "packet", "change", "vpn", "setup", "site-to-site", "site-to-site-steps", "site-to-site-packet", "site-to-site-nat", "site-to-site-ipsec", "site-to-site-ipsec-steps", "site-to-site-ipsec-nat"]:
+        globals()[name.replace("-", "_")]()

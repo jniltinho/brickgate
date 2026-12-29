@@ -54,7 +54,7 @@ test-browser: frontend
 
 screenshots: frontend ## the pictures of the README, with invented data
 	mkdir -p docs/screenshots
-	SCREENS=$(CURDIR)/docs/screenshots go test -tags=browser -count=1 -run 'TestBrowser/parts/(screens|setup)$$' ./internal/browser
+	LANGUAGE=en LANG=en_US.UTF-8 SCREENS=$(CURDIR)/docs/screenshots go test -tags=browser -count=1 -run 'TestBrowser/parts/(screens|setup)$$' ./internal/browser
 
 diagrams: ## the diagrams of docs/ (needs Pillow, rsvg-convert and Noto Sans)
 	python3 docs/diagrams/make.py

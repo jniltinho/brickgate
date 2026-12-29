@@ -44,7 +44,7 @@ A server with a public address of its own needs no NAT: only a rule that allows 
    without it, write rules for what they may do.
 4. Create the client file, or add the device, and follow [Connecting to the VPN](vpn-client.md).
 
-Another office is the same in *Site-to-site VPN*, where the connection has its own *Automatic firewall rule*.
+Another office is joined in *Site-to-site VPN*, step by step in [OpenVPN](site-to-site-openvpn.md) and [IPsec](site-to-site-ipsec.md).
 
 ## 5. Before you leave
 

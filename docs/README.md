@@ -12,6 +12,8 @@ New here? Install, follow [First steps](first-steps.md), and keep [Recovery](rec
 | [First steps](first-steps.md) | let the inside out, publish a server, connect a person |
 | [How it decides](how-it-decides.md) | know in which order rules, NAT and VPN are looked at |
 | [Connecting to the VPN](vpn-client.md) | set up OpenVPN and WireGuard on a computer or telephone |
+| [Joining two offices with OpenVPN](site-to-site-openvpn.md) | join two BrickGate step by step, with pictures, rules and NAT |
+| [Joining two offices with IPsec](site-to-site-ipsec.md) | the same with IPsec |
 | [Network usage](network-usage.md) | see who uses the network, with ntopng |
 | [Two links to the Internet](uplinks.md) | go on when a provider fails |
 | [Address lists](address-lists.md) | block by a published list, or by country |
