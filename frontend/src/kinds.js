@@ -587,6 +587,55 @@ export const kinds = {
     ],
   },
 
+  wireguard_site: {
+    label: 'WireGuard connection',
+    about: 'Each end shows its public key here: copy it into the connection of the other end',
+    create: 'New connection',
+    defaults: { gateway_port: 51821, port: 51821, auto_rule: true },
+    fields: [
+      {
+        part: 'Other end',
+        key: 'gateway',
+        label: 'Remote gateway',
+        type: 'ref',
+        of: 'network',
+        hint: 'A host or a DNS host, and this end connects to it. Empty: this end only waits',
+      },
+      { part: 'Other end', key: 'gateway_port', label: 'Port of the gateway', type: 'number', when: (d) => d.gateway },
+      {
+        part: 'Other end',
+        key: 'key',
+        label: 'Public key of the other end',
+        type: 'text',
+        mono: true,
+        hint: 'Only the end with this key is accepted. Empty: the connection waits',
+      },
+      { part: 'Other end', key: 'remote', label: 'Remote networks', type: 'refs', of: 'network', hint: 'Those behind the other end' },
+      {
+        part: 'This end',
+        key: 'address',
+        label: 'Listen on',
+        type: 'ref',
+        of: 'network',
+        only: (o) => /:address/.test(o.id),
+        hint: 'The only address of the firewall where the port opens. Empty: this end only connects',
+      },
+      { part: 'This end', key: 'port', label: 'Port', type: 'number', hint: 'Each connection has its own', when: (d) => d.address },
+      { part: 'This end', key: 'local', label: 'Local networks', type: 'refs', of: 'network' },
+      {
+        part: 'This end',
+        key: 'auto_rule',
+        label: 'Automatic firewall rule',
+        type: 'checkbox',
+        hint: 'Off: only what the firewall rules allow goes through the tunnel',
+      },
+    ],
+    columns: [
+      { label: 'Tunnel', tunnel: true },
+      { label: 'Connection', ends: (d) => ['WireGuard', d.address ? `UDP ${d.port}` : t('Only connects')] },
+    ],
+  },
+
   ipsec_connection: {
     label: 'IPsec connection',
     create: 'New connection',

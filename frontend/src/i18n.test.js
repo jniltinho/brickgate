@@ -76,6 +76,7 @@ test('every message of the server is translated', () => {
     'service/vpn_site.go',
     'service/vpn_ipsec.go',
     'agent/vpn_wireguard.go',
+    'agent/vpn_wireguard_site.go',
     'service/vpn_wireguard.go',
     'store/devices.go',
     'service/monitor.go',

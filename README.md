@@ -50,7 +50,7 @@ part that is root. The rules are in the kernel, in place before the network at t
 | **Firewall** | Ordered rules for IPv4 and IPv6, groups, rules for certain hours, ICMP, protection against forged addresses; [blocking by a published list or by country](docs/address-lists.md) |
 | **NAT** | Masquerading, SNAT, DNAT, full NAT and 1:1 NAT of whole networks, with the firewall rule made for you if you want |
 | **VPN for people** | OpenVPN and WireGuard, with profiles that say who reaches what, a file or a QR code for the device, and who is connected now |
-| **VPN between offices** | OpenVPN and IPsec, with a shared key or certificates, tested against Sophos UTM 9 |
+| **VPN between offices** | OpenVPN and IPsec, with a shared key or certificates, tested against Sophos UTM 9; WireGuard between two BrickGate |
 | **Intrusion prevention** | [Snort 3](docs/intrusion-prevention.md) compares the traffic with known attacks, and warns or blocks (optional) |
 | **Network** | Interfaces, additional addresses, VLANs, static routes, DNS, DHCP and NTP; [a second link](docs/uplinks.md) that takes over when the first one fails |
 | **Definitions** | Hosts, networks, ranges, DNS names, groups, services, time periods and users: name it once, use it everywhere |
@@ -126,7 +126,7 @@ In which order a packet is judged, and how a mistake is undone: [How it decides]
 | [Installation](docs/installation.md) · [Installer image](docs/iso.md) | install, upgrade, remove |
 | [Moving from UTM 9](docs/import-from-utm.md) · [The console for who knows it](docs/console.md) | import its backup, and see what is different |
 | [The firewall of an office](docs/office-firewall.md) | an internal network behind NAT, guests, and the usual rules, step by step |
-| [Joining two offices](docs/site-to-site-openvpn.md) | OpenVPN between two BrickGate, step by step; also with [IPsec](docs/site-to-site-ipsec.md) |
+| [Joining two offices](docs/site-to-site-openvpn.md) | OpenVPN between two BrickGate, step by step; also with [IPsec](docs/site-to-site-ipsec.md) and [WireGuard](docs/site-to-site-wireguard.md) |
 | [Connecting to the VPN](docs/vpn-client.md) | OpenVPN and WireGuard, on a computer or telephone |
 | [API](docs/api.md) | read and change the firewall with a program |
 | [Recovery](docs/recovery.md) | get back in, restore, start again |

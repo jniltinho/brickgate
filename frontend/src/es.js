@@ -378,6 +378,22 @@ export default {
     'La clave se define después de guardar la conexión; el certificado de este extremo también se descarga allí',
   'Certificate of the other end': 'Certificado del otro extremo',
   'No other one is accepted. Until it is here the connection waits': 'No se acepta ningún otro. Hasta que esté aquí, la conexión espera',
+  'WireGuard connection': 'Conexión WireGuard',
+  'Each end shows its public key here: copy it into the connection of the other end':
+    'Cada extremo muestra aquí su clave pública: cópiela en la conexión del otro extremo',
+  'A host or a DNS host, and this end connects to it. Empty: this end only waits':
+    'Un host o un host DNS, y este extremo se conecta a él. Vacío: este extremo solo espera',
+  'Only the end with this key is accepted. Empty: the connection waits':
+    'Solo se acepta el extremo con esta clave. Vacío: la conexión espera',
+  'Port of the gateway': 'Puerto de la puerta de enlace',
+  'Public key of the other end': 'Clave pública del otro extremo',
+  'The only address of the firewall where the port opens. Empty: this end only connects':
+    'La única dirección del firewall donde se abre el puerto. Vacío: este extremo solo se conecta',
+  'Only connects': 'Solo se conecta',
+  'The public key was copied': 'La clave pública fue copiada',
+  'Public key of this end': 'Clave pública de este extremo',
+  'Copy the public key': 'Copiar la clave pública',
+  '{peer}, last handshake {date}': '{peer}, última negociación {date}',
   'Certificate of this end': 'Certificado de este extremo',
   'Restart the tunnel': 'Reiniciar el túnel',
   'The tunnel {name} starts again': 'El túnel {name} se está reiniciando',
@@ -1887,6 +1903,17 @@ export const server = {
   'no enabled VPN profile has this account: it would reach nothing': 'ningún perfil de VPN activado tiene esta cuenta: no llegaría a nada',
   'this account already has a device with this name': 'esta cuenta ya tiene un dispositivo con este nombre',
   'the pool overlaps the one of {a}': 'el rango se solapa con el de {a}',
+  'not a public key of WireGuard': 'no es una clave pública de WireGuard',
+  'a gateway to connect to or an address to listen on is needed':
+    'se necesita una puerta de enlace a la que conectarse o una dirección en la que escuchar',
+  '{a} has the same key': '{a} tiene la misma clave',
+  'no token may choose the key of a tunnel': 'ningún token puede elegir la clave de un túnel',
+  'this is the key of this firewall: the one of the other end is needed':
+    'esta es la clave de este firewall: se necesita la del otro extremo',
+  'the private key of this end is damaged': 'la clave privada de este extremo está dañada',
+  'the name of the gateway has no address': 'el nombre de la puerta de enlace no tiene dirección',
+  'nothing was heard from the other end: look at the address, the port and the keys of both ends':
+    'no llegó nada del otro extremo: revise la dirección, el puerto y las claves de ambos extremos',
   'port {a} belongs to {b}': 'el puerto {a} pertenece a {b}',
   'the key of the WireGuard server is damaged': 'la clave del servidor WireGuard está dañada',
   'not a key of WireGuard': 'no es una clave de WireGuard',

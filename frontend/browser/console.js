@@ -105,6 +105,7 @@ export const pages = [
   '/protection/ips/events',
   '/site-to-site/ipsec',
   '/site-to-site/openvpn',
+  '/site-to-site/wireguard',
   '/remote-access/profiles',
   '/remote-access/connections',
   '/remote-access/settings',

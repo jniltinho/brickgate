@@ -123,6 +123,8 @@ func (d *Document) Validate() error {
 			v.site(o, x)
 		case *IPsec:
 			v.ipsec(o, x)
+		case *WireGuardSite:
+			v.wireguardSite(o, x)
 		}
 	}
 	if v.issues != nil {
@@ -1039,6 +1041,58 @@ func (v *validator) site(o Object, x *Site) {
 		}
 		if on && port == x.Port && protocol == x.Protocol {
 			v.fail(o, "port", "port %d belongs to %s", port, other.Name)
+		}
+	}
+}
+
+// wireguardSite checks a connection by WireGuard. Its port is its own on every address: the kernel does not bind one.
+func (v *validator) wireguardSite(o Object, x *WireGuardSite) {
+	remote := v.tunnel(o, x)
+	v.check(x.Key == "" || WireGuardKey(x.Key), o, "key", "not a public key of WireGuard")
+	v.check(x.Gateway != "" || x.Address != "", o, "gateway", "a gateway to connect to or an address to listen on is needed")
+	if gw := v.byID[x.Gateway]; gw != nil {
+		v.check(x.GatewayPort != 0, o, "gateway_port", "a port is needed")
+		switch h := gw.Data.(type) {
+		case *DNSHost:
+		case *Host:
+			v.check(h.IPv4.IsValid() != h.IPv6.IsValid(), o, "gateway", "the gateway is a host with one address, or a DNS host")
+			for _, a := range []netip.Addr{h.IPv4, h.IPv6} {
+				if a.IsValid() && slices.ContainsFunc(remote, func(p netip.Prefix) bool { return p.Contains(a) }) {
+					v.fail(o, "remote", "the gateway itself is in the remote networks")
+				}
+			}
+		default:
+			v.fail(o, "gateway", "the gateway is a host with one address, or a DNS host")
+		}
+	}
+	if x.Address != "" {
+		v.check(x.Port != 0, o, "port", "a port is needed")
+		v.listens(o, x.Address)
+	}
+	if !x.Enabled {
+		return
+	}
+	for _, other := range v.d.Objects {
+		if other.ID == o.ID {
+			continue
+		}
+		taken := false
+		switch y := other.Data.(type) {
+		case RemoteAccess:
+			protocol, port, _ := y.Entrance()
+			taken = y.On() && protocol == "udp" && port == x.Port
+		case *Site:
+			taken = y.Enabled && y.Role == SiteServer && y.Protocol == "udp" && y.Port == x.Port
+		case *IPsec:
+			taken = y.Enabled && (x.Port == 500 || x.Port == 4500)
+		case *WireGuardSite:
+			taken = y.Enabled && y.Address != "" && y.Port == x.Port
+			if y.Enabled && x.Key != "" && y.Key == x.Key {
+				v.fail(o, "key", "%s has the same key", other.Name)
+			}
+		}
+		if taken && x.Address != "" {
+			v.fail(o, "port", "port %d belongs to %s", x.Port, other.Name)
 		}
 	}
 }

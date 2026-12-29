@@ -33,7 +33,7 @@ import ToggleSwitch from '../components/ToggleSwitch.vue'
 const props = defineProps({ kind: String })
 const it = computed(() => kinds[props.kind])
 if (props.kind === 'interface') useLinks()
-const tunnel = ['vpn_site', 'ipsec_connection'].includes(props.kind)
+const tunnel = ['vpn_site', 'ipsec_connection', 'wireguard_site'].includes(props.kind)
 if (tunnel) useSites()
 const filing = ref(null)
 const keying = ref(null)

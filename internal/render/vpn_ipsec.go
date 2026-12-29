@@ -9,8 +9,8 @@ import (
 	"strings"
 )
 
-// tunnelMTU leaves room for the headers of IPsec over IPv6 and NAT, also on a line of 1492 bytes.
-const tunnelMTU = 1400
+// TunnelMTU leaves room for the headers of IPsec and WireGuard over IPv6 and NAT, also on a line of 1492 bytes.
+const TunnelMTU = 1400
 
 // interfaceID joins the device of an IPsec connection to its policies in the kernel.
 func interfaceID(x *model.IPsec) string { return fmt.Sprint(1000 + int(x.Slot)) }
@@ -21,7 +21,7 @@ func ipsecTunnel(x *model.IPsec) tunnel {
 			dev.section("NetDev", "Name="+x.Link(), "Kind=xfrm")
 			dev.section("Xfrm", "InterfaceId="+interfaceID(x), "Independent=yes")
 		},
-		mtu: tunnelMTU,
+		mtu: TunnelMTU,
 		open: func(r *renderer, input *chain) {
 			from := x.Gateway // a name without an address matches nothing
 			if from == "" {

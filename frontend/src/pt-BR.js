@@ -377,6 +377,21 @@ export default {
   'Certificate of the other end': 'Certificado da outra ponta',
   'No other one is accepted. Until it is here the connection waits':
     'Nenhum outro é aceito. Enquanto ele não estiver aqui, a conexão espera',
+  'WireGuard connection': 'Conexão WireGuard',
+  'Each end shows its public key here: copy it into the connection of the other end':
+    'Cada ponta mostra aqui a sua chave pública: copie-a para a conexão da outra ponta',
+  'A host or a DNS host, and this end connects to it. Empty: this end only waits':
+    'Um host ou um host DNS, e esta ponta se conecta a ele. Vazio: esta ponta só espera',
+  'Only the end with this key is accepted. Empty: the connection waits': 'Só a ponta com esta chave é aceita. Vazio: a conexão espera',
+  'Port of the gateway': 'Porta do gateway',
+  'Public key of the other end': 'Chave pública da outra ponta',
+  'The only address of the firewall where the port opens. Empty: this end only connects':
+    'O único endereço do firewall em que a porta abre. Vazio: esta ponta só se conecta',
+  'Only connects': 'Só se conecta',
+  'The public key was copied': 'A chave pública foi copiada',
+  'Public key of this end': 'Chave pública desta ponta',
+  'Copy the public key': 'Copiar a chave pública',
+  '{peer}, last handshake {date}': '{peer}, última negociação {date}',
   'Certificate of this end': 'Certificado desta ponta',
   'Restart the tunnel': 'Reiniciar o túnel',
   'The tunnel {name} starts again': 'O túnel {name} está reiniciando',
@@ -1869,6 +1884,15 @@ export const server = {
   'no enabled VPN profile has this account: it would reach nothing': 'nenhum perfil de VPN ligado tem esta conta: ela não alcançaria nada',
   'this account already has a device with this name': 'esta conta já tem um dispositivo com este nome',
   'the pool overlaps the one of {a}': 'a faixa se sobrepõe à de {a}',
+  'not a public key of WireGuard': 'não é uma chave pública do WireGuard',
+  'a gateway to connect to or an address to listen on is needed': 'é preciso um gateway para se conectar ou um endereço em que escutar',
+  '{a} has the same key': '{a} tem a mesma chave',
+  'no token may choose the key of a tunnel': 'nenhum token pode escolher a chave de um túnel',
+  'this is the key of this firewall: the one of the other end is needed': 'esta é a chave deste firewall: é preciso a da outra ponta',
+  'the private key of this end is damaged': 'a chave privada desta ponta está danificada',
+  'the name of the gateway has no address': 'o nome do gateway não tem endereço',
+  'nothing was heard from the other end: look at the address, the port and the keys of both ends':
+    'nada chegou da outra ponta: confira o endereço, a porta e as chaves das duas pontas',
   'port {a} belongs to {b}': 'a porta {a} pertence a {b}',
   'the key of the WireGuard server is damaged': 'a chave do servidor WireGuard está danificada',
   'not a key of WireGuard': 'não é uma chave do WireGuard',

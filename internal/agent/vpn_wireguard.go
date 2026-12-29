@@ -83,19 +83,21 @@ func (w *wireguard) again() {
 
 // follow puts the devices that may connect now in the kernel, and ends the connections of the others.
 func (w *wireguard) follow() {
+	server := &model.WireGuard{}
+	device := server.Link()
 	conf, at, peers, err := w.wanted()
 	if err == nil && w.known && conf == w.conf && slices.Equal(at, w.at) {
 		return
 	}
 	same := w.known && slices.Equal(at, w.at)
 	if err == nil && !same {
-		err = w.sys.WireGuard("", nil)
+		err = w.sys.WireGuard(device, 0, "", nil)
 	}
 	if err == nil && conf != "" {
-		err = w.sys.WireGuard(conf, at)
+		err = w.sys.WireGuard(device, server.MTU(), conf, at)
 	}
 	if err != nil { // a device that was removed must not stay in: nobody does, until it works
-		err = errors.Join(err, w.sys.WireGuard("", nil))
+		err = errors.Join(err, w.sys.WireGuard(device, 0, "", nil))
 		if err.Error() != w.problem {
 			slog.Error("WireGuard does not run, and is tried again", "err", err)
 		}
@@ -135,7 +137,7 @@ func (w *wireguard) wanted() (conf string, at []netip.Prefix, peers map[netip.Pr
 	peers = map[netip.Prefix]string{}
 	var list []render.Peer
 	for _, d := range members.Devices {
-		if _, err := key25519(d.Key); err != nil || !may[d.Account] { // a text that is no key could be a line of its own
+		if !model.WireGuardKey(d.Key) || !may[d.Account] { // a text that is no key could be a line of its own
 			continue
 		}
 		list = append(list, render.Peer{Key: d.Key, Slot: d.Slot})
@@ -146,17 +148,18 @@ func (w *wireguard) wanted() (conf string, at []netip.Prefix, peers map[netip.Pr
 	return render.WireGuardServer(x, private, list), render.ServerAddresses(x.Pool), peers, nil
 }
 
-func key25519(text string) ([]byte, error) {
-	b, err := base64.StdEncoding.Strict().DecodeString(text)
-	if err != nil || len(b) != 32 || strings.ContainsAny(text, "\r\n") {
-		return nil, errors.New("not a key of WireGuard")
-	}
-	return b, nil
-}
-
 // key reads the pair of the server, and makes it at its first use; without that it may be empty.
 func (w *wireguard) key(create bool) (private, public string, err error) {
-	text, err := os.ReadFile(w.file)
+	private, public, err = keyPair(w.file, create)
+	if errors.Is(err, errDamaged) {
+		err = errors.New("the key of the WireGuard server is damaged")
+	}
+	return
+}
+
+// keyPair reads the private key in a file, and makes one when there is none; without that it may be empty.
+func keyPair(file string, create bool) (private, public string, err error) {
+	text, err := os.ReadFile(file)
 	if errors.Is(err, os.ErrNotExist) {
 		if !create {
 			return "", "", nil
@@ -166,20 +169,20 @@ func (w *wireguard) key(create bool) (private, public string, err error) {
 			return "", "", err
 		}
 		text = []byte(base64.StdEncoding.EncodeToString(k.Bytes()))
-		if err := errors.Join(os.MkdirAll(filepath.Dir(w.file), 0o700), replace(w.file, text, 0o600)); err != nil {
+		if err := errors.Join(os.MkdirAll(filepath.Dir(file), 0o700), replace(file, text, 0o600)); err != nil {
 			return "", "", err
 		}
 	} else if err != nil {
 		return "", "", err
 	}
 	// checked here, because wg would repeat a wrong one in its message
-	b, err := key25519(string(text))
-	if err != nil {
-		return "", "", errors.New("the key of the WireGuard server is damaged")
+	if !model.WireGuardKey(string(text)) {
+		return "", "", errDamaged
 	}
+	b, _ := base64.StdEncoding.DecodeString(string(text))
 	k, err := ecdh.X25519().NewPrivateKey(b)
 	if err != nil {
-		return "", "", errors.New("the key of the WireGuard server is damaged")
+		return "", "", errDamaged
 	}
 	return string(text), base64.StdEncoding.EncodeToString(k.PublicKey().Bytes()), nil
 }
@@ -190,16 +193,14 @@ func (w *wireguard) status() (WireGuardStatus, error) {
 	st := WireGuardStatus{Running: w.known && w.conf != "", Problem: w.problem, Peers: map[string]Peer{}}
 	var err error
 	if _, st.PublicKey, err = w.key(false); err == nil && st.Running {
-		st.Peers, err = w.sys.Peers()
+		st.Peers, err = w.sys.Peers((&model.WireGuard{}).Link())
 	}
 	return st, err
 }
 
 // WireGuard implements System. The configuration has a key, so it goes by the standard input: it is in no argument and
 // in no file.
-func (l Linux) WireGuard(config string, addresses []netip.Prefix) error {
-	x := &model.WireGuard{}
-	device := x.Link()
+func (l Linux) WireGuard(device string, mtu int, config string, addresses []netip.Prefix) error {
 	if config == "" {
 		_, err := l.run("", "ip", "link", "del", device)
 		if err != nil && strings.Contains(err.Error(), "Cannot find device") {
@@ -207,7 +208,7 @@ func (l Linux) WireGuard(config string, addresses []netip.Prefix) error {
 		}
 		return err
 	}
-	if _, err := l.run("", "ip", "link", "add", device, "mtu", strconv.Itoa(x.MTU()), "type", "wireguard"); err != nil && !strings.Contains(err.Error(), "File exists") {
+	if _, err := l.run("", "ip", "link", "add", device, "mtu", strconv.Itoa(mtu), "type", "wireguard"); err != nil && !strings.Contains(err.Error(), "File exists") {
 		return err
 	}
 	if _, err := l.run(config, "wg", "syncconf", device, "/dev/stdin"); err != nil {
@@ -223,8 +224,8 @@ func (l Linux) WireGuard(config string, addresses []netip.Prefix) error {
 }
 
 // Peers implements System.
-func (l Linux) Peers() (map[string]Peer, error) {
-	out, err := l.run("", "wg", "show", (&model.WireGuard{}).Link(), "dump")
+func (l Linux) Peers(device string) (map[string]Peer, error) {
+	out, err := l.run("", "wg", "show", device, "dump")
 	if err != nil {
 		return nil, err
 	}

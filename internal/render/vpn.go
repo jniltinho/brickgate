@@ -90,9 +90,24 @@ func (r *renderer) networks(v6 bool, ids ...model.ID) (out []netip.Prefix) {
 	return
 }
 
+// Tunneled are the networks behind the tunnels that are on.
+func Tunneled(d *model.Document) (out []netip.Prefix) {
+	for _, x := range tunnels(d) {
+		out = append(out, RemoteNetworks(x, d)...)
+	}
+	return
+}
+
+// RemoteNetworks are those behind the other end of a tunnel.
+func RemoteNetworks(x model.Tunnel, d *model.Document) []netip.Prefix {
+	r := &renderer{index: d.Index()}
+	_, far := x.Ends()
+	return append(r.networks(false, far...), r.networks(true, far...)...)
+}
+
 // tunnel is what differs between the kinds of tunnel.
 type tunnel struct {
-	device func(*unit)             // sections that make the device
+	device func(*unit)             // sections that make the device; nil: the agent makes it
 	mtu    int                     // of the device, also for the size of TCP segments; 0: the program takes care of it
 	open   func(*renderer, *chain) // lets the other end in
 }
@@ -104,6 +119,8 @@ func kind(x model.Tunnel) tunnel {
 		return siteTunnel(x)
 	case *model.IPsec:
 		return ipsecTunnel(x)
+	case *model.WireGuardSite:
+		return wireguardSiteTunnel(x)
 	}
 	panic(fmt.Sprintf("render: a tunnel of an unknown kind: %T", x)) // a mistake of the program, which every test of the kind finds
 }
@@ -114,11 +131,13 @@ func (r *renderer) tunnelNetwork(x model.Tunnel, links []Link, v6on bool, files 
 	var dev, u unit
 	link := []string{"RequiredForOnline=no"}
 	k := kind(x)
-	k.device(&dev)
+	if k.device != nil {
+		k.device(&dev)
+		files[NetworkPrefix+x.Link()+".netdev"] = dev.String()
+	}
 	if k.mtu != 0 {
 		link = append(link, fmt.Sprintf("MTUBytes=%d", k.mtu))
 	}
-	files[NetworkPrefix+x.Link()+".netdev"] = dev.String()
 	u.section("Match", "Name="+x.Link())
 	u.section("Link", link...)
 	u.section("Network", "DHCP=no", "IPv6AcceptRA=no", "LinkLocalAddressing=no", "LLMNR=no", "MulticastDNS=no", "ConfigureWithoutCarrier=yes")

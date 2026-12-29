@@ -27,7 +27,7 @@ administrators, and groups of users.
 | Network Services › DNS, DHCP, NTP | Network Services, the same pages |
 | Network Protection › Firewall › Rules, ICMP, Advanced | Network Protection › Firewall, the same tabs |
 | Network Protection › NAT › Masquerading, NAT | Network Protection › NAT, the same tabs |
-| Site-to-site VPN › IPsec, SSL | Site-to-site VPN › IPsec, OpenVPN |
+| Site-to-site VPN › IPsec, SSL | Site-to-site VPN › IPsec, OpenVPN, and WireGuard, which UTM 9 does not have |
 | Remote Access › SSL | Remote Access › OpenVPN |
 | — | Remote Access › WireGuard |
 | Logging & Reporting › Network Protection, View Log Files | Logging & Reporting › Firewall log |

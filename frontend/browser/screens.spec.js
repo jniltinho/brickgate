@@ -64,7 +64,7 @@ for (const [name, path] of [
   })
 }
 
-// the steps of docs/site-to-site-openvpn.md and docs/site-to-site-ipsec.md: both ends are made in this one firewall
+// the steps of docs/site-to-site-{openvpn,ipsec,wireguard}.md: both ends are made in this one firewall
 const english = {
   folder: '',
   branch: 'Branch',
@@ -132,7 +132,7 @@ for (const [lang, texts, is] of [
       await page.route('**/api/sites', async (route) => {
         const list = await (await route.fetch()).json()
         const now = { state: 'up', peer: '198.51.100.7', since: new Date(Date.now() - 5.2e6).toISOString(), received: 48e6, sent: 310e6 }
-        await route.fulfill({ json: list.map((s) => ({ id: s.id, ...now })) })
+        await route.fulfill({ json: list.map((s) => ({ id: s.id, public_key: s.public_key, ...now })) })
       })
       await page.goto('/site-to-site/' + kind)
       await expect(row(page, is.branch).first()).toContainText(t('Up'))
@@ -234,6 +234,26 @@ for (const [lang, texts, is] of [
     }
     await remove('/site-to-site/ipsec', is.branch, true)
     await remove('/site-to-site/ipsec', is.main)
+
+    // the same networks again; the keys are invented ones
+    await page.setViewportSize({ width: 1600, height: 1000 })
+    await connection('wireguard', is.branch)
+    await put(page, 'Remote networks', is.branchNet)
+    await put(page, 'Listen on', 'Internet (Address)')
+    await shot('wireguard-waits')
+    await save(page)
+    await on(is.branch)
+    await expect(row(page, is.branch).first()).toContainText(t('Public key of this end'))
+    await shot('wireguard-key', row(page, is.branch).first())
+    await connection('wireguard', is.main)
+    await put(page, 'Remote gateway', is.mainHost)
+    await put(page, 'Remote networks', is.mainNet)
+    await dialog(page).getByLabel(t('Public key of the other end')).fill('xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=')
+    await shot('wireguard-connects')
+    await save(page)
+    await up('wireguard')
+    await remove('/site-to-site/wireguard', is.branch, true)
+    await remove('/site-to-site/wireguard', is.main)
     language.texts = null
   })
 

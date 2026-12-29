@@ -24,7 +24,10 @@ func (s *Service) site(id model.ID) (string, error) {
 		return "", err
 	}
 	o := d.Index()[id]
-	if o == nil || o.Kind != "vpn_site" && o.Kind != "ipsec_connection" {
+	if o == nil {
+		return "", store.ErrNotFound
+	}
+	if _, ok := o.Data.(model.Tunnel); !ok {
 		return "", store.ErrNotFound
 	}
 	if s.Agent == nil {

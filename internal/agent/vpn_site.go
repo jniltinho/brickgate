@@ -41,6 +41,7 @@ type SiteStatus struct {
 	Missing  []string  `json:"missing,omitempty"` // the pairs of networks that are not up
 
 	Certificate string `json:"certificate,omitempty"` // of this end, for the other one; it is not secret
+	PublicKey   string `json:"public_key,omitempty"`  // the same, of WireGuard
 }
 
 // siteFiles are kept for each tunnel, for root only. The last one is of the client end alone.
@@ -352,7 +353,8 @@ func (s *sites) forget(d *model.Document) {
 	list, _ := os.ReadDir(s.dir) // absent until the first one
 	for _, f := range list {
 		if !slices.ContainsFunc(d.Objects, func(o model.Object) bool {
-			return (o.Kind == "vpn_site" || o.Kind == "ipsec_connection") && string(o.ID) == f.Name()
+			_, ok := o.Data.(model.Tunnel)
+			return ok && string(o.ID) == f.Name()
 		}) {
 			if err := os.RemoveAll(filepath.Join(s.dir, f.Name())); err != nil {
 				slog.Error("the keys of a deleted connection", "err", err)

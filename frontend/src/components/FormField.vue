@@ -74,6 +74,7 @@ const model = defineModel()
       :id="inputId"
       v-model="model"
       class="field w-full"
+      :class="{ 'font-mono': field.mono }"
       :type="field.type"
       :max="field.type === 'datetime-local' ? '2199-12-31T23:59' : undefined"
       :list="field.suggest && inputId + 'list'"

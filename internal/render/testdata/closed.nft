@@ -37,6 +37,8 @@ table inet brickgate {
 		iifname "ga-o3" meta nfproto ipv6 goto drop_spoofed
 		iifname "ga-s2" ip saddr != { 10.40.0.0/16 } goto drop_spoofed
 		iifname "ga-s2" ip6 saddr != { fd00:40::/48 } goto drop_spoofed
+		iifname "ga-w4" ip saddr != { 10.50.0.0/16 } goto drop_spoofed
+		iifname "ga-w4" ip6 saddr != { fd00:50::/48 } goto drop_spoofed
 		iifname "lo" accept
 		ip saddr 0.0.0.0 accept
 		ip6 saddr { ::, fe80::/10 } accept
@@ -76,6 +78,8 @@ table inet brickgate {
 		oifname != "ga-o3" ip daddr { 10.30.0.0/16 } counter name "blocked" drop
 		oifname != "ga-s2" ip daddr { 10.40.0.0/16 } counter name "blocked" drop
 		oifname != "ga-s2" ip6 daddr { fd00:40::/48 } counter name "blocked" drop
+		oifname != "ga-w4" ip daddr { 10.50.0.0/16 } counter name "blocked" drop
+		oifname != "ga-w4" ip6 daddr { fd00:50::/48 } counter name "blocked" drop
 		oifname != "wg-ga0" ip daddr 10.242.3.0/24 counter name "blocked" drop
 		oifname != "wg-ga0" ip6 daddr fd00:51::/64 counter name "blocked" drop
 	}

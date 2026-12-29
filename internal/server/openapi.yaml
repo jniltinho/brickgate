@@ -270,7 +270,7 @@ paths:
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/sites:
     get:
-      summary: "Site-to-site tunnels with their state: off, missing (its file or key), down, partial or up"
+      summary: "Site-to-site tunnels with their state: off, missing (its file or key), down, partial or up. public_key is that of this end of a WireGuard connection, whose since is the last handshake"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/sites/{id}/file:
     parameters:

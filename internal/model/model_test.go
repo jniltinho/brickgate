@@ -65,6 +65,8 @@ func office(t *testing.T) *Document {
 		obj("partner", "network", "Partner", &Network{IPv4: prefix("10.6.0.0/24")}),
 		obj("i1", "ipsec_connection", "Partner", &IPsec{Local: []ID{"lan:network"}, Remote: []ID{"partner"}, Gateway: "bound", Interface: "wan", IKE: "ikev2", Policy: PolicyCustom, Enabled: true,
 			Proposal: Proposal{"aes256", "sha256", "modp2048", 28800, "aes256gcm16", "", "", 3600}}),
+		obj("works", "network", "Works", &Network{IPv4: prefix("10.5.0.0/24"), IPv6: prefix("fd00:5::/64")}),
+		obj("w1", "wireguard_site", "Works", &WireGuardSite{Local: []ID{"lan:network"}, Remote: []ID{"works"}, Key: testKey, Gateway: "site", GatewayPort: 51821, Address: "wan:address", Port: 51821, AutoRule: true, Enabled: true}),
 		obj("e1", "ips_exception", "", &IPSException{Sources: []ID{"small"}, Services: []ID{"alt"}, Destinations: []ID{"partner"}, Enabled: true}),
 		obj("p1", "vpn_profile", "", &VPNProfile{Accounts: []ID{"account:1"}, Networks: []ID{"srv"}, Enabled: true}),
 	} {
@@ -80,6 +82,20 @@ func office(t *testing.T) *Document {
 		t.Fatal(err)
 	}
 	return d
+}
+
+const testKey = "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg="
+
+// second adds another connection by WireGuard.
+func second(t *testing.T, d *Document, key string) *WireGuardSite {
+	t.Helper()
+	x := &WireGuardSite{Local: []ID{"lan:network"}, Remote: []ID{"other"}, Key: key, Address: "wan:address", Port: 51821, Enabled: true}
+	for _, o := range []Object{{ID: "other", Kind: "network", Name: "Other", Data: &Network{IPv4: prefix("10.4.0.0/24")}}, {ID: "w2", Kind: "wireguard_site", Name: "Second", Data: x}} {
+		if err := d.Put(o); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return x
 }
 
 func get[T any](d *Document, id ID) *T { return d.Objects[d.index(id)].Data.(*T) }
@@ -228,6 +244,22 @@ func TestRefusals(t *testing.T) {
 		{"cipher without integrity", func(d *Document) { get[IPsec](d, "i1").ESPEncryption = "aes256" }, "i1", "esp_integrity", "list"},
 		{"wildcard identity", func(d *Document) { get[IPsec](d, "i1").RemoteID = "%any" }, "i1", "remote_id", "identity"},
 		{"tunnel on the port of IKE", func(d *Document) { get[Site](d, "s1").Port = 4500 }, "s1", "port", "Partner"},
+		{"WireGuard that neither connects nor waits", func(d *Document) { x := get[WireGuardSite](d, "w1"); x.Gateway, x.Address = "", "" }, "w1", "gateway", "is needed"},
+		{"WireGuard with a line for a key", func(d *Document) { get[WireGuardSite](d, "w1").Key = testKey + "\n" }, "w1", "key", "not a public key"},
+		{"WireGuard with a short key", func(d *Document) { get[WireGuardSite](d, "w1").Key = "eHg=" }, "w1", "key", "not a public key"},
+		{"WireGuard gateway without a port", func(d *Document) { get[WireGuardSite](d, "w1").GatewayPort = 0 }, "w1", "gateway_port", "needed"},
+		{"WireGuard without a port", func(d *Document) { get[WireGuardSite](d, "w1").Port = 0 }, "w1", "port", "needed"},
+		{"WireGuard on an address of another", func(d *Document) { get[WireGuardSite](d, "w1").Address = "srv" }, "w1", "address", "of the firewall"},
+		{"WireGuard gateway inside its tunnel", func(d *Document) {
+			get[WireGuardSite](d, "w1").Gateway = "bound"
+			get[Network](d, "works").IPv4 = prefix("198.51.100.0/24")
+		}, "w1", "remote", "gateway itself"},
+		{"WireGuard over the other tunnel", func(d *Document) { get[WireGuardSite](d, "w1").Remote = []ID{"small"} }, "w1", "remote", "Plant"},
+		{"WireGuard on the port of the VPN server", func(d *Document) { v := get[VPN](d, "vpn"); get[WireGuardSite](d, "w1").Port = v.Port }, "w1", "port", "VPN server"},
+		{"WireGuard on the port of a tunnel", func(d *Document) { get[WireGuardSite](d, "w1").Port = 1195 }, "w1", "port", "Plant"},
+		{"WireGuard on the port of IKE", func(d *Document) { get[WireGuardSite](d, "w1").Port = 500 }, "w1", "port", "Partner"},
+		{"WireGuard on the port of another", func(d *Document) { second(t, d, "") }, "w2", "port", "Works"},
+		{"WireGuard with the key of another", func(d *Document) { second(t, d, testKey).Port = 51822 }, "w2", "key", "same key"},
 		{"settings missing", func(d *Document) { d.Objects = d.Objects[1:] }, "console", "", "missing"},
 	} {
 		d := office(t)

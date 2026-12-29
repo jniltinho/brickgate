@@ -295,12 +295,15 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 		}
 		o := d.Index()[x.ID]
 		page := "/site-to-site/openvpn"
-		if o.Kind == "ipsec_connection" {
+		switch o.Kind {
+		case "ipsec_connection":
 			page = "/site-to-site/ipsec"
+		case "wireguard_site":
+			page = "/site-to-site/wireguard"
 		}
 		switch {
 		case !o.Data.(model.Tunnel).On():
-		case x.State == "missing" && o.Kind == "ipsec_connection":
+		case x.State == "missing" && o.Kind != "vpn_site":
 			site.State = "failed"
 			warn(page, "the tunnel %s waits for its key", o.Name).Event = "services " + string(x.ID)
 		case x.State == "missing":

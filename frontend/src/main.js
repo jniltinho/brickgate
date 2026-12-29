@@ -46,6 +46,7 @@ const router = createRouter({
     { path: '/definitions/users', component: AccountsPage },
     { path: '/site-to-site/ipsec', component: ListPage, props: { kind: 'ipsec_connection' } },
     { path: '/site-to-site/openvpn', component: ListPage, props: { kind: 'vpn_site' } },
+    { path: '/site-to-site/wireguard', component: ListPage, props: { kind: 'wireguard_site' } },
     { path: '/remote-access/profiles', component: ListPage, props: { kind: 'vpn_profile' } },
     { path: '/remote-access/connections', component: OpenVPNConnectionsPage },
     { path: '/remote-access/settings', component: SettingsPage, props: { kind: 'vpn' } },

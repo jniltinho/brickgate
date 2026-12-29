@@ -32,7 +32,7 @@ func TestLabWireGuard(t *testing.T) {
 	// what an agent that was killed left behind: another address, and a device that nobody knows
 	stranger, strangerPublic := pair(t)
 	old := &model.WireGuard{Port: 40000, Pool: model.Pool{PoolIPv4: netip.MustParsePrefix("10.77.0.0/24"), PoolIPv6: netip.MustParsePrefix("fd00:77::/64")}}
-	if err := sys.WireGuard(render.WireGuardServer(old, stranger, []render.Peer{{Key: strangerPublic}}), render.ServerAddresses(old.Pool)); err != nil {
+	if err := sys.WireGuard("wg-ga0", 1420, render.WireGuardServer(old, stranger, []render.Peer{{Key: strangerPublic}}), render.ServerAddresses(old.Pool)); err != nil {
 		t.Fatal(err)
 	}
 	a, err := New(sys, dir, time.Minute)

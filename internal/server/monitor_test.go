@@ -65,6 +65,27 @@ func TestMonitor(t *testing.T) {
 		}
 		c.want(404, "GET", "/api/charts/year", "")
 
+		// a tunnel of WireGuard
+		add := func(body string) string {
+			var o struct{ ID string }
+			if err := json.Unmarshal(c.want(200, "POST", "/api/objects", body).Body.Bytes(), &o); err != nil {
+				t.Fatal(err)
+			}
+			return o.ID
+		}
+		here, far := add(`{"kind":"network","name":"Here","data":{"ipv4":"10.78.0.0/24"}}`), add(`{"kind":"network","name":"Far","data":{"ipv4":"10.77.0.0/24"}}`)
+		gateway := add(`{"kind":"host","name":"Gateway","data":{"ipv4":"198.51.100.7"}}`)
+		id := add(`{"kind":"wireguard_site","name":"Works","data":{"enabled":true,"gateway":"` + gateway + `","gateway_port":51821,"local":["` + here + `"],"remote":["` + far + `"]}}`)
+		for state, message := range map[string]string{"missing": "the tunnel Works waits for its key", "down": "the tunnel Works is down"} {
+			d.sites = []agent.SiteStatus{{ID: model.ID(id), State: state}}
+			time.Sleep(10 * time.Second)
+			if l := status(); !slices.ContainsFunc(l.Warnings, func(w service.Warning) bool {
+				return w.Message == message && w.Page == "/site-to-site/wireguard"
+			}) {
+				t.Errorf("%s: %+v", state, l.Warnings)
+			}
+		}
+
 		// without the agent it is said, and the history has a gap
 		d.err = agent.ErrAbsent
 		time.Sleep(10 * time.Second)

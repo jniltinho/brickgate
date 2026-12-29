@@ -212,7 +212,7 @@ func (a *Agent) Handler() http.Handler {
 	})
 	reply("POST /shell/password", func(in request, _ *answer) error { return a.setShellPassword(in.User, in.Text) })
 	reply("GET /sites", func(_ request, out *answer) error {
-		out.Sites = append(a.sites.status(), a.ipsec.status()...)
+		out.Sites = slices.Concat(a.sites.status(), a.ipsec.status(), a.wgSites.status())
 		return nil
 	})
 	reply("POST /sites/issue", func(in request, out *answer) error {
@@ -224,6 +224,9 @@ func (a *Agent) Handler() http.Handler {
 	reply("POST /sites/restart", func(in request, _ *answer) error {
 		if a.ipsec.has(in.Account) {
 			return a.ipsec.restart(in.Account)
+		}
+		if a.wgSites.has(in.Account) {
+			return a.wgSites.restart(in.Account)
 		}
 		return a.sites.restart(in.Account)
 	})

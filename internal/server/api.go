@@ -327,6 +327,15 @@ func (a *api) mayToken(c *echo.Context, before, after *model.Document) error {
 				return refusal{403, "no token may choose the certificate of a tunnel"}
 			}
 		}
+		if n, ok := o.Data.(*model.WireGuardSite); ok {
+			old := &model.WireGuardSite{}
+			if w := was[o.ID]; w != nil {
+				old, _ = w.Data.(*model.WireGuardSite)
+			}
+			if old == nil || old.Key != n.Key {
+				return refusal{403, "no token may choose the key of a tunnel"}
+			}
+		}
 	}
 	return nil
 }

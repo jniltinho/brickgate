@@ -166,6 +166,10 @@ func TestTokenLimits(t *testing.T) {
 	if out := w.want(403, "POST", "/api/objects", tunnel).Body.String(); !strings.Contains(out, "certificate of a tunnel") {
 		t.Error(out)
 	}
+	tunnel = `{"kind":"wireguard_site","name":"W","data":{"key":"xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=","address":"` + card + `:address","port":51821,"local":["` + card + `:network"],"remote":["` + far + `"]}}`
+	if out := w.want(403, "POST", "/api/objects", tunnel).Body.String(); !strings.Contains(out, "key of a tunnel") {
+		t.Error(out)
+	}
 	r, _ := c.s.Store.Revisions(0, 1)
 	for _, do := range []string{"confirm", "undo"} {
 		w.want(403, "POST", fmt.Sprintf("/api/revisions/%d/%s", first.Number, do), "")

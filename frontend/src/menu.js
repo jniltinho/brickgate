@@ -137,6 +137,7 @@ export const menu = [
     items: [
       ['IPsec', '/site-to-site/ipsec'],
       ['OpenVPN', '/site-to-site/openvpn'],
+      ['WireGuard', '/site-to-site/wireguard'],
     ],
   },
   {
@@ -213,6 +214,7 @@ const pages = {
   ips_exception: '/protection/ips/exceptions',
   ipsec_connection: '/site-to-site/ipsec',
   vpn_site: '/site-to-site/openvpn',
+  wireguard_site: '/site-to-site/wireguard',
   vpn_profile: '/remote-access/profiles',
   time_period: '/definitions/time-periods',
   service: '/definitions/services',

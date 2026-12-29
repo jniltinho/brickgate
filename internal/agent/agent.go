@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -59,12 +60,13 @@ type System interface {
 	Shell() (ShellStatus, error)                  // the SSH server now, and who may use it
 	SetShellPassword(user, password string) error // of a user of the machine
 
-	WireGuard(config string, addresses []netip.Prefix) error // makes its device, or changes it; without a configuration takes it away
-	Peers() (map[string]Peer, error)                         // the devices that WireGuard knows, by key
-	OpenVPN(ctx context.Context, config string) error        // runs the server until it ends or the context does
-	IPsec(ctx context.Context, config string) error          // runs strongSwan until it ends or the context does
-	Usage() (UsageService, error)                            // ntopng: its package, and whether its service runs
-	PrepareUsage(options string) error                       // stops it and forgets all it knew; with options its Redis starts again, empty
+	// WireGuard makes a device, or changes it; without a configuration takes it away
+	WireGuard(device string, mtu int, config string, addresses []netip.Prefix) error
+	Peers(device string) (map[string]Peer, error)     // that a device of WireGuard knows, by key
+	OpenVPN(ctx context.Context, config string) error // runs the server until it ends or the context does
+	IPsec(ctx context.Context, config string) error   // runs strongSwan until it ends or the context does
+	Usage() (UsageService, error)                     // ntopng: its package, and whether its service runs
+	PrepareUsage(options string) error                // stops it and forgets all it knew; with options its Redis starts again, empty
 	StartUsage() error
 	EngineVersion() (string, error)                                          // of brickgate-snort; empty: not installed; an error: not known now
 	Engine(first int) EngineState                                            // that has the queues from this one
@@ -117,6 +119,8 @@ type Agent struct {
 	lists      *lists
 	sites      *sites
 	ipsec      *ipsec
+	wgSites    *wgSites
+	tunneled   []netip.Prefix // the networks behind the tunnels in use
 	usage      *usage
 	captures   *captures
 	updates    *updates
@@ -147,7 +151,8 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 		return nil, err
 	}
 	a := &Agent{sys: sys, dir: dir, window: window, accounts: list, openvpn: newOpenVPN(sys, dir, list), wireguard: newWireGuard(sys, dir, list), names: newNames(dir), lists: openLists(dir), sites: newSites(sys, dir), ipsec: newIPsec(sys, dir), usage: newUsage(sys), captures: newCaptures(sys, dir), updates: newUpdates(sys, dir), uplinks: newUplinks(sys, dir), inspection: newInspection(sys, dir), now: time.Now}
-	a.vpns = []vpn{a.openvpn, a.wireguard, a.sites, a.ipsec}
+	a.wgSites = newWGSites(sys, dir, a.names)
+	a.vpns = []vpn{a.openvpn, a.wireguard, a.sites, a.ipsec, a.wgSites}
 	b, err := os.ReadFile(a.file())
 	if errors.Is(err, os.ErrNotExist) {
 		// a new firewall: the first configuration comes from the server. One that waited when the agent stopped is gone
@@ -221,6 +226,9 @@ func (a *Agent) apply(revision uint64, d *model.Document, held bool) (Status, er
 	if err := a.leased(d); err != nil {
 		return a.status(), err
 	}
+	if err := a.wgSites.check(d); err != nil {
+		return a.status(), err
+	}
 	facts, err := a.facts(d)
 	if err != nil {
 		return a.status(), err
@@ -270,9 +278,13 @@ func (a *Agent) apply(revision uint64, d *model.Document, held bool) (Status, er
 func (a *Agent) risky(d *model.Document, f render.Facts) bool {
 	vpn := func(d *model.Document) (out []any) {
 		for _, o := range d.Objects {
-			switch o.Data.(type) {
+			switch x := o.Data.(type) {
 			case model.RemoteAccess, *model.VPNProfile, *model.Shell:
 				out = append(out, o.ID, o.Data)
+			case model.Tunnel: // it may be the way of whoever changes it, and a wrong key changes no rule
+				if x.On() {
+					out = append(out, o.ID, o.Data)
+				}
 			}
 		}
 		return
@@ -303,6 +315,10 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 	changed := !maps.Equal(files, have)
 	if changed {
 		if err := a.swap(render.Ruleset(s.Document, f, true)); err != nil {
+			return err
+		}
+		// now nothing passes, so what was open to a network that no longer has a tunnel cannot go on in clear
+		if err := a.leave(s.Document); err != nil {
 			return err
 		}
 	}
@@ -340,6 +356,19 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 	}
 	if problem != nil { // a card that does not answer must not close the firewall that was good
 		slog.Error("the network of the last good configuration is not complete", "err", problem)
+	}
+	return nil
+}
+
+// leave ends the connections to the networks that are no longer behind a tunnel.
+func (a *Agent) leave(d *model.Document) error {
+	stay := render.Tunneled(d)
+	for _, n := range a.tunneled {
+		if !slices.Contains(stay, n) {
+			if err := a.sys.ForgetNetwork(n); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -391,6 +420,7 @@ func (a *Agent) load(s *saved) error {
 	} else if n != s.Counter {
 		return errors.New("the ruleset in the kernel is not the one that was loaded")
 	}
+	a.tunneled = render.Tunneled(s.Document)
 	a.accounts.use(s.Document)
 	facts, err := a.facts(s.Document)
 	if err != nil {
@@ -465,6 +495,7 @@ func (a *Agent) Watch(ctx context.Context) {
 		if n%5 == 4 {
 			a.askServices()
 			a.wireguard.again()
+			a.wgSites.again()
 		}
 		select {
 		case <-ctx.Done():

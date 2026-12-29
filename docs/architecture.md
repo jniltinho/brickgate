@@ -51,6 +51,7 @@ Each kind of VPN has a file of its own in each layer, and what the kinds share i
 | WireGuard, accounts | `vpn_wireguard.go` | `vpn_wireguard.go` | `vpn_wireguard.go`, `store/devices.go` | `wireguard.js`, `WireGuardDevicesPage.vue` |
 | OpenVPN, site to site | `vpn_site.go` | `vpn_site.go` | `vpn_site.go` | `sites.js` |
 | IPsec, site to site | `vpn_ipsec.go` | `vpn_ipsec.go` | `vpn_ipsec.go` | `sites.js` |
+| WireGuard, site to site | `vpn_wireguard_site.go` | `vpn_wireguard_site.go` | `vpn_site.go` | `sites.js` |
 
 The ruleset asks every enabled object that is a `model.RemoteAccess` (a server for the accounts) or a `model.Tunnel` (a
 connection to another firewall) for its device, addresses and port. From that come the guards of `forward` and `output`, the

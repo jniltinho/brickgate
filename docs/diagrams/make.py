@@ -269,7 +269,7 @@ def site_to_site_ipsec():
     two_offices("site-to-site-ipsec", "respond only: waits", "initiates: connects", "the tunnel: IPsec, UDP 500 and 4500, encrypted")
 
 
-def two_columns(name, subtitle, heads, columns, link, foot):
+def two_columns(name, subtitle, heads, columns, link, foot, both=False):
     p = Picture(1500, 960, "The order of the work", subtitle)
     kinds = ("plain", "plain", "warn", "good", "vpn")
     for x, head, steps in zip((50, 820), heads, columns):
@@ -279,7 +279,7 @@ def two_columns(name, subtitle, heads, columns, link, foot):
             p.box(x + 50, y, 530, 96, title, line, kind=kinds[i], number=n)
             if i:
                 p.arrow((x + 315, y - 34), (x + 315, y))
-    p.arrow((630, 508), (870, 508), color=KINDS["warn"][1])
+    p.arrow((630, 508), (870, 508), color=KINDS["warn"][1], both=both)
     for y, line in zip((458, 484, 538), link):
         p.text(750, y, line, 17, color=SOFT, middle=True)
     p.text(50, 910, foot, 19, True)
@@ -314,6 +314,23 @@ def site_to_site_ipsec_steps():
           (5, "Set the key", "the one of the head office"), RULES[1], UP)),
         ("the key:", "send it", "by a safe way"),
         "UDP 500 and 4500 and ESP open by themselves, only for the gateway of the connection. No NAT rule and no route is needed.")
+
+
+def site_to_site_wireguard():
+    two_offices("site-to-site-wireguard", "listens: waits", "has a gateway: connects", "the tunnel: WireGuard, UDP 51821, encrypted")
+
+
+def site_to_site_wireguard_steps():
+    two_columns("site-to-site-wireguard-steps", "Two people, or one with both consoles open. Each end makes its own key, and only the public one travels",
+        ("Head office: waits", "Branch office: connects"),
+        (((1, "Name the other network", "Definitions: Branch office, 10.9.0.0/24"),
+          (2, "New connection, Listen on", "its address, port, both networks; turn it on"),
+          (4, "Key of the branch", "copy it there, paste it here"), RULES[0], UP),
+         ((1, "Name the other end", "its network, and the address of its firewall"),
+          (3, "New connection, Remote gateway", "the head office, both networks; turn it on"),
+          (5, "Key of the head office", "copy it there, paste it here"), RULES[1], UP)),
+        ("public keys", "travel:", "compare them"),
+        "UDP 51821 opens by itself at the head office, on one address only. No NAT rule and no route is needed.", both=True)
 
 
 def site_to_site_packet():
@@ -372,6 +389,13 @@ def site_to_site_ipsec_nat():
     ), BOTH)
 
 
+def site_to_site_wireguard_nat():
+    behind_routers("site-to-site-wireguard-nat", "Good: the end behind the router connects", "Also possible: the end that waits is behind a router", (
+        (("Listens", "Listen on: External (Address)", "Remote gateway: empty"), ("Router with NAT", "nothing to change", "any address, also a changing one"), ("Connects", "Remote gateway: 203.0.113.1", "Listen on: empty")),
+        (("Connects", "gateway: 198.51.100.7, the router", "Listen on: empty"), ("Router with NAT", "forward UDP 51821", "to 192.168.77.2"), ("Listens", "Listen on: 192.168.77.2", "Remote gateway: empty")),
+    ), BOTH)
+
+
 def office_network():
     p = Picture(1400, 900, "The firewall of an office", "One card outside, one inside. Everybody leaves by the same public address, and nobody comes in")
     p.box(550, 140, 300, 90, "Internet", "sees only 203.0.113.2")
@@ -421,7 +445,7 @@ def office_rules():
 
 
 if __name__ == "__main__":
-    names = sys.argv[1:] or ["architecture", "network", "packet", "change", "vpn", "setup", "site-to-site", "site-to-site-steps", "site-to-site-packet", "site-to-site-nat", "site-to-site-ipsec", "site-to-site-ipsec-steps", "site-to-site-ipsec-nat", "office-network", "office-masquerading", "office-rules"]
+    names = sys.argv[1:] or ["architecture", "network", "packet", "change", "vpn", "setup", "site-to-site", "site-to-site-steps", "site-to-site-packet", "site-to-site-nat", "site-to-site-ipsec", "site-to-site-ipsec-steps", "site-to-site-ipsec-nat", "site-to-site-wireguard", "site-to-site-wireguard-steps", "site-to-site-wireguard-nat", "office-network", "office-masquerading", "office-rules"]
     for name in names:
         globals()[name.replace("-", "_")]()
     WORDS, FOLDER = json.load(open(os.path.join(HERE, "pt-BR.json"))), "pt-BR"

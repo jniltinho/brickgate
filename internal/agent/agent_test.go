@@ -52,6 +52,9 @@ type machine struct {
 	asked        string   // of the last capture
 	wireguard    []string // the configurations, "" without a device
 	ended        []netip.Prefix
+	tunnels      map[string]string // the configurations of the connections by WireGuard, by device
+	sets         int
+	peers        map[string]Peer
 }
 
 var errBroken = errors.New("broken")
@@ -166,14 +169,33 @@ func (m *machine) ForgetNetwork(n netip.Prefix) error {
 	m.ended = append(m.ended, n)
 	return nil
 }
-func (m *machine) WireGuard(config string, _ []netip.Prefix) error {
+func (m *machine) WireGuard(device string, _ int, config string, _ []netip.Prefix) error {
+	if device != "wg-ga0" {
+		return m.tunnelDevice(device, config)
+	}
 	if err := m.step("wireguard"); err != nil {
 		return err
 	}
 	m.wireguard = append(m.wireguard, config)
 	return nil
 }
-func (m *machine) Peers() (map[string]Peer, error) { return map[string]Peer{}, nil }
+func (m *machine) Peers(string) (map[string]Peer, error) { return m.peers, nil }
+
+func (m *machine) tunnelDevice(device, config string) error {
+	if err := m.step("tunnel"); err != nil {
+		return err
+	}
+	if m.tunnels == nil {
+		m.tunnels = map[string]string{}
+	}
+	m.links = slices.DeleteFunc(m.links, func(l Link) bool { return l.Name == device })
+	delete(m.tunnels, device)
+	if config != "" {
+		m.sets++
+		m.tunnels[device], m.links = config, append(m.links, Link{Name: device})
+	}
+	return nil
+}
 func (m *machine) DefaultRoute(v6 bool, device string, gateway netip.Addr) error {
 	m.moved = append(m.moved, device)
 	return m.step("route")

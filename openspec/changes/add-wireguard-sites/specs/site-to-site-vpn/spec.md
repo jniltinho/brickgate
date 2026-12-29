@@ -50,6 +50,11 @@ address to listen on SHALL be refused.
 - **WHEN** the gateway is a DNS host and its address changes
 - **THEN** the tunnel is established with the new one without a change by the administrator
 
+#### Scenario: Gateway among its own networks
+
+- **WHEN** the address of the gateway is in the remote networks
+- **THEN** a host is refused when saving, and a name keeps the connection down with that reason
+
 #### Scenario: Port in use
 
 - **WHEN** the port is that of the remote access, of an OpenVPN server or connection, of IPsec, or of another WireGuard connection
@@ -68,6 +73,16 @@ A WireGuard connection SHALL follow the requirements for rules, for nothing in c
 
 - **WHEN** a host sends to a remote network while the tunnel is down, also with connections that were open before
 - **THEN** nothing leaves by the Internet interface in clear
+
+#### Scenario: Tunnel turned off
+
+- **WHEN** a tunnel of any kind is turned off or loses a network while a connection to that network is open
+- **THEN** the connection ends, and no packet of it leaves in clear
+
+#### Scenario: Wrong key saved through the tunnel
+
+- **WHEN** a tunnel that is on is changed, and the change is not confirmed in time
+- **THEN** the change is taken back
 
 #### Scenario: Source outside the remote networks
 
@@ -98,6 +113,11 @@ traffic in each direction.
 
 - **WHEN** the other end is switched off
 - **THEN** the connection is shown as down after three minutes at most, and the mail alert for tunnels is sent if it is on
+
+#### Scenario: Clock set back
+
+- **WHEN** the clock of the firewall goes back and the other end is switched off
+- **THEN** the connection is shown as down after three minutes at most
 
 #### Scenario: No answer
 

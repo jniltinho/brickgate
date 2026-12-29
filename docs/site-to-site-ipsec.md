@@ -7,13 +7,13 @@ computers of both offices reach each other by their own addresses, and each offi
 
 Which one to use:
 
-| | OpenVPN | IPsec |
-|---|---|---|
-| Joining the ends | one file | the same form at both ends, and a key |
-| In the Internet | one port, UDP or TCP | UDP 500 and 4500, and ESP |
-| A branch whose address changes | nothing to do | possible, with identities |
-| Work for the processor | in a program, one core for each tunnel | in the kernel |
-| A firewall of another maker at the other end | seldom | nearly always |
+| | OpenVPN | IPsec | [WireGuard](site-to-site-wireguard.md) |
+|---|---|---|---|
+| Joining the ends | one file | the same form at both ends, and a key | one public key copied in each direction |
+| In the Internet | one port, UDP or TCP | UDP 500 and 4500, and ESP | one port, UDP only |
+| A branch whose address changes | nothing to do | possible, with identities | nothing to do |
+| Work for the processor | in a program, one core for each tunnel | in the kernel | in the kernel |
+| A firewall of another maker at the other end | seldom | nearly always | some |
 
 ![Two offices with their firewalls, the IPsec tunnel between them and what goes where](diagrams/site-to-site-ipsec.png)
 

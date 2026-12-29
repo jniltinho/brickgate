@@ -7,13 +7,13 @@ computadores dos dois escritórios se alcançam pelos próprios endereços, e ca
 
 Qual usar:
 
-| | OpenVPN | IPsec |
-|---|---|---|
-| Unir as pontas | um arquivo | o mesmo formulário nas duas pontas, e uma chave |
-| Na Internet | uma porta, UDP ou TCP | UDP 500 e 4500, e ESP |
-| Filial com endereço que muda | nada a fazer | possível, com identidades |
-| Trabalho para o processador | num programa, um núcleo por túnel | no kernel |
-| Firewall de outra marca na outra ponta | raramente | quase sempre |
+| | OpenVPN | IPsec | [WireGuard](site-to-site-wireguard.md) |
+|---|---|---|---|
+| Unir as pontas | um arquivo | o mesmo formulário nas duas pontas, e uma chave | uma chave pública copiada em cada direção |
+| Na Internet | uma porta, UDP ou TCP | UDP 500 e 4500, e ESP | uma porta, só UDP |
+| Filial com endereço que muda | nada a fazer | possível, com identidades | nada a fazer |
+| Trabalho para o processador | num programa, um núcleo por túnel | no kernel | no kernel |
+| Firewall de outra marca na outra ponta | raramente | quase sempre | algumas |
 
 ![Dois escritórios com os seus firewalls, o túnel IPsec entre eles e o que vai para onde](../diagrams/pt-BR/site-to-site-ipsec.png)
 

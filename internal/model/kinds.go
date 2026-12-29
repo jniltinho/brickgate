@@ -2,6 +2,7 @@ package model
 
 import (
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -52,6 +53,7 @@ var kinds = map[Kind]struct {
 	"vpn_profile":      {classOther, "VPN profile", func() any { return &VPNProfile{} }},
 	"vpn_site":         {classOther, "Site-to-site connection", func() any { return &Site{} }},
 	"ipsec_connection": {classOther, "IPsec connection", func() any { return &IPsec{} }},
+	"wireguard_site":   {classOther, "WireGuard connection", func() any { return &WireGuardSite{} }},
 	"console":          {classSettings, "Console access", func() any { return &Console{} }},
 	"shell":            {classSettings, "Shell access", func() any { return &Shell{} }},
 	"icmp":             {classSettings, "ICMP", func() any { return &ICMP{} }},
@@ -338,6 +340,28 @@ func (x *IPsec) Parameters() Proposal {
 	return x.Proposal
 }
 
+// WireGuardSite joins networks of this firewall to those of another one, by a WireGuard tunnel. It has no roles: the end
+// with a gateway connects, and the one with an address to listen on waits. It can do both.
+type WireGuardSite struct {
+	Slot     uint8 `json:"slot"`
+	Local    []ID  `json:"local" ref:"network"`
+	Remote   []ID  `json:"remote" ref:"network"`
+	AutoRule bool  `json:"auto_rule,omitempty"`
+	Enabled  bool  `json:"enabled"`
+
+	Key         string `json:"key,omitempty"`                   // the public one of the other end; until it is here the connection waits
+	Gateway     ID     `json:"gateway,omitempty" ref:"network"` // one host; without it this end only waits
+	GatewayPort uint16 `json:"gateway_port,omitempty"`
+	Address     ID     `json:"address,omitempty" ref:"network"` // where the port opens; without it none does
+	Port        uint16 `json:"port,omitempty"`
+}
+
+// WireGuardKey tells whether a text is a key of WireGuard, and nothing else: it goes into a file with lines.
+func WireGuardKey(s string) bool {
+	b, err := base64.StdEncoding.Strict().DecodeString(s)
+	return err == nil && len(b) == 32 && !strings.ContainsAny(s, "\r\n")
+}
+
 // Combined tells whether a cipher protects the integrity too.
 func Combined(cipher string) bool {
 	return strings.Contains(cipher, "gcm") || strings.HasPrefix(cipher, "chacha")
@@ -365,6 +389,13 @@ func (x *IPsec) Ends() (local, remote []ID) { return x.Local, x.Remote }
 func (x *IPsec) Automatic() bool            { return x.AutoRule }
 func (x *IPsec) On() bool                   { return x.Enabled }
 func (x *IPsec) slot() *uint8               { return &x.Slot }
+
+// Link is the name of its device.
+func (x *WireGuardSite) Link() string               { return fmt.Sprintf("%sw%d", DevicePrefix, x.Slot) }
+func (x *WireGuardSite) Ends() (local, remote []ID) { return x.Local, x.Remote }
+func (x *WireGuardSite) Automatic() bool            { return x.AutoRule }
+func (x *WireGuardSite) On() bool                   { return x.Enabled }
+func (x *WireGuardSite) slot() *uint8               { return &x.Slot }
 
 // Pool are the addresses that a server gives to its clients.
 type Pool struct {
