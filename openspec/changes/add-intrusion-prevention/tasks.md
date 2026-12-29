@@ -52,6 +52,6 @@ Each in English and Portuguese, and in the list of pages of `frontend/browser/co
 ## 7. Lab and guide
 
 - [x] 7.1 Test with a rule of the test and harmless traffic that matches it: warned, blocked, excepted, by IPv4 and IPv6, with NAT, without, and through a tunnel
-- [ ] 7.2 Run the whole suite of the lab with the feature on; every test of before passes
+- [x] 7.2 Run the whole suite of the lab with the feature on; every test of before passes
 - [x] 7.3 Write `docs/intrusion-prevention.md`: what it sees and does not, size of the machine, first weeks only warning, the risks, and how to turn it off from the menu of the machine
 - [x] 7.4 Write in the same guide, step by step, how to use the rules of an account: create it at snort.org, find the *oinkcode*, type it on the page, see that the rules came, change it when it leaks, and remove it; what the free and the paid ones give, what is left out, and the licence. The page links to it. Done when somebody who never saw snort.org gets the registered rules with the guide alone; no real code in text or image
