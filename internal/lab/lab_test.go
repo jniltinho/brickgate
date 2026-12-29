@@ -229,14 +229,16 @@ func (l *lab) reach(when string) {
 }
 
 // reboot cuts the power: nothing is written on the way down.
-func (l *lab) reboot() {
+func (l *lab) reboot() { l.Helper(); l.powerCut("gate") }
+
+func (l *lab) powerCut(machine string) {
 	l.Helper()
-	id := l.run("gate", "cat /proc/sys/kernel/random/boot_id")
-	if out, err := exec.Command("VBoxManage", "controlvm", "brickgate-gate", "reset").CombinedOutput(); err != nil {
+	id := l.run(machine, "cat /proc/sys/kernel/random/boot_id")
+	if out, err := exec.Command("VBoxManage", "controlvm", "brickgate-"+machine, "reset").CombinedOutput(); err != nil {
 		l.Fatalf("%v: %s", err, out)
 	}
-	l.until("the firewall starts again", 90*time.Second, func() bool {
-		now, err := l.try("gate", "cat /proc/sys/kernel/random/boot_id")
+	l.until(machine+" starts again", 90*time.Second, func() bool {
+		now, err := l.try(machine, "cat /proc/sys/kernel/random/boot_id")
 		return err == nil && now != id
 	})
 }

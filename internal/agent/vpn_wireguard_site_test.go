@@ -69,6 +69,14 @@ func TestWireGuardSite(t *testing.T) {
 	if _, err := a.Undo(99); err != nil || !strings.Contains(m.tunnels["ga-w1"], testKey(7)) {
 		t.Error("the undo does not bring the key back", err)
 	}
+	other = d.Clone()
+	other.Index()[x.Gateway].Data.(*model.DNSHost).Hostname = "elsewhere.example.com"
+	if st, err := a.Apply(99, other); err != nil || !st.Waiting {
+		t.Errorf("another address of the gateway asks for no confirmation: %+v %v", st, err)
+	}
+	if _, err := a.Undo(99); err != nil {
+		t.Error(err)
+	}
 	conf := func() string { return m.tunnels["ga-w1"] }
 	if st := state("down"); st.Problem != "the name of the gateway has no address" || strings.Contains(conf(), "Endpoint") {
 		t.Errorf("%+v", st)
@@ -123,8 +131,11 @@ func TestWireGuardSite(t *testing.T) {
 		t.Error("the new address of the name is not used")
 	}
 	name("10.2.0.7")
-	if st := state("down"); strings.Contains(conf(), "Endpoint") || !strings.Contains(st.Problem, "remote networks") {
-		t.Errorf("a gateway inside its tunnel: %+v", st)
+	if st := state("down"); conf() != "" || !strings.Contains(st.Problem, "remote networks") {
+		t.Errorf("a gateway inside its tunnel: %+v", st) // without a device the kernel cannot go on with the old address
+	}
+	if name("203.0.113.9"); !strings.Contains(conf(), "Endpoint = 203.0.113.9:") {
+		t.Error("the tunnel does not come back with an address that is right")
 	}
 
 	// a device that is gone comes back, also after a failure

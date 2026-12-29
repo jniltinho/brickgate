@@ -284,6 +284,16 @@ func (a *Agent) risky(d *model.Document, f render.Facts) bool {
 			case model.Tunnel: // it may be the way of whoever changes it, and a wrong key changes no rule
 				if x.On() {
 					out = append(out, o.ID, o.Data)
+					var gateway model.ID
+					switch x := x.(type) {
+					case *model.IPsec:
+						gateway = x.Gateway
+					case *model.WireGuardSite:
+						gateway = x.Gateway
+					}
+					if g := d.Index()[gateway]; g != nil { // its address is in another object
+						out = append(out, g.Data)
+					}
 				}
 			}
 		}

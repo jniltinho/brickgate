@@ -18,6 +18,29 @@ import (
 const Table = "brickgate"
 
 // None removes the table: the packet filter of a machine that has no configuration.
+// Ended refuses to take up again what was open to a network when it lost its tunnel. Without it the kernel takes the next
+// packet of such a TCP connection for a new one, and a rule that lets everything out would send it in clear.
+func Ended(n netip.Prefix) string {
+	v := "4"
+	if n.Addr().Is6() {
+		v = "6"
+	}
+	var out strings.Builder
+	fmt.Fprintf(&out, "table inet %s_ended {\n", Table)
+	for _, x := range []string{"4", "6"} {
+		fmt.Fprintf(&out, "\tset net%s { type ipv%s_addr; flags interval; auto-merge; }\n", x, x)
+	}
+	out.WriteString("}\n")
+	for _, hook := range []string{"forward", "output"} {
+		fmt.Fprintf(&out, "add chain inet %[1]s_ended %[2]s { type filter hook %[2]s priority filter - 1; }\nflush chain inet %[1]s_ended %[2]s\n", Table, hook)
+		for _, x := range [][2]string{{"ip", "4"}, {"ip6", "6"}} {
+			fmt.Fprintf(&out, "add rule inet %s_ended %s %s daddr @net%s ct state new tcp flags & (fin | syn | rst | ack) != syn counter drop\n", Table, hook, x[0], x[1])
+		}
+	}
+	fmt.Fprintf(&out, "add element inet %s_ended net%s { %s }\n", Table, v, n.Masked())
+	return out.String()
+}
+
 const None = "add table inet " + Table + "\ndelete table inet " + Table + "\n"
 
 // LogGroup is the NFLOG group of the firewall log.

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -106,6 +107,23 @@ head -c 40000000 /dev/zero >/tmp/lab40; %[1]scurl -gsS -m 60 -T /tmp/lab40 %[2]s
 		speed, _ := strconv.ParseFloat(strings.Fields(f[0])[1], 64)
 		l.Logf("%s to %s: 40 MB each way, %.0f MB/s; the datagram %s", from, a, speed/1e6, f[2])
 	}
+}
+
+// speed is the median of five downloads through a tunnel, and how busy the processor of the firewall was meanwhile.
+func (l *lab) speed(what string) {
+	l.Helper()
+	const busy = `awk '/^cpu /{print $2+$3+$4+$7+$8+$9, $2+$3+$4+$5+$6+$7+$8+$9}' /proc/stat`
+	before := l.run("gate", busy)
+	var speeds []float64
+	for _, x := range strings.Fields(l.run("wan", `for i in 1 2 3 4 5; do ip netns exec pc curl -gsS -m 60 -o /dev/null -w '%{speed_download}\n' http://`+lan4+`:443/large; done`)) {
+		n, _ := strconv.ParseFloat(x, 64)
+		speeds = append(speeds, n*8/1e6)
+	}
+	var a, b [2]float64
+	fmt.Sscan(before, &a[0], &a[1])
+	fmt.Sscan(l.run("gate", busy), &b[0], &b[1])
+	slices.Sort(speeds)
+	l.Logf("SPEED %s: %.0f Mbit/s (%.0f), processor of the firewall %.0f%%", what, speeds[2], speeds, 100*(b[0]-a[0])/(b[1]-a[1]))
 }
 
 // outage is a firewall whose tunnels end while a connection through each is open.
@@ -324,6 +342,7 @@ func TestTrafficTunnels(t *testing.T) {
 		}
 		l.large("pc", "lan", "443", "3000")
 		l.large("bia", "lan", "443", "3000")
+		l.speed("OpenVPN")
 		l.leaks(outage{firewall: "branch", from: "pc", observer: "ubuntu", card: "eth1.77", remotes: []string{"lan"}, port: "80",
 			stop: "pkill openvpn; sleep 1; for d in $(ls /sys/class/net | grep ^ga-o); do ip link del $d; done"})
 		up(l, x, y)
@@ -353,10 +372,72 @@ func TestTrafficTunnels(t *testing.T) {
 		}
 		l.all("the tunnel of IPsec", l.follows(append(table(siteTable), inside...), []string{"lan", "server", "pc"}, []string{"lan", "server", "pc", "gate.lan", "gate.server"}))
 		l.large("pc", "lan", "443", "3000")
+		l.speed("IPsec")
 		down := "pkill charon; sleep 1; for d in $(ls /sys/class/net | grep ^ga-s); do ip link del $d; done"
 		l.leaks(outage{firewall: "branch", from: "pc", observer: "ubuntu", card: "eth1.77", remotes: []string{"lan"}, port: "80", stop: down})
 		up(l, x, y)
 		l.leaks(outage{firewall: "gate", from: "lan", observer: "wan", card: "eth1", remotes: []string{"pc"}, port: "443", stop: down})
+		drop(l, x, y)
+	})
+
+	t.Run("wireguard", func(t *testing.T) {
+		l, b := gate.of(t), branch.of(t)
+		x, y := wireguard(l, b, &model.WireGuardSite{Local: local, Remote: []model.ID{"far"}, Address: "wan:address", Port: 51821, Enabled: true},
+			&model.WireGuardSite{Local: []model.ID{"lan:network"}, Remote: remote, Gateway: "peer", GatewayPort: 51821, Enabled: true})
+		up(l, x, y)
+		if p := l.site(x).Peer; !strings.HasPrefix(p, router4+":") {
+			t.Error("it does not come from behind the router: ", p)
+		}
+		l.all("the tunnel of WireGuard", l.follows(append(table(siteTable), inside...), []string{"lan", "server", "pc"}, []string{"lan", "server", "pc", "gate.lan", "gate.server"}))
+		l.large("pc", "lan", "443", "3000")
+		l.speed("WireGuard")
+		// silence for longer than the keys are valid, at a router that forgets sooner than usual; then the office begins
+		l.run("ubuntu", "sysctl -qw net.netfilter.nf_conntrack_udp_timeout=30 net.netfilter.nf_conntrack_udp_timeout_stream=40")
+		time.Sleep(200 * time.Second)
+		if got := l.ask("lan", []try{{"", address("pc", false), 80, "tcp"}}); got[0] != "pc "+lan4 {
+			t.Error("after the silence: ", got)
+		}
+		l.run("ubuntu", "sysctl -qw net.netfilter.nf_conntrack_udp_timeout=30 net.netfilter.nf_conntrack_udp_timeout_stream=120")
+		down := "for d in $(ls /sys/class/net | grep ^ga-w); do ip link del $d; done"
+		l.leaks(outage{firewall: "branch", from: "pc", observer: "ubuntu", card: "eth1.77", remotes: []string{"lan"}, port: "80", stop: down})
+		up(l, x, y)
+		l.leaks(outage{firewall: "gate", from: "lan", observer: "wan", card: "eth1", remotes: []string{"pc"}, port: "443", stop: down})
+		drop(l, x, y)
+	})
+
+	t.Run("the end that waits is behind the router", func(t *testing.T) {
+		l, b := gate.of(t), branch.of(t)
+		// for WireGuard another port outside than inside
+		l.run("ubuntu", "nft add rule ip lab in iifname eth1 ip daddr "+router4+" udp dport { 500, 4500, 1195 } dnat to "+inner4+"; nft add rule ip lab in iifname eth1 ip daddr "+router4+" udp dport 40000 dnat to "+inner4+":51821")
+		lan := []model.ID{"lan:network"}
+		both := func(what string) {
+			t.Helper()
+			for from, to := range map[string]string{"pc": "lan", "lan": "pc"} {
+				port := map[string]int{"pc": 443, "lan": 80}[from]
+				if got := l.ask(from, []try{{"", address(to, false), port, "tcp"}, {"", address(to, true), port, "tcp"}}); got[0] != to+" "+address(from, false) || got[1] != to+" "+address(from, true) {
+					t.Errorf("%s, from %s: %v", what, from, got)
+				}
+			}
+		}
+		x, y := wireguard(l, b, &model.WireGuardSite{Local: local, Remote: []model.ID{"far"}, Gateway: "peer", GatewayPort: 40000, Enabled: true},
+			&model.WireGuardSite{Local: lan, Remote: remote, Address: "wan:address", Port: 51821, Enabled: true})
+		up(l, x, y)
+		both("WireGuard")
+		drop(l, x, y)
+
+		y = b.add("vpn_site", "Office", &model.Site{Role: model.SiteServer, Local: lan, Remote: remote, Protocol: "udp", Port: 1195, PublicHost: router4, Address: "wan:address", Enabled: true})
+		x = l.add("vpn_site", "Branch", &model.Site{Role: model.SiteClient, Local: local, Remote: []model.ID{"far"}, Enabled: true})
+		file := b.want("POST", "/api/sites/"+y+"/file", struct{}{})
+		l.want("PUT", "/api/sites/"+x+"/file", map[string]string{"text": string(file)})
+		up(l, x, y)
+		both("OpenVPN")
+		drop(l, x, y)
+
+		x, y = ipsecOver(l, "peer", func(mine, theirs *model.IPsec) {
+			mine.Initiate, theirs.Initiate = true, false
+			mine.LocalID, mine.RemoteID, theirs.LocalID, theirs.RemoteID = "office.example", "branch.example", "branch.example", "office.example"
+		})
+		both("IPsec")
 		drop(l, x, y)
 	})
 
@@ -378,6 +459,12 @@ func TestTrafficTunnels(t *testing.T) {
 		drop(l, x, y)
 		x, y = ipsecOver(l, "peer6", func(_, _ *model.IPsec) {})
 		reach("IPsec", "ip xfrm state | grep 'src "+inner6+" '; true")
+		drop(l, x, y)
+
+		x, y = wireguard(l, branch.of(t), &model.WireGuardSite{Local: local, Remote: []model.ID{"far"}, Address: "wan:address", Port: 51821, Enabled: true},
+			&model.WireGuardSite{Local: []model.ID{"lan:network"}, Remote: remote, Gateway: "peer6", GatewayPort: 51821, Enabled: true})
+		up(l, x, y)
+		reach("WireGuard", "wg show all endpoints | grep -F '["+inner6+"]'; true")
 		drop(l, x, y)
 
 		l.edit("vpn", func(x any) { x.(*model.VPN).PublicHost = gate6 })

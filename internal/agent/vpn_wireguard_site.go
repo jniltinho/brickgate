@@ -130,7 +130,9 @@ func (s *wgSites) follow() {
 			s.have[id] = h
 		}
 		s.look(id, x, h)
-		s.set(x, h, private)
+		if !s.set(x, h, private) {
+			delete(keep, x.Link())
+		}
 	}
 	for id := range s.have {
 		if o := s.doc; o == nil || o.Index()[id] == nil {
@@ -173,7 +175,8 @@ func (h *wgSite) heard(p Peer) bool {
 
 // set gives the kernel the connection when it has another one. When the tunnel is down it gets an address of the gateway
 // again: the next one of the name, and also instead of one that the kernel has learnt and where nobody is any more.
-func (s *wgSites) set(x *model.WireGuardSite, h *wgSite, private string) {
+// It tells whether there may be a device.
+func (s *wgSites) set(x *model.WireGuardSite, h *wgSite, private string) bool {
 	networks := render.RemoteNetworks(x, s.doc)
 	stuck := !h.up && h.conf != "" && time.Since(h.set) > retry
 	var problem string
@@ -193,16 +196,16 @@ func (s *wgSites) set(x *model.WireGuardSite, h *wgSite, private string) {
 	}
 	endpoint := netip.AddrPort{}
 	if h.gateway.IsValid() {
-		if inside(h.gateway) { // its packets would go into themselves
-			problem = "the gateway itself is in the remote networks"
-		} else {
-			endpoint = netip.AddrPortFrom(h.gateway, x.GatewayPort)
+		if inside(h.gateway) { // its packets would go into themselves; and the kernel keeps an old address when it gets none
+			h.conf, h.up, h.problem = "", false, "the gateway itself is in the remote networks"
+			return false
 		}
+		endpoint = netip.AddrPortFrom(h.gateway, x.GatewayPort)
 	}
 	conf := render.WireGuardSite(x, private, networks, endpoint)
 	if conf == h.conf && !stuck {
 		h.problem = problem
-		return
+		return true
 	}
 	if err := s.sys.WireGuard(h.link, render.TunnelMTU, conf, nil); err != nil {
 		if err.Error() != h.problem {
@@ -211,9 +214,10 @@ func (s *wgSites) set(x *model.WireGuardSite, h *wgSite, private string) {
 		// what is in the kernel is not known: nobody stays in
 		_ = s.sys.WireGuard(h.link, 0, "", nil)
 		h.conf, h.up, h.problem = "", false, err.Error()
-		return
+		return true
 	}
 	h.conf, h.set, h.problem = conf, time.Now(), problem
+	return true
 }
 
 // gateway gives the addresses where the other end may be.

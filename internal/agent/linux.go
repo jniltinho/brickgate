@@ -117,6 +117,9 @@ func (l Linux) ForgetNetwork(n netip.Prefix) error {
 	if n.Addr().Is6() {
 		family = "ipv6"
 	}
+	if _, err := l.run(render.Ended(n), "nft", "-f", "-"); err != nil {
+		return err
+	}
 	for _, side := range []string{"--orig-src", "--orig-dst"} {
 		if _, err := l.run("", "conntrack", "-D", "-f", family, side, n.String()); err != nil && !strings.Contains(err.Error(), "0 flow entries") {
 			return err

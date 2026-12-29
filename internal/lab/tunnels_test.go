@@ -44,7 +44,10 @@ func office(lan4, lan6, wan4, wan6, far4, far6, gateway string) *model.Document 
 	return d
 }
 
-type siteStatus struct{ State, Problem, Certificate string }
+type siteStatus struct {
+	State, Problem, Certificate, Peer string
+	PublicKey                         string `json:"public_key"`
+}
 
 func (l *lab) site(id string) (x siteStatus) {
 	var all []struct {
@@ -84,6 +87,25 @@ func (l *lab) change(method, path string, body any) string {
 func (l *lab) add(kind model.Kind, name string, data any) string {
 	l.Helper()
 	return l.change("POST", "/api/objects", map[string]any{"kind": kind, "name": name, "data": data})
+}
+
+func (l *lab) put(id string, kind model.Kind, name string, data any) {
+	l.Helper()
+	l.change("PUT", "/api/objects/"+id, map[string]any{"id": id, "version": l.version(id), "kind": kind, "name": name, "data": data})
+}
+
+// wireguard makes both ends of a connection, and gives each the public key of the other.
+func wireguard(l, b *lab, mine, theirs *model.WireGuardSite) (x, y string) {
+	l.Helper()
+	x, y = l.add("wireguard_site", "Branch", mine), b.add("wireguard_site", "Office", theirs)
+	l.until("both ends have a key", 20*time.Second, func() bool { return l.site(x).PublicKey != "" && b.site(y).PublicKey != "" })
+	if l.site(x).State != "missing" {
+		l.Errorf("without the key of the other end: %+v", l.site(x))
+	}
+	mine.Key, theirs.Key = b.site(y).PublicKey, l.site(x).PublicKey
+	l.put(x, "wireguard_site", "Branch", mine)
+	b.put(y, "wireguard_site", "Office", theirs)
+	return
 }
 
 func (l *lab) version(id string) (n uint64) {
@@ -246,8 +268,8 @@ systemd-run -q --unit lab-wire tcpdump -Z root -Uni eth1 -w /tmp/w; sleep 1`)
 			if byCertificate {
 				g.until("the certificates", 20*time.Second, func() bool { return g.site(x).Certificate != "" && b.site(y).Certificate != "" })
 				mine.Certificate, theirs.Certificate, mine.Enabled, theirs.Enabled = b.site(y).Certificate, g.site(x).Certificate, true, true
-				g.change("PUT", "/api/objects/"+x, map[string]any{"id": x, "version": g.version(x), "kind": "ipsec_connection", "name": "Branch", "data": mine})
-				b.change("PUT", "/api/objects/"+y, map[string]any{"id": y, "version": b.version(y), "kind": "ipsec_connection", "name": "Office", "data": &theirs})
+				g.put(x, "ipsec_connection", "Branch", mine)
+				b.put(y, "ipsec_connection", "Office", &theirs)
 			} else {
 				key := map[string]string{"key": rand.Text()}
 				g.want("PUT", "/api/sites/"+x+"/key", key)
@@ -264,6 +286,63 @@ systemd-run -q --unit lab-wire tcpdump -Z root -Uni eth1 -w /tmp/w; sleep 1`)
 			reach(g, "IPsec deleted", false)
 		})
 	}
+
+	t.Run("wireguard", func(t *testing.T) {
+		g, b := gate.of(t), branch.of(t)
+		x, y := wireguard(g, b,
+			&model.WireGuardSite{Local: lan, Remote: far, Address: "wan:address", Port: 51821, AutoRule: true, Enabled: true},
+			&model.WireGuardSite{Local: lan, Remote: far, Gateway: "peer", GatewayPort: 51821, AutoRule: true, Enabled: true})
+		up(g, x, y)
+		reach(g, "WireGuard", true)
+		wire(g, "udp port 51821")
+		small(g)
+
+		// another connection is made and taken away: what goes through this one goes on
+		g.run("lan", "systemctl reset-failed lab-ping 2>/dev/null; rm -f /tmp/ping; systemd-run -q --unit lab-ping sh -c 'ping -n -i .2 -w 60 "+branch4+" >/tmp/ping'")
+		third := g.add("network", "A third office", &model.Network{IPv4: netip.MustParsePrefix("10.66.0.0/24")})
+		z := g.add("wireguard_site", "Third", &model.WireGuardSite{Local: lan, Remote: []model.ID{model.ID(third)}, Address: "wan:address", Port: 51822, AutoRule: true, Enabled: true})
+		time.Sleep(3 * time.Second)
+		g.remove(z)
+		g.remove(third)
+		time.Sleep(2 * time.Second)
+		if out := g.run("lan", "systemctl kill -s INT lab-ping; sleep 1; tail -n 2 /tmp/ping | head -n 1"); !strings.Contains(out, " 0% packet loss") {
+			g.Error("while another connection changes: ", out)
+		}
+
+		// the branch gets another address; the office knows it by its key
+		move := func(to string) {
+			g.Helper()
+			b.edit("wan", func(x any) {
+				x.(*model.Interface).IPv4 = model.Addressing{Mode: model.ModeStatic, Address: netip.MustParsePrefix(to + "/24")}
+			})
+			start := time.Now()
+			g.until("the office hears the branch from "+to, 60*time.Second, func() bool {
+				_, err := g.try("lan", "curl -s -m 1 http://"+branch4+"/")
+				return err == nil && strings.HasPrefix(g.site(x).Peer, to+":")
+			})
+			g.Logf("the branch at %s: after %v", to, time.Since(start).Round(time.Second/10))
+		}
+		move("203.0.113.19")
+		reach(g, "the branch with another address", true)
+		move("203.0.113.9")
+
+		for _, m := range []string{"gate", "branch"} {
+			g.powerCut(m)
+			start := time.Now()
+			g.until("the tunnel after a power cut of "+m, 2*time.Minute, func() bool {
+				_, one := g.try("lan", "curl -s -m 1 http://"+branch4+"/")
+				_, two := g.try("wan", "ip netns exec pc curl -gs -m 1 http://["+lan6+"]/")
+				return one == nil && two == nil
+			})
+			g.Logf("%s after a power cut: the tunnel %v after the machine answers", m, time.Since(start).Round(time.Second/10))
+			reach(g, "after a power cut of "+m, true)
+		}
+		g.signIn()
+		b.signIn()
+		g.remove(x)
+		b.remove(y)
+		reach(g, "WireGuard deleted", false)
+	})
 
 	t.Run("ubuntu", func(t *testing.T) {
 		l := gate.of(t)

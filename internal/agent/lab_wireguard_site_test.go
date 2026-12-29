@@ -218,6 +218,31 @@ func TestLabWireGuardSite(t *testing.T) {
 	}
 	inClear("turned off")
 
+	// with a rule that lets everything out, a transfer that the kernel took for a new connection would leave in clear
+	d.Index()["r1"].Data.(*model.Rule).Enabled = true
+	here.Enabled = true
+	put(d, here)
+	apply(d)
+	up("with a rule for everything")
+	sh(netlab.WAN, `nft 'table inet transfer { chain c { type filter hook prerouting priority -500; iifname "eth0" ip daddr 10.9.0.0/24 tcp dport 7070 counter; }; }'`)
+	netlab.Start(t, netlab.WAN, "python3", "-c", "import socket\ns = socket.create_server(('10.9.0.1', 7070)); c = s.accept()[0]\nwhile c.recv(65536): pass")
+	time.Sleep(500 * time.Millisecond)
+	netlab.Start(t, netlab.LAN, "python3", "-c", "import socket, time\nc = socket.create_connection(('10.9.0.1', 7070))\nwhile True: c.send(b'x' * 1000); time.sleep(.02)")
+	time.Sleep(500 * time.Millisecond)
+	if out := sh(netlab.FW, "conntrack -L -p tcp --dport 7070 2>/dev/null"); !strings.Contains(out, "ESTABLISHED") {
+		t.Error("the transfer is not open", out)
+	}
+	here.Enabled = false
+	put(d, here)
+	apply(d)
+	time.Sleep(3 * time.Second)
+	if out := sh(netlab.WAN, "nft list table inet transfer"); !strings.Contains(out, "packets 0 ") {
+		t.Error("the open transfer goes on in clear", out)
+	}
+	if out := sh(netlab.FW, "nft list table inet brickgate_ended"); !strings.Contains(out, "10.9.0.0/24") || !strings.Contains(out, "fd00:9:9::/64") || strings.Count(out, "packets 0 ") != 3 {
+		t.Error("it was not the guard that stopped it", out)
+	}
+
 	d = d.Clone()
 	if err := d.Delete("w1", d.Index()["w1"].Version); err != nil {
 		t.Fatal(err)

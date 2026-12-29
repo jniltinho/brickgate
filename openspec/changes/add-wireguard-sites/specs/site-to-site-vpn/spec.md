@@ -77,7 +77,7 @@ A WireGuard connection SHALL follow the requirements for rules, for nothing in c
 #### Scenario: Tunnel turned off
 
 - **WHEN** a tunnel of any kind is turned off or loses a network while a connection to that network is open
-- **THEN** the connection ends, and no packet of it leaves in clear
+- **THEN** the connection ends, and no packet of an open TCP connection leaves in clear, also when a rule lets everything out
 
 #### Scenario: Wrong key saved through the tunnel
 

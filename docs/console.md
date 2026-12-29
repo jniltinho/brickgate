@@ -5,7 +5,7 @@ The console follows the way of working of UTM 9 from its public manual. Logo, ic
 The pages were compared with a running UTM 9.5, and the Advanced tab of the firewall and the forms of IPsec and SSL VPN
 with a UTM 9.720. Its page has the same fixed width on every screen.
 
-What UTM has on the same pages, and is not here: source MAC addresses in a rule, country blocking,
+What UTM has on the same pages, and is not here: source MAC addresses in a rule,
 policy routes, link aggregation, uplink balancing and multipath rules, proxy ARP, the default route metric, roles of
 administrators, and groups of users.
 
@@ -26,6 +26,7 @@ administrators, and groups of users.
 | Interfaces & Routing › Interfaces, Static Routing | Interfaces & Routing, the same pages |
 | Network Services › DNS, DHCP, NTP | Network Services, the same pages |
 | Network Protection › Firewall › Rules, ICMP, Advanced | Network Protection › Firewall, the same tabs |
+| Network Protection › Firewall › Country Blocking | A network definition of the type *Country*, used in a rule: see [address-lists.md](address-lists.md) |
 | Network Protection › NAT › Masquerading, NAT | Network Protection › NAT, the same tabs |
 | Site-to-site VPN › IPsec, SSL | Site-to-site VPN › IPsec, OpenVPN, and WireGuard, which UTM 9 does not have |
 | Remote Access › SSL | Remote Access › OpenVPN |
@@ -35,7 +36,7 @@ administrators, and groups of users.
 | Management › Backup/Restore, of a UTM 9 | Management › Import from UTM: see [import-from-utm.md](import-from-utm.md) |
 | Support › Tools, and `tcpdump` in the shell | Support › Packet capture |
 
-Country blocking, DHCP relay, DHCP for IPv6, dynamic DNS, web, mail, wireless and web server protection, RED, high availability and the other
+DHCP relay, DHCP for IPv6, dynamic DNS, web, mail, wireless and web server protection, RED, high availability and the other
 kinds of VPN do not exist here.
 
 ## What is different, and why

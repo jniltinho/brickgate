@@ -92,8 +92,10 @@ source by itself, before the firewall could log it. The source check of the rule
 Two gaps held for every kind of tunnel, and were closed for all of them:
 
 - A connection that was open when a tunnel was turned off, or lost a network, could go on in clear, because the guard went away with the tunnel. The agent now ends such connections while the closed
-  rules are in place, before the new ones.
+  rules are in place, before the new ones. A small table of its own then refuses TCP packets to such a network that do not begin a connection: the kernel would take them for a new one, and a rule
+  that lets everything out would send them in clear. UDP has no beginning, so a stream that goes on is judged by the rules like a new one.
 - A change of a tunnel that is on, such as a wrong key, was applied without a confirmation when no rule or route changed. Whoever works through that tunnel would have been locked out.
+  The same holds for the address of its gateway, which is in a definition of its own.
 
 ## Risks / Trade-offs
 
