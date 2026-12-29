@@ -51,6 +51,7 @@ part that is root. The rules are in the kernel, in place before the network at t
 | **NAT** | Masquerading, SNAT, DNAT, full NAT and 1:1 NAT of whole networks, with the firewall rule made for you if you want |
 | **VPN for people** | OpenVPN and WireGuard, with profiles that say who reaches what, a file or a QR code for the device, and who is connected now |
 | **VPN between offices** | OpenVPN and IPsec, with a shared key or certificates, tested against Sophos UTM 9 |
+| **Intrusion prevention** | [Snort 3](docs/intrusion-prevention.md) compares the traffic with known attacks, and warns or blocks (optional) |
 | **Network** | Interfaces, additional addresses, VLANs, static routes, DNS, DHCP and NTP; [a second link](docs/uplinks.md) that takes over when the first one fails |
 | **Definitions** | Hosts, networks, ranges, DNS names, groups, services, time periods and users: name it once, use it everywhere |
 | **See what happens** | Dashboard with charts, live log, search in the log, packet capture, and who uses the network by host, country and application with [ntopng](docs/network-usage.md) (optional) |

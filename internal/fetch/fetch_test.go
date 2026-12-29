@@ -50,9 +50,12 @@ func TestGet(t *testing.T) {
 func TestInside(t *testing.T) {
 	for a, want := range map[string]bool{"127.0.0.1": true, "::1": true, "::ffff:10.0.0.1": true, "192.168.1.1": true, "169.254.169.254": true,
 		"fe80::1": true, "fd00::1": true, "224.0.0.1": true, "100.64.0.1": true, "198.51.100.1": false, "2001:db8::1": false} {
-		if inside(netip.MustParseAddr(a)) != want {
-			t.Errorf("%s: %v", a, !want)
+		if in, _ := inside(netip.MustParseAddr(a)); in != want { // the error is of who has no way there
+			t.Errorf("%s: %v", a, in)
 		}
+	}
+	if is, err := own(netip.MustParseAddr("127.0.0.1")); !is || err != nil {
+		t.Error("its own address: ", is, err)
 	}
 	for text, want := range map[string]bool{"https://example.com/a?b=c": true, "http://example.com": false, "https://u:p@example.com": false, "https:///x": false, "file:///etc/passwd": false, "": false} {
 		if Address(text) != want {

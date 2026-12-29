@@ -46,17 +46,23 @@ var private = []netip.Prefix{
 // Private are the networks that never belong to somebody on the Internet.
 func Private() []netip.Prefix { return slices.Clone(private) }
 
-func inside(a netip.Addr) bool {
+func inside(a netip.Addr) (bool, error) {
 	a = a.Unmap()
 	if slices.ContainsFunc(private, func(p netip.Prefix) bool { return p.Contains(a) }) {
-		return true
+		return true, nil
 	}
-	own, err := net.InterfaceAddrs()
-	return err != nil || slices.ContainsFunc(own, func(x net.Addr) bool {
-		n, ok := x.(*net.IPNet)
-		b, _ := netip.AddrFromSlice(n.IP)
-		return ok && b.Unmap() == a
-	})
+	return own(a)
+}
+
+// own tells whether an address is of this machine: the kernel then answers from the same one. Nothing is sent. The service
+// of the console may not ask for the list of addresses, which needs AF_NETLINK.
+func own(a netip.Addr) (bool, error) {
+	c, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(a, 443)))
+	if err != nil {
+		return false, err
+	}
+	defer c.Close()
+	return c.LocalAddr().(*net.UDPAddr).AddrPort().Addr().Unmap() == a, nil
 }
 
 func (c Client) asks(address string) bool {
@@ -78,8 +84,11 @@ func (c Client) Get(ctx context.Context, address string, limit int64) ([]byte, e
 	t.Proxy, t.DisableKeepAlives = nil, true
 	t.DialContext = (&net.Dialer{Timeout: 10 * time.Second, ControlContext: func(_ context.Context, _, to string, _ syscall.RawConn) error {
 		a, err := netip.ParseAddrPort(to) // the one that is connected to, whatever the name said before
-		if err != nil || !c.Inside && inside(a.Addr()) {
-			return errInside
+		if err != nil || c.Inside {
+			return err
+		}
+		if in, err := inside(a.Addr()); in || err != nil {
+			return cmp.Or(err, errInside)
 		}
 		return nil
 	}}).DialContext

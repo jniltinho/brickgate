@@ -71,6 +71,14 @@ func (l *lab) purge(machine string) {
 // install puts the package on a machine, with a configuration that arrives as the backup of another one.
 func (l *lab) install(machine string, d *model.Document) {
 	l.Helper()
+	inspected := os.Getenv("LAB_IPS") != "" && machine == "gate" && !strings.HasPrefix(l.Name(), "TestIPS")
+	if inspected {
+		x := d.Index()["ips"].Data.(*model.IPS)
+		x.Enabled, x.Networks = true, []model.ID{"lan:network"}
+		for group := range x.Groups {
+			x.Groups[group] = model.IPSBlock
+		}
+	}
 	st, err := store.Open(config.Config{DBDriver: "sqlite", DataDir: l.TempDir()})
 	if err != nil {
 		l.Fatal(err)
@@ -116,6 +124,9 @@ func (l *lab) install(machine string, d *model.Document) {
 	start := time.Now()
 	l.Log(l.run(machine, "dpkg -i /tmp/brickgate.deb >/dev/null && echo '"+l.password+"' | brickgate restore /tmp/lab.backup --card lan0=eth1 --card wan0=eth2; e=$?; rm -f /tmp/lab.backup; exit $e"))
 	l.Logf("%s restored in %v", machine, time.Since(start).Round(time.Second))
+	if inspected {
+		l.inspect()
+	}
 }
 
 // try runs a script as root on a machine.

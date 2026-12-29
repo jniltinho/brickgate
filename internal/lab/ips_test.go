@@ -14,6 +14,7 @@ import (
 
 	"brickgate/internal/agent"
 	"brickgate/internal/model"
+	"brickgate/internal/store"
 )
 
 // copy puts a file of this computer on a machine.
@@ -165,9 +166,26 @@ func abs(l *lab, path string) string {
 	return path
 }
 
-func (l *lab) attacked() bool { // whether the attack arrives
-	out, _ := l.try("wan", "curl -s -m 3 http://"+published+"/brickgate-attack")
-	return strings.HasPrefix(out, "lan ")
+// engine installs Snort on gate, with what it needs by the card of VirtualBox: the Internet of the lab leads nowhere.
+func (l *lab) engine() {
+	l.Helper()
+	l.copy("gate", "../../dist/brickgate-snort_amd64.deb", "/var/tmp/snort.deb")
+	l.run("gate", "for half in 0.0.0.0/1 128.0.0.0/1; do ip route replace $half via 10.0.2.2 dev eth0; done; apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=60 install -qy /var/tmp/snort.deb; e=$?; ip route del 0.0.0.0/1; ip route del 128.0.0.0/1; exit $e")
+}
+
+// inspect has the engine between the machines while another test runs, and sees that it was there until the end.
+func (l *lab) inspect() {
+	l.Helper()
+	l.engine()
+	if st := l.ipsAsk("ips/rules", map[string]any{"rules": agent.IPSFile{Source: "lab", Fetched: time.Now(), Text: ourRules}}); strings.Contains(st, `"error"`) {
+		l.Fatal(st)
+	}
+	l.ipsState(agent.IPSActive, 60*time.Second)
+	l.Cleanup(func() {
+		l.ipsState(agent.IPSActive, 60*time.Second)
+		l.Log("inspected: ", l.run("gate", "cat /proc/net/netfilter/nfnetlink_queue"))
+		l.run("gate", "dpkg --purge brickgate-snort 2>&1")
+	})
 }
 
 // TestIPS has the firewall, with Snort, between a host of the LAN and one of the Internet.
@@ -177,9 +195,8 @@ func TestIPS(t *testing.T) {
 	l.host("wan", wan4, wan6, gate4, gate6)
 	l.run("gate", "dpkg --purge brickgate-snort 2>&1 || true")
 	l.purge("gate")
-	l.copy("gate", "../../dist/brickgate-snort_amd64.deb", "/var/tmp/snort.deb")
-	// what it needs, by the card of VirtualBox: the Internet of the lab leads nowhere
-	l.run("gate", "for half in 0.0.0.0/1 128.0.0.0/1; do ip route replace $half via 10.0.2.2 dev eth0; done; apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -qy /var/tmp/snort.deb; e=$?; ip route del 0.0.0.0/1; ip route del 128.0.0.0/1; dpkg --purge brickgate-snort; exit $e")
+	l.engine()
+	l.run("gate", "dpkg --purge brickgate-snort 2>&1")
 	l.install("gate", document())
 	l.signIn()
 	defer func() {
@@ -202,25 +219,91 @@ func TestIPS(t *testing.T) {
 		t.Error("the rights of the service: ", out)
 	}
 
-	t.Run("warn and block", func(t *testing.T) {
+	// the same harmless request each way that traffic comes in: it passes with a warning, does not arrive, or is left alone
+	t.Run("traffic", func(t *testing.T) {
 		l := l.of(t)
-		if !l.attacked() {
-			t.Error("a warning stopped it")
+		type way struct{ name, url, from, to string }
+		outside := []way{
+			{"IPv4, through a port forwarding", "http://" + published, wan4, lan4},
+			{"IPv6, without NAT", "http://[" + lan6 + "]", wan6, lan6},
 		}
-		first := l.first()
-		l.setIPS(func(x *model.IPS) { x.Groups["servers"] = model.IPSBlock })
-		l.until("the other queues are used", 60*time.Second, func() bool { return l.first() != first })
-		if l.attacked() {
-			t.Error("it was not blocked")
+		tunnel := []way{
+			{"IPv4, through a tunnel", "http://" + lan4, "10.242.2.", lan4},
+			{"IPv6, through a tunnel", "http://[" + lan6 + "]", "fd", lan6},
 		}
-		l.reach("blocking")
-		l.until("both events", 10*time.Second, func() bool {
-			seen := map[string]bool{}
-			for _, e := range l.ipsStatus().Events {
-				seen[e.Outcome] = seen[e.Outcome] || e.SID == 1000001 && e.Source.String() == wan4 && e.Destination.String() == lan4
+		count := func(w way, outcome string) (n uint64) {
+			t.Helper()
+			var list []store.IPSEvent
+			if err := json.Unmarshal(l.want("GET", "/api/ips/events?search=1000001&outcome="+outcome, nil), &list); err != nil {
+				t.Fatal(err)
 			}
-			return seen["warned"] && seen["blocked"]
-		})
+			for _, e := range list {
+				if strings.HasPrefix(e.Source, w.from) && e.Destination == w.to && e.DestinationPort == 80 {
+					n += e.Count
+				}
+			}
+			return n
+		}
+		try := func(ways []way, arrives bool, outcome string) {
+			t.Helper()
+			for _, w := range ways {
+				warned, blocked := count(w, "warned"), count(w, "blocked")
+				out, _ := l.try("wan", "curl -gs -m 3 '"+w.url+"/brickgate-attack'")
+				if strings.HasPrefix(out, "lan ") != arrives {
+					t.Errorf("%s, %q: arrives is not %v: %q", w.name, outcome, arrives, out)
+				}
+				if outcome != "" {
+					l.until(w.name+": "+outcome, 15*time.Second, func() bool {
+						return count(w, outcome) > map[string]uint64{"warned": warned, "blocked": blocked}[outcome]
+					})
+				} else if time.Sleep(7 * time.Second); count(w, "warned") != warned || count(w, "blocked") != blocked {
+					t.Errorf("%s: an event of what is not inspected", w.name)
+				}
+				if out, _ := l.try("wan", "curl -gs -m 3 '"+w.url+"/'"); !strings.HasPrefix(out, "lan ") {
+					t.Errorf("%s: what is no attack does not arrive", w.name)
+				}
+			}
+		}
+		block := func(action string) {
+			t.Helper()
+			first := l.first()
+			l.setIPS(func(x *model.IPS) { x.Groups["servers"] = action })
+			l.until("the other queues are used", 60*time.Second, func() bool { return l.first() != first })
+			time.Sleep(time.Second)
+		}
+		connect := func() func() {
+			t.Helper()
+			client := string(l.want("POST", "/api/accounts/2/vpn-file", struct{}{}))
+			l.run("wan", "umask 077; cat >/tmp/client.ovpn <<'EOF'\n"+client+"\nEOF\nprintf 'bia\\n"+l.password+"\\n' >/tmp/client.pass\n"+
+				"systemd-run -q --unit lab-vpn openvpn --config /tmp/client.ovpn --auth-user-pass /tmp/client.pass")
+			l.until("the client reaches the LAN", 40*time.Second, func() bool {
+				out, _ := l.try("wan", "curl -s -m 2 http://"+lan4+"/ ; echo; curl -gs -m 2 http://["+lan6+"]/")
+				a, b, _ := strings.Cut(out, "\n")
+				return strings.HasPrefix(a, "lan 10.242.2.") && strings.HasPrefix(b, "lan fd")
+			})
+			return func() { l.run("wan", "systemctl stop lab-vpn; rm -f /tmp/client.ovpn /tmp/client.pass") }
+		}
+		for _, x := range []struct {
+			ways []way
+			with func() func()
+		}{{outside, func() func() { return func() {} }}, {tunnel, connect}} {
+			func() {
+				defer x.with()()
+				try(x.ways, true, "warned")
+				block(model.IPSBlock)
+				try(x.ways, false, "blocked")
+				id := l.add("ips_exception", "", &model.IPSException{Sources: []model.ID{model.Any}, Services: []model.ID{"svc:https"}, Destinations: []model.ID{"pc"}, Enabled: true})
+				try(x.ways, false, "blocked")
+				l.remove(id)
+				id = l.add("ips_exception", "", &model.IPSException{Sources: []model.ID{model.Any}, Services: []model.ID{"svc:http"}, Destinations: []model.ID{"pc"}, Enabled: true})
+				try(x.ways, true, "")
+				l.remove(id)
+				try(x.ways, false, "blocked")
+				block(model.IPSWarn)
+			}()
+		}
+		block(model.IPSBlock)
+		l.reach("blocking")
 	})
 
 	stop := func(signal string) string { return "pkill -" + signal + " -x snort3" }
@@ -351,6 +434,21 @@ EOF`)
 		l.run("gate", install(v[1]))
 		uses(v[1], "")
 		l.reach("after the way back")
+	})
+
+	// what the console gets from snort.org by itself, by the card of VirtualBox
+	t.Run("fetched", func(t *testing.T) {
+		l := l.of(t)
+		l.run("gate", "for half in 0.0.0.0/1 128.0.0.0/1; do ip route replace $half via 10.0.2.2 dev eth0; done")
+		defer l.run("gate", "ip route del 0.0.0.0/1; ip route del 128.0.0.0/1")
+		l.want("POST", "/api/ips/rules/fetch", struct{}{})
+		l.until("the community rules are in use", 60*time.Second, func() bool {
+			st := l.ipsStatus()
+			return st.State == agent.IPSActive && st.Rules.Source == "community" && st.Used["malware"] > 100
+		})
+		st := l.ipsStatus()
+		t.Logf("%d rules, in use %v, left out %v", st.Rules.Total, st.Used, st.Rules.Left)
+		l.reach("with the community rules")
 	})
 
 	t.Run("removed", func(t *testing.T) {

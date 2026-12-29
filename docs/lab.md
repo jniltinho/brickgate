@@ -37,6 +37,14 @@ joined with OpenVPN, and with IPsec by IKEv2, IKEv1 and certificates. Each time 
 IPv6 with their own addresses, a capture between them sees nothing in clear, and nothing passes after the connection is deleted. Ubuntu
 connects with `openvpn` and with NetworkManager.
 
+### Intrusion prevention
+
+`TestIPS` needs `dist/brickgate-snort_amd64.deb` (`make dist/brickgate-snort_amd64.deb`). A harmless request that a rule of the test knows is warned about,
+blocked and excepted, by IPv4 through a port forwarding, by IPv6 without NAT, and by both through a tunnel. Then the engine is
+killed, stopped and flooded, its package gets another version, one that does not start, and is removed; and the community rules come
+from snort.org, by the card of VirtualBox. With `LAB_IPS=1` every other test runs with the engine in between, and it must
+work until the end of the test.
+
 ### Who reaches whom
 
 `TestTraffic`, `TestForward` and `TestTrafficTunnels` send real packets and compare each answer with a table written by hand in

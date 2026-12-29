@@ -30,6 +30,7 @@ Measured on a virtual machine with Debian 13, at rest:
 | OpenVPN | when turned on | 11 MB before anybody connects |
 | IPsec | when turned on | 10 MB before the first tunnel |
 | WireGuard | when turned on | in the kernel, almost nothing |
+| [Intrusion prevention](intrusion-prevention.md) | optional package | 110 to 560 MB; have 4 cores and 4 GB |
 | Network usage ([ntopng](network-usage.md)) | optional package | 260 MB in a quiet network; it may take half of the memory |
 
 With everything on, a quiet firewall uses about 800 MB. The rest is for the connections and for the disk cache.
