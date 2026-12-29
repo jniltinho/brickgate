@@ -3,7 +3,7 @@ schema: spec-driven
 context: |
   BrickGate: network firewall appliance for Debian 13 inspired by the workflow of Astaro / Sophos UTM 9. One Go
   binary (Cobra, Echo v5) with an embedded Vue 3 SPA (Vite+ `vp`, Tailwind 4), nftables underneath.
-  Text, code and specs in English (Portuguese only in the pt-BR translation catalogs).
+  Text, code and specs in English (other languages only in the translation catalogs).
   Clean room: behaviour comes from the public manual and from using the product. Never copy, extract or decompile
   code, images, texts or databases of Sophos. Reading a user's own UTM backup, as data, is allowed.
   A change that can lock the administrator out must be able to undo itself without the administrator.

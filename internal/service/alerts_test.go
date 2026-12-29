@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"brickgate/internal/model"
+	"brickgate/web"
 )
 
 // follow runs the decision every five seconds, as Notify does, and gives what was told with its minute. Each step goes
@@ -133,6 +134,19 @@ func TestCompose(t *testing.T) {
 	one.over = true
 	if m := compose(d, []notice{one, one}, 0, at); m.Subject != "[fw.example] 2 notices" || strings.Count(m.Body, "Over, ") != 2 {
 		t.Errorf("%+v", m)
+	}
+}
+
+// Every language that a form of the console offers has its catalog, once the console is built.
+func TestCatalogs(t *testing.T) {
+	for language := range catalogs {
+		b, err := web.Messages(language)
+		if err != nil {
+			t.Skip("the console is not built")
+		}
+		if !strings.Contains(string(b), `"Began":"`) || translated(language, "Began") == "Began" {
+			t.Error(language)
+		}
 	}
 }
 

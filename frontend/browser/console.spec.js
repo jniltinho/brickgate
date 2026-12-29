@@ -1,3 +1,4 @@
+import es, { server as esServer } from '../src/es.js'
 import ptBR, { server } from '../src/pt-BR.js'
 import { dialog, expect, keep, pages, test, toast } from './console.js'
 
@@ -205,40 +206,44 @@ test('a page fades into the next one, and what is slow shows that it loads', asy
   await expect(page.getByRole('row').nth(1)).toBeVisible()
 })
 
-test('every text is translated', async ({ page }) => {
-  await page.goto('/')
-  await choose(page, 'Language', 'Português (Brasil)')
-  const known = Object.values({ ...ptBR, ...server }).map(
-    (s) => new RegExp('^' + s.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+') + '…?$', 's'),
-  )
-  const missing = new Set()
-  for (const path of pages) {
-    await page.goto(path)
-    await expect(page.getByRole('navigation', { name: 'Menu principal' })).toBeVisible()
-    await page.waitForTimeout(150)
-    // what the interface itself says: data of the user is in other elements
-    const texts = await page
-      .locator('h1, h2, th, label, dt, option:not(datalist option), button, nav a, [title], [placeholder], [aria-label]')
-      .evaluateAll((all) =>
-        all.flatMap((e) => [
-          ...(['H1', 'H2', 'TH', 'LABEL', 'DT', 'OPTION', 'BUTTON', 'A'].includes(e.tagName)
-            ? [...e.childNodes].filter((n) => n.nodeType === 3 || n.tagName === 'SPAN').map((n) => n.textContent)
-            : []),
-          e.title,
-          e.placeholder,
-          e.ariaLabel,
-        ]),
-      )
-    for (const x of new Set(texts.map((s) => s?.trim()).filter((s) => /\p{L}{3}/u.test(s || ''))))
-      if (!known.some((k) => k.test(x))) missing.add(`${path}: ${x}`)
-  }
-  // names of groups and rules of the tested configuration, of cards, and examples
-  const data =
-    /: LAN$|: ana$|: ESP$|English|Português|BrickGate (Red|Black|Blue)|LAN \(Network\)|Working hours|Move of the office|search: Regra \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443|Europe\/Berlin|ntp\.org|shell: (root|ana)$|usage-flows: TLS$/
-  expect([...missing].filter((m) => !data.test(m))).toEqual([])
-  await choose(page, 'Idioma', 'English')
-  await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeVisible()
-})
+for (const [language, texts, messages] of [
+  ['Português (Brasil)', ptBR, server],
+  ['Español', es, esServer],
+])
+  test(`every text is translated: ${language}`, async ({ page }) => {
+    await page.goto('/')
+    await choose(page, 'Language', language)
+    const known = Object.values({ ...texts, ...messages }).map(
+      (s) => new RegExp('^' + s.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+') + '…?$', 's'),
+    )
+    const missing = new Set()
+    for (const path of pages) {
+      await page.goto(path)
+      await expect(page.getByRole('navigation', { name: texts['Main menu'] })).toBeVisible()
+      await page.waitForTimeout(150)
+      // what the interface itself says: data of the user is in other elements
+      const found = await page
+        .locator('h1, h2, th, label, dt, option:not(datalist option), button, nav a, [title], [placeholder], [aria-label]')
+        .evaluateAll((all) =>
+          all.flatMap((e) => [
+            ...(['H1', 'H2', 'TH', 'LABEL', 'DT', 'OPTION', 'BUTTON', 'A'].includes(e.tagName)
+              ? [...e.childNodes].filter((n) => n.nodeType === 3 || n.tagName === 'SPAN').map((n) => n.textContent)
+              : []),
+            e.title,
+            e.placeholder,
+            e.ariaLabel,
+          ]),
+        )
+      for (const x of new Set(found.map((s) => s?.trim()).filter((s) => /\p{L}{3}/u.test(s || ''))))
+        if (!known.some((k) => k.test(x))) missing.add(`${path}: ${x}`)
+    }
+    // names of groups and rules of the tested configuration, of cards, and examples
+    const data =
+      /: LAN$|: ana$|: ESP$|English|Português|Español|BrickGate (Red|Black|Blue)|LAN \(Network\)|Working hours|Move of the office|search: Reg[rl]a \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443|Europe\/Berlin|ntp\.org|shell: (root|ana)$|usage-flows: TLS$/
+    expect([...missing].filter((m) => !data.test(m))).toEqual([])
+    await choose(page, texts.Language, 'English')
+    await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeVisible()
+  })
 
 test('three themes at first, and those that the settings turn on or off', async ({ page }) => {
   const look = (id) => expect(page.locator('html')).toHaveAttribute('data-theme', id)

@@ -1,4 +1,5 @@
 import { expect, signIn, test } from './console.js'
+import es from '../src/es.js'
 
 test.describe.configure({ mode: 'serial' })
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -101,25 +102,29 @@ for (const [width, height, deviceScaleFactor] of [
 ])
   test.describe(`${width}x${height}`, () => {
     test.use({ viewport: { width, height: height - Math.round(height / 9) }, deviceScaleFactor })
-    test('nothing is cut off, in Portuguese too', async ({ page }) => {
-      await enter(page)
-      await page.evaluate(() => localStorage.setItem('brickgate.lang', 'pt-BR'))
-      await page.reload()
-      await page.getByLabel('Senha', { exact: true }).fill(password)
-      for (let i = 0; i < 4; i++) {
-        const wide = await page
-          .locator('main')
-          .evaluate((e) => [e, ...e.querySelectorAll('section, .steps, .content')].map((x) => x.scrollWidth - x.clientWidth))
-        expect(Math.max(...wide)).toBeLessThanOrEqual(0)
-        await expect(page.locator('.drawing')).toBeVisible({ visible: width >= 1600 })
-        await shot(page, `setup-${width}-${i}`)
-        const step = await page.getByRole('heading', { level: 1 }).textContent()
-        await press(page, 'Avançar')
-        await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(step)
-      }
-      await expect(page.getByRole('button', { name: 'Configurar', exact: true })).toBeVisible()
-      await shot(page, `setup-${width}-4`)
-    })
+    for (const [language, own, next, end] of [
+      ['pt-BR', 'Senha', 'Avançar', 'Configurar'],
+      ['es', es.Password, es.Next, es['Set up']],
+    ])
+      test(`nothing is cut off in ${language}`, async ({ page }) => {
+        await enter(page)
+        await page.evaluate((l) => localStorage.setItem('brickgate.lang', l), language)
+        await page.reload()
+        await page.getByLabel(own, { exact: true }).fill(password)
+        for (let i = 0; i < 4; i++) {
+          const wide = await page
+            .locator('main')
+            .evaluate((e) => [e, ...e.querySelectorAll('section, .steps, .content')].map((x) => x.scrollWidth - x.clientWidth))
+          expect(Math.max(...wide)).toBeLessThanOrEqual(0)
+          await expect(page.locator('.drawing')).toBeVisible({ visible: width >= 1600 })
+          await shot(page, `setup-${language}-${width}-${i}`)
+          const step = await page.getByRole('heading', { level: 1 }).textContent()
+          await press(page, next)
+          await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(step)
+        }
+        await expect(page.getByRole('button', { name: end, exact: true })).toBeVisible()
+        await shot(page, `setup-${language}-${width}-4`)
+      })
   })
 
 test('by keyboard to the end, over a network outside that is the one inside', async ({ page }) => {

@@ -16,6 +16,7 @@ export default {
   'Language of the messages': 'Idioma das mensagens',
   English: 'English',
   'Português (Brasil)': 'Português (Brasil)',
+  Español: 'Español',
   'Services and tunnels': 'Serviços e túneis',
   'One that is on and does not run, or is down': 'Um que está ligado e não funciona, ou caiu',
   'Interfaces and cables': 'Interfaces e cabos',
@@ -1307,7 +1308,7 @@ export const server = {
   'not a valid name of a theme': 'não é um nome válido de tema',
   'a port from 1 to 65535 is needed': 'é preciso uma porta de 1 a 65535',
   'the security is starttls, tls or none': 'a proteção é starttls, tls ou none',
-  'the language is en or pt-BR': 'o idioma é en ou pt-BR',
+  'the language is en, pt-BR or es': 'o idioma é en, pt-BR ou es',
   'a password is never sent without TLS: choose TLS, or leave the user empty':
     'uma senha nunca é enviada sem TLS: escolha TLS, ou deixe o usuário vazio',
   'not a mail address such as firewall@example.com': 'não é um endereço de e-mail como firewall@example.com',

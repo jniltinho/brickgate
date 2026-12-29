@@ -168,7 +168,7 @@ func mailAddress(s string) bool {
 func (v *validator) notifications(o Object, x *Notifications) {
 	v.check(x.Port > 0, o, "port", "a port from 1 to 65535 is needed")
 	v.check(slices.Contains([]string{MailSTARTTLS, MailTLS, MailPlain}, x.Security), o, "security", "the security is starttls, tls or none")
-	v.check(x.Language == "en" || x.Language == "pt-BR", o, "language", "the language is en or pt-BR")
+	v.check(slices.Contains([]string{"en", "pt-BR", "es"}, x.Language), o, "language", "the language is en, pt-BR or es")
 	v.check(len(x.Username) <= 200 && !strings.ContainsFunc(x.Username, unicode.IsControl), o, "username", "one line of at most 200 characters")
 	v.check(x.Username == "" || x.Security != MailPlain, o, "username", "a password is never sent without TLS: choose TLS, or leave the user empty")
 	v.check(x.Server == "" && !x.Enabled || PublicHost(x.Server), o, "server", "not the name or the address of a server")

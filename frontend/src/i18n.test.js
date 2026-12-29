@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vite-plus/test'
 import { kinds, settings } from './kinds'
+import es, { server as esServer } from './es'
 import ptBR, { server } from './pt-BR'
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8')
@@ -101,4 +102,15 @@ test('every message of the server is translated', () => {
   }
   expect(messages.length).toBeGreaterThan(80)
   expect([...new Set(messages.map((m) => shape(m.replace(/%[sqdv]/g, '{}').replace('%%', '%'))))].filter((m) => !known.has(m))).toEqual([])
+})
+
+test('Spanish has the same texts, with the same places for values', () => {
+  const places = (s) => (s.match(/\{\w+\}/g) || []).sort().join()
+  for (const [pt, one] of [
+    [ptBR, es],
+    [server, esServer],
+  ]) {
+    expect(Object.keys(pt).filter((k) => !one[k])).toEqual([])
+    expect(Object.keys(one).filter((k) => !pt[k] || places(k) !== places(one[k]))).toEqual([])
+  }
 })

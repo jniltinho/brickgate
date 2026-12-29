@@ -1,6 +1,6 @@
 // What the forms and lists know of each kind of object. The server validates; this only describes.
 import { byId, config, nameOf } from './api'
-import { t } from './i18n'
+import { languages, t } from './i18n'
 import { countryName } from './countries'
 import { cards, linkOf } from './links'
 import { describe } from './periods'
@@ -1063,10 +1063,7 @@ export const kinds = {
         key: 'language',
         label: 'Language of the messages',
         type: 'select',
-        options: [
-          ['en', 'English'],
-          ['pt-BR', 'Português (Brasil)'],
-        ],
+        options: languages,
       },
       { key: 'services', label: 'Services and tunnels', type: 'checkbox', hint: 'One that is on and does not run, or is down' },
       { key: 'links', label: 'Interfaces and cables', type: 'checkbox', hint: 'A card without a cable, or an address that overlaps' },

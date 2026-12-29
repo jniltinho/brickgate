@@ -58,7 +58,7 @@ part that is root. The rules are in the kernel, in place before the network at t
 | **Care** | Daily backup and restore, [messages by mail](docs/notifications.md), list of changes, administrators and auditors, second factor, SSH access |
 | **Rescue** | Setup wizard and numbered menu at the terminal: addresses, a new password, opening the console for a while |
 | **API** | [Tokens](docs/api.md) with only the rights you give, described in OpenAPI |
-| **Console** | English and Portuguese, from Full HD to 4K; data in SQLite or MariaDB |
+| **Console** | English, Portuguese and Spanish, from Full HD to 4K; data in SQLite or MariaDB |
 
 ## The console
 

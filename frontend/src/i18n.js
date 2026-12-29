@@ -1,12 +1,14 @@
-// Interface language. Source strings are English; pt-BR.js maps them. t() is reactive: a new language redraws everything.
+// Interface language. Source strings are English; pt-BR.js and es.js map them. t() is reactive: a new language redraws everything.
 import { ref } from 'vue'
-import ptBR, { server } from './pt-BR'
+import es, { server as esServer } from './es'
+import ptBR, { server as ptServer } from './pt-BR'
 
-const dictionaries = { 'pt-BR': ptBR }
-const messages = { 'pt-BR': server }
+const dictionaries = { 'pt-BR': ptBR, es }
+const messages = { 'pt-BR': ptServer, es: esServer }
 export const languages = [
   ['en', 'English'],
   ['pt-BR', 'Português (Brasil)'],
+  ['es', 'Español'],
 ]
 
 const KEY = 'brickgate.lang'
@@ -33,7 +35,8 @@ export function setLang(l) {
 
 // useBrowserLang takes the language of the browser, unless one was chosen here before
 export function useBrowserLang() {
-  if (!stored() && navigator.language.startsWith('pt')) setLang('pt-BR')
+  const its = languages.find(([id]) => id.slice(0, 2) === navigator.language.slice(0, 2))
+  if (!stored() && its) setLang(its[0])
 }
 
 const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m))
@@ -57,7 +60,7 @@ export function serverText(text) {
   return text
 }
 
-export const locale = () => (lang.value === 'en' ? 'en-US' : 'pt-BR')
+export const locale = () => (lang.value === 'en' ? 'en-US' : lang.value)
 // weekday is the name of a day: 'mon' is Monday
 export const weekday = (day, length = 'short') =>
   new Intl.DateTimeFormat(locale(), { weekday: length, timeZone: 'UTC' }).format(

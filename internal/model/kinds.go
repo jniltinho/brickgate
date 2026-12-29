@@ -469,7 +469,7 @@ type (
 		Username string   `json:"username,omitempty"`
 		From     string   `json:"from,omitempty"`
 		To       []string `json:"to,omitempty"`
-		Language string   `json:"language"` // en, pt-BR
+		Language string   `json:"language"` // en, pt-BR, es
 
 		Services     bool `json:"services"`
 		Links        bool `json:"links"`

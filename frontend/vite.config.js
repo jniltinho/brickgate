@@ -3,7 +3,8 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite-plus'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
-import { server } from './src/pt-BR.js'
+import { server as es } from './src/es.js'
+import { server as ptBR } from './src/pt-BR.js'
 
 // The BrickGate console.
 // - vp build → ../web/dist (embedded in the Go binary through go:embed)
@@ -16,7 +17,8 @@ export default defineConfig({
     {
       name: 'messages',
       generateBundle() {
-        this.emitFile({ type: 'asset', fileName: 'messages.pt-BR.json', source: JSON.stringify(server) })
+        this.emitFile({ type: 'asset', fileName: 'messages.pt-BR.json', source: JSON.stringify(ptBR) })
+        this.emitFile({ type: 'asset', fileName: 'messages.es.json', source: JSON.stringify(es) })
       },
     },
     // go:embed needs at least one file in web/dist even without a build: recreate the versioned placeholder

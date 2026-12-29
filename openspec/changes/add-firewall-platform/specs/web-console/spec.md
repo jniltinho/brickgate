@@ -104,15 +104,15 @@ The system SHALL show a validation error next to its field and keep what was typ
 
 ### Requirement: Languages and themes
 
-The system SHALL offer English (the default) and Brazilian Portuguese, a choice that is remembered per browser. It SHALL have
+The system SHALL offer English (the default), Brazilian Portuguese and Spanish, a choice that is remembered per browser. It SHALL have
 the look of the public site in three themes, `brickgate` (red, the default), `brickgate-black` and `brickgate-blue`, also at
 the sign-in and in the setup. The console settings SHALL have a tab with every theme, where each can be offered or not, except
 the default, which always is; at first only those three are. The choice is remembered per browser. Text SHALL keep a contrast of at least 7:1 in every theme.
 
 #### Scenario: Language changed
 
-- **WHEN** a user chooses Portuguese
-- **THEN** every text of the console is in Portuguese, including server messages
+- **WHEN** a user chooses Portuguese or Spanish
+- **THEN** every text of the console is in that language, including server messages
 
 #### Scenario: Theme changed
 

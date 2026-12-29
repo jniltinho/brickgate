@@ -368,7 +368,7 @@ func compose(d *model.Document, list []notice, lost int, now time.Time) *store.M
 	if err != nil {
 		zone = time.UTC
 	}
-	layout := map[string]string{"pt-BR": "02/01/2006 15:04:05 MST"}[language]
+	layout := map[string]string{"pt-BR": "02/01/2006 15:04:05 MST", "es": "02/01/2006 15:04:05 MST"}[language]
 	when := func(ms int64) string {
 		return time.UnixMilli(ms).In(zone).Format(cmp.Or(layout, "2006-01-02 15:04:05 MST"))
 	}
@@ -411,22 +411,28 @@ func compose(d *model.Document, list []notice, lost int, now time.Time) *store.M
 	return &store.Mail{At: now.UnixMilli(), Subject: "[" + name + "] " + subject, Body: b.String()}
 }
 
-var catalog = sync.OnceValue(func() map[string]string {
-	out := map[string]string{}
-	b, err := web.Messages()
-	if err == nil {
-		err = json.Unmarshal(b, &out)
-	}
-	if err != nil {
-		slog.Warn("messages by mail stay in English", "err", err)
-	}
-	return out
-})
+// catalogs of the languages that the model takes, each read when it is first needed.
+var catalogs = map[string]func() map[string]string{"pt-BR": catalog("pt-BR"), "es": catalog("es")}
+
+func catalog(language string) func() map[string]string {
+	return sync.OnceValue(func() map[string]string {
+		out := map[string]string{}
+		b, err := web.Messages(language)
+		if err == nil {
+			err = json.Unmarshal(b, &out)
+		}
+		if err != nil {
+			slog.Warn("messages by mail stay in English", "language", language, "err", err)
+		}
+		return out
+	})
+}
 
 // translated does what serverText of the console does, with the same catalog.
 func translated(language, text string) string {
-	if language != "pt-BR" {
+	read := catalogs[language]
+	if read == nil {
 		return text
 	}
-	return translateWith(catalog(), text)
+	return translateWith(read(), text)
 }
