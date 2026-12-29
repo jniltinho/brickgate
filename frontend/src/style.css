@@ -797,17 +797,19 @@ input[type='number']::-webkit-inner-spin-button {
 }
 /* the sheet has the line of the tabs, and its first row the colour of the chosen one */
 .tabs + .section,
-.tabs + :not(.folder) > .section:first-child {
+.tabs + :not(.folder, :has(> .section ~ .section)) > .section:first-child {
   border-color: var(--color-line-strong);
   border-top-left-radius: 0;
 }
-:is(.tabs + .section, .tabs + :not(.folder) > .section:first-child) > :first-child {
+:is(.tabs + .section, .tabs + :not(.folder, :has(> .section ~ .section)) > .section:first-child) > :first-child {
   background: var(--color-surface);
 }
-:is(.tabs + .section, .tabs + :not(.folder) > .section:first-child) > .section-title:first-child {
+:is(.tabs + .section, .tabs + :not(.folder, :has(> .section ~ .section)) > .section:first-child) > .section-title:first-child {
   border-bottom: 1px solid var(--color-line);
 }
-.folder {
+/* the sheet of a tab: also around every page of one that has more than one box */
+.folder,
+.tabs + :has(> .section ~ .section) {
   padding: var(--pad);
   background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
