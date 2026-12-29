@@ -1,6 +1,6 @@
 # Installation
 
-The [installer image](iso.md) puts Debian 13 and BrickGate on an empty machine. This page is for a Debian that is there.
+The [installer image](iso.md) puts Debian 13 and BrickGate on an empty machine: see [the guide with pictures](install-guide.md). This page is for a Debian that is there.
 
 BrickGate needs a Debian 13 (amd64) machine of its own: it takes over the network cards, the routes and the packet
 filter. Two cards are the minimum of a firewall between two networks; one is enough to try the console.

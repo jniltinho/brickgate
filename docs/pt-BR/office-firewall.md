@@ -25,7 +25,7 @@ São sempre necessárias duas coisas, e uma delas é fácil de esquecer: **o mas
 
 ## O que o assistente já fez
 
-O [assistente de instalação](../installation.md) (em inglês) pergunta tudo isto. Com uma placa externa e a resposta *Páginas da web*, você já tem:
+O [assistente de instalação](install-guide.md) pergunta tudo isto. Com uma placa externa e a resposta *Páginas da web*, você já tem:
 
 - as interfaces *Internal* e *External*;
 - o servidor DHCP e o servidor de nomes da rede interna, se você os escolheu;

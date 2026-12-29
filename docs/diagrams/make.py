@@ -451,5 +451,5 @@ if __name__ == "__main__":
     WORDS, FOLDER = json.load(open(os.path.join(HERE, "pt-BR.json"))), "pt-BR"
     os.makedirs(os.path.join(HERE, FOLDER), exist_ok=True)
     for name in names:
-        if name.startswith(("site-to-site", "office")):
+        if name.startswith(("setup", "site-to-site", "office")):
             globals()[name.replace("-", "_")]()

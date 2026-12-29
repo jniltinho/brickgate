@@ -39,6 +39,8 @@ sudo dd if=brickgate-VERSION-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progr
 
 ## Install
 
+Every screen, with a picture: [Installing BrickGate](install-guide.md). In short:
+
 The machine needs 2 GB of memory, a disk of 8 GB that may be erased, and two network cards; with one it works, but nothing
 passes through it.
 

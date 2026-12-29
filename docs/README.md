@@ -1,13 +1,14 @@
 # Documentation
 
-New here? Install, follow [First steps](first-steps.md), and keep [Recovery](recovery.md) at hand.
+New here? Install with [the guide with pictures](install-guide.md), follow [First steps](first-steps.md), and keep [Recovery](recovery.md) at hand.
 
 ## Use it
 
 | Read | To |
 |---|---|
 | [Which machine to use](hardware.md) | choose processor, memory, disk and network cards |
-| [Installer image](iso.md) | install on an empty machine |
+| [Installing, with pictures](install-guide.md) | go from an empty machine to a working firewall, in the browser or at its screen; also [in Portuguese](pt-BR/install-guide.md) |
+| [Installer image](iso.md) | make the image, and know how it is tried |
 | [Installation](installation.md) | install on a Debian 13 that is there; upgrade, remove, MariaDB |
 | [First steps](first-steps.md) | let the inside out, publish a server, connect a person |
 | [The firewall of an office](office-firewall.md) | let the internal network use the Internet behind NAT, with guests and the usual rules; also [in Portuguese](pt-BR/office-firewall.md) |

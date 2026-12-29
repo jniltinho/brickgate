@@ -123,6 +123,7 @@ In which order a packet is judged, and how a mistake is undone: [How it decides]
 | **[Documentation](docs/README.md)** | the list of everything |
 | [First steps](docs/first-steps.md) | let the inside out, publish a server, connect a person |
 | [Which machine to use](docs/hardware.md) | processor, memory, disk and network cards for the size of the network |
+| [Installing, with pictures](docs/install-guide.md) | from an empty machine to a working firewall, in the browser or at its screen; also [in Portuguese](docs/pt-BR/install-guide.md) |
 | [Installation](docs/installation.md) · [Installer image](docs/iso.md) | install, upgrade, remove |
 | [Moving from UTM 9](docs/import-from-utm.md) · [The console for who knows it](docs/console.md) | import its backup, and see what is different |
 | [The firewall of an office](docs/office-firewall.md) | an internal network behind NAT, guests, and the usual rules, step by step |
