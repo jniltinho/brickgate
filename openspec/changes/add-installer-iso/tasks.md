@@ -30,4 +30,4 @@
 
 ## 5. Engine of the intrusion prevention
 
-- [ ] 5.1 Install `brickgate-snort` from the image, the same file as in the repository of apt, and leave it off; the test of the image looks at it with BIOS, UEFI and Secure Boot
+- [x] 5.1 Install `brickgate-snort` from the image, the same file as in the repository of apt, and leave it off; the test of the image looks at it with BIOS, UEFI and Secure Boot
