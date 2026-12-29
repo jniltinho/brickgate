@@ -8,6 +8,9 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+# at the start the card may have no address yet
+Restart=on-failure
+RestartSec=2
 ExecStart=/bin/sh -c 'for half in 0.0.0.0/1 128.0.0.0/1; do ip route replace $half via 10.0.2.2 dev eth0; done'
 
 [Install]
