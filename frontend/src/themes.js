@@ -1,9 +1,12 @@
 // The themes of the console. Each one is a file in themes/ that gives a value to every role of the contract
 // (themes/contract.css); adding a theme is adding its file, its @import in style.css and its line here.
-// surface is the style of the theme: flat (solid fills, one-pixel lines) or volume (bevels, gradients, shadows).
+// surface is the style of the theme: flat (solid fills, one-pixel lines), volume (bevels, gradients, shadows) or block
+// (the square keys and boxes of the public site). The console has the first one; the others are for a firewall whose
+// console settings let each user choose.
 import { ref } from 'vue'
 
 export const themes = [
+  { id: 'brickgate', name: 'BrickGate', scheme: 'light', surface: 'block' },
   { id: 'classic', name: 'Classic', scheme: 'light', surface: 'volume' },
   { id: 'admanager', name: 'ADManager', scheme: 'light', surface: 'volume' },
   { id: 'steel', name: 'Steel', scheme: 'light', surface: 'flat' },
@@ -27,12 +30,11 @@ export const themes = [
   { id: 'macos-dark', name: 'Mac OS Dark', scheme: 'dark', surface: 'flat' },
   { id: 'matrix', name: 'Matrix', scheme: 'dark', surface: 'flat' },
 ]
-export const surfaces = ['flat', 'volume']
+export const surfaces = ['flat', 'volume', 'block']
 
-const KEY = 'brickgate.theme'
+const KEY = 'brickgate.look'
 
-// until the user picks one
-export const firstTheme = 'classic'
+export const firstTheme = 'brickgate'
 
 function stored(key) {
   try {
@@ -69,4 +71,11 @@ export function setTheme(id) {
   theme.value = id
   apply()
   store(KEY, id)
+}
+
+// whether this firewall lets a user choose, which is known after the sign-in; when it does not, an old choice is forgotten
+export const choice = ref(false)
+export function allowChoice(on) {
+  choice.value = on
+  if (!on && theme.value !== firstTheme) setTheme(firstTheme)
 }

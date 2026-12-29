@@ -14,7 +14,6 @@ import PasswordField from '../components/PasswordField.vue'
 import PreferenceMenus from '../components/PreferenceMenus.vue'
 import ToastStack from '../components/ToastStack.vue'
 import { lang, languages, setLang, t, useBrowserLang } from '../i18n'
-import { setTheme, theme, themes } from '../themes'
 
 const KEY = 'brickgate.setup'
 const router = useRouter()
@@ -357,12 +356,6 @@ async function leave(to = '/') {
                     <label for="lang">{{ t('Language') }}</label>
                     <select id="lang" :value="lang" class="field w-full" @change="setLang($event.target.value)">
                       <option v-for="[id, name] in languages" :key="id" :value="id">{{ name }}</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label for="theme">{{ t('Theme') }}</label>
-                    <select id="theme" :value="theme" class="field w-full" @change="setTheme($event.target.value)">
-                      <option v-for="x in themes" :key="x.id" :value="x.id">{{ x.name }}</option>
                     </select>
                   </div>
                 </div>

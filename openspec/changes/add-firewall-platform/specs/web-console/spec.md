@@ -22,7 +22,7 @@ Protection, Remote Access and Logging, with a search over menu entries.
 
 ### Requirement: Familiar layout
 
-The system SHALL follow the layout of UTM 9 in its default theme: header bar with user, changelog, help and reload;
+The system SHALL follow the layout of UTM 9: header bar with user, changelog, help and reload;
 menu at the left that opens its entries in place; tabs over each page; boxed sections with their own Apply button;
 dense lists; on/off switches; object boxes with folder and plus.
 
@@ -104,9 +104,10 @@ The system SHALL show a validation error next to its field and keep what was typ
 
 ### Requirement: Languages and themes
 
-The system SHALL offer English (the default) and Brazilian Portuguese, and several themes, light and dark, among them `classic` (the
-default) and `admanager`. Both choices are remembered per browser. Text SHALL keep a contrast of at least 7:1 in every
-theme.
+The system SHALL offer English (the default) and Brazilian Portuguese, a choice that is remembered per browser. It SHALL have
+one look, `brickgate`, that of the public site, also at the sign-in and in the setup. Other themes, light and dark, SHALL be
+offered to a signed-in user only while the console settings say so, which they do not at first; that choice is remembered per
+browser. Text SHALL keep a contrast of at least 7:1 in every theme.
 
 #### Scenario: Language changed
 
@@ -115,8 +116,13 @@ theme.
 
 #### Scenario: Theme changed
 
-- **WHEN** a user chooses another theme and reloads the page
+- **WHEN** the console settings allow other themes, and a user chooses one and reloads the page
 - **THEN** the console opens in that theme
+
+#### Scenario: Other themes turned off
+
+- **WHEN** an administrator turns the other themes off
+- **THEN** the choice is gone from the header, and a browser that had another theme shows `brickgate` once it reads the settings
 
 #### Scenario: Incomplete or unreadable theme
 

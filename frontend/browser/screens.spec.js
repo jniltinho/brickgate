@@ -13,15 +13,14 @@ test('updates', async ({ page }) => {
 })
 test.use({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1.5 }) // sharp on a screen of 4K
 
-for (const [name, path, theme] of [
-  ['dashboard', '/', 'classic'],
-  ['rules', '/protection/firewall/rules', 'classic'],
-  ['nat', '/protection/nat/rules', 'admanager'],
-  ['live-log', '/logs/firewall/live', 'graphite'],
-  ['definitions', '/definitions/networks', 'navy-dark'],
+for (const [name, path] of [
+  ['dashboard', '/'],
+  ['rules', '/protection/firewall/rules'],
+  ['nat', '/protection/nat/rules'],
+  ['live-log', '/logs/firewall/live'],
+  ['definitions', '/definitions/networks'],
 ]) {
   test(name, async ({ page }) => {
-    await page.addInitScript((t) => localStorage.setItem('brickgate.theme', t), theme)
     // the dashboard shows this computer and even steps: here they are a small firewall and a day at work
     await page.route('**/api/status', async (route) => {
       const x = await (await route.fetch()).json()

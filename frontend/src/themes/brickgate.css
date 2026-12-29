@@ -1,0 +1,55 @@
+/* BrickGate (light): the look of the public site — dark red bars, square boxes with a solid shadow, brick red buttons.
+ * Links are the dark ink and buttons that destroy are darker than the rest, so that neither reads as an error. */
+:root[data-theme='brickgate'],
+.swatch[data-theme='brickgate'] {
+  --color-page: #f3f2f3;
+  --color-surface: #ffffff;
+  --color-surface-2: #f4eeee;
+  --color-row-alt: #faf7f7;
+  --color-row-hover: #f3e6e4;
+  --color-line: #d9cccc;
+  --color-line-strong: #86706e;
+  --color-fg: #2a1412;
+  --color-fg-strong: #360d0b;
+  --color-fg-muted: #564343;
+  --color-link: #6a2219;
+  --color-field: #ffffff;
+  --color-field-line: #86706e;
+  --color-focus: #a86400;
+  --color-action: #a52c19;
+  --color-action-hover: #852010;
+  --color-on-action: #ffffff;
+  --color-action-2: #f4eeee;
+  --color-action-2-hover: #e6dada;
+  --color-on-action-2: #360d0b;
+  --color-danger: #4d1008;
+  --color-danger-hover: #330a05;
+  --color-on-danger: #ffffff;
+  --color-header: #360d0b;
+  --color-on-header: #ffffff;
+  --color-on-header-muted: #dcc3c0;
+  --color-header-bar: #d9412a;
+  --color-nav: #360d0b;
+  --color-on-nav: #f0dfdd;
+  --color-nav-active: #5a1d19;
+  --color-on-nav-active: #ffffff;
+  --color-ok: #0b5444;
+  --color-err: #940e0e;
+  --color-warn: #6b4500;
+  --color-info: #234a63;
+  --color-ok-soft: #dcf0ea;
+  --color-err-soft: #fbe3e0;
+  --color-warn-soft: #fbeccb;
+  --color-info-soft: #e2ecf2;
+  --color-backdrop: rgba(34, 6, 5, 0.6);
+  --color-edge-light: rgba(255, 255, 255, 0.25);
+  --color-edge-dark: rgba(0, 0, 0, 0.22);
+  --color-shade: rgba(0, 0, 0, 0.05);
+  --radius: 0;
+  --paint-nav: var(--color-nav);
+  --paint-desk: var(--color-page);
+  --paint-lift: 3px 3px 0 #ddd2d2;
+  --paint-page: #360d0b;
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+}

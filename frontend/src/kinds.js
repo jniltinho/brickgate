@@ -779,6 +779,12 @@ export const kinds = {
         type: 'checkbox',
         hint: 'Who has none sets it up at the next page. Yours comes first: click your name at the top',
       },
+      {
+        key: 'themes',
+        label: 'Other themes',
+        type: 'checkbox',
+        hint: 'Each user may choose one at the top. Off: everybody has the look of BrickGate',
+      },
     ],
   },
   shell: {

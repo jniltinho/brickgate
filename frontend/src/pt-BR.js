@@ -1116,6 +1116,9 @@ export default {
     'Ele foi aberto na própria máquina. Antes disso só estas redes chegavam a ele: {names}',
   'Return to the restriction': 'Voltar à restrição',
   'The console is restricted again': 'O console está restrito de novo',
+  'Other themes': 'Outros temas',
+  'Each user may choose one at the top. Off: everybody has the look of BrickGate':
+    'Cada usuário pode escolher um no topo. Desligado: todos têm o visual do BrickGate',
   'Demand a second factor': 'Exigir segundo fator',
   'Who has none sets it up at the next page. Yours comes first: click your name at the top':
     'Quem não tem configura na próxima página. O seu vem primeiro: clique no seu nome no topo',

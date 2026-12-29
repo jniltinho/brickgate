@@ -1,6 +1,7 @@
 @import '@fontsource/ibm-plex-sans/latin-400.css';
 @import '@fontsource/ibm-plex-sans/latin-600.css';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
+@import './themes/brickgate.css';
 @import './themes/classic.css';
 @import './themes/admanager.css';
 @import './themes/steel.css';
@@ -23,6 +24,14 @@
 @import './themes/ubuntu-dark.css';
 @import './themes/windows-xp-dark.css';
 @import './themes/windows-98-dark.css';
+
+/* the titles of the block surface (fonts/OFL.txt) */
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('./fonts/space-grotesk-bold.woff2') format('woff2');
+  font-weight: 600 700;
+  font-display: swap;
+}
 
 /* Every size is in rem: the three steps make one layout fit Full HD, QHD and an unscaled 4K screen. A 4K screen with
  * 150–200 % scaling reports 1920–2560 px and lands in the first two. */
@@ -1364,4 +1373,62 @@ a.menu-head.here {
 .dropbox:is(:hover, .over, :focus-within) {
   border-color: var(--color-accent);
   background: var(--color-surface-2);
+}
+
+/* the block surface, as on the public site: titles in Grotesk, keys with a lit top and a dark foot that go down when they
+ * are pressed, and the wall at the foot of the menu */
+[data-surface='block'] {
+  :is(.page-title, .section-title, .dialog-head h2, .bar b, .brand) {
+    font-family: 'Space Grotesk', var(--font-sans);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+  .page-title {
+    font-size: 1.35rem;
+  }
+  .section-title :is(.btn, .field) {
+    font-family: var(--font-sans);
+    letter-spacing: 0;
+  }
+  .bar {
+    box-shadow: inset 0 -3px var(--color-header-bar);
+  }
+  .section,
+  .folder {
+    border-color: var(--color-line-strong);
+  }
+  .folder .section {
+    border-color: var(--color-line);
+  }
+  .dialog {
+    border: 2px solid var(--color-fg-strong);
+  }
+  :is(.btn, .submit):enabled {
+    box-shadow:
+      inset 0 1px 0 var(--color-edge-light),
+      inset 0 -3px 0 var(--color-edge-dark);
+  }
+  :is(.btn, .submit):enabled:active {
+    padding-top: 2px;
+    box-shadow: inset 0 2px 0 var(--color-edge-dark);
+  }
+  .btn-main {
+    font-weight: 600;
+    border-color: var(--color-action-hover);
+  }
+  .menu {
+    border-right: 0;
+  }
+  .menu::after {
+    position: absolute;
+    inset: auto 0 0;
+    height: 16rem;
+    content: '';
+    pointer-events: none;
+    background: rgb(255 255 255 / 0.055);
+    mask:
+      url('/wall.svg') left bottom / 5.2rem 3.45rem,
+      linear-gradient(transparent, #000);
+    mask-composite: intersect;
+  }
 }

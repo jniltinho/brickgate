@@ -58,7 +58,7 @@ part that is root. The rules are in the kernel, in place before the network at t
 | **Care** | Daily backup and restore, list of changes, administrators and auditors, second factor, SSH access |
 | **Rescue** | Setup wizard and numbered menu at the terminal: addresses, a new password, opening the console for a while |
 | **API** | [Tokens](docs/api.md) with only the rights you give, described in OpenAPI |
-| **Console** | English and Portuguese, 22 themes, from Full HD to 4K; data in SQLite or MariaDB |
+| **Console** | English and Portuguese, from Full HD to 4K; data in SQLite or MariaDB |
 
 ## The console
 
@@ -70,7 +70,7 @@ part that is root. The rules are in the kernel, in place before the network at t
 |---|---|
 | ![Live log](docs/screenshots/live-log.png) | ![Definitions](docs/screenshots/definitions.png) |
 
-Four of the 22 themes; the data is invented.
+The data is invented.
 
 ## Install
 

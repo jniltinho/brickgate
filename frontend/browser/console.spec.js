@@ -17,33 +17,29 @@ test('menu search', async ({ page }) => {
 
 test('the menu folds, collapses to icons and stays so, by mouse and by keyboard', async ({ page }) => {
   await page.goto('/')
-  for (const theme of ['Classic', 'Graphite']) {
-    await choose(page, 'Theme', theme)
-    const menu = page.getByRole('navigation', { name: 'Main menu' })
-    await menu.getByRole('button', { name: 'Network Protection' }).click()
-    await menu.getByRole('link', { name: 'NAT' }).click()
-    await expect(menu.getByRole('link', { name: 'NAT' })).toHaveAttribute('aria-current', 'page')
-    // one group at a time
-    await menu.getByRole('button', { name: 'Management' }).click()
-    await expect(menu.getByRole('link', { name: 'NAT' })).toBeHidden()
-    await menu.getByRole('button', { name: 'Only the icons' }).click()
-    await page.reload()
-    await expect(menu.getByRole('button', { name: 'Show the whole menu' })).toBeVisible()
-    await expect(menu.getByRole('button', { name: 'Management' })).toHaveAttribute('title', 'Management')
-    await menu.getByRole('button', { name: 'Definitions & Users' }).focus()
-    await page.keyboard.press('Enter')
-    await expect(menu.getByRole('link', { name: 'Overview' })).toBeFocused()
-    await page.keyboard.press('Tab')
-    await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/definitions.networks$/)
-    await menu.getByRole('button', { name: 'Remote Access' }).click()
-    await expect(menu.getByRole('link', { name: 'OpenVPN' })).toBeVisible()
-    await page.screenshot({ path: `${process.env.RESULTS}/menu-${theme}.png`, animations: 'disabled' })
-    await page.keyboard.press('Escape')
-    await expect(menu.getByRole('link', { name: 'OpenVPN' })).toBeHidden()
-    await menu.getByRole('button', { name: 'Show the whole menu' }).click()
-  }
-  await choose(page, 'Theme', 'Classic')
+  const menu = page.getByRole('navigation', { name: 'Main menu' })
+  await menu.getByRole('button', { name: 'Network Protection' }).click()
+  await menu.getByRole('link', { name: 'NAT' }).click()
+  await expect(menu.getByRole('link', { name: 'NAT' })).toHaveAttribute('aria-current', 'page')
+  // one group at a time
+  await menu.getByRole('button', { name: 'Management' }).click()
+  await expect(menu.getByRole('link', { name: 'NAT' })).toBeHidden()
+  await menu.getByRole('button', { name: 'Only the icons' }).click()
+  await page.reload()
+  await expect(menu.getByRole('button', { name: 'Show the whole menu' })).toBeVisible()
+  await expect(menu.getByRole('button', { name: 'Management' })).toHaveAttribute('title', 'Management')
+  await menu.getByRole('button', { name: 'Definitions & Users' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(menu.getByRole('link', { name: 'Overview' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/definitions.networks$/)
+  await menu.getByRole('button', { name: 'Remote Access' }).click()
+  await expect(menu.getByRole('link', { name: 'OpenVPN' })).toBeVisible()
+  await page.screenshot({ path: `${process.env.RESULTS}/menu.png`, animations: 'disabled' })
+  await page.keyboard.press('Escape')
+  await expect(menu.getByRole('link', { name: 'OpenVPN' })).toBeHidden()
+  await menu.getByRole('button', { name: 'Show the whole menu' }).click()
 })
 
 test('a password is generated, seen and copied', async ({ page, context }) => {
@@ -238,18 +234,32 @@ test('every text is translated', async ({ page }) => {
   }
   // names of groups and rules of the tested configuration, of cards, and examples
   const data =
-    /: LAN$|: ana$|: ESP$|English|Português|Classic|ADManager|Steel|Graphite|Grafana|Navy|Lagoon|Orchid|Ubuntu|Tape|High contrast|Windows|Mac OS|Matrix|LAN \(Network\)|Working hours|Move of the office|search: Regra \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443|Europe\/Berlin|ntp\.org|shell: (root|ana)$|usage-flows: TLS$/
+    /: LAN$|: ana$|: ESP$|English|Português|LAN \(Network\)|Working hours|Move of the office|search: Regra \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443|Europe\/Berlin|ntp\.org|shell: (root|ana)$|usage-flows: TLS$/
   expect([...missing].filter((m) => !data.test(m))).toEqual([])
   await choose(page, 'Idioma', 'English')
   await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeVisible()
 })
 
-test('a theme stays after a reload', async ({ page }) => {
+test('everybody has the look of BrickGate, unless the console settings let each user choose', async ({ page }) => {
+  const look = (id) => expect(page.locator('html')).toHaveAttribute('data-theme', id)
+  const allow = async (on) => {
+    await page.goto('/management/console')
+    const box = page.getByRole('region', { name: 'Console access' })
+    await box.getByLabel('Other themes').setChecked(on)
+    await box.getByRole('button', { name: 'Apply' }).click()
+    await toast(page, 'Console access was saved')
+  }
   await page.goto('/')
+  await look('brickgate')
+  await expect(page.getByRole('button', { name: 'Language' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Theme' })).toHaveCount(0)
+  await allow(true)
   await choose(page, 'Theme', 'Graphite')
   await page.reload()
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite')
-  await choose(page, 'Theme', 'Classic')
+  await look('graphite')
+  await allow(false)
+  await look('brickgate')
+  await expect(page.getByRole('button', { name: 'Theme' })).toHaveCount(0)
 })
 
 test('the charts rise for another period, stand still at a refresh, and for who asked for less motion', async ({ page }) => {

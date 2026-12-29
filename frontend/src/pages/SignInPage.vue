@@ -49,7 +49,7 @@ async function signIn() {
     <form class="card" @submit.prevent="signIn">
       <div class="absolute top-2.5 right-2.5 flex gap-0.5"><PreferenceMenus /></div>
       <img src="/favicon.svg" alt="" class="mx-auto size-16" />
-      <h1 class="mt-3 mb-8 text-center text-[1.75rem] leading-tight font-semibold text-fg-strong">BrickGate</h1>
+      <h1 class="brand mt-3 mb-8 text-center text-[1.75rem] leading-tight font-semibold text-fg-strong">BrickGate</h1>
 
       <template v-if="asked">
         <label for="code" class="mb-1.5 block font-semibold">{{ t('Code of the application') }}</label>
