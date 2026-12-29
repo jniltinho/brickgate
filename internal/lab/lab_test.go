@@ -272,7 +272,8 @@ ip addr add %s/24 dev eth1; ip addr add %s/64 dev eth1 nodad
 for net in 203.0.113.0/24 10.242.2.0/24 10.0.0.0/24; do ip route add $net via %s dev eth1 2>/dev/null || true; done # not its own
 ip -6 route replace default via %s dev eth1 metric 1
 cat >/tmp/web.py <<'EOF'%sEOF
-systemctl stop 'lab-*' 2>/dev/null || true
+systemctl stop 'lab-*' iso-web 2>/dev/null || true
+pkill -f 'http.serve[r]' || true # of the test of the image
 systemctl reset-failed 'lab-*' 2>/dev/null || true
 systemd-run -q --unit lab-web python3 /tmp/web.py %s`, v4, v6, gateway4, gateway6, web, name))
 }

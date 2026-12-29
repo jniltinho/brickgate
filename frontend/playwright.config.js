@@ -22,11 +22,14 @@ export default defineConfig({
     actionTimeout: process.env.CI ? 15_000 : 7_000,
     screenshot: 'only-on-failure',
   },
-  projects: [
-    // a new machine has no account
-    ...(process.env.PART === 'setup'
-      ? []
-      : [{ name: 'sign-in', testMatch: 'sign-in.js', use: { storageState: { cookies: [], origins: [] } } }]),
-    { name: 'console', testMatch: `${process.env.PART}.spec.js`, dependencies: process.env.PART === 'setup' ? [] : ['sign-in'] },
-  ],
+  projects:
+    process.env.PART === 'guide' // in the lab: it signs in at two firewalls by itself
+      ? [{ name: 'guide', testMatch: 'guide.js', use: { storageState: { cookies: [], origins: [] } } }]
+      : [
+          // a new machine has no account
+          ...(process.env.PART === 'setup'
+            ? []
+            : [{ name: 'sign-in', testMatch: 'sign-in.js', use: { storageState: { cookies: [], origins: [] } } }]),
+          { name: 'console', testMatch: `${process.env.PART}.spec.js`, dependencies: process.env.PART === 'setup' ? [] : ['sign-in'] },
+        ],
 })

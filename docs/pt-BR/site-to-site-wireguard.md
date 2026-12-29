@@ -74,6 +74,8 @@ Cada ponta criou o seu par de chaves quando a conexão foi salva. A lista mostra
 1. Copie a chave na lista da **filial** e cole-a em *Chave pública da outra ponta* na **matriz**.
 2. Copie a chave na lista da **matriz** e cole-a em *Chave pública da outra ponta* na **filial**.
 
+Para colar, escolha *Editar* nas ações da conexão. O console pede de novo para **Manter a alteração**, em cada ponta.
+
 Uma chave pública não é segredo e pode ir por e-mail. Mas quem a *trocar* no caminho toma o lugar do outro escritório: leiam a chave **inteira** um para o outro por telefone, ou
 copie as duas você mesmo, com os dois consoles abertos. As chaves privadas nunca saem dos seus firewalls, e nada as mostra.
 

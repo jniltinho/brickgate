@@ -1,5 +1,6 @@
-import { expect, signIn, test } from './console.js'
+import { expect, language, signIn, t, test } from './console.js'
 import es from '../src/es.js'
+import ptBR from '../src/pt-BR.js'
 
 test.describe.configure({ mode: 'serial' })
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -127,6 +128,61 @@ for (const [width, height, deviceScaleFactor] of [
       })
   })
 
+// the steps of docs/install-guide.md
+if (process.env.SCREENS)
+  for (const [lang, texts, folder] of [
+    ['en', null, ''],
+    ['pt-BR', ptBR, '/pt-BR'],
+  ])
+    test(`pictures ${lang}`, async ({ page }) => {
+      await page.addInitScript((l) => localStorage.setItem('brickgate.lang', l), lang)
+      await page.setViewportSize({ width: 1600, height: 900 })
+      const picture = async (name) => {
+        await page.mouse.move(0, 0)
+        await page.screenshot({
+          path: `${process.env.SCREENS}${folder}/install-web-${name}.png`,
+          animations: 'disabled',
+          clip: { x: 180, y: 32, width: 1240, height: 660 },
+        })
+      }
+      const code = await atMachine(page)
+      language.texts = texts
+      const next = () => press(page, t('Next'))
+      await page.goto('/')
+      await page.getByLabel(t('Setup code')).fill(code)
+      await picture('1-code')
+      await next()
+      await title(page, t('Who manages this firewall?'))
+      await page.getByLabel(t('Password'), { exact: true }).fill(password)
+      await picture('2-administrator')
+      await next()
+      await title(page, t('How does it reach the Internet?'))
+      await picture('3-internet')
+      await next()
+      await title(page, t('What do the computers inside get?'))
+      await picture('4-inside')
+      await next()
+      await title(page, t('What may they reach outside?'))
+      await picture('5-access')
+      await next()
+      await title(page, t('Is this right?'))
+      await picture('6-review')
+      // the machine is needed once more: only the page believes that this is the end
+      let kept = false
+      await page.route('**/api/setup/apply', (route) => route.fulfill({ json: { revision: 1 } }))
+      await page.route('**/api/setup/confirm', (route) =>
+        kept ? route.fulfill({ status: 204 }) : route.fulfill({ status: 503, json: {} }),
+      )
+      await press(page, t('Set up'))
+      await expect(page.getByRole('button', { name: t('Set up'), exact: true })).toBeHidden()
+      await picture('7-applying')
+      kept = true
+      await title(page, t('The firewall is ready'))
+      await page.getByText(process.env.CONSOLE).evaluate((e) => (e.textContent = 'https://10.0.0.1:4444')) // not the port of this test
+      await picture('8-ready')
+      language.texts = null
+    })
+
 test('by keyboard to the end, over a network outside that is the one inside', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByLabel('Setup code')).toBeFocused()
@@ -157,7 +213,16 @@ test('by keyboard to the end, over a network outside that is the one inside', as
   await expect(page.getByRole('alert')).toContainText('the network outside gave the address 10.0.0.77/24')
   await shot(page, 'setup-undone')
 
-  await atMachine(page, '?outside=-')
+  // the same, and the change cuts the browser off before it is answered
+  await page.route('**/api/setup/apply', async (route) => {
+    await route.fetch()
+    await route.abort()
+  })
+  await press(page, 'Set up')
+  await expect(page.getByRole('alert')).toBeHidden()
+  await expect(page.getByRole('alert')).toContainText('the network outside gave the address 10.0.0.77/24')
+
+  await atMachine(page, '?outside=-') // and here it is kept, although the answer was lost
   await press(page, 'Set up')
   await expect(page.getByText('Waiting for an address from the network outside')).toBeVisible()
   await shot(page, 'setup-waiting')

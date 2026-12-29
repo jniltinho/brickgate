@@ -23,7 +23,7 @@
 
 ## 4. Proof on machines
 
-- [ ] 4.1 Laboratory: a host by DHCP opens the wizard, sets everything up and reaches outside; an uplink that gets the internal network; another address server inside; nobody confirms; power cut before and after the confirmation; nothing answers from the other card
+- [x] 4.1 Laboratory: a host by DHCP opens the wizard, sets everything up and reaches outside; an uplink that gets the internal network; another address server inside; nobody confirms; power cut before and after the confirmation; nothing answers from the other card
 - [x] 4.2 The test of the image makes one machine with the wizard and one in text
 - [x] 4.3 Security review of the setup mode and of the code
 

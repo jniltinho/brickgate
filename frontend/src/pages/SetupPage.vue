@@ -118,6 +118,7 @@ const review = computed(() => [
 ])
 
 let active = true
+const LIMIT = 15_000 // a connection that the change cut off never says so
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 onUnmounted(() => (active = false))
 
@@ -147,7 +148,7 @@ function refused(e) {
 }
 
 async function load() {
-  state.value = await api('GET', '/setup')
+  state.value = await api('GET', '/setup', undefined, false, LIMIT)
   const s = state.value
   if (!a.hostname) a.hostname = s.hostname
   if (!a.time_zone)
@@ -219,14 +220,36 @@ async function next() {
 async function apply() {
   problem.value = ''
   try {
-    follow((await api('POST', '/setup/apply', answers())).revision)
+    follow((await api('POST', '/setup/apply', answers(), false, LIMIT)).revision)
   } catch (e) {
+    if (e.status === 0) return lost(e)
     const to = steps.value.findIndex((s) => s.fields?.includes(e.issues?.[0]?.field))
     if (to > 0) {
       go(to)
       show(e.issues)
     } else if (!refused(e)) error.value = e.message
   }
+}
+
+// lost: the network may change before the answer arrives. The firewall knows what came of the change, and is asked
+async function lost(e) {
+  stage.value = 'applying'
+  noLease.value = false
+  focusTitle()
+  for (let answers = 0; active && answers < 5;) {
+    try {
+      await load()
+      if (state.value.waiting) return follow(state.value.waiting.revision)
+      if (problem.value) return back()
+      answers++ // it may still be at it
+    } catch (e) {
+      if (refused(e)) return
+    }
+    await wait(1500)
+  }
+  error.value = e.message
+  stage.value = 'steps'
+  focusTitle()
 }
 
 // follow confirms the change as soon as the server agrees: over a new connection, and with an address outside
@@ -242,7 +265,7 @@ async function follow(revision) {
 }
 async function confirm(revision, anyway = false) {
   try {
-    await api('POST', '/setup/confirm', { revision, anyway })
+    await api('POST', '/setup/confirm', { revision, anyway }, false, LIMIT)
     finished()
     return true
   } catch (e) {

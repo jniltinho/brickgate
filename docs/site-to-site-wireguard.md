@@ -74,6 +74,8 @@ Each end made its own pair of keys when the connection was saved. The list shows
 1. Copy the key in the list of the **branch**, and put it into *Public key of the other end* in the **head office**.
 2. Copy the key in the list of the **head office**, and put it into *Public key of the other end* in the **branch**.
 
+To put it there, choose *Edit* among the actions of the connection. The console asks again to **Keep the change**, at each end.
+
 A public key is not a secret, and may go by mail. But whoever *replaces* it on the way takes the place of the other office: read the **whole** key to each other by telephone, or
 copy both yourself, with both consoles open. The private keys never leave their firewalls, and nothing shows them.
 

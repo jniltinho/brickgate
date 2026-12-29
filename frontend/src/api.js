@@ -17,7 +17,8 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(method, path, body, background = false) {
+// limit: milliseconds after which no answer is expected any more
+export async function api(method, path, body, background = false, limit = 0) {
   let r
   try {
     r = await fetch('/api' + path, {
@@ -28,6 +29,7 @@ export async function api(method, path, body, background = false) {
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: limit ? AbortSignal.timeout(limit) : undefined,
     })
   } catch {
     throw new ApiError(serverText('the server did not answer'), 0)

@@ -88,6 +88,16 @@ class Machine:
         self.s.connect(self.sock())
         self.s.settimeout(1)
 
+    def cut(self, *changed):
+        """the power is cut; with another cable before it comes back, if asked for"""
+        self.vm("controlvm", "poweroff")
+        time.sleep(2)
+        if changed:
+            self.vm("modifyvm", *changed)
+        self.s.close()
+        self.buf = ""
+        self.start()
+
     def expect(self, what, seconds=30):
         """waits for a text and forgets what came before it"""
         end = time.time() + seconds
@@ -374,8 +384,7 @@ def wizard(image, work, root):
     ask("POST", "/setup/session", {"code": "AAAA-AAAA"}, 401)
     ask("POST", "/setup/session", {"code": old}, 204)
     want(ask("GET", "/setup")["other"] == "192.168.100.2", "the wizard does not know the other server")
-    m.vm("controlvm", "reset")  # the power is cut
-    m.buf = ""
+    m.cut("--natnet2", "192.168.100/24")  # and the uplink will give an address of the internal network
     new = screen()  # the card of before is offered
     ask("GET", "/setup", status=401)
     ask("POST", "/setup/session", {"code": old}, 401)
@@ -390,6 +399,26 @@ def wizard(image, work, root):
                "gateway": "", "name_servers": "", "dhcp": "", "dns": True, "rules": "web"}
     ask("POST", "/setup/check", answers | {"external_address": "192.168.100.9/24"}, 422)
     ask("POST", "/setup/check", answers, 204)
+
+    def follow(ready, seconds=60):
+        """what the wizard says of the change, until it is so"""
+        end = time.time() + seconds
+        while not ready(st := call(url, jar, "GET", "/setup")[1]):
+            want(time.time() < end, f"the wizard still says {st}")
+            time.sleep(1)
+
+    call(url, jar, "POST", "/setup/apply", answers)  # both cards are in one network: the answer may be lost
+    follow(lambda st: "is in the internal network" in st.get("problem", "") and not st["waiting"], 90)
+    ask("POST", "/session", {"username": "admin", "password": admin}, 401)
+    m.cut("--natnet2", "default")
+    ask("POST", "/setup/session", {"code": screen()}, 204)
+    ask("POST", "/setup/apply", answers)
+    follow(lambda st: st.get("waiting") and st["outside"].startswith("10."))
+    m.cut()  # applied, and not confirmed
+    new = screen()
+    ask("POST", "/session", {"username": "admin", "password": admin}, 401)
+    ask("POST", "/setup/session", {"code": new}, 204)
+    want(not ask("GET", "/setup")["waiting"], "a change that nobody confirmed came back after the power cut")
     ask("POST", "/setup/apply", answers)
     end, seen = time.time() + 220, set()  # nobody confirms
     while st := call(url, jar, "GET", "/setup")[1]:
@@ -408,10 +437,15 @@ def wizard(image, work, root):
         want(status in (0, 409, 421), f"confirmation: {status} {said}")
         time.sleep(1)
     want(status == 204, f"confirmation: {status} {said}")
+    m.cut()  # in the moment after the confirmation
+    text = m.expect(r"(?s)^(.*?)https://192\.168\.100\.1:4444", 240).group(1)
+    want(first not in text, "the setup is offered after it was confirmed and the power was cut")
+    end = time.time() + 60
+    while call(url, jar, "GET", "/session")[0] == 0 and time.time() < end:
+        time.sleep(1)
     ask("GET", "/setup", status=404)
     ask("POST", "/setup/session", {"code": new}, 404)
     ask("POST", "/session", {"username": "admin", "password": admin})
-    m.expect("finished in the browser", 30)
 
     def ready():
         m.login(root)
@@ -460,6 +494,7 @@ def by_lease(m, admin):
                                           "external_address": "203.0.113.1/24", "gateway": "203.0.113.2", "name_servers": "203.0.113.2",
                                           "dhcp": st["pool"], "dns": True, "rules": "web"})["revision"]
     ask("POST", "/setup/confirm", {"revision": number}, 204)
+    m.expect("finished in the browser", 30)
     lease()
 
 

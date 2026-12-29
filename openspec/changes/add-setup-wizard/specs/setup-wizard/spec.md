@@ -103,6 +103,11 @@ browser confirms it over a new connection. The administrator SHALL be made with 
 - **WHEN** the uplink gets by DHCP an address in the internal network
 - **THEN** the change is not confirmed, the page says why, and the provisional configuration returns
 
+#### Scenario: Answer lost
+
+- **WHEN** the change cuts the browser off before the server answers
+- **THEN** the page asks what came of it, and confirms the change that waits or says why it was undone
+
 #### Scenario: Browser gone
 
 - **WHEN** nobody confirms

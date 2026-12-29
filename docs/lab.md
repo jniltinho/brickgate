@@ -37,6 +37,11 @@ joined with OpenVPN, and with IPsec by IKEv2, IKEv1 and certificates. Each time 
 IPv6 with their own addresses, a capture between them sees nothing in clear, and nothing passes after the connection is deleted. Ubuntu
 connects with `openvpn` and with NetworkManager.
 
+### The guides
+
+`TestGuide` follows the [guide of WireGuard between two offices](site-to-site-wireguard.md) with Chrome, in the consoles of both firewalls, and looks with real packets
+whether the offices reach each other, whether the Internet still goes out at each one, and whether both firewalls have to allow it. It needs `npm ci` in `frontend/`.
+
 ### Intrusion prevention
 
 `TestIPS` needs `dist/brickgate-snort_amd64.deb` (`make dist/brickgate-snort_amd64.deb`). A harmless request that a rule of the test knows is warned about,

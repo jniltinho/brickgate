@@ -21,5 +21,5 @@
 
 ## 4. Documentation
 
-- [ ] 4.1 Write `docs/site-to-site-wireguard.md` for two BrickGate, as the guides of OpenVPN and IPsec: architecture, order of the work, NAT, rules, trying it, what to look at when it fails; diagrams in `docs/diagrams/make.py`, pictures in `screens.spec.js`. It is followed as written in the lab
+- [x] 4.1 Write `docs/site-to-site-wireguard.md` for two BrickGate, as the guides of OpenVPN and IPsec: architecture, order of the work, NAT, rules, trying it, what to look at when it fails; diagrams in `docs/diagrams/make.py`, pictures in `screens.spec.js`. It is followed as written in the lab
 - [x] 4.2 Add WireGuard to the table that compares the kinds in `docs/site-to-site-ipsec.md`, to `docs/README.md`, `docs/architecture.md`, `docs/console.md`, the README and the site in its three languages
