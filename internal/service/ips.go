@@ -11,8 +11,10 @@ import (
 	"io"
 	"log/slog"
 	"math/rand/v2"
+	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,6 +22,7 @@ import (
 	"time"
 
 	"brickgate/internal/agent"
+	"brickgate/internal/fetch"
 	"brickgate/internal/ips"
 	"brickgate/internal/model"
 	"brickgate/internal/store"
@@ -34,9 +37,16 @@ const (
 	ipsOld     = 7 * 24 * time.Hour
 	ipsRetry   = time.Hour
 
-	community     = "community"
 	communityFrom = "https://www.snort.org/downloads/community/snort3-community-rules.tar.gz"
-	communityFile = "snort3-community-rules/snort3-community.rules"
+	// shortcut: the last set for a version of Snort that snort.org has, which our newer one reads; change it when they publish another
+	accountFrom = "https://www.snort.org/rules/snortrules-snapshot-3900.tar.gz"
+)
+
+// The files of rules in an archive. The compiled ones, in so_rules, are never used.
+var (
+	communityFile = regexp.MustCompile(`^snort3-community-rules/snort3-community\.rules$`)
+	accountFiles  = regexp.MustCompile(`^rules/snort3-[a-z-]+\.rules$`)
+	codePattern   = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 )
 
 // ipsHosts are snort.org and its storage. Nobody else is asked, also when they send there.
@@ -44,6 +54,17 @@ var ipsHosts = []string{"www.snort.org", "snort-org-site.s3.amazonaws.com"}
 
 // ErrIPSOff refuses to fetch rules that nobody uses.
 var ErrIPSOff = errors.New("intrusion prevention is off, or its engine is not installed")
+
+// ErrIPSCode refuses to forget a code that is in use.
+var ErrIPSCode = errors.New("the rules of the account are in use: choose the community rules first")
+
+var (
+	errNoCode    = errors.New("the code of the account at snort.org is missing")
+	errCode      = errors.New("snort.org does not take the code of the account")
+	errTooOften  = errors.New("snort.org was asked too often with this code")
+	codeMissing  = model.Issues{{Object: "ips", Field: "source", Message: "save the code of the account at snort.org first"}}
+	codeNotKnown = model.Issues{{Object: "ips", Field: "code", Message: "a code has 40 characters, 0 to 9 and a to f"}}
+)
 
 // IPSFailure is what went wrong at the server of the rules.
 type IPSFailure struct{ error }
@@ -57,6 +78,7 @@ type intrusion struct {
 	set    *agent.IPSFile
 	rules  []ips.Rule
 	try    listTry
+	tried  string // the source of try
 	sent   time.Time
 	left   uint64 // events that were not stored
 	trim   time.Time
@@ -70,6 +92,7 @@ type IPSState struct {
 	FetchProblem string     `json:"fetch_problem,omitempty"`
 	FetchFailed  *time.Time `json:"fetch_failed,omitempty"` // since when
 	FetchNext    *time.Time `json:"fetch_next,omitempty"`
+	Code         bool       `json:"code"`            // there is one of an account; nothing gives it back
 	Newer        string     `json:"newer,omitempty"` // version of the engine
 }
 
@@ -83,8 +106,16 @@ func (s *Service) ipsSettings() (*model.IPS, error) {
 
 // IPS tells how it is.
 func (s *Service) IPS() (IPSState, error) {
+	account, err := s.Store.IPSAccount()
+	if err != nil {
+		return IPSState{}, err
+	}
 	if s.Agent == nil {
-		return IPSState{IPSStatus: agent.IPSStatus{State: agent.IPSOff}}, nil
+		return IPSState{IPSStatus: agent.IPSStatus{State: agent.IPSOff}, Code: account.Code != ""}, nil
+	}
+	settings, err := s.ipsSettings()
+	if err != nil {
+		return IPSState{}, err
 	}
 	seen, err := s.Store.IPSSeen()
 	if err != nil {
@@ -94,16 +125,16 @@ func (s *Service) IPS() (IPSState, error) {
 	if err != nil {
 		return IPSState{}, err
 	}
-	out := IPSState{IPSStatus: st}
+	out := IPSState{IPSStatus: st, Code: account.Code != ""}
 	x := &s.ips
 	x.mu.Lock()
 	out.Lost += x.left
-	if since := x.try.since; x.try.problem != "" {
+	if since := x.try.since; x.try.problem != "" && x.tried == settings.From() {
 		out.FetchProblem, out.FetchFailed = x.try.problem, &since
 	}
 	x.mu.Unlock()
 	if ipsRuns(st) {
-		next := s.ipsNext()
+		next := s.ipsNext(settings.From())
 		out.FetchNext = &next
 	}
 	if up, err := s.Agent.Updates(); err == nil {
@@ -144,7 +175,7 @@ func (s *Service) ipsRules() (*agent.IPSFile, []ips.Rule) {
 	return x.set, x.rules
 }
 
-func (s *Service) ipsNext() time.Time {
+func (s *Service) ipsNext(from string) time.Time {
 	set, _ := s.ipsRules()
 	x := &s.ips
 	x.mu.Lock()
@@ -153,44 +184,113 @@ func (s *Service) ipsNext() time.Time {
 		x.minute = time.Duration(1+rand.IntN(60)) * time.Minute
 	}
 	switch {
-	case x.try.problem != "":
+	case x.try.problem != "" && x.tried == from:
 		return x.try.at.Add(ipsRetry)
-	case set == nil:
+	case set == nil || set.Source != from:
 		return time.Time{}
 	}
 	return set.Fetched.Add(24*time.Hour + x.minute)
 }
 
-// unpack reads the file of rules from an archive, by its name. Whatever else is in it is not looked at.
-func unpack(b []byte, name string) (string, error) {
+// unpack reads the files of rules from an archive, by their names, and the newest date of them. Whatever else is in it is
+// not looked at.
+func unpack(b []byte, names *regexp.Regexp) (string, time.Time, error) {
+	var text strings.Builder
+	var dated time.Time
 	z, err := gzip.NewReader(bytes.NewReader(b))
 	if err != nil {
-		return "", errors.New("it is not an archive of rules")
+		return "", dated, errors.New("it is not an archive of rules")
 	}
 	all := &io.LimitedReader{R: z, N: ipsText + 1}
 	for t := tar.NewReader(all); ; {
 		h, err := t.Next()
-		if all.N <= 0 {
-			return "", errors.New("the archive is too large when it is unpacked")
+		if err == nil && h.Typeflag == tar.TypeReg && names.MatchString(h.Name) {
+			if text.Len() > 0 {
+				text.WriteByte('\n')
+			}
+			_, err = io.Copy(&text, t)
+			if h.ModTime.After(dated) {
+				dated = h.ModTime
+			}
 		}
-		if errors.Is(err, io.EOF) {
-			return "", errors.New("the archive has no rules")
+		switch {
+		case all.N <= 0:
+			return "", dated, errors.New("the archive is too large when it is unpacked")
+		case errors.Is(err, io.EOF) && text.Len() == 0:
+			return "", dated, errors.New("the archive has no rules")
+		case errors.Is(err, io.EOF):
+			return text.String(), dated, nil
+		case err != nil:
+			return "", dated, errors.New("the archive is damaged")
 		}
-		if err != nil {
-			return "", errors.New("the archive is damaged")
-		}
-		if h.Typeflag != tar.TypeReg || h.Name != name {
-			continue
-		}
-		text, err := io.ReadAll(t)
-		if all.N <= 0 {
-			return "", errors.New("the archive is too large when it is unpacked")
-		}
-		if err != nil {
-			return "", errors.New("the archive is damaged")
-		}
-		return string(text), nil
 	}
+}
+
+// codeExists refuses to choose the rules of an account without its code. What an earlier revision or a backup brings back is
+// not refused: then the page tells that the code is missing.
+func (s *Service) codeExists(from string, d *model.Document) error {
+	if to := d.Index()["ips"].Data.(*model.IPS).From(); to == from || to != model.IPSAccount {
+		return nil
+	}
+	if a, err := s.Store.IPSAccount(); err != nil || a.Code != "" {
+		return err
+	}
+	return codeMissing
+}
+
+// SetIPSCode keeps the code of an account at snort.org; an empty one removes it.
+func (s *Service) SetIPSCode(code string) error {
+	if code = strings.TrimSpace(code); code != "" && !codePattern.MatchString(code) {
+		return codeNotKnown
+	}
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	if settings, err := s.ipsSettings(); err != nil {
+		return err
+	} else if code == "" && settings.From() == model.IPSAccount {
+		return ErrIPSCode
+	}
+	if err := s.Store.PutIPSAccount(store.IPSAccount{Code: code}); err != nil {
+		return err
+	}
+	s.ips.mu.Lock()
+	defer s.ips.mu.Unlock()
+	s.ips.try.at = time.Time{} // after a failure the next one is now
+	return nil
+}
+
+// download gets the rules of a source. No error has the address, which may have the code.
+func (s *Service) download(ctx context.Context, from string) (text string, dated time.Time, err error) {
+	c := s.Fetcher
+	c.Timeout = 2 * time.Minute
+	if c.Hosts == nil {
+		c.Hosts = ipsHosts
+	}
+	address, names := cmp.Or(s.IPSAddress, communityFrom), communityFile
+	if from == model.IPSAccount {
+		a, err := s.Store.IPSAccount()
+		if err != nil {
+			return "", dated, err
+		}
+		if a.Code == "" {
+			return "", dated, errNoCode
+		}
+		address, names = cmp.Or(s.IPSAddress, accountFrom)+"?oinkcode="+a.Code, accountFiles
+	}
+	b, err := c.Get(ctx, address, ipsArchive)
+	var status fetch.Status
+	if from == model.IPSAccount && errors.As(err, &status) {
+		switch status {
+		case http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity:
+			err = errCode
+		case http.StatusTooManyRequests:
+			err = errTooOften
+		}
+	}
+	if err != nil {
+		return "", dated, err
+	}
+	return unpack(b, names)
 }
 
 // FetchIPSRules gets the rules now, and gives them to the agent.
@@ -201,23 +301,17 @@ func (s *Service) FetchIPSRules(ctx context.Context) error {
 	if s.Agent == nil {
 		return ErrNoAgent
 	}
+	settings, err := s.ipsSettings()
+	if err != nil {
+		return err
+	}
 	now := s.Now()
-	f := &agent.IPSFile{Source: community, Fetched: now}
-	err := func() error {
-		c := s.Fetcher
-		c.Timeout = time.Minute
-		if c.Hosts == nil {
-			c.Hosts = ipsHosts
-		}
-		b, err := c.Get(ctx, cmp.Or(s.IPSAddress, communityFrom), ipsArchive)
-		if err != nil {
-			return IPSFailure{err}
-		}
-		if f.Text, err = unpack(b, communityFile); err != nil {
-			return IPSFailure{err}
-		}
-		return s.Agent.SetIPSRules(*f) // it looks at each rule again, and trusts nothing of this
-	}()
+	f := &agent.IPSFile{Source: settings.From(), Fetched: now}
+	if f.Text, f.Dated, err = s.download(ctx, f.Source); err != nil {
+		err = IPSFailure{err}
+	} else {
+		err = s.Agent.SetIPSRules(*f) // it looks at each rule again, and trusts nothing of this
+	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -229,7 +323,10 @@ func (s *Service) FetchIPSRules(ctx context.Context) error {
 	}
 	x.mu.Lock()
 	was := x.try
-	x.try = listTry{at: now}
+	if x.tried != f.Source {
+		was = listTry{}
+	}
+	x.try, x.tried = listTry{at: now}, f.Source
 	if err != nil {
 		x.try.problem, x.try.since = err.Error(), now
 		if was.problem != "" {
@@ -334,7 +431,7 @@ func (s *Service) followIPS(ctx context.Context) error {
 	if !settings.Enabled || !ipsRuns(st) {
 		return nil
 	}
-	if now := s.Now(); !now.Before(s.ipsNext()) {
+	if now := s.Now(); !now.Before(s.ipsNext(settings.From())) {
 		return s.FetchIPSRules(ctx)
 	} else if set, _ := s.ipsRules(); set != nil && st.State == agent.IPSNoRules && st.Held == nil && now.Sub(x.sent) > 10*time.Minute { // the agent lost them
 		x.sent = now

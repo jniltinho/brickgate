@@ -77,7 +77,20 @@ signal; and one line of Snort changed, because it wants a raw socket for answers
 segments and byte by byte, in the body of HTTP, and all that follows on that connection. **Not blocked: something cut over several segments in a protocol that Snort does not know.** It arrives. Four settings of the
 reassembly were tried and do not change it. The page says it.
 
-Not known yet: the file of an account (1.5).
+**The file of an account (1.5).** `snortrules-snapshot-3900.tar.gz`, the newest that snort.org lists for Snort 3, works with 3.13.3.0; of it, `rules/snort3-*.rules`. Free account, December 2026:
+
+| | |
+|---|---|
+| Packed, unpacked | 14.2 MB, 56 MB; the text of the rules 26 MB |
+| Rules in text | 48,060, of which 47,896 pass the check |
+| Compiled rules, in `so_rules` | about 4,700, never used |
+| In use, every group on | 9,673: clients 4,671, malware 3,115, servers 1,199, systems 637, protocols 26 (counted before the last options were allowed) |
+| Ready | 0.5 s |
+| Memory, four queues, no traffic | 226 MB with one engine, 440 MB with two |
+| If all of them were in use | 1.3 GB with two engines, ready in 2.5 s |
+
+It fits the limits of the community rules, 50 MB packed and 80 MB unpacked, so there is one limit for both. `Talos_LightSPD.tar.gz`, 169 MB, is for many versions of Snort and is not needed.
+Not seen: these rules with real traffic, and a paid subscription.
 
 ## Goals / Non-Goals
 
@@ -197,7 +210,7 @@ older than 60 days behind a newer one, the page says so.
 
 ### 6. Rules
 
-The process without privileges fetches over HTTPS, from `www.snort.org` and the hosts of its storage by name, never a private address, 60 seconds and 50 MB at most, once a
+The process without privileges fetches over HTTPS, from `www.snort.org` and the hosts of its storage by name, never a private address, 2 minutes and 50 MB at most, once a
 day at a random minute. The archive is read in memory, by known names, with a limit of the size unpacked.
 
 One package of Go checks each rule as text: complete, one line, at most 32 KB, only options and forms of values on a list. No `include`, path, Lua or compiled rule.
@@ -206,7 +219,7 @@ anything, because it does not trust the console process. The text of a rule that
 
 **The account.** The setting is one choice: *Community* or *My account*. One source at a time, so no rule exists twice. Registered or paid is
 decided by snort.org from the code; we do not ask which, and show the date of the newest rule instead of guessing. Both go through the same checks, limits and
-steps as the community rules; the limits of size are per source and come from 1.5. An account's set is larger: the page shows the memory of the engine, and a set
+steps as the community rules; the limits of size are the same (1.5). An account's set is larger: the page shows the memory of the engine, and a set
 that does not fit is refused by step 1 of decision 4, with the old one in use.
 
 The code is a secret that snort.org takes in the address. It is in the database, in a row of its own, never in a revision, the changelog, the agent or
@@ -220,7 +233,9 @@ When a download is refused or fails, the last good set stays and the page warns.
 blocked without anybody asking. What snort.org does when a subscription ends is not known: if it goes on with the registered rules, they come into use like any new set, and the
 date of the newest rule shows it.
 
-The choice *My account* is in the product only when 1.5 was passed. Until then the page shows the community rules alone.
+An earlier revision or a backup without the code may bring *My account* back: it is not refused, and the page says that the code is missing.
+
+1.5 was passed, so *My account* is offered.
 
 Nobody signs these files. Who takes snort.org over can blind the engine, or block what they want where it blocks. Hence the last good set, and a set with less than half
 of the rules in use waits for an administrator.

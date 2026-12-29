@@ -179,10 +179,11 @@ func (s *Service) ChangeHeld(author, source string, edit func(*model.Document) e
 func (s *Service) change(held bool, author, source string, edit func(*model.Document) error) (store.Revision, error) {
 	return s.apply(held, func() (store.Revision, error) {
 		return s.Store.Change(author, source, func(d *model.Document) error {
+			from := d.Index()["ips"].Data.(*model.IPS).From()
 			if err := edit(d); err != nil {
 				return err
 			}
-			return s.accountsExist(d)
+			return errors.Join(s.accountsExist(d), s.codeExists(from, d))
 		})
 	})
 }

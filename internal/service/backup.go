@@ -97,6 +97,9 @@ func (s *Service) BackupContent(author, comment string) (*backup.Content, error)
 	if c.Mail, err = s.Store.MailAccount(); err != nil {
 		return nil, err
 	}
+	if c.IPS, err = s.Store.IPSAccount(); err != nil {
+		return nil, err
+	}
 	c.WireGuard = s.wireGuardKey()
 	if pair, _ := s.Certificate(); pair != nil {
 		for _, der := range pair.Certificate {
@@ -182,12 +185,13 @@ type Restoring struct {
 	devices  []store.Device
 	cert     store.Certificate
 	mail     store.MailAccount
+	ips      store.IPSAccount
 }
 
 // PlanRestore checks a backup completely. cards names the card of this machine for each one that is missing.
 func (s *Service) PlanRestore(c *backup.Content, cards map[string]string) (*Restoring, error) {
 	p := &Restoring{At: c.At, Author: c.Author, Comment: c.Comment, Version: c.Version, Accounts: []string{}, Missing: []string{},
-		document: c.Document.Clone(), accounts: store.Accounts(c.Accounts), devices: c.Devices, cert: c.Certificate, mail: c.Mail}
+		document: c.Document.Clone(), accounts: store.Accounts(c.Accounts), devices: c.Devices, cert: c.Certificate, mail: c.Mail, ips: c.IPS}
 	links, err := s.Links()
 	if err != nil {
 		return nil, err
@@ -261,7 +265,7 @@ func (s *Service) RestoreBackup(author, source string, p *Restoring) (store.Revi
 		return store.Revision{}, model.Issues{{Field: "cards", Message: fmt.Sprintf("choose a card for %s", p.Missing[0])}}
 	}
 	r, err := s.apply(true, func() (store.Revision, error) {
-		return s.Store.RestoreBackup(author, source, p.document, p.accounts, p.devices, p.cert, p.mail)
+		return s.Store.RestoreBackup(author, source, p.document, p.accounts, p.devices, p.cert, p.mail, p.ips)
 	})
 	s.tellAgent() // after an undo by time, Watch does it
 	return r, err

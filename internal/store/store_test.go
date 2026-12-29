@@ -257,7 +257,7 @@ func restore(t *testing.T, cfg config.Config) {
 	}
 	try := func(state string) {
 		t.Helper()
-		r, err := s.RestoreBackup("ana", "", d, in, devices, Certificate{Chain: "chain", Key: "key"}, MailAccount{Server: "mail.example", Password: "restored"})
+		r, err := s.RestoreBackup("ana", "", d, in, devices, Certificate{Chain: "chain", Key: "key"}, MailAccount{Server: "mail.example", Password: "restored"}, IPSAccount{Code: "restored"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -296,7 +296,7 @@ func restore(t *testing.T, cfg config.Config) {
 	if list, err := s.Tokens(); err != nil || len(list) != 0 {
 		t.Errorf("tokens of accounts that are gone: %+v %v", list, err)
 	}
-	if _, err := s.RestoreBackup("ana", "", d, nil, nil, Certificate{}, MailAccount{}); !errors.Is(err, ErrLastAdmin) {
+	if _, err := s.RestoreBackup("ana", "", d, nil, nil, Certificate{}, MailAccount{}, IPSAccount{}); !errors.Is(err, ErrLastAdmin) {
 		t.Errorf("a backup without an administrator: %v", err)
 	}
 	if err := s.AddBackup(&Backup{Content: bytes.Repeat([]byte{0, 1}, 1<<20)}, 1); err != nil {

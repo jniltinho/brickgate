@@ -152,6 +152,7 @@ func (a *api) routes() []route {
 		{"GET", "/api/ips/rules", reader, program, a.ipsRules},
 		{"POST", "/api/ips/rules/fetch", changer, program, a.fetchIPSRules},
 		{"POST", "/api/ips/rules/accept", changer, program, a.acceptIPSRules},
+		{"PUT", "/api/ips/code", changer, browser, a.setIPSCode},
 		{"POST", "/api/ips/retry", changer, program, a.retryIPS},
 		{"GET", "/api/usage", reader, program, a.usage},
 		{"GET", "/api/usage/:interface/now", reader, program, a.usageNow},
@@ -407,7 +408,7 @@ func errorHandler(c *echo.Context, err error) {
 		p.Status, p.Detail = 404, err.Error()
 	case errors.Is(err, model.ErrStale), errors.Is(err, model.ErrFixed), errors.Is(err, store.ErrConflict),
 		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin), errors.Is(err, agent.ErrWaiting), errors.Is(err, agent.ErrNotWaiting),
-		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, agent.ErrNoShellUser), errors.Is(err, agent.ErrShellPassword), errors.Is(err, agent.ErrCapturing), errors.Is(err, agent.ErrNoCapture), errors.Is(err, agent.ErrUpdating), errors.Is(err, agent.ErrNoUpdate), errors.Is(err, agent.ErrNoList), errors.Is(err, agent.ErrListed), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent), errors.Is(err, service.ErrIPSOff), errors.Is(err, agent.ErrNoHeld),
+		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, agent.ErrNoShellUser), errors.Is(err, agent.ErrShellPassword), errors.Is(err, agent.ErrCapturing), errors.Is(err, agent.ErrNoCapture), errors.Is(err, agent.ErrUpdating), errors.Is(err, agent.ErrNoUpdate), errors.Is(err, agent.ErrNoList), errors.Is(err, agent.ErrListed), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent), errors.Is(err, service.ErrIPSOff), errors.Is(err, service.ErrIPSCode), errors.Is(err, agent.ErrNoHeld),
 		errors.Is(err, service.ErrCertificateFile), errors.Is(err, service.ErrFactorOn), errors.Is(err, service.ErrFactorOff), errors.Is(err, service.ErrFactorStart),
 		errors.Is(err, service.ErrMailTLS), errors.Is(err, service.ErrMailPassword), errors.Is(err, service.ErrMailSettings), errors.Is(err, service.ErrMailUser):
 		p.Status, p.Detail = 409, err.Error()

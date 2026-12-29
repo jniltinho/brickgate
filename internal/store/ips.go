@@ -31,6 +31,41 @@ type IPSEvent struct {
 	Reason          string `gorm:"size:20" json:"reason,omitempty"`
 }
 
+// IPSAccount is the code of an account at snort.org, for its rules.
+type IPSAccount struct {
+	ID   uint   `gorm:"primaryKey" json:"-"`
+	Code string `gorm:"size:100" json:"code,omitempty"`
+}
+
+// IPSAccount is empty without a code.
+func (s *Store) IPSAccount() (IPSAccount, error) { return ipsAccount(s.db) }
+
+func ipsAccount(tx *gorm.DB) (IPSAccount, error) {
+	var a []IPSAccount
+	if err := tx.Find(&a).Error; err != nil || len(a) == 0 {
+		return IPSAccount{}, err
+	}
+	return a[0], nil
+}
+
+// PutIPSAccount replaces it; one without a code leaves none.
+func (s *Store) PutIPSAccount(a IPSAccount) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := notHeld(tx); err != nil {
+			return err
+		}
+		return putIPSAccount(tx, a)
+	})
+}
+
+func putIPSAccount(tx *gorm.DB, a IPSAccount) error {
+	if a.Code == "" {
+		return tx.Where("id = 1").Delete(&IPSAccount{}).Error
+	}
+	a.ID = 1
+	return tx.Save(&a).Error
+}
+
 // IPSSeen is the last event of the agent that is stored.
 type IPSSeen struct {
 	ID     uint64 `gorm:"primaryKey"`

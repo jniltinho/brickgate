@@ -80,6 +80,7 @@ type (
 	IPSRules struct {
 		Source  string         `json:"source,omitempty"`
 		Fetched time.Time      `json:"fetched"`
+		Dated   time.Time      `json:"dated,omitzero"` // the files, by snort.org
 		Hash    string         `json:"hash,omitempty"`
 		Total   int            `json:"total"`
 		Left    map[string]int `json:"left,omitempty"` // out, by reason
@@ -88,6 +89,7 @@ type (
 	IPSFile struct {
 		Source  string    `json:"source"`
 		Fetched time.Time `json:"fetched"`
+		Dated   time.Time `json:"dated,omitzero"`
 		Text    string    `json:"text"`
 	}
 	// IPSEvent is one time that a rule matched.
@@ -250,7 +252,7 @@ func (x *inspection) setRules(in IPSFile) error {
 	if len(in.Source) > 50 || useful(rules) == 0 {
 		return model.Issues{{Message: "this is not a set of rules"}}
 	}
-	s := &ruleSet{IPSRules: IPSRules{Source: in.Source, Fetched: in.Fetched, Total: len(rules), Left: map[string]int{}}, rules: rules}
+	s := &ruleSet{IPSRules: IPSRules{Source: in.Source, Fetched: in.Fetched, Dated: in.Dated, Total: len(rules), Left: map[string]int{}}, rules: rules}
 	for why, n := range left {
 		s.Left[why.Error()] = n
 	}
@@ -267,7 +269,7 @@ func (x *inspection) setRules(in IPSFile) error {
 	if x.good != nil && x.good.Source == s.Source {
 		if x.good.Hash == s.Hash {
 			x.next = nil
-			x.good.Fetched = s.Fetched
+			x.good.Fetched, x.good.Dated = s.Fetched, s.Dated
 			_ = os.Remove(filepath.Join(x.dir, "rules.new"))
 			return x.write("rules", x.good)
 		}

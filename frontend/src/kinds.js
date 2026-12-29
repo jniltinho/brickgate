@@ -1064,6 +1064,23 @@ export const kinds = {
         ],
         hint: 'Block: the traffic of the protected networks stops until it works again',
       },
+      {
+        key: 'source',
+        label: 'Rules from',
+        type: 'select',
+        options: [
+          ['', 'Community'],
+          ['account', 'My account'],
+        ],
+        hint: 'My account: those of your account at snort.org, free or paid, in the place of the community rules',
+      },
+      {
+        key: 'licence',
+        label: 'Licence',
+        type: 'checkbox',
+        when: (d) => d.source === 'account',
+        hint: 'I accepted the licence of the rules at snort.org, and may use them here',
+      },
       { key: 'keep_days', label: 'Keep the events for (days)', type: 'number', hint: 'From 1 to 365' },
     ],
   },

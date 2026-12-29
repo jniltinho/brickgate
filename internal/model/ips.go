@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"slices"
 )
 
@@ -17,6 +18,12 @@ const (
 	IPSStop = "stop"
 )
 
+// Where the rules come from.
+const (
+	IPSCommunity = "community"
+	IPSAccount   = "account" // of the administrator at snort.org
+)
+
 // IPSGroups are the groups of rules.
 var IPSGroups = []string{"os", "servers", "clients", "protocols", "malware"}
 
@@ -30,7 +37,9 @@ type (
 		Failure  string            `json:"failure"`                // pass, stop
 		Groups   map[string]string `json:"groups"`                 // each of IPSGroups: off, warn, block
 		Changed  []IPSChange       `json:"changed,omitempty"`
-		KeepDays int               `json:"keep_days"` // events
+		KeepDays int               `json:"keep_days"`         // events
+		Source   string            `json:"source,omitempty"`  // community, which is also the empty one, or account
+		Licence  bool              `json:"licence,omitempty"` // of the account: accepted at snort.org
 	}
 	// IPSChange gives a rule another action than that of its group. It does nothing while the group is off.
 	IPSChange struct {
@@ -46,6 +55,9 @@ type (
 	}
 )
 
+// From is where the rules come from.
+func (x *IPS) From() string { return cmp.Or(x.Source, IPSCommunity) }
+
 func (v *validator) ips(o Object, x *IPS) {
 	action := func(a string) bool { return a == IPSOff || a == IPSWarn || a == IPSBlock }
 	if x.Enabled {
@@ -60,6 +72,8 @@ func (v *validator) ips(o Object, x *IPS) {
 		}
 	}
 	v.check(x.Failure == IPSPass || x.Failure == IPSStop, o, "failure", "unknown choice")
+	v.check(x.From() == IPSCommunity || x.From() == IPSAccount, o, "source", "unknown choice")
+	v.check(x.From() != IPSAccount || x.Licence, o, "licence", "the licence of the rules has to be accepted at snort.org first")
 	for _, g := range IPSGroups {
 		v.check(action(x.Groups[g]), o, "groups", "each group needs an action: off, warn or block")
 	}

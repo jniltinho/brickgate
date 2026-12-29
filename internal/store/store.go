@@ -86,7 +86,7 @@ func Open(cfg config.Config) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("database: %w", err)
 	}
-	if err := db.AutoMigrate(&Revision{}, &Account{}, &Session{}, &Token{}, &Device{}, &Event{}, &VPNState{}, &Sample{}, &Backup{}, &Certificate{}, &Held{}, &Usage{}, &Setup{}, &MailAccount{}, &Mail{}, &AlertState{}, &IPSEvent{}, &IPSSeen{}); err != nil {
+	if err := db.AutoMigrate(&Revision{}, &Account{}, &Session{}, &Token{}, &Device{}, &Event{}, &VPNState{}, &Sample{}, &Backup{}, &Certificate{}, &Held{}, &Usage{}, &Setup{}, &MailAccount{}, &Mail{}, &AlertState{}, &IPSEvent{}, &IPSSeen{}, &IPSAccount{}); err != nil {
 		return nil, fmt.Errorf("database: %w", err)
 	}
 	return &Store{db}, nil

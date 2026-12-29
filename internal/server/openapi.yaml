@@ -411,6 +411,11 @@ paths:
     post:
       summary: "Use the set that waits because it is much smaller than the one of before"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/ips/code:
+    put:
+      summary: "The code of an account at snort.org, whose rules `source: account` of the settings uses; an empty one removes it. Nothing gives it back: /api/ips has only whether there is one"
+      requestBody: { content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string, maxLength: 100 } } } } } }
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/ips/retry:
     post:
       summary: "Start the engine again after it failed too often"

@@ -568,13 +568,20 @@ func newMachine(t *testing.T, s *service.Service, m *machine) string {
 // published is where the address lists and the rules of the intrusion prevention come from.
 var published = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/rules.tar.gz" {
+		name := "snort3-community-rules/snort3-community.rules"
+		if r.URL.RawQuery != "" {
+			if name = "rules/snort3-server-webapp.rules"; r.URL.Query().Get("oinkcode") != strings.Repeat("0a", 20) {
+				w.WriteHeader(422)
+				return
+			}
+		}
 		text := `alert tcp any any -> any 80 ( msg:"MALWARE-CNC example outbound"; content:"one",fast_pattern,nocase; metadata:policy balanced-ips drop; sid:1000001; rev:1; )
 alert tcp any any -> any 80 ( msg:"SERVER-WEBAPP example traversal attempt"; content:"two",fast_pattern,nocase; metadata:policy balanced-ips drop; sid:1000002; rev:1; )
 alert udp any any -> any 53 ( msg:"PROTOCOL-DNS example query"; content:"three",fast_pattern,nocase; sid:1000003; rev:1; )
 `
 		z := gzip.NewWriter(w)
 		f := tar.NewWriter(z)
-		_ = f.WriteHeader(&tar.Header{Name: "snort3-community-rules/snort3-community.rules", Mode: 0o600, Size: int64(len(text))})
+		_ = f.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: int64(len(text))})
 		_, _ = f.Write([]byte(text))
 		_ = f.Close()
 		_ = z.Close()

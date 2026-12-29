@@ -71,7 +71,19 @@ apt update && apt install brickgate-snort</pre>
       <dt>{{ t('Rules') }}</dt>
       <dd>
         <template v-if="time(ips.rules.fetched)">
-          {{ t('Community rules of snort.org, fetched {when}', { when: when(time(ips.rules.fetched)) }) }}
+          {{
+            t(
+              ips.rules.source === 'account'
+                ? 'Rules of your account at snort.org, fetched {when}'
+                : 'Community rules of snort.org, fetched {when}',
+              {
+                when: when(time(ips.rules.fetched)),
+              },
+            )
+          }}
+          <span v-if="time(ips.rules.dated)" class="text-fg-muted">
+            ({{ t('the newest are of {when}', { when: when(time(ips.rules.dated)) }) }})
+          </span>
           <span v-if="old" class="text-warn">{{ t('They are more than 7 days old.') }}</span>
         </template>
         <template v-else>{{ t('None yet') }}</template>

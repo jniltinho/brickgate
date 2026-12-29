@@ -56,6 +56,49 @@ test('it is turned on for a network, and gets its rules by itself', async ({ pag
   await toast(page, 'The rules were fetched')
 })
 
+test('the rules of an account need its code, which nothing shows again', async ({ page }) => {
+  await page.goto('/protection/ips')
+  const code = page.getByLabel('Code (oinkcode)')
+  const set = async (value) => {
+    await code.fill(value)
+    await page.getByRole('button', { name: 'Save the code' }).click()
+  }
+  await expect(page.getByText('No code is saved')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Remove the code' })).toHaveCount(0)
+  await page.getByLabel('Rules from').selectOption('My account')
+  await apply(page)
+  await expect(page.getByText('has to be accepted at snort.org first')).toBeVisible()
+  await page.getByLabel('Licence').check()
+  await apply(page)
+  await expect(page.getByText('save the code of the account at snort.org first')).toBeVisible()
+  await set('short')
+  await expect(page.getByText('a code has 40 characters')).toBeVisible()
+  await set('1b'.repeat(20))
+  await toast(page, 'The code was saved')
+  await expect(code).toHaveValue('')
+  await expect(page.getByText('A code is saved')).toBeVisible()
+  await apply(page)
+  await toast(page, 'Intrusion prevention was saved')
+  await page.getByRole('button', { name: 'Fetch now' }).click()
+  await expect(page.getByText('does not take the code').first()).toBeVisible()
+  await expect(page.getByText('Community rules of snort.org')).toBeVisible() // those of before stay
+  await set('0a'.repeat(20))
+  await expect(page.getByText('Rules of your account at snort.org')).toBeVisible({ timeout: 10000 })
+  await shot(page, 'ips-account')
+  await page.reload()
+  await expect(page.getByText('A code is saved')).toBeVisible()
+  await expect(code).toHaveValue('')
+  await page.getByRole('button', { name: 'Remove the code' }).click()
+  await expect(page.getByText('choose the community rules first')).toBeVisible()
+  await page.getByLabel('Rules from').selectOption('Community')
+  await apply(page)
+  await toast(page, 'Intrusion prevention was saved')
+  await page.getByRole('button', { name: 'Remove the code' }).click()
+  await expect(page.getByText('No code is saved')).toBeVisible()
+  await page.getByRole('button', { name: 'Fetch now' }).click()
+  await expect(page.getByText('Community rules of snort.org')).toBeVisible()
+})
+
 test('each group has its action', async ({ page }) => {
   await page.goto('/protection/ips/patterns')
   await expect(row(page, 'Servers')).toContainText('1')
@@ -142,7 +185,7 @@ test('an auditor only looks', async ({ browser, baseURL }) => {
   for (const path of pages.filter((p) => p.startsWith('/protection/ips'))) {
     await page.goto(path)
     await expect(page.getByRole('main')).toBeVisible()
-    for (const name of ['Apply', 'Fetch now', /^Actions of/, 'Change a rule…', 'New exception…'])
+    for (const name of ['Apply', 'Fetch now', 'Save the code', 'Remove the code', /^Actions of/, 'Change a rule…', 'New exception…'])
       await expect(page.getByRole('main').getByRole('button', { name })).toHaveCount(0)
   }
   await page.goto('/protection/ips/events')

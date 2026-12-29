@@ -25,13 +25,20 @@ type Client struct {
 }
 
 // Address tells whether a text is an address that may be fetched.
-func Address(text string) bool {
+func Address(text string) bool { return len(text) <= 500 && https(text) }
+
+func https(text string) bool {
 	u, err := url.Parse(text)
-	return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.Fragment == "" && len(text) <= 500
+	return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.Fragment == ""
 }
 
 // ErrMissing is a file that the server does not have.
 var ErrMissing = errors.New("the server has no such file")
+
+// Status is the answer of a server that does not give the file.
+type Status int
+
+func (s Status) Error() string { return fmt.Sprintf("the server answers %d", int(s)) }
 
 var errInside = errors.New("the address leads to this firewall or to a private network")
 
@@ -93,9 +100,10 @@ func (c Client) Get(ctx context.Context, address string, limit int64) ([]byte, e
 		return nil
 	}}).DialContext
 	client := http.Client{Transport: t, CheckRedirect: func(r *http.Request, via []*http.Request) error {
-		if len(via) > 5 || !Address(r.URL.String()) || !c.asks(r.URL.String()) {
-			return errors.New("it sends to an address that is not fetched")
+		if len(via) > 5 || !https(r.URL.String()) || len(r.URL.String()) > 5000 /* a storage signs them */ || !c.asks(r.URL.String()) {
+			return fmt.Errorf("it sends to %s, which is not fetched", r.URL.Host)
 		}
+		r.Header.Del("Referer") // the address may have a code in it
 		return nil
 	}}
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
@@ -116,7 +124,7 @@ func (c Client) Get(ctx context.Context, address string, limit int64) ([]byte, e
 		return nil, ErrMissing
 	}
 	if w.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("the server answers %d", w.StatusCode)
+		return nil, Status(w.StatusCode)
 	}
 	b, err := io.ReadAll(io.LimitReader(w.Body, limit+1))
 	if err == nil && int64(len(b)) > limit {

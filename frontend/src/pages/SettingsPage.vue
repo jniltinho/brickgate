@@ -10,6 +10,7 @@ import { every, loadUsage } from '../usage'
 import { useVPN, vpn } from '../openvpn'
 import { useWireGuard, wireguard } from '../wireguard'
 import SettingsBox from '../components/SettingsBox.vue'
+import IPSAccount from '../components/IPSAccount.vue'
 import IPSState from '../components/IPSState.vue'
 import MailState from '../components/MailState.vue'
 import OpenAccess from '../components/OpenAccess.vue'
@@ -47,6 +48,7 @@ const browsing = ref('') // one list of objects for all the boxes
       <UsageState v-if="kind === 'usage'" guide />
       <IPSState v-if="kind === 'ips'" />
     </SettingsBox>
+    <IPSAccount v-if="kind === 'ips'" />
     <section v-if="kind === 'ips'" class="section" :aria-label="t('What it does not see')">
       <h2 class="section-title">{{ t('What it does not see') }}</h2>
       <ul class="list-disc space-y-1 py-2 pr-3 pl-8">

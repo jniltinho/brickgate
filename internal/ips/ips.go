@@ -48,22 +48,23 @@ var (
 	either    = regexp.MustCompile(`^[A-Za-z0-9 _-]*$`)
 	number    = regexp.MustCompile(`^[0-9]{1,10}$`)
 	text      = `"(?:[^"\\]|\\.)*"`
+	field     = regexp.MustCompile(`^[A-Za-z0-9 _,-]*$`)
 	quoted    = regexp.MustCompile(`^` + text + `$`)
 	search    = regexp.MustCompile(`^!? ?` + text + `(?:,[A-Za-z0-9 _,-]+)?$`)
 	reference = regexp.MustCompile(`^[a-z0-9]+,[^"\\]+$`)
 )
 
-// options of the rules that may be used, each with the form of its value. They are those of the community rules: what
-// others need is added when it was seen with the engine.
+// options of the rules that may be used, each with the form of its value. They are those of the community rules and
+// most of those of an account: what others need is added when it was seen with the engine.
 var options = map[string]*regexp.Regexp{
 	"msg": quoted, "gid": number, "sid": number, "rev": number, "classtype": either, "metadata": plain, "reference": reference, "service": plain,
 	"content": search, "pcre": search, "dce_opnum": quoted, "http_param": search,
-	"bufferlen": plain, "isdataat": plain, "dsize": plain, "byte_test": plain, "byte_jump": plain, "byte_extract": plain,
+	"bufferlen": plain, "isdataat": plain, "dsize": plain, "byte_test": plain, "byte_jump": plain, "byte_extract": plain, "byte_math": plain,
 	"base64_decode": plain, "base64_data": bare, "ber_data": plain, "ber_skip": plain,
 	"pkt_data": bare, "raw_data": bare, "file_data": bare,
-	"http_uri": either, "http_raw_uri": either, "http_header": either, "http_raw_header": either, "http_cookie": either, "http_raw_cookie": either,
-	"http_client_body": bare, "http_method": bare, "http_stat_code": bare, "http_stat_msg": bare,
-	"sip_header": bare, "sip_method": plain, "sip_stat_code": plain, "ssl_state": plain, "ssl_version": plain,
+	"http_uri": either, "http_raw_uri": either, "http_header": field, "http_raw_header": field, "http_cookie": either, "http_raw_cookie": either,
+	"http_client_body": bare, "http_raw_body": bare, "http_version": bare, "http_num_headers": plain, "http_header_test": plain, "http_method": bare, "http_stat_code": bare, "http_stat_msg": bare,
+	"sip_header": bare, "sip_body": bare, "sip_method": plain, "sip_stat_code": plain, "ssl_state": plain, "ssl_version": plain,
 	"dce_iface": plain, "dce_stub_data": bare,
 	"flow": plain, "flowbits": plain, "stream_size": plain, "detection_filter": plain, "tag": plain,
 	"flags": plain, "seq": plain, "ack": plain, "ttl": plain, "id": plain, "ip_proto": plain, "fragbits": plain,

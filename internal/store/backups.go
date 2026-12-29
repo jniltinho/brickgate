@@ -37,6 +37,7 @@ type before struct {
 	Accounts    []Full
 	Certificate Certificate
 	Mail        MailAccount
+	IPS         IPSAccount
 	Tokens      map[string]Token // by the hash
 	Devices     []Device
 }
@@ -159,9 +160,9 @@ func notHeld(tx *gorm.DB) error {
 }
 
 // RestoreBackup writes a configuration as a pending revision and, in the same transaction, replaces the accounts, the
-// certificate and the mail account, which return if the revision is undone. Everybody is signed out, and the tokens of the API, whose
+// certificate, the mail account and the code for the rules of Snort, which return if the revision is undone. Everybody is signed out, and the tokens of the API, whose
 // accounts are gone, return only with the undo.
-func (s *Store) RestoreBackup(author, source string, d *model.Document, accounts []Account, devices []Device, c Certificate, m MailAccount) (Revision, error) {
+func (s *Store) RestoreBackup(author, source string, d *model.Document, accounts []Account, devices []Device, c Certificate, m MailAccount, i IPSAccount) (Revision, error) {
 	edit := func(to *model.Document) error { *to = *d.Clone(); return nil }
 	return s.change(author, source, edit, func(tx *gorm.DB, number uint64) error {
 		if err := grown(tx); err != nil {
@@ -180,6 +181,9 @@ func (s *Store) RestoreBackup(author, source string, d *model.Document, accounts
 		if old.Mail, err = mailAccount(tx); err != nil {
 			return err
 		}
+		if old.IPS, err = ipsAccount(tx); err != nil {
+			return err
+		}
 		if old.Tokens, err = dropTokens(tx); err != nil {
 			return err
 		}
@@ -190,7 +194,7 @@ func (s *Store) RestoreBackup(author, source string, d *model.Document, accounts
 		if err != nil {
 			return err
 		}
-		if err := replaceAccess(tx, accounts, devices, c, m); err != nil {
+		if err := replaceAccess(tx, accounts, devices, c, m, i); err != nil {
 			return err
 		}
 		if err := keepAdmin(tx); err != nil {
@@ -200,7 +204,7 @@ func (s *Store) RestoreBackup(author, source string, d *model.Document, accounts
 	})
 }
 
-func replaceAccess(tx *gorm.DB, accounts []Account, devices []Device, c Certificate, m MailAccount) error {
+func replaceAccess(tx *gorm.DB, accounts []Account, devices []Device, c Certificate, m MailAccount, i IPSAccount) error {
 	all := tx.Session(&gorm.Session{AllowGlobalUpdate: true})
 	if err := errors.Join(all.Delete(&Session{}).Error, all.Delete(&Account{}).Error, all.Delete(&Device{}).Error); err != nil {
 		return err
@@ -215,7 +219,7 @@ func replaceAccess(tx *gorm.DB, accounts []Account, devices []Device, c Certific
 			return err
 		}
 	}
-	return errors.Join(putCertificate(tx, c), putMailAccount(tx, m))
+	return errors.Join(putCertificate(tx, c), putMailAccount(tx, m), putIPSAccount(tx, i))
 }
 
 // release ends the time in which a restore can be undone, and undoes it if that is what happened.
@@ -231,5 +235,5 @@ func release(tx *gorm.DB, number uint64, state string) error {
 	if err := json.Unmarshal(h[0].Before, &old); err != nil {
 		return err
 	}
-	return errors.Join(grown(tx), replaceAccess(tx, Accounts(old.Accounts), old.Devices, old.Certificate, old.Mail), returnTokens(tx, old.Tokens))
+	return errors.Join(grown(tx), replaceAccess(tx, Accounts(old.Accounts), old.Devices, old.Certificate, old.Mail, old.IPS), returnTokens(tx, old.Tokens))
 }

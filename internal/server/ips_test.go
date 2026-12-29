@@ -2,10 +2,17 @@ package server
 
 import (
 	"archive/tar"
+	"brickgate/internal/backup"
 	"bytes"
 	"compress/gzip"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"log"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -142,6 +149,29 @@ func TestIPSFetch(t *testing.T) {
 	c.want(409, "POST", path, "")
 }
 
+const groups = `"groups":{"os":"warn","servers":"warn","clients":"warn","protocols":"warn","malware":"block"}`
+
+func putIPS(t *testing.T, c *client, want int, data, field string) {
+	t.Helper()
+	var o struct {
+		Objects []struct {
+			ID      string
+			Version uint64
+		}
+	}
+	_ = json.Unmarshal(c.want(200, "GET", "/api/config", "").Body.Bytes(), &o)
+	version := uint64(0)
+	for _, x := range o.Objects {
+		if x.ID == "ips" {
+			version = x.Version
+		}
+	}
+	b, _ := json.Marshal(map[string]any{"id": "ips", "kind": "ips", "name": "Intrusion prevention", "version": version, "data": json.RawMessage(data)})
+	if got := c.want(want, "PUT", "/api/objects/ips", string(b)).Body.String(); field != "" && !strings.Contains(got, `"field":"`+field+`"`) {
+		t.Errorf("%s: %s", field, got)
+	}
+}
+
 func TestIPSRoutes(t *testing.T) {
 	c, d := intrusion(t)
 	c.want(409, "POST", "/api/ips/rules/accept", "")
@@ -155,33 +185,131 @@ func TestIPSRoutes(t *testing.T) {
 	if got := strings.TrimSpace(c.want(200, "GET", "/api/ips/events", "").Body.String()); got != "[]" {
 		t.Error(got)
 	}
-	object := func(want int, data, field string) {
+	putIPS(t, c, 200, `{"networks":[],"failure":"pass","keep_days":30,`+groups+`}`, "")
+	putIPS(t, c, 422, `{"enabled":true,"networks":[],"failure":"pass","keep_days":30,`+groups+`}`, "networks")
+	putIPS(t, c, 422, `{"networks":[],"failure":"open","keep_days":30,`+groups+`}`, "failure")
+	putIPS(t, c, 422, `{"networks":[],"failure":"pass","keep_days":0,`+groups+`}`, "keep_days")
+	putIPS(t, c, 422, `{"networks":[],"failure":"pass","keep_days":30,"groups":{"os":"warn"}}`, "groups")
+	putIPS(t, c, 422, `{"networks":[],"failure":"pass","keep_days":30,"changed":[{"sid":0,"action":"off"}],`+groups+`}`, "changed")
+}
+
+// The code of an account is nowhere but in its row and in the encrypted backup, and goes only to snort.org.
+func TestIPSAccount(t *testing.T) {
+	var logged bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	defer slog.SetDefault(old)
+	const code, other = "0123456789abcdef0123456789abcdef01234567", "76543210fedcba9876543210fedcba9876543210"
+	const account = `"source":"account","licence":true,`
+	settings := func(more string) string {
+		return `{` + more + `"networks":[],"failure":"pass","keep_days":30,` + groups + `}`
+	}
+	c, d := intrusion(t)
+	set := archive(t, "so_rules/x.rules", "alert compiled", "rules/snort3-malware-cnc.rules", strings.SplitAfter(rulesText, "\n")[0], "rules/snort3-server-webapp.rules", strings.SplitAfter(rulesText, "\n")[1])
+	storage := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(fmt.Sprint(r.Header, r.URL), code) {
+			t.Error("the storage got the code: ", r.Header, r.URL)
+		}
+		_, _ = w.Write(set)
+	}))
+	defer storage.Close()
+	status := 0
+	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Query().Get("oinkcode") != code:
+			w.WriteHeader(422)
+		case status == 1: // nothing comes
+			panic(http.ErrAbortHandler)
+		case status != 0:
+			w.WriteHeader(status)
+		default:
+			http.Redirect(w, r, storage.URL+"/signed", http.StatusFound)
+		}
+	}))
+	s.Config.ErrorLog = log.New(io.Discard, "", 0)
+	defer s.Close()
+	pool := x509.NewCertPool()
+	pool.AddCert(s.Certificate())
+	pool.AddCert(storage.Certificate())
+	c.s.IPSAddress = s.URL
+	c.s.Fetcher = fetch.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}, Inside: true, Hosts: []string{s.Listener.Addr().String(), storage.Listener.Addr().String()}}
+	const put, rules = "/api/ips/code", "/api/ips/rules/fetch"
+	var said strings.Builder
+	want := func(status int, method, path, body, text string) {
 		t.Helper()
-		var o struct {
-			Objects []struct {
-				ID      string
-				Version uint64
-			}
-		}
-		_ = json.Unmarshal(c.want(200, "GET", "/api/config", "").Body.Bytes(), &o)
-		version := uint64(0)
-		for _, x := range o.Objects {
-			if x.ID == "ips" {
-				version = x.Version
-			}
-		}
-		b, _ := json.Marshal(map[string]any{"id": "ips", "kind": "ips", "name": "Intrusion prevention", "version": version, "data": json.RawMessage(data)})
-		if got := c.want(want, "PUT", "/api/objects/ips", string(b)).Body.String(); field != "" && !strings.Contains(got, `"field":"`+field+`"`) {
-			t.Errorf("%s: %s", field, got)
+		got := c.want(status, method, path, body).Body.String()
+		if said.WriteString(got); !strings.Contains(got, text) {
+			t.Errorf("%s %s: %s", method, path, got)
 		}
 	}
-	const groups = `"groups":{"os":"warn","servers":"warn","clients":"warn","protocols":"warn","malware":"block"}`
-	object(200, `{"networks":[],"failure":"pass","keep_days":30,`+groups+`}`, "")
-	object(422, `{"enabled":true,"networks":[],"failure":"pass","keep_days":30,`+groups+`}`, "networks")
-	object(422, `{"networks":[],"failure":"open","keep_days":30,`+groups+`}`, "failure")
-	object(422, `{"networks":[],"failure":"pass","keep_days":0,`+groups+`}`, "keep_days")
-	object(422, `{"networks":[],"failure":"pass","keep_days":30,"groups":{"os":"warn"}}`, "groups")
-	object(422, `{"networks":[],"failure":"pass","keep_days":30,"changed":[{"sid":0,"action":"off"}],`+groups+`}`, "changed")
+
+	putIPS(t, c, 422, settings(account), "source")
+	want(422, "PUT", put, `{"code":"short"}`, `"field":"code"`)
+	want(200, "GET", "/api/ips", "", `"code":false`)
+	want(204, "PUT", put, `{"code":"`+other+`"}`, "")
+	putIPS(t, c, 422, settings(`"source":"account",`), "licence")
+	putIPS(t, c, 422, settings(`"source":"else",`), "source")
+	putIPS(t, c, 200, settings(account), "")
+	want(200, "GET", "/api/ips", "", `"code":true`)
+	want(502, "POST", rules, "", "does not take the code")
+	if d.ipsFile != nil {
+		t.Error("rules without a good code")
+	}
+	want(204, "PUT", put, `{"code":" `+code+` "}`, "")
+	for answer, text := range map[int]string{1: "EOF", 429: "too often", 500: "answers 500"} {
+		status = answer
+		want(502, "POST", rules, "", text)
+	}
+	c.s.Fetcher.Hosts = c.s.Fetcher.Hosts[:1]
+	status = 0
+	want(502, "POST", rules, "", "not fetched")
+	c.s.Fetcher.Hosts = []string{s.Listener.Addr().String(), storage.Listener.Addr().String()}
+	gone := c.s.IPSAddress
+	c.s.IPSAddress = "https://127.0.0.1:1"
+	c.s.Fetcher.Hosts = append(c.s.Fetcher.Hosts, "127.0.0.1:1")
+	want(502, "POST", rules, "", "refused")
+	c.s.IPSAddress = gone
+	want(200, "POST", rules, "", "")
+	if d.ipsFile == nil || d.ipsFile.Source != "account" || strings.Count(d.ipsFile.Text, "alert tcp") != 2 || strings.Contains(d.ipsFile.Text, "compiled") {
+		t.Fatalf("%+v", d.ipsFile)
+	}
+	want(409, "PUT", put, `{"code":""}`, "community rules first")
+
+	want(200, "POST", "/api/backups", `{"comment":""}`, "")
+	sealed := c.want(200, "POST", "/api/backups/1/file", `{"passphrase":"a long passphrase"}`).Body.Bytes()
+	content, err := backup.Open(sealed, "a long passphrase")
+	if err != nil || content.IPS.Code != code || bytes.Contains(sealed, []byte(code)) {
+		t.Fatal("the backup: ", err)
+	}
+	putIPS(t, c, 200, settings(""), "")
+	want(204, "PUT", put, `{"code":""}`, "")
+	want(200, "GET", "/api/ips", "", `"code":false`)
+	for _, path := range []string{"/api/ips", "/api/config", "/api/revisions", "/api/events", "/api/status"} {
+		said.WriteString(c.do("GET", path, "").Body.String())
+	}
+	files, _ := filepath.Glob(filepath.Join(c.s.Machine.DataDir, "*.json"))
+	for _, f := range files {
+		b, _ := os.ReadFile(f)
+		said.Write(b)
+	}
+	if len(files) == 0 {
+		t.Error("no file was looked at")
+	}
+	for _, x := range []string{code, other} {
+		if strings.Contains(said.String()+logged.String(), x) {
+			t.Error("the code is in an answer, a file or the log")
+		}
+	}
+	plan, err := c.s.PlanRestore(content, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.s.RestoreBackup("ana", "", plan); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := c.s.Store.IPSAccount(); a.Code != code {
+		t.Error("the restore does not bring it back")
+	}
 }
 
 // The loop stores the events once, and the dashboard tells each state.

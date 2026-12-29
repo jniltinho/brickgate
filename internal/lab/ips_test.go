@@ -171,7 +171,7 @@ func abs(l *lab, path string) string {
 func (l *lab) engine() {
 	l.Helper()
 	l.copy("gate", "../../dist/brickgate-snort_amd64.deb", "/var/tmp/snort.deb")
-	l.run("gate", "for half in 0.0.0.0/1 128.0.0.0/1; do ip route replace $half via 10.0.2.2 dev eth0; done; apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=60 install -qy /var/tmp/snort.deb; e=$?; ip route del 0.0.0.0/1; ip route del 128.0.0.0/1; exit $e")
+	l.run("gate", "dpkg --purge brickgate-snort 2>&1; for half in 0.0.0.0/1 128.0.0.0/1; do ip route replace $half via 10.0.2.2 dev eth0; done; apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=60 install -qy /var/tmp/snort.deb; e=$?; ip route del 0.0.0.0/1; ip route del 128.0.0.0/1; exit $e")
 }
 
 // inspect has the engine between the machines while another test runs, and sees that it was there until the end.

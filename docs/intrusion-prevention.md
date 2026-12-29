@@ -38,6 +38,57 @@ once, for open connections too.
 
 Equal events of one minute are one line. Events stay 30 days, or as many as you say, and at most 200,000 lines.
 
+## Use the rules of an account
+
+The community rules are free and need nothing. With an account at snort.org the firewall gets many more:
+
+| | Community | Free account | Paid subscription |
+|---|---|---|---|
+| Rules in use, with every group on | about 500 | about 9,700 | not measured |
+| New rules arrive | each day | 30 days after the paid ones | at once |
+| Price | none | none | [by snort.org](https://www.snort.org/products): one for homes and students, one for each sensor of a company |
+
+The numbers are of December 2026. One source is in use at a time: the rules of the account take the place of the community rules.
+
+1. **Create the account.** Open [snort.org/users/sign_up](https://www.snort.org/users/sign_up), type your address of mail and a password,
+   read the [licence](https://www.snort.org/snort_license) and agree to it if it allows what you want to do. Open the message that they
+   send you and confirm the address.
+2. **Find the code.** Sign in at snort.org, click on your address of mail at the top right, and on **Oinkcode** at the left. The code has 40
+   characters, 0 to 9 and a to f. It is like a password: whoever has it fetches rules in your name.
+3. **Save it on the firewall.** *Network Protection › Intrusion prevention › Global*, in the box **Account at snort.org**: paste the code
+   and press **Save the code**. The page says *A code is saved*, and never shows it again.
+4. **Choose the account.** In the box above, set **Rules from** to *My account*, mark **Licence** and press **Apply**.
+5. **See that the rules came.** Within a minute, *Rules* says **Rules of your account at snort.org**, when they were fetched and of when the newest
+   are. Until they were seen to work the rules of before stay in use. **Fetch now** asks at once, and says what is wrong if something is.
+
+The groups keep what you chose for them. There are twenty times more rules, so set them back to *Only warn* for some weeks.
+
+A paid subscription needs no other setting: snort.org knows by the code which rules you get. The date of the newest rules shows it: with a free
+account it is some weeks old.
+
+**When it does not come:**
+
+| The page says | |
+|---|---|
+| *snort.org does not take the code of the account* | The code was mistyped, or changed at snort.org. Save it again |
+| *snort.org was asked too often with this code* | Wait. The firewall tries again after an hour. Other machines may use the same code |
+| *it sends to …, which is not fetched* | snort.org moved its files. Please open an issue with the name that it shows, and never with your code |
+
+The rules of before stay in use, and are never changed for the community rules by themselves.
+
+**When somebody else has seen the code**, get a new one on the same page of snort.org and save it here: it takes the place of the old one.
+
+**To stop using it**, set **Rules from** to *Community* and press **Apply**. When the page says *Community rules of snort.org*, press **Remove the code**.
+
+**What to know:**
+
+- **The licence.** It is between you and Cisco, and forbids passing the rules on. Read whether it allows your use: BrickGate cannot answer that for a
+  company.
+- **What is left out.** The compiled rules of the account, about 4,700, are programs that would run in the firewall: BrickGate does not use them. Of the 48,000 in text,
+  about 200 are left out too, and the page counts them.
+- **Memory.** One engine takes about 230 MB before traffic, and two, for seconds, 440 MB. The traffic adds to that, as below.
+- **Where the code is.** In the database and in the encrypted backup. It is in no revision, log or answer of the API, and goes only to snort.org.
+
 ## What it does not see
 
 - **What is encrypted.** Of HTTPS only the start of the connection is not. Most of today's traffic is encrypted, so
@@ -47,7 +98,7 @@ Equal events of one minute are one line. Events stay 30 days, or as many as you 
 - Traffic between two computers of one network: it does not pass through the firewall.
 - An attack cut into pieces in a protocol that Snort does not know. In HTTP it puts the pieces together.
 - An attack that no rule in use describes. The community rules are few: about 500 of some 4000 are in use, the ones that Snort's
-  authors put into their *balanced* policy.
+  authors put into their *balanced* policy. [An account](#use-the-rules-of-an-account) has more.
 - After a change of the rules, the rest of a connection that was blocked before, unless it matches again.
 
 ## Which machine
@@ -73,7 +124,7 @@ you count on it.
   traffic that nobody inspected. This change waits for your confirmation.
 
 An engine that ends is started again at once; one that hangs is noticed in some seconds, and until then **nothing passes to or from the
-protected networks, also with *Let pass***. In the lab that took up to 7.2 seconds with *Let pass* and 9.9 with *Block*. After three failures
+protected networks, also with *Let pass***. In the lab that took up to 8 seconds with *Let pass* and 11 with *Block*. After three failures
 in ten minutes it stays down until you press **Try again**.
 
 New rules or a new version start beside the engine in use, and take its place only after a test. If they do not work, the old engine

@@ -23,6 +23,25 @@ func (a *api) fetchIPSRules(c *echo.Context) error {
 	return a.ips(c)
 }
 
+// setIPSCode: nothing gives it back.
+func (a *api) setIPSCode(c *echo.Context) error {
+	var in struct {
+		Code string `json:"code"`
+	}
+	if err := read(c, &in); err != nil {
+		return err
+	}
+	if err := a.s.SetIPSCode(in.Code); err != nil {
+		return err
+	}
+	result := "changed"
+	if in.Code == "" {
+		result = "removed"
+	}
+	a.record(c, "code of the account at snort.org", result)
+	return c.NoContent(204)
+}
+
 func (a *api) acceptIPSRules(c *echo.Context) error {
 	if err := a.s.AcceptIPSRules(); err != nil {
 		return err

@@ -200,6 +200,8 @@ func (l *lab) reach(when string) {
 	l.Helper()
 	probe := func(machine string, tries [][3]string) {
 		var script strings.Builder
+		// who missed the firewall for a moment goes by the card of VirtualBox instead, and looks again after up to a minute
+		script.WriteString("ping -c 1 -W 1 " + map[string]string{"lan": "fd00:1::1", "wan": gate6}[machine] + " >/dev/null || true\n")
 		for _, x := range tries {
 			fmt.Fprintf(&script, "curl -gs -m 2 http://%s/ || echo none; echo\n", x[0])
 		}
