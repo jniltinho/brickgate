@@ -26,6 +26,7 @@ test('messages by mail are set up, tried and explained', async ({ page }) => {
   await account.getByRole('button', { name: 'Set the password' }).click()
   await expect(account.getByText('There is one. Type another to replace it')).toBeVisible()
   await expect(account.getByLabel('Password')).toHaveValue('')
+  await expect(account.getByLabel('Password')).toHaveAttribute('placeholder', /^•+$/) // only a sign that there is one
   await account.getByRole('button', { name: 'Send a test message' }).click()
   await expect(account.getByRole('alert')).toContainText('refused')
   await shot(page, 'notifications')
@@ -35,11 +36,14 @@ test('messages by mail are set up, tried and explained', async ({ page }) => {
   await apply.click()
   await expect(account.getByText('There is none for this server and user')).toBeVisible()
 
+  await page.getByRole('link', { name: 'What is told' }).click()
   const told = page.getByRole('region', { name: 'What is told' })
   await told.getByLabel('Restart of the machine').uncheck()
   await told.getByRole('button', { name: 'Apply' }).click()
   await toast(page, 'What is told')
   await page.reload()
   await expect(told.getByLabel('Restart of the machine')).not.toBeChecked()
+  await shot(page, 'notifications-told')
+  await page.goto('/management/notifications')
   await expect(mail.getByLabel('Mail server')).toHaveValue('localhost')
 })

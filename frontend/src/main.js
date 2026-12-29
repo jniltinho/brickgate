@@ -59,6 +59,7 @@ const router = createRouter({
     { path: '/management/console', component: SettingsPage, props: { kind: 'console' } },
     { path: '/management/themes', component: SettingsPage, props: { kind: 'themes' } },
     { path: '/management/notifications', component: SettingsPage, props: { kind: 'notifications' } },
+    { path: '/management/notifications/told', component: SettingsPage, props: { kind: 'told' } },
     { path: '/management/shell', component: SettingsPage, props: { kind: 'shell' } },
     { path: '/protection/firewall/icmp', component: SettingsPage, props: { kind: 'icmp' } },
     { path: '/protection/firewall/advanced', component: SettingsPage, props: { kind: 'advanced' } },

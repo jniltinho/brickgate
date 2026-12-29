@@ -58,8 +58,7 @@ FOOT = """<footer><div class="wrap">
 
 def release(path):
     r = json.loads(pathlib.Path(path).read_text())
-    find = lambda end: next(a for a in r["assets"] if a["name"].endswith(end))
-    deb = find(".deb")
+    deb = next(a for a in r["assets"] if a["name"] == "brickgate_amd64.deb")  # not the engine of the intrusion prevention
     # an image is made apart and later: until then the page leads to the release
     iso = next((a for a in r["assets"] if a["name"].endswith(".iso")), None)
     size = lambda a: f"{a['size'] / 2**20:.0f} MB"

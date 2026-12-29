@@ -109,7 +109,8 @@ Para os nomes do outro escritório, veja [Nomes do outro escritório](site-to-si
 - **As duas têm endereço público**: preencha *Gateway remoto* e *Escutar em* nas duas pontas. Qualquer uma pode então começar, e cada uma abre a sua porta só para a outra.
 - **Nenhuma consegue redirecionar uma porta**: o túnel não sobe. Peça um endereço público a um dos provedores.
 
-O túnel entre dois endereços públicos, um dos quais muda, foi testado com pacotes reais, em IPv4 e IPv6. Uma ponta atrás de um roteador ainda não foi testada no nosso laboratório.
+Os dois primeiros casos foram testados no nosso laboratório com pacotes reais, também com um endereço que muda, com outra porta no roteador e após 200 segundos de silêncio num roteador que esquece após 40.
+Depois de uma mudança de endereço, a filial volta em cerca de 10 segundos. Mudar qualquer conexão de VPN causa uma pausa de um ou dois segundos em todo o tráfego; o que está aberto continua.
 
 ## Quando não funciona
 

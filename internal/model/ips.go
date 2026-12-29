@@ -37,9 +37,11 @@ type (
 		Failure  string            `json:"failure"`                // pass, stop
 		Groups   map[string]string `json:"groups"`                 // each of IPSGroups: off, warn, block
 		Changed  []IPSChange       `json:"changed,omitempty"`
-		KeepDays int               `json:"keep_days"`         // events
-		Source   string            `json:"source,omitempty"`  // community, which is also the empty one, or account
-		Licence  bool              `json:"licence,omitempty"` // of the account: accepted at snort.org
+		// BlockAfter lets a group that only warns block by itself after so many days without an alarm; 0: never
+		BlockAfter int    `json:"block_after,omitempty"`
+		KeepDays   int    `json:"keep_days"`         // events
+		Source     string `json:"source,omitempty"`  // community, which is also the empty one, or account
+		Licence    bool   `json:"licence,omitempty"` // of the account: accepted at snort.org
 	}
 	// IPSChange gives a rule another action than that of its group. It does nothing while the group is off.
 	IPSChange struct {
@@ -90,5 +92,6 @@ func (v *validator) ips(o Object, x *IPS) {
 		}
 		seen[c.SID] = true
 	}
+	v.check(x.BlockAfter == 0 || x.BlockAfter >= 7 && x.BlockAfter <= 90, o, "block_after", "7 to 90 days")
 	v.check(x.KeepDays >= 1 && x.KeepDays <= 365, o, "keep_days", "1 to 365 days")
 }

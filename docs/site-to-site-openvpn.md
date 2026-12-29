@@ -151,7 +151,7 @@ their name server. With the automatic rule off, the head office also needs a rul
 - **Only one of them can forward a port**: make that one the server. Any of the two can be.
 - **Neither can**: the tunnel cannot start. Ask one provider for a public address.
 
-The first case is tested in our lab with IPv4 and IPv6. The second follows from how OpenVPN works and was not tested there yet.
+The first two cases are tested in our lab, with IPv4 and IPv6 through the tunnel.
 
 ## When it does not work
 

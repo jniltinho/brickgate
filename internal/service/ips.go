@@ -6,8 +6,11 @@ import (
 	"cmp"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"math/rand/v2"
@@ -83,6 +86,8 @@ type intrusion struct {
 	left   uint64 // events that were not stored
 	trim   time.Time
 	minute time.Duration // of the day, so that not every firewall asks at once
+	since  time.Time     // the traffic is inspected without a break, up to the last count of the quiet time
+	lost   uint64        // events that were not stored, at that count
 }
 
 // IPSState is how intrusion prevention is.
@@ -94,6 +99,8 @@ type IPSState struct {
 	FetchNext    *time.Time `json:"fetch_next,omitempty"`
 	Code         bool       `json:"code"`            // there is one of an account; nothing gives it back
 	Newer        string     `json:"newer,omitempty"` // version of the engine
+	// Quiet are the groups that only warn, and those that block by themselves
+	Quiet []store.IPSQuiet `json:"quiet,omitempty"`
 }
 
 func (s *Service) ipsSettings() (*model.IPS, error) {
@@ -126,6 +133,15 @@ func (s *Service) IPS() (IPSState, error) {
 		return IPSState{}, err
 	}
 	out := IPSState{IPSStatus: st, Code: account.Code != ""}
+	quiet, err := s.Store.IPSQuiet()
+	if err != nil {
+		return IPSState{}, err
+	}
+	for _, g := range model.IPSGroups {
+		if q := quiet[g]; q.Of == quietOf(settings, g) && (settings.Groups[g] == model.IPSWarn || q.Blocked > 0) {
+			out.Quiet = append(out.Quiet, q)
+		}
+	}
 	x := &s.ips
 	x.mu.Lock()
 	out.Lost += x.left
@@ -428,6 +444,9 @@ func (s *Service) followIPS(ctx context.Context) error {
 		}
 		x.trim = now
 	}
+	if err := s.quietIPS(settings, st); err != nil {
+		return err
+	}
 	if !settings.Enabled || !ipsRuns(st) {
 		return nil
 	}
@@ -436,6 +455,93 @@ func (s *Service) followIPS(ctx context.Context) error {
 	} else if set, _ := s.ipsRules(); set != nil && st.State == agent.IPSNoRules && st.Held == nil && now.Sub(x.sent) > 10*time.Minute { // the agent lost them
 		x.sent = now
 		return s.Agent.SetIPSRules(*set)
+	}
+	return nil
+}
+
+// quietOf is a digest of what the time without an alarm belongs to: it counts again when one of these changes. A rule that
+// was changed is not among them, or each correction of a false alarm would set every group back.
+func quietOf(x *model.IPS, group string) string {
+	b := sha256.Sum256(fmt.Appendf(nil, "%q %q %q", x.Groups[group], x.From(), x.Networks))
+	return hex.EncodeToString(b[:])
+}
+
+// quietIPS counts, each hour, for how long the groups that only warn had no alarm, and lets those block that were quiet for
+// long enough. Only time in which the traffic was inspected counts. An alarm of a group that blocks already changes nothing:
+// else an attack could open the way for itself.
+// shortcut: a network without traffic is quiet too; count the packets of the engine when its state has them
+func (s *Service) quietIPS(settings *model.IPS, st agent.IPSStatus) error {
+	x := &s.ips // since and lost: only this loop uses them
+	now := s.Now()
+	x.mu.Lock()
+	lost := st.Lost + x.left
+	x.mu.Unlock()
+	switch {
+	case !settings.Enabled || st.State != agent.IPSActive:
+		x.since = time.Time{}
+		return nil
+	case x.since.IsZero():
+		x.since, x.lost = now, lost
+		return nil
+	case now.Sub(x.since) < time.Hour:
+		return nil
+	}
+	passed, unknown := min(now.Sub(x.since), 2*time.Hour), lost != x.lost // a clock that was set is not a quiet month
+	x.since, x.lost = now, lost
+	quiet, err := s.Store.IPSQuiet()
+	if err != nil {
+		return err
+	}
+	var ready []string
+	for _, g := range model.IPSGroups {
+		q, of := quiet[g], quietOf(settings, g)
+		if settings.Groups[g] != model.IPSWarn {
+			if q.Of != of { // when it only warns again it begins again
+				if err := s.Store.PutIPSQuiet(store.IPSQuiet{RuleGroup: g, Of: of}); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		heard, err := s.Store.IPSHeard(g, q.At-time.Minute.Milliseconds()) // one that was stored late counts too
+		if err != nil {
+			return err
+		}
+		if q.Of != of || heard || unknown {
+			q = store.IPSQuiet{RuleGroup: g, Of: of}
+		} else {
+			q.Seconds += int64(passed.Seconds())
+		}
+		q.At = now.UnixMilli()
+		if err := s.Store.PutIPSQuiet(q); err != nil {
+			return err
+		}
+		if settings.BlockAfter > 0 && q.Seconds >= int64(settings.BlockAfter)*86400 {
+			ready = append(ready, g)
+		}
+	}
+	if len(ready) == 0 {
+		return nil
+	}
+	var after *model.IPS
+	if _, err := s.Change("system", "", func(d *model.Document) error {
+		o := d.Index()["ips"]
+		after = o.Data.(*model.IPS)
+		for _, g := range ready { // it may have been changed in between
+			if after.BlockAfter > 0 && quietOf(after, g) == quietOf(settings, g) {
+				after.Groups[g] = model.IPSBlock
+			}
+		}
+		return d.Put(*o)
+	}); err != nil {
+		return err // tried again in an hour
+	}
+	for _, g := range ready {
+		if after.Groups[g] == model.IPSBlock {
+			if err := s.Store.PutIPSQuiet(store.IPSQuiet{RuleGroup: g, Of: quietOf(after, g), Blocked: now.UnixMilli()}); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -532,6 +638,11 @@ func (s *Service) measureIPS(l *Load, now time.Time, warn warner) {
 		if !st.Rules.Fetched.IsZero() && now.Sub(st.Rules.Fetched) > ipsOld {
 			warn(page, "the rules of the intrusion prevention are %d days old", int(now.Sub(st.Rules.Fetched).Hours()/24)).Event = "services ips rules"
 		}
+	}
+	if quiet, err := s.Store.IPSQuiet(); err == nil && slices.ContainsFunc(model.IPSGroups, func(g string) bool {
+		return now.Sub(time.UnixMilli(quiet[g].Blocked)) < ipsOld
+	}) {
+		warn(page+"/patterns", "after a quiet time a group of attack patterns began to block by itself: look at the events")
 	}
 	if st.Held != nil {
 		warn(page, "the new rules of the intrusion prevention are far fewer than those of before, and wait for you")

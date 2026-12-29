@@ -184,11 +184,31 @@ func TestMail(t *testing.T) {
 	p.starttls = false
 	try(ErrMailTLS.Error())
 	p.starttls = true
+	known := s.mailTLS
 	s.mailTLS = nil // a certificate that nobody knows
 	try("certificate")
 	if len(p.auth) != 3 {
 		t.Errorf("the password went out without a protected connection: %d", len(p.auth))
 	}
+
+	// TLS from the start
+	set(func(x *model.Notifications) { x.Security = model.MailTLS })
+	try(ErrMailPlain.Error()) // on the port of STARTTLS
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	go p.serve(tls.NewListener(l, p.cert))
+	port := uint16(l.Addr().(*net.TCPAddr).Port)
+	set(func(x *model.Notifications) { port, x.Port = x.Port, port })
+	try("certificate")
+	s.mailTLS = known
+	try("")
+	if len(p.auth) != 4 {
+		t.Errorf("no password with TLS from the start: %d", len(p.auth))
+	}
+	set(func(x *model.Notifications) { x.Port, x.Security = port, model.MailSTARTTLS })
 
 	// the password is for one server and one user
 	set(func(x *model.Notifications) { x.Username = "other" })
@@ -196,7 +216,7 @@ func TestMail(t *testing.T) {
 	set(func(x *model.Notifications) { x.Username, x.Security = "", model.MailPlain })
 	p.starttls = false
 	try("")
-	if len(p.auth) != 3 {
+	if len(p.auth) != 4 {
 		t.Error("a password without a user")
 	}
 }

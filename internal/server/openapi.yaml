@@ -386,7 +386,7 @@ paths:
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/ips:
     get:
-      summary: "State of the intrusion prevention: off, missing (brickgate-snort is not installed), no_rules, starting, active, failed or abandoned; whether traffic is stopped, the rules in use, those that wait, and the last fetch"
+      summary: "State of the intrusion prevention: off, missing (brickgate-snort is not installed), no_rules, starting, active, failed or abandoned; whether traffic is stopped, the rules in use, those that wait, and the last fetch. `quiet` has for each group that only warns the seconds of inspected traffic without an alarm, and for one that began to block by itself since when, in milliseconds"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/ips/events:
     get:

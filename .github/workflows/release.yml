@@ -43,14 +43,25 @@ jobs:
       - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0
       - run: make deps
       - run: make deb
-      - run: sha256sum brickgate_amd64.deb >brickgate_amd64.deb.sha256
+      # The engine of the intrusion prevention: the file that the repository of apt has, or a new build when it has another
+      # version. Its source goes beside it, as its licence asks.
+      - run: |
+          if [ "$(python3 packaging/apt/published.py snort)" = true ]; then
+            make dist/brickgate-snort_amd64.deb
+          else
+            cp "$(ls -v snort/brickgate-snort_*_amd64.deb | tail -n 1)" dist/brickgate-snort_amd64.deb
+          fi
+          sh packaging/snort/source.sh source
+          tar cf dist/brickgate-snort-source.tar -C source .
+      - run: for f in brickgate_amd64.deb brickgate-snort_amd64.deb; do sha256sum $f >$f.sha256; done
         working-directory: dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
           path: |
-            dist/brickgate_amd64.deb
-            dist/brickgate_amd64.deb.sha256
+            dist/brickgate*_amd64.deb
+            dist/brickgate*_amd64.deb.sha256
+            dist/brickgate-snort-source.tar
           if-no-files-found: error
           compression-level: 0
           retention-days: 3

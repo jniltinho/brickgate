@@ -23,6 +23,19 @@ it always did.
 about something that you know is harmless gets an exception, or its rule is turned off: both are among the actions of the event.
 When a group has been quiet for some weeks, set it to *Block* in *Attack patterns*. *Malware* is a good one to begin with.
 
+**Or let the firewall do that.** Turn on *Block by itself* in *Attack patterns*, and say after how many days without an alarm: 7 to
+90, 21 at first. The page shows how far each group is.
+
+- Only a group on *Only warn* is changed, and only to *Block*. One that is off stays off.
+- Each alarm begins the count of its group again. So do events that were lost, other protected networks and another source of the rules.
+- Only hours in which the traffic was inspected count.
+- When a group begins to block, the change is in the changelog under *system*, and the dashboard tells it for a week. Set the
+  group back to *Only warn* there and the count begins again.
+- The firewall never goes back to *Only warn* by itself: an attack could open the way that way.
+
+A network where little happens is quiet too. Begin the count when people work there as usual, and look at the events once before
+the days are over: the firewall cannot know that an alarm was a false one.
+
 ## What each page does
 
 | Page | |
@@ -58,13 +71,13 @@ The numbers are of December 2026. One source is in use at a time: the rules of t
 3. **Save it on the firewall.** *Network Protection › Intrusion prevention › Global*, in the box **Account at snort.org**: paste the code
    and press **Save the code**. The page says *A code is saved*, and never shows it again.
 4. **Choose the account.** In the box **Source of the rules**, set **Rules from** to *My account*, mark **Licence** and press **Apply**.
-5. **See that the rules came.** Within a minute, *Rules* says **Rules of your account at snort.org**, when they were fetched and of when the newest
-   are. Until they were seen to work the rules of before stay in use. **Fetch now** asks at once, and says what is wrong if something is.
+5. **See that the rules came.** Within a minute, *Rules* says **Rules of your account at snort.org**, when they were fetched and when snort.org
+   packed them. Until they were seen to work the rules of before stay in use. **Fetch now** asks at once, and says what is wrong if something is.
 
 The groups keep what you chose for them. There are twenty times more rules, so set them back to *Only warn* for some weeks.
 
-A paid subscription needs no other setting: snort.org knows by the code which rules you get. The date of the newest rules shows it: with a free
-account it is some weeks old.
+A paid subscription needs no other setting: snort.org knows by the code which rules you get. The date on the page is
+the one on which snort.org packed them, so it may be of this week with a free account too, whose rules are 30 days late.
 
 **When it does not come:**
 

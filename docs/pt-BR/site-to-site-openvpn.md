@@ -151,7 +151,7 @@ como servidor de nomes. Com a regra automática desligada, a matriz também prec
 - **Só uma delas consegue redirecionar uma porta**: faça dela o servidor. Qualquer uma das duas pode ser.
 - **Nenhuma consegue**: o túnel não sobe. Peça um endereço público a um dos provedores.
 
-O primeiro caso foi testado no nosso laboratório com IPv4 e IPv6. O segundo decorre de como o OpenVPN funciona e ainda não foi testado lá.
+Os dois primeiros casos foram testados no nosso laboratório, com IPv4 e IPv6 pelo túnel.
 
 ## Quando não funciona
 

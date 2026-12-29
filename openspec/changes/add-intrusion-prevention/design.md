@@ -218,7 +218,7 @@ What does not fit is left out and counted. The console process uses it to show; 
 anything, because it does not trust the console process. The text of a rule that passes is kept as it is: building it again could change its meaning.
 
 **The account.** The setting is one choice: *Community* or *My account*. One source at a time, so no rule exists twice. Registered or paid is
-decided by snort.org from the code; we do not ask which, and show the date of the newest rule instead of guessing. Both go through the same checks, limits and
+decided by snort.org from the code; we do not ask which, and show the date on which snort.org packed the files instead of guessing. Both go through the same checks, limits and
 steps as the community rules; the limits of size are the same (1.5). An account's set is larger: the page shows the memory of the engine, and a set
 that does not fit is refused by step 1 of decision 4, with the old one in use.
 
@@ -231,7 +231,7 @@ registered ones.
 
 When a download is refused or fails, the last good set stays and the page warns. It does not go back to *Community* by itself: that would change what is
 blocked without anybody asking. What snort.org does when a subscription ends is not known: if it goes on with the registered rules, they come into use like any new set, and the
-date of the newest rule shows it.
+date of the files does not show it: those of a free account were six days old.
 
 An earlier revision or a backup without the code may bring *My account* back: it is not refused, and the page says that the code is missing.
 
@@ -250,6 +250,7 @@ of the rules in use waits for an administrator.
 - A rule that only sets a `flowbits` for others never blocks.
 - A rule that waits for a `flowbits` of a rule that is off cannot work: it is off too, and counted.
 - Every group begins as *Only warn*, unlike in UTM.
+- *Block by itself* is of the console process: it has the events. It counts by the hour and changes the group like an administrator does, as *system*, so the agent has nothing new and the changelog has it. It goes only one way: an alarm that set a group back to *Only warn* would let an attack open the way for itself. Known limit: a network without traffic is quiet too.
 - A changed rule does nothing when its group is off, as in UTM.
 - An exception matches who opened the connection: `ct original` for the source, and the source of `ct reply` for destination and service, which is the real server also
   behind a port forwarding. For a ping the connection has type and code in the place of a port. A definition bound to an interface gives one rule for each direction. Both directions match with one rule, and a connection opened the other way does not. No bit of the mark is needed. It counts at once for connections that are open.

@@ -15,9 +15,9 @@
 
 ## 3. Proof
 
-- [ ] 3.1 Extend `TestTunnels` with WireGuard: both families, what a machine between them sees, a changed address, another connection that goes on, a power cut at each end
-- [ ] 3.2 Extend `TestTrafficTunnels` with the end behind a router: the table of who reaches whom, large packets, ten minutes of silence and then the other end begins, and nothing in clear with the tunnel down
-- [ ] 3.3 Measure the three kinds of tunnel in the same lab, with the same machines, and put the numbers in `docs/hardware.md` with what they were measured on
+- [x] 3.1 Extend `TestTunnels` with WireGuard: both families, what a machine between them sees, a changed address, another connection that goes on, a power cut at each end
+- [x] 3.2 Extend `TestTrafficTunnels` with either end behind a router: the table of who reaches whom, large packets, 200 seconds of silence at a router that forgets after 40 (instead of ten minutes at a usual one) and then the other end begins, and nothing in clear with the tunnel down
+- [x] 3.3 Measure the three kinds of tunnel in the same lab, with the same machines, and put the numbers in `docs/hardware.md` with what they were measured on
 
 ## 4. Documentation
 

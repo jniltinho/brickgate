@@ -90,7 +90,7 @@ apt update && apt install brickgate-snort</pre>
               )
             }}
             <span v-if="time(ips.rules.dated)" class="text-fg-muted">
-              ({{ t('the newest are of {when}', { when: when(time(ips.rules.dated)) }) }})
+              ({{ t('packed by snort.org on {when}', { when: when(time(ips.rules.dated)) }) }})
             </span>
             <span v-if="old" class="text-warn">{{ t('They are more than 7 days old.') }}</span>
           </template>

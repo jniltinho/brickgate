@@ -70,6 +70,37 @@ their number. Every group SHALL begin as only warn.
 - **WHEN** a rule was changed to block and its group is off
 - **THEN** the rule does nothing, and the page says it beside the rule
 
+### Requirement: Block after a quiet time
+
+The system SHALL let the administrator choose that a group that only warns begins to block by itself after 7 to 90 days
+without an alarm. This SHALL be off at first. Only time in which the traffic was inspected SHALL count. The page SHALL show
+how long each group was quiet.
+
+#### Scenario: Quiet for long enough
+
+- **WHEN** a group that only warns had no alarm for the chosen days
+- **THEN** it blocks, the changelog says that the system changed it, and the dashboard tells it for a week
+
+#### Scenario: An alarm
+
+- **WHEN** a group that only warns has an alarm, events were lost, or the networks or the source of the rules change
+- **THEN** its count begins again
+
+#### Scenario: Not inspected
+
+- **WHEN** the engine did not run for some hours
+- **THEN** those hours do not count
+
+#### Scenario: No way back by itself
+
+- **WHEN** a group that began to block by itself has an alarm
+- **THEN** it goes on blocking until the administrator changes it
+
+#### Scenario: Off
+
+- **WHEN** a group is off
+- **THEN** it stays off, however quiet it is
+
 ### Requirement: Failure of the engine
 
 The system SHALL let the administrator choose whether traffic of the protected networks passes or stops while the engine

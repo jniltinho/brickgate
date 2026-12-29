@@ -26,6 +26,8 @@ const mailTimeout = 30 * time.Second // for one message, all together
 var (
 	// ErrMailTLS refuses to go on without the protection that was chosen.
 	ErrMailTLS = errors.New("the mail server offers no STARTTLS: nothing was sent")
+	// ErrMailPlain is a port that begins without protection, where TLS from the start was chosen.
+	ErrMailPlain = errors.New("the mail server does not begin with TLS on this port: choose STARTTLS, or the port 465")
 	// ErrMailPassword is a user without a password, or with one that was typed for another server.
 	ErrMailPassword = errors.New("the password for this mail server and user is missing: type it again")
 	// ErrMailSettings refuses a test before the settings are complete.
@@ -95,7 +97,7 @@ func (s *Service) deliver(ctx context.Context, d *model.Document, m store.Mail) 
 	}
 	ctx, cancel := context.WithTimeout(ctx, mailTimeout)
 	defer cancel()
-	if refused, err = send(ctx, x, password, host, m, s.mailTLS); err != nil && !errors.Is(err, ErrMailTLS) {
+	if refused, err = send(ctx, x, password, host, m, s.mailTLS); err != nil && !errors.Is(err, ErrMailTLS) && !errors.Is(err, ErrMailPlain) {
 		if ctx.Err() != nil {
 			err = errors.New("the mail server does not answer")
 		}
@@ -120,6 +122,9 @@ func send(ctx context.Context, x *model.Notifications, password, host string, m 
 		conn = tls.Client(conn, conf)
 	}
 	c, err := smtp.NewClient(conn, x.Server)
+	if _, ok := errors.AsType[tls.RecordHeaderError](err); ok {
+		return "", ErrMailPlain
+	}
 	if err != nil {
 		return "", err
 	}

@@ -276,5 +276,13 @@
   "site-to-site-ipsec.md": "site-to-site-ipsec.md",
   "site-to-site-wireguard.md": "site-to-site-wireguard.md",
   "office-firewall.md": "office-firewall.md",
-  "The firewall of an office: NAT, guests and the usual rules": "El firewall de una oficina: NAT, invitados y las reglas habituales"
+  "The firewall of an office: NAT, guests and the usual rules": "El firewall de una oficina: NAT, invitados y las reglas habituales",
+  "Blocks a published list or a country": "Bloquea una lista publicada o un país",
+  "A second Internet link that takes over": "Un segundo enlace a Internet que toma el relevo",
+  "A mail when something fails": "Un correo cuando algo falla",
+  "Intrusion prevention": "Prevención de intrusiones",
+  "Snort 3 compares the traffic with known attacks. You choose where it warns and where it blocks.": "Snort 3 compara el tráfico con ataques conocidos. Usted elige dónde avisa y dónde bloquea.",
+  "Rules of the community, or of your account at snort.org": "Reglas de la comunidad o de su cuenta en snort.org",
+  "New rules each day": "Reglas nuevas cada día",
+  "Exceptions for false alarms": "Excepciones para falsas alarmas"
 }

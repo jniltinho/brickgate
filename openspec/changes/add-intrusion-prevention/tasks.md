@@ -55,3 +55,8 @@ Each in English and Portuguese, and in the list of pages of `frontend/browser/co
 - [x] 7.2 Run the whole suite of the lab with the feature on; every test of before passes
 - [x] 7.3 Write `docs/intrusion-prevention.md`: what it sees and does not, size of the machine, first weeks only warning, the risks, and how to turn it off from the menu of the machine
 - [x] 7.4 Write in the same guide, step by step, how to use the rules of an account: create it at snort.org, find the *oinkcode*, type it on the page, see that the rules came, change it when it leaks, and remove it; what the free and the paid ones give, what is left out, and the licence. The page links to it. Done when somebody who never saw snort.org gets the registered rules with the guide alone; no real code in text or image
+
+## 8. Block after a quiet time
+
+- [x] 8.1 Count each hour the time without an alarm of the groups that only warn, and let those block that were quiet for the chosen days; tests cover an alarm, an engine that failed, lost events, a group that is off, one that is set back, and that an alarm does not open the way again
+- [x] 8.2 Show it in *Attack patterns*, in three languages; a browser test turns it on

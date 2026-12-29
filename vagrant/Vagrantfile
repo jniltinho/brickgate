@@ -24,8 +24,8 @@ Vagrant.configure("2") do |config|
     fw.vm.network "forwarded_port", guest: 1194, host: 1194, host_ip: "127.0.0.1", protocol: "udp"
     fw.vm.provider "virtualbox" do |vb|
       vb.name = "brickgate-fw"
-      vb.cpus = 2
-      vb.memory = 4096 # what network usage asks for
+      vb.cpus = 4 # intrusion prevention and network usage together
+      vb.memory = 8192
       # two more cards, for the console to configure: networks that exist only inside VirtualBox; the same
       # model as the first, because a virtio card would take its name eth0
       vb.customize ["modifyvm", :id, "--nic2", "intnet", "--intnet2", "brickgate-internal", "--nictype2", "82540EM", "--cableconnected2", "on"]
@@ -45,8 +45,10 @@ Vagrant.configure("2") do |config|
       m.vm.network "forwarded_port", guest: 4444, host: consoles[name], host_ip: "127.0.0.1" if consoles[name]
       m.vm.provider "virtualbox" do |vb|
         vb.name = "brickgate-#{name}"
-        vb.cpus = 2
-        vb.memory = name == "gate" ? 4096 : 512 # what network usage asks for
+        # LAB_CPUS=4 LAB_MEMORY=8192 vagrant reload gate branch: to measure with larger firewalls
+        firewall = %w[gate branch].include?(name)
+        vb.cpus = firewall ? ENV.fetch("LAB_CPUS", 2).to_i : 2
+        vb.memory = firewall && ENV["LAB_MEMORY"] ? ENV["LAB_MEMORY"].to_i : (name == "gate" ? 4096 : 512) # what network usage asks for
         networks.each_with_index do |net, i|
           n = i + 2
           vb.customize ["modifyvm", :id, "--nic#{n}", "intnet", "--intnet#{n}", "brickgate-lab-#{net}", "--nictype#{n}", "82540EM", "--cableconnected#{n}", "on",

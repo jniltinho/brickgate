@@ -42,6 +42,35 @@ a browser and a telephone makes 100 to 200, so go over 4 GB before 300 people. S
 cat /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max
 ```
 
+## Speed of the VPN between offices
+
+Measured in our lab in December 2026: a file of 40 MB between a machine behind each firewall, the middle one of five times.
+The firewalls were virtual machines in VirtualBox on one desktop computer.
+
+| Tunnel | 2 processors each, memory 4 GB and 512 MB | 4 processors and 8 GB each |
+|---|---|---|
+| OpenVPN | 261 Mbit/s | 260 Mbit/s |
+| IPsec | 481 Mbit/s | 494 Mbit/s |
+| WireGuard | 469 Mbit/s | 393 Mbit/s |
+
+More processors and memory changed nothing for OpenVPN and IPsec. That of WireGuard went down; the computer was also used for other
+things during that second measurement, so do not read more into it.
+
+To see the tunnels without the virtual network cards, we ran both ends inside one virtual machine with 4 processors:
+
+| Tunnel | Speed | |
+|---|---|---|
+| OpenVPN | 1,200 Mbit/s | one core at 98%, the others with little to do |
+| WireGuard | 3,500 Mbit/s | all four cores at work |
+
+**OpenVPN is slower because it is a program, not a part of the kernel.** Each packet goes from the kernel to the program and back,
+and the program uses a single core. So a faster core helps it, and more cores do not. The encryption is not what holds it: the
+same processor encrypts many times more. Its newer way inside the kernel (DCO) freed the processor in our test but was not faster
+(950 Mbit/s), and needs a module that is built on the firewall, so BrickGate does not use it.
+
+For a fast line between two offices choose [WireGuard](site-to-site-wireguard.md) or [IPsec](site-to-site-ipsec.md). For people who
+work from home, OpenVPN is seldom the limit: their line is.
+
 ## Choosing the parts
 
 - **Processor.** Rules cost little; VPN costs more. Take one with AES instructions (`grep -c aes /proc/cpuinfo` is not 0).

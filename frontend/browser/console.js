@@ -77,6 +77,8 @@ export const pages = [
   '/management/time',
   '/management/console',
   '/management/shell',
+  '/management/notifications',
+  '/management/notifications/told',
   '/management/updates',
   '/management/changelog',
   '/management/access-log',

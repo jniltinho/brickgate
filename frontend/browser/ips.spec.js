@@ -116,7 +116,27 @@ test('each group has its action', async ({ page }) => {
   await page.getByLabel('Protocol anomalies').selectOption('Off')
   await apply(page)
   await toast(page, 'The attack patterns were saved')
+  await page.getByRole('switch', { name: 'Block by itself' }).click()
+  await page.getByLabel('Days without an alarm').fill('14')
+  await apply(page)
+  await toast(page, 'The attack patterns were saved')
+  const quiet = [
+    { group: 'servers', seconds: 5.5 * 86400 },
+    { group: 'malware', seconds: 0, blocked: Date.now() },
+  ]
+  await page.route('**/api/ips', async (route) => {
+    const answer = await route.fetch()
+    await route.fulfill({ json: { ...(await answer.json()), quiet } })
+  })
+  await page.reload()
+  await expect(page.getByLabel('Days without an alarm')).toHaveValue('14')
+  await expect(row(page, 'Servers')).toContainText('5 of 14 days')
+  await expect(row(page, 'Malware')).toContainText('blocks by itself since')
   await shot(page, 'ips-patterns')
+  await page.unroute('**/api/ips')
+  await page.getByRole('switch', { name: 'Block by itself' }).click()
+  await apply(page)
+  await toast(page, 'The attack patterns were saved')
 })
 
 test('a rule is changed by its number, and an exception is made', async ({ page }) => {

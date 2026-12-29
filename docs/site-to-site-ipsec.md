@@ -123,7 +123,7 @@ For the names of the other office see [Names of the other office](site-to-site-o
 - **The head office is behind a router**: forward **UDP 500 and UDP 4500** to its external address, and use the address of the router as the gateway in the branch.
 - **Neither can forward a port**: the tunnel cannot start. Ask one provider for a public address.
 
-The first case is tested in our lab. Forwarding to an end that waits behind a router was not tested there yet.
+A branch behind a router and a head office behind one are both tested in our lab, with IPv4 and IPv6 through the tunnel.
 
 ## When it does not work
 

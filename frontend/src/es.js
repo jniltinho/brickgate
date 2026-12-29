@@ -31,8 +31,6 @@ export default {
   'Refused sign-ins': 'Inicios de sesión rechazados',
   'So many that the firewall refuses more for a while': 'Tantos que el firewall rechaza otros durante un rato',
   'Messages by mail': 'Mensajes por correo',
-  'The firewall tells by mail what its dashboard warns about, once when it begins and once when it is over. While the mail server does not answer the messages wait here for a day.':
-    'El firewall comunica por correo lo que avisa su panel: una vez cuando empieza y otra cuando termina. Mientras el servidor de correo no responde, los mensajes esperan aquí durante un día.',
   'What is told': 'Qué se avisa',
   'A problem is told after it lasted for a minute. One that comes and goes is told at most four times in an hour, with how often it happened.':
     'Un problema se avisa cuando ha durado un minuto. El que va y viene se avisa como máximo cuatro veces por hora, con el número de veces que ocurrió.',
@@ -45,8 +43,6 @@ export default {
   'Delivered at {at}': 'Entregado: {at}',
   'None since the console started': 'Ninguno desde que se inició la consola',
   Problem: 'Problema',
-  'The password is only for the mail server and the user of the settings: after a change of one of them it is asked again. It is in the encrypted backup, and nothing shows it.':
-    'La contraseña solo vale para el servidor de correo y el usuario de la configuración: si cambia uno de ellos, se vuelve a pedir. Está en la copia de seguridad cifrada, y nada la muestra.',
   'Send a test message': 'Enviar mensaje de prueba',
   Support: 'Soporte',
   'BrickGate {version} is available': 'BrickGate {version} está disponible',
@@ -1330,7 +1326,7 @@ export default {
   'The inspection is done by Snort, a program of its own that BrickGate builds and does not install by itself. An administrator installs it on the machine, and it starts by itself after that:':
     'La inspección la hace Snort, un programa aparte que BrickGate compila y no instala por sí mismo. Un administrador lo instala en la máquina, y después se inicia solo:',
   'Rules of your account at snort.org, fetched {when}': 'Reglas de tu cuenta de snort.org, descargadas el {when}',
-  'the newest are of {when}': 'las más nuevas son del {when}',
+  'packed by snort.org on {when}': 'empaquetadas por snort.org el {when}',
   'Rules from': 'Origen de las reglas',
   Community: 'Comunidad',
   'My account': 'Mi cuenta',
@@ -1387,6 +1383,22 @@ export default {
   Times: 'Veces',
   'Leave a group on Only warn for some weeks and look at the events before you let it block: a false alarm that blocks stops work.':
     'Deja un grupo en Solo avisar durante unas semanas y mira los eventos antes de permitirle bloquear: una falsa alarma que bloquea detiene el trabajo.',
+  'Without an alarm': 'Sin alarma',
+  'blocks by itself since {when}': 'bloquea solo desde {when}',
+  '{n} of {all} days': '{n} de {all} días',
+  '{n} days': '{n} días',
+  '1 day': '1 día',
+  'Block by itself': 'Bloquear solo',
+  'A group that only warns begins to block when it had no alarm for so many days. Each alarm begins the count again, so a group with false alarms waits until you make an exception or change the rule.':
+    'Un grupo que solo avisa empieza a bloquear cuando pasa tantos días sin alarma. Cada alarma reinicia la cuenta, así que un grupo con falsas alarmas espera hasta que crees una excepción o cambies la regla.',
+  'Days without an alarm': 'Días sin alarma',
+  'From 7 to 90. Only time in which the traffic was inspected counts': 'De 7 a 90. Solo cuenta el tiempo en que se inspeccionó el tráfico',
+  'What the dashboard warns about, when it begins and when it is over': 'Lo que avisa el panel, cuando empieza y cuando termina',
+  'After each start': 'Después de cada arranque',
+  'It is only for this server and user: after a change of one it is asked again. It is in the encrypted backup, and nothing shows it.':
+    'Es solo para este servidor y usuario: tras cambiar uno se pide de nuevo. Está en la copia cifrada, y nada la muestra.',
+  'While the mail server does not answer, messages wait here for a day':
+    'Mientras el servidor de correo no responde, los mensajes esperan aquí un día',
   'Rules in use': 'Reglas en uso',
   'What it does not see': 'Lo que no ve',
   'Source of the rules': 'Origen de las reglas',
@@ -1417,6 +1429,11 @@ export default {
 
 // messages of the server; {name} stands for a value of the message
 export const server = {
+  'the mail server does not begin with TLS on this port: choose STARTTLS, or the port 465':
+    'el servidor de correo no empieza con TLS en este puerto: elige STARTTLS, o el puerto 465',
+  '7 to 90 days': 'de 7 a 90 días',
+  'after a quiet time a group of attack patterns began to block by itself: look at the events':
+    'tras un tiempo sin alarmas, un grupo de patrones de ataque empezó a bloquear solo: mira los eventos',
   'the agent gave no state of the intrusion prevention': 'el agente no informó del estado de la prevención de intrusiones',
   'line {n} is not an address': 'la línea {n} no es una dirección',
   'at most 5000 lines: publish a longer list, and give its address':

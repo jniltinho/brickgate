@@ -49,7 +49,7 @@ const test = () => run('test', () => api('POST', '/notifications/test'), t('The 
 <template>
   <section class="section" :aria-label="t('Account and delivery')">
     <h2 class="section-title">{{ t('Account and delivery') }}</h2>
-    <form class="setbox" novalidate @submit.prevent="save">
+    <form class="setbox wide" novalidate @submit.prevent="save">
       <div class="setform">
         <template v-if="byId('notifications').data.username">
           <label :for="uid + 'password'" class="lbl">{{ t('Password') }}</label>
@@ -61,29 +61,31 @@ const test = () => run('test', () => api('POST', '/notifications/test'), t('The 
               class="field w-full"
               autocomplete="new-password"
               maxlength="400"
+              :placeholder="state.password ? '•'.repeat(12) : ''"
               :disabled="!canChange()"
             />
             <p class="mt-1 text-fg-muted">
-              {{ state.password ? t('There is one. Type another to replace it') : t('There is none for this server and user') }}
+              {{ state.password ? t('There is one. Type another to replace it') : t('There is none for this server and user') }}.
+              {{
+                t(
+                  'It is only for this server and user: after a change of one it is asked again. It is in the encrypted backup, and nothing shows it.',
+                )
+              }}
             </p>
           </div>
         </template>
         <span class="lbl">{{ t('Last message') }}</span>
         <p>{{ state.sent ? t('Delivered at {at}', { at: when(state.sent) }) : t('None since the console started') }}</p>
         <span class="lbl">{{ t('Waiting') }}</span>
-        <p>{{ state.waiting }}</p>
+        <div>
+          <p>{{ state.waiting }}</p>
+          <p class="text-fg-muted">{{ t('While the mail server does not answer, messages wait here for a day') }}</p>
+        </div>
         <template v-if="error || state.problem">
           <span class="lbl">{{ t('Problem') }}</span>
-          <p class="break-words text-err" role="alert">{{ error || serverText(state.problem) }}</p>
+          <p class="break-words text-err" role="alert">{{ serverText(error || state.problem) }}</p>
         </template>
       </div>
-      <p class="setabout">
-        {{
-          t(
-            'The password is only for the mail server and the user of the settings: after a change of one of them it is asked again. It is in the encrypted backup, and nothing shows it.',
-          )
-        }}
-      </p>
       <footer v-if="canChange()" class="setfoot">
         <button v-if="byId('notifications').data.username" type="submit" class="btn btn-main btn-icon" :disabled="!!busy || !password">
           <BusyIcon :busy="busy === 'save'" />{{ t('Set the password') }}

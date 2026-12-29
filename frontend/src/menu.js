@@ -40,7 +40,14 @@ export const menu = [
         ],
       ],
       ['System updates', '/management/updates'],
-      ['Notifications', '/management/notifications'],
+      [
+        'Notifications',
+        '/management/notifications',
+        [
+          ['Mail server', '/management/notifications'],
+          ['What is told', '/management/notifications/told'],
+        ],
+      ],
       ['Backup/Restore', '/management/backups'],
       ['Import from UTM', '/management/import'],
       ['Changelog', '/management/changelog'],

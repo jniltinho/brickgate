@@ -123,7 +123,7 @@ Para os nomes do outro escritório, veja [Nomes do outro escritório](site-to-si
 - **A matriz está atrás de um roteador**: redirecione **UDP 500 e UDP 4500** para o endereço externo dela e use o endereço do roteador como gateway na filial.
 - **Nenhuma consegue redirecionar uma porta**: o túnel não sobe. Peça um endereço público a um dos provedores.
 
-O primeiro caso foi testado no nosso laboratório. O redirecionamento para uma ponta que espera atrás de um roteador ainda não foi testado lá.
+Uma filial atrás de um roteador e uma matriz atrás de um foram testadas no nosso laboratório, com IPv4 e IPv6 pelo túnel.
 
 ## Quando não funciona
 

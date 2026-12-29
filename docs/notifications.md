@@ -22,8 +22,8 @@ A message has the name of the firewall, the time and the page of the console. It
 ## Set it up
 
 1. Type the mail server, the port, the sender and the recipients, and press *Apply*. With STARTTLS the port is usually 587, and
-   with TLS from the start 465.
-2. If the server asks for a user, type the password under *Account and delivery*, and press *Set the password*.
+   with TLS from the start 465. Many providers write "SSL" for both: on port 587 choose *STARTTLS*.
+2. If the server asks for a user, type the password under *Account and delivery*, beside it, and press *Set the password*.
 3. Press *Send a test message*. When it fails, the answer of the mail server is shown there.
 
 The certificate of the mail server has to be valid for the name that you typed. *None* sends without protection, and then

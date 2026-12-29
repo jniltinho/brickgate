@@ -109,7 +109,8 @@ For the names of the other office see [Names of the other office](site-to-site-o
 - **Both have public addresses**: fill *Remote gateway* and *Listen on* at both ends. Each may then begin, and each opens its port only for the other.
 - **Neither can forward a port**: the tunnel cannot start. Ask one provider for a public address.
 
-The tunnel between two public addresses, one of which changes, was tested with real packets, over IPv4 and IPv6. An end behind a router was not tested in our lab yet.
+The first two cases are tested in our lab with real packets, also with an address that changes, with another port at the router, and after 200 seconds of silence at a router that forgets after 40.
+After a change of its address the branch is back in about 10 seconds. A change of any VPN connection makes all traffic pause for a second or two; what is open goes on.
 
 ## When it does not work
 

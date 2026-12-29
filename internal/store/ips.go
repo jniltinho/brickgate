@@ -72,6 +72,36 @@ type IPSSeen struct {
 	Number uint64
 }
 
+// IPSQuiet is how long a group of rules saw nothing.
+type IPSQuiet struct {
+	RuleGroup string `gorm:"primaryKey;size:20" json:"group"`
+	Seconds   int64  `json:"seconds"`                         // of inspected traffic since its last alarm, or since what it does was changed
+	Blocked   int64  `json:"blocked,omitempty"`               // milliseconds: since when it blocks by itself
+	Of        string `gorm:"column:made_of;size:64" json:"-"` // digest of the settings that it was counted with
+	At        int64  `json:"-"`                               // up to when it was counted, in milliseconds
+}
+
+// IPSQuiet gives them by their group.
+func (s *Store) IPSQuiet() (map[string]IPSQuiet, error) {
+	var list []IPSQuiet
+	out := map[string]IPSQuiet{}
+	err := s.db.Find(&list).Error
+	for _, x := range list {
+		out[x.RuleGroup] = x
+	}
+	return out, err
+}
+
+// PutIPSQuiet replaces one.
+func (s *Store) PutIPSQuiet(x IPSQuiet) error { return s.db.Save(&x).Error }
+
+// IPSHeard tells whether a group had an event since then.
+func (s *Store) IPSHeard(group string, since int64) (bool, error) {
+	var x []IPSEvent
+	err := s.db.Select("id").Where("rule_group = ? AND last >= ?", group, since).Limit(1).Find(&x).Error
+	return len(x) > 0, err
+}
+
 const keepIPS = 200_000
 
 // digest joins those of a minute. The port of the server is the smaller one: the other is new for each connection.

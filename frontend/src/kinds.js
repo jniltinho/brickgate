@@ -1143,7 +1143,12 @@ export const kinds = {
   notifications: {
     label: 'Notifications',
     fields: [
-      { key: 'enabled', label: 'Send messages', type: 'checkbox' },
+      {
+        key: 'enabled',
+        label: 'Send messages',
+        type: 'checkbox',
+        hint: 'What the dashboard warns about, when it begins and when it is over',
+      },
       { key: 'server', label: 'Mail server', type: 'text', example: 'smtp.example.com', hint: 'The server that takes the messages' },
       { key: 'port', label: 'Port', type: 'number', hint: 'Usually 587 with STARTTLS, and 465 with TLS' },
       {
@@ -1177,7 +1182,7 @@ export const kinds = {
       { key: 'links', label: 'Interfaces and cables', type: 'checkbox', hint: 'A card without a cable, or an address that overlaps' },
       { key: 'disk', label: 'Space on the disk', type: 'checkbox', hint: 'Less than 10% is free' },
       { key: 'certificates', label: 'Certificates that end', type: 'checkbox', hint: 'Within 14 days' },
-      { key: 'restart', label: 'Restart of the machine', type: 'checkbox' },
+      { key: 'restart', label: 'Restart of the machine', type: 'checkbox', hint: 'After each start' },
       { key: 'undone', label: 'Changes that were undone', type: 'checkbox', hint: 'Nobody confirmed them in time' },
       { key: 'sign_ins', label: 'Refused sign-ins', type: 'checkbox', hint: 'So many that the firewall refuses more for a while' },
     ],
@@ -1304,10 +1309,10 @@ export const settings = {
     {
       kind: 'notifications',
       label: 'Messages by mail',
-      about:
-        'The firewall tells by mail what its dashboard warns about, once when it begins and once when it is over. While the mail server does not answer the messages wait here for a day.',
       fields: ['enabled', 'server', 'port', 'security', 'username', 'from', 'to', 'language'],
     },
+  ],
+  told: [
     {
       kind: 'notifications',
       label: 'What is told',
