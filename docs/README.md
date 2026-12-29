@@ -10,6 +10,7 @@ New here? Install, follow [First steps](first-steps.md), and keep [Recovery](rec
 | [Installer image](iso.md) | install on an empty machine |
 | [Installation](installation.md) | install on a Debian 13 that is there; upgrade, remove, MariaDB |
 | [First steps](first-steps.md) | let the inside out, publish a server, connect a person |
+| [The firewall of an office](office-firewall.md) | let the internal network use the Internet behind NAT, with guests and the usual rules; also [in Portuguese](pt-BR/office-firewall.md) |
 | [How it decides](how-it-decides.md) | know in which order rules, NAT and VPN are looked at |
 | [Connecting to the VPN](vpn-client.md) | set up OpenVPN and WireGuard on a computer or telephone |
 | [Joining two offices with OpenVPN](site-to-site-openvpn.md) | join two BrickGate step by step, with pictures, rules and NAT; also [in Portuguese](pt-BR/site-to-site-openvpn.md) |

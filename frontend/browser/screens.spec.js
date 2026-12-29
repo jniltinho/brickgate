@@ -75,6 +75,7 @@ const english = {
   mainNet: 'Head office',
   mainHost: 'Head office firewall',
   mainId: 'office.example.com',
+  guests: 'Guests',
 }
 const portuguese = {
   folder: '/pt-BR',
@@ -86,6 +87,7 @@ const portuguese = {
   mainNet: 'Rede da matriz',
   mainHost: 'Firewall da matriz',
   mainId: 'matriz.example.com',
+  guests: 'Visitantes',
 }
 for (const [lang, texts, is] of [
   ['en', null, english],
@@ -232,5 +234,51 @@ for (const [lang, texts, is] of [
     }
     await remove('/site-to-site/ipsec', is.branch, true)
     await remove('/site-to-site/ipsec', is.main)
+    language.texts = null
+  })
+
+// the steps of docs/office-firewall.md: the forms, of which none is saved
+for (const [lang, texts, is] of [
+  ['en', null, english],
+  ['pt-BR', ptBR, portuguese],
+])
+  test(`office ${lang}`, async ({ page }) => {
+    language.texts = texts
+    await page.addInitScript((l) => localStorage.setItem('brickgate.lang', l), lang)
+    await page.setViewportSize({ width: 1400, height: 900 })
+    const open = async (path, create) => {
+      await page.goto(path)
+      await page.getByRole('button', { name: t(create) + '…' }).click()
+    }
+    const shot = async (name, what = dialog(page)) => {
+      await page.mouse.move(0, 0)
+      await what.screenshot({ path: `${process.env.SCREENS}${is.folder}/office-${name}.png`, animations: 'disabled' })
+    }
+    const fill = (label, value) => dialog(page).getByLabel(t(label), { exact: true }).fill(value)
+
+    await open('/interfaces/interfaces', 'New interface')
+    await fill('Name', is.guests)
+    await fill('Network card', 'eth1')
+    await fill('VLAN tag', '20')
+    await fill('IPv4 address', '10.0.20.1/24')
+    await shot('interface')
+
+    await open('/services/dhcp', 'New DHCP server')
+    await fill('Name', 'LAN')
+    await put(page, 'Interface', 'LAN')
+    await fill('First address', '10.0.0.100')
+    await fill('Last address', '10.0.0.199')
+    await shot('dhcp')
+
+    await open('/protection/nat/masquerading', 'New masquerading rule')
+    await put(page, 'Network', 'LAN (Network)')
+    await put(page, 'Interface', 'Internet')
+    await shot('masquerading')
+
+    await open('/protection/firewall/rules', 'New rule')
+    await put(page, 'Sources', 'LAN (Network)')
+    await put(page, 'Services', 'Web surfing')
+    await put(page, 'Destinations', 'Internet')
+    await shot('rule')
     language.texts = null
   })

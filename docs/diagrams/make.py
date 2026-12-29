@@ -66,6 +66,7 @@ class Picture:
 
     def group(self, x, y, w, h, label, kind="plain", note=""):
         border = KINDS[kind][1]
+        label = say(label)
         self.under.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="#fff" stroke="{border}" stroke-width="2" stroke-dasharray="7 5"/>')
         self.text(x + 18, y + 32, label, 20, True, border if kind != "plain" else INK)
         if note:
@@ -371,12 +372,60 @@ def site_to_site_ipsec_nat():
     ), BOTH)
 
 
+def office_network():
+    p = Picture(1400, 900, "The firewall of an office", "One card outside, one inside. Everybody leaves by the same public address, and nobody comes in")
+    p.box(550, 140, 300, 90, "Internet", "sees only 203.0.113.2")
+    p.box(450, 340, 500, 170, "BrickGate", "firewall: only what a rule allows goes out", "masquerading: many computers, one address", "gives addresses (DHCP), names (DNS) and time (NTP)", kind="root", size=26)
+    p.arrow((700, 230), (700, 340), both=True, label="External: 203.0.113.2, of the provider", at=(716, 292), middle=False)
+    p.group(60, 610, 780, 230, "Internal network", "good", "10.0.0.0/24")
+    p.group(900, 610, 440, 230, "Guests", "warn", "10.0.20.0/24, VLAN 20")
+    p.arrow((600, 510), (600, 560), (450, 560), (450, 610), both=True, label="Internal: 10.0.0.1", at=(436, 552), middle=False)
+    p.arrow((800, 510), (800, 560), (1120, 560), (1120, 610), both=True, label="Guests: 10.0.20.1", at=(900, 548), middle=False)
+    for x, name, a in ((90, "Computers", "by DHCP"), (340, "Server", "10.0.0.20"), (590, "Printer", "10.0.0.30")):
+        p.box(x, 690, 220, 110, name, a, kind="plain")
+    p.box(930, 690, 380, 110, "Telephones and visitors", "only web pages; not the internal network")
+    p.box(60, 340, 310, 170, "From outside", "nothing gets in by itself:", "only answers to what", "somebody inside asked for", kind="warn")
+    p.arrow((370, 425), (450, 425))
+    p.save("office-network")
+
+
+def office_masquerading():
+    p = Picture(1400, 640, "What masquerading does", "The addresses inside do not exist in the Internet. The firewall lends its own, and remembers who asked")
+    G, W = KINDS["good"][1], KINDS["web"][1]
+    p.box(60, 230, 300, 200, "Computer", "10.0.0.50", "its gateway is", "10.0.0.1", kind="good")
+    p.box(530, 190, 340, 280, "BrickGate", "1. does a rule allow it?", "2. puts its own address", "3. notes who asked", "4. gives the answer back", kind="root", size=25)
+    p.box(1040, 230, 300, 200, "Web site", "198.51.100.80", "answers to", "203.0.113.2", kind="web")
+    p.arrow((360, 280), (530, 280), color=G, label="from 10.0.0.50", at=(445, 266))
+    p.arrow((870, 280), (1040, 280), color=G, label="from 203.0.113.2", at=(955, 266))
+    p.arrow((1040, 390), (870, 390), color=W, label="to 203.0.113.2", at=(955, 416))
+    p.arrow((530, 390), (360, 390), color=W, label="to 10.0.0.50", at=(445, 416))
+    p.text(60, 540, "Masquerading only translates. Without a firewall rule that allows it, nothing goes out.", 19, True)
+    p.text(60, 575, "The rule sees the computer, 10.0.0.50, and not the address of the firewall.", 19, color=SOFT)
+    p.save("office-masquerading")
+
+
+def office_rules():
+    p = Picture(1400, 800, "Who may do what", "Read from the top; the first rule that matches decides. What no rule allows is dropped, and is in the log")
+    for x, w, t in ((60, 340, "From"), (420, 430, "Service"), (870, 250, "To"), (1140, 200, "")):
+        p.text(x + 4, 160, t, 19, True, SOFT)
+    rows = (("Computer of the IT", "any service", "Internet", "allowed", "good"), ("Internal network", "web pages", "Internet", "allowed", "good"),
+            ("Internal network", "mail program: IMAPS, submission", "Internet", "allowed", "good"), ("Guests", "web pages", "Internet", "allowed", "good"),
+            ("Guests", "anything", "Internal network", "dropped", "root"), ("Internal network", "anything else", "Internet", "dropped", "root"),
+            ("Internet", "anything", "any network inside", "dropped", "root"))
+    for i, (a, b, c, d, k) in enumerate(rows):
+        y = 180 + i * 78
+        for x, w, t in ((60, 340, a), (420, 430, b), (870, 250, c), (1140, 200, d)):
+            p.box(x, y, w, 62, t, kind=k if x == 1140 else "plain", number=i + 1 if x == 60 and i < 4 else None, size=19)
+    p.text(60, 765, "The four with a number are rules that you write. The other three need none: it is how the firewall is made.", 19, True)
+    p.save("office-rules")
+
+
 if __name__ == "__main__":
-    names = sys.argv[1:] or ["architecture", "network", "packet", "change", "vpn", "setup", "site-to-site", "site-to-site-steps", "site-to-site-packet", "site-to-site-nat", "site-to-site-ipsec", "site-to-site-ipsec-steps", "site-to-site-ipsec-nat"]
+    names = sys.argv[1:] or ["architecture", "network", "packet", "change", "vpn", "setup", "site-to-site", "site-to-site-steps", "site-to-site-packet", "site-to-site-nat", "site-to-site-ipsec", "site-to-site-ipsec-steps", "site-to-site-ipsec-nat", "office-network", "office-masquerading", "office-rules"]
     for name in names:
         globals()[name.replace("-", "_")]()
     WORDS, FOLDER = json.load(open(os.path.join(HERE, "pt-BR.json"))), "pt-BR"
     os.makedirs(os.path.join(HERE, FOLDER), exist_ok=True)
     for name in names:
-        if name.startswith("site-to-site"):
+        if name.startswith(("site-to-site", "office")):
             globals()[name.replace("-", "_")]()

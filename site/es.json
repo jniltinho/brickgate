@@ -272,5 +272,7 @@
   "Recovery": "Recuperación",
   "Documentation index": "Índice de la documentación",
   "site-to-site-openvpn.md": "site-to-site-openvpn.md",
-  "site-to-site-ipsec.md": "site-to-site-ipsec.md"
+  "site-to-site-ipsec.md": "site-to-site-ipsec.md",
+  "office-firewall.md": "office-firewall.md",
+  "The firewall of an office: NAT, guests and the usual rules": "El firewall de una oficina: NAT, invitados y las reglas habituales"
 }

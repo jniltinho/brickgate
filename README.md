@@ -125,6 +125,7 @@ In which order a packet is judged, and how a mistake is undone: [How it decides]
 | [Which machine to use](docs/hardware.md) | processor, memory, disk and network cards for the size of the network |
 | [Installation](docs/installation.md) · [Installer image](docs/iso.md) | install, upgrade, remove |
 | [Moving from UTM 9](docs/import-from-utm.md) · [The console for who knows it](docs/console.md) | import its backup, and see what is different |
+| [The firewall of an office](docs/office-firewall.md) | an internal network behind NAT, guests, and the usual rules, step by step |
 | [Joining two offices](docs/site-to-site-openvpn.md) | OpenVPN between two BrickGate, step by step; also with [IPsec](docs/site-to-site-ipsec.md) |
 | [Connecting to the VPN](docs/vpn-client.md) | OpenVPN and WireGuard, on a computer or telephone |
 | [API](docs/api.md) | read and change the firewall with a program |

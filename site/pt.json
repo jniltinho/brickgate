@@ -263,7 +263,7 @@
   "resets the networks allowed to access the console": "redefine as redes com acesso permitido ao console",
   "a new password": "uma senha nova",
   "restores a backup, including on replacement hardware": "restaura um backup, inclusive em outra máquina",
-  "The full documentation lives with the code, in English:": "A documentação completa está junto do código, em inglês:",
+  "The full documentation lives with the code, in English:": "A documentação completa fica junto com o código, em inglês; os guias passo a passo também em português:",
   "Installation and settings": "Instalação e ajustes",
   "Moving from Sophos UTM 9": "Migração do Sophos UTM 9",
   "Connecting to the VPN": "Conexão à VPN",
@@ -272,5 +272,7 @@
   "Recovery": "Recuperação",
   "Documentation index": "Índice da documentação",
   "site-to-site-openvpn.md": "pt-BR/site-to-site-openvpn.md",
-  "site-to-site-ipsec.md": "pt-BR/site-to-site-ipsec.md"
+  "site-to-site-ipsec.md": "pt-BR/site-to-site-ipsec.md",
+  "office-firewall.md": "pt-BR/office-firewall.md",
+  "The firewall of an office: NAT, guests and the usual rules": "O firewall de um escritório: NAT, visitantes e as regras usuais"
 }

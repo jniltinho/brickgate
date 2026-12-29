@@ -14,7 +14,9 @@ is changed in one place. The interfaces make theirs: *Internal (Network)* and *E
 The setup offers this; without it:
 
 1. *Network Protection › NAT › Masquerading*: network *Internal (Network)*, interface *External*.
-2. *Network Protection › Firewall › Rules*: from *Internal (Network)*, services *HTTP*, *HTTPS* and *DNS*, to *Any*, **Allow**.
+2. *Network Protection › Firewall › Rules*: from *Internal (Network)*, services *Web surfing* and *DNS*, to *Internet*, **Allow**.
+
+Step by step, with pictures, guests and the rules that a company needs: [The firewall of an office](office-firewall.md).
 
 A rule to *Any* does not open the firewall itself. For its computers to ask it for names, add the network in *Network
 Services › DNS*.
