@@ -51,7 +51,7 @@ test('now: who and what fills the interface', async ({ page }) => {
   await expect(row(page, 'Possible SQL Inj').first()).toContainText('203.0.113.2')
   await page.getByRole('link', { name: 'Firewall log of 10.10.0.10' }).click()
   await expect(page.getByLabel('Address or network')).toHaveValue('10.10.0.10')
-  await expect(page.getByText('Only what a rule with its log on decided is here.')).toBeVisible()
+  await expect(page.getByText('Only what a rule with its log on decided is here, and what a limit dropped.')).toBeVisible()
   await page.goto('/management/access-log')
   await expect(row(page, 'look at the network usage of 10.10.0.10')).toHaveCount(1)
   await page.goto('/reporting/usage-host?address=10.10.0.99&interface=lan')

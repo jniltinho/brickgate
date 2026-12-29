@@ -182,6 +182,7 @@ export const menu = [
           ['Search', '/logs/firewall/search'],
         ],
       ],
+      ['Remote log', '/logs/remote'],
       [
         'Network usage',
         '/reporting/usage',
@@ -230,6 +231,7 @@ const pages = {
   shell: '/management/shell',
   system: '/management/hostname',
   notifications: '/management/notifications',
+  remotelog: '/logs/remote',
   icmp: '/protection/firewall/icmp',
   advanced: '/protection/firewall/advanced',
   vpn: '/remote-access/settings',

@@ -536,6 +536,72 @@ func TestVPNEntrance(t *testing.T) {
 				Service: service, Destination: "wan:address", NewDestination: "inside", Enabled: true}})
 		}
 	}
+	// limits: the server on TCP, a rule for its port, and a translation from another port that leads to it
+	limits := base.Clone()
+	limits.Index()["vpn"].Data.(*model.VPN).Protocol = "tcp"
+	entry := func(id model.ID, services []model.ID) model.Object {
+		return model.Object{ID: id, Kind: "rule", Data: &model.Rule{Sources: []model.ID{model.Any}, Services: services, Destinations: []model.ID{"wan:address"}, Action: "allow", Limit: 100, Enabled: true}}
+	}
+	limits.Objects = append(limits.Objects, entry("open", []model.ID{"t1194"}), entry("other", []model.ID{"svc:https"}),
+		model.Object{ID: "p8443", Kind: "service", Name: "p8443", Data: &model.Service{Protocol: "tcp", Destination: model.Ports{From: 8443, To: 8443}}},
+		model.Object{ID: "to", Kind: "nat", Data: &model.NAT{Type: "dnat", Source: model.Any, Service: "p8443", Destination: "wan:address", NewDestination: "wan:address", NewService: "t1194", AutoRule: true, Limit: 100, Enabled: true}},
+		model.Object{ID: "same", Kind: "nat", Data: &model.NAT{Type: "dnat", Source: "inside", Service: "t1194", Destination: "wan:address", NewDestination: "wan:address", AutoRule: true, Limit: 100, Enabled: true}})
+	b := start(t, &machine{addresses: m.addresses}, t.TempDir())
+	if _, err := b.Apply(1, limits); err != nil {
+		t.Fatal(err)
+	}
+	limit := func(id model.ID, n uint16) func(*model.Document) {
+		return func(d *model.Document) {
+			switch x := d.Index()[id].Data.(type) {
+			case *model.Rule:
+				x.Limit = n
+			case *model.NAT:
+				x.Limit = n
+			}
+		}
+	}
+	for _, x := range []struct {
+		what  string
+		edit  func(*model.Document)
+		waits bool
+	}{
+		{"a lower limit", limit("open", 1), true},
+		{"no limit any more", limit("open", 0), true},
+		{"a limit of another port", limit("other", 1), false},
+		{"a lower limit of a translation of the port", limit("same", 1), true},
+		{"a lower limit of a translation that leads to the port", limit("to", 1), true},
+		{"no limit of a translation that leads to the port", limit("to", 0), true},
+		{"that translation off", func(d *model.Document) { d.Index()["to"].Data.(*model.NAT).Enabled = false }, true},
+	} {
+		d := limits.Clone()
+		x.edit(d)
+		st, err := b.Apply(2, d)
+		if err != nil || st.Waiting != x.waits {
+			t.Errorf("%s: %+v, %v", x.what, st, err)
+		}
+		if st.Waiting {
+			_, err = b.Undo(2)
+		} else {
+			_, err = b.Apply(1, limits)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	// and one that gets its first limit
+	if err := func() error {
+		_, err := b.Apply(2, func() *model.Document { d := limits.Clone(); limit("open", 0)(d); return d }())
+		if err == nil {
+			_, err = b.Confirm(2)
+		}
+		return err
+	}(); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := b.Apply(3, limits); err != nil || !st.Waiting {
+		t.Errorf("a first limit: %+v, %v", st, err)
+	}
+
 	for _, x := range []struct {
 		what  string
 		edit  func(*model.Document)

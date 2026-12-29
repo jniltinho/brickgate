@@ -32,6 +32,11 @@ Services › DNS*.
 | Going to | *External (Address)* |
 | Change the destination to | the host of the server |
 | Automatic firewall rule | on, or write the rule yourself |
+| Advanced › New connections per minute from each source | empty, or a limit for who tries again and again |
+
+The limit slows down an address that guesses passwords, such as on a remote desktop or a mail server. What is over it is dropped, and is in the
+firewall log. People behind one address, as in an office, share it: put a NAT rule for that office above, without a limit. A web page
+opens many connections at once, so give a web server a high limit, or none. Step by step: [A limit of connections for each source](connection-limits.md).
 
 A server with a public address of its own needs no NAT: only a rule that allows it.
 

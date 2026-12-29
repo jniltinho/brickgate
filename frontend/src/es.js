@@ -31,6 +31,28 @@ export default {
   'Refused sign-ins': 'Inicios de sesión rechazados',
   'So many that the firewall refuses more for a while': 'Tantos que el firewall rechaza otros durante un rato',
   'Messages by mail': 'Mensajes por correo',
+  'Remote log': 'Registro remoto',
+  'Send the firewall log': 'Enviar el registro del firewall',
+  'Only what is logged from then on': 'Solo lo que se registre a partir de entonces',
+  'Log server': 'Servidor de registros',
+  'With TCP and UDP the messages go in clear: anybody on the way can read and change them':
+    'Con TCP y UDP los mensajes van sin protección: cualquiera en el camino puede leerlos y cambiarlos',
+  'Usually 6514 with TLS, and 514 with TCP or UDP': 'Normalmente 6514 con TLS, y 514 con TCP o UDP',
+  Authority: 'Autoridad',
+  'The certificate of the authority that signed the one of the log server. Empty: the public authorities count':
+    'El certificado de la autoridad que firmó el del servidor de registros. Vacío: valen las autoridades públicas',
+  'Each entry of the firewall log also goes to this server, as a syslog message. While the server does not answer they wait in the log. With it on, who talks to whom leaves the firewall.':
+    'Cada entrada del registro del firewall va también a este servidor, como un mensaje syslog. Mientras el servidor no responde, esperan en el registro. Con esto activado, quién habla con quién sale del firewall.',
+  Delivery: 'Entrega',
+  'Last entry': 'Última entrada',
+  'Sent at {at}': 'Enviada el {at}',
+  'Entries since {at}': 'Entradas desde {at}',
+  'They are sent when the log server answers again, unless the log removes them before':
+    'Se envían cuando el servidor de registros vuelva a responder, salvo que el registro las elimine antes',
+  'The test message was sent to the log server': 'El mensaje de prueba se envió al servidor de registros',
+  'The test message was sent; only the log server knows whether it arrived':
+    'El mensaje de prueba se envió; solo el servidor de registros sabe si llegó',
+  TLS: 'TLS',
   'What is told': 'Qué se avisa',
   'A problem is told after it lasted for a minute. One that comes and goes is told at most four times in an hour, with how often it happened.':
     'Un problema se avisa cuando ha durado un minuto. El que va y viene se avisa como máximo cuatro veces por hora, con el número de veces que ocurrió.',
@@ -944,7 +966,15 @@ export default {
   'The disk is nearly full: no history is written.': 'El disco está casi lleno: no se guarda el historial.',
   'Read docs/network-usage.md before: it says how to check the key and what else to set.':
     'Lee antes docs/network-usage.md: explica cómo comprobar la clave y qué más configurar.',
-  'Only what a rule with its log on decided is here.': 'Aquí solo aparece lo que decidió una regla con el registro activado.',
+  'New connections per minute from each source': 'Conexiones nuevas por minuto de cada origen',
+  'At most {n} new connections per minute from each source': 'Como máximo {n} conexiones nuevas por minuto de cada origen',
+  'Empty: no limit. Counts an IPv4 address or an IPv6 /64 network, and only TCP. What the automatic rule of a NAT or a service of the firewall allows before is not counted.':
+    'Vacío: sin límite. Cuenta una dirección IPv4 o una red IPv6 /64, y solo TCP. Lo que la regla automática de un NAT o un servicio del firewall permite antes no se cuenta.',
+  'Empty: no limit. Counts an IPv4 address or an IPv6 /64 network, and only TCP. To exempt an office, put a NAT rule for it above, without a limit.':
+    'Vacío: sin límite. Cuenta una dirección IPv4 o una red IPv6 /64, y solo TCP. Para eximir a una oficina, ponga encima una regla de NAT para ella, sin límite.',
+  'What a limit drops is logged also when this is off': 'Lo que un límite bloquea se registra también con esto desactivado',
+  'Only what a rule with its log on decided is here, and what a limit dropped.':
+    'Aquí solo aparece lo que decidió una regla con el registro activado, y lo que un límite bloqueó.',
   Direction: 'Dirección',
   'From inside to outside': 'De dentro hacia fuera',
   'From outside to inside': 'De fuera hacia dentro',
@@ -1429,6 +1459,18 @@ export default {
 
 // messages of the server; {name} stands for a value of the message
 export const server = {
+  'fill in the log server and apply it first': 'rellene el servidor de registros y aplíquelo primero',
+  'this is a test: the firewall log of this machine arrives': 'esto es una prueba: el registro del firewall de esta máquina llega',
+  'the log server does not begin with TLS on this port': 'el servidor de registros no empieza con TLS en este puerto',
+  'the log server does not answer': 'el servidor de registros no responde',
+  'the log server stopped reading': 'el servidor de registros dejó de leer',
+  'the log server closed the connection': 'el servidor de registros cerró la conexión',
+  'the firewall log is not sent to the log server: {problem}': 'el registro del firewall no se envía al servidor de registros: {problem}',
+  'the protocol is tls, tcp or udp': 'el protocolo es tls, tcp o udp',
+  'only TLS has a certificate': 'solo TLS tiene certificado',
+  'one certificate in PEM is needed': 'hace falta un certificado en PEM',
+  'this certificate cannot be read': 'no se puede leer este certificado',
+  'this is not the certificate of an authority': 'este no es el certificado de una autoridad',
   'the mail server does not begin with TLS on this port: choose STARTTLS, or the port 465':
     'el servidor de correo no empieza con TLS en este puerto: elige STARTTLS, o el puerto 465',
   '7 to 90 days': 'de 7 a 90 días',
@@ -1746,6 +1788,12 @@ export const server = {
   'longer than 72 bytes': 'más de 72 bytes',
   'no address family is common to every part of the translation':
     'ninguna familia de direcciones es común a todas las partes de la traducción',
+  'only a rule that allows has a limit': 'solo una regla que permite tiene límite',
+  '1 to 10000 connections per minute': 'de 1 a 10000 conexiones por minuto',
+  'only TCP is limited, and no service here is TCP': 'solo se limita TCP, y ningún servicio de aquí es TCP',
+  'only a translation of the destination has a limit': 'solo una traducción del destino tiene límite',
+  'without the automatic firewall rule the limit belongs in the firewall rule that allows this':
+    'sin la regla de firewall automática, el límite va en la regla de firewall que permite este tráfico',
   'no such object': 'el objeto no existe',
   'no such revision': 'la revisión no existe',
   'not a valid domain': 'no es un dominio válido',

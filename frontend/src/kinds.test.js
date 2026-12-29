@@ -32,6 +32,14 @@ test('an interface survives its form, whose fields are flat', () => {
   expect(clean('interface', toForm('interface'))).toEqual({ ipv4: { mode: 'static' } })
 })
 
+test('a limit is sent only where it counts', () => {
+  expect(clean('rule', { action: 'allow', limit: 10 })).toEqual({ action: 'allow', limit: 10 })
+  expect(clean('rule', { action: 'drop', limit: 10 })).toEqual({ action: 'drop' })
+  expect(clean('nat', { type: 'dnat', auto_rule: true, limit: 10 })).toEqual({ type: 'dnat', auto_rule: true, limit: 10 })
+  expect(clean('nat', { type: 'dnat', auto_rule: false, limit: 10 })).toEqual({ type: 'dnat', auto_rule: false })
+  expect(clean('nat', { type: 'snat', auto_rule: true, limit: 10 })).toEqual({ type: 'snat', auto_rule: true })
+})
+
 test('a translation sends only what its type uses', () => {
   const form = { type: 'snat', source: 'a', service: 'b', destination: 'c', new_source: 'd', new_destination: 'e', new_service: 'f' }
   expect(clean('nat', form)).toEqual({ type: 'snat', source: 'a', service: 'b', destination: 'c', new_source: 'd' })

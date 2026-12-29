@@ -344,10 +344,10 @@ func VPNEntrance(d *model.Document, f Facts) string {
 		case *model.Rule:
 			if x.Enabled && meets(x.Services...) {
 				to := only(r.places(x.Destinations...), func(p place) bool { return p.own || x.Action != "allow" && p.dev == "" && mine(p) })
-				out.all(r.combine(r.places(x.Sources...), to, r.services(x.Services...)), x.Action)
+				out.all(r.combine(r.places(x.Sources...), to, r.services(x.Services...)), fmt.Sprint(x.Action, x.Limit))
 			}
 		case *model.NAT:
-			if x.Enabled && meets(x.Service) {
+			if x.Enabled && (meets(x.Service) || x.NewService != "" && meets(x.NewService)) {
 				r.nat(o.ID, x, r.number(o.ID), &out, &other, &other, &other, &other)
 			}
 		}

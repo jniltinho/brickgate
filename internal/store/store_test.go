@@ -21,6 +21,7 @@ func TestSQLite(t *testing.T) {
 	cfg := config.Config{DBDriver: "sqlite", DataDir: filepath.Join(t.TempDir(), "data")}
 	behaviour(t, cfg)
 	restore(t, cfg)
+	logPlace(t, cfg)
 	if st, err := os.Stat(filepath.Join(cfg.DataDir, "brickgate.db")); err != nil || st.Mode().Perm() != 0o600 {
 		t.Errorf("the database is for its owner only: %v %v", st.Mode(), err)
 	}
@@ -49,6 +50,36 @@ func TestMariaDB(t *testing.T) {
 	cfg := config.Config{DBDriver: "mariadb", DBDSN: dsn}
 	behaviour(t, cfg)
 	restore(t, cfg)
+	logPlace(t, cfg)
+}
+
+func logPlace(t *testing.T, cfg config.Config) {
+	s, err := Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { s.Close() }()
+	want := func(target, place string) {
+		t.Helper()
+		if p, err := s.LogPlace(); err != nil || p.Target != target || p.Place != place {
+			t.Errorf("%+v %v", p, err)
+		}
+	}
+	want("", "")
+	for _, p := range []LogPlace{{Target: "tls a:1", Place: "x:1"}, {Target: "tcp b:2", Place: "y:2"}} {
+		if err := s.PutLogPlace(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.Close() // it is there after a restart
+	if s, err = Open(cfg); err != nil {
+		t.Fatal(err)
+	}
+	want("tcp b:2", "y:2")
+	if err := s.PutLogPlace(LogPlace{}); err != nil {
+		t.Fatal(err)
+	}
+	want("", "")
 }
 
 func host(id, ip string, version uint64) model.Object {

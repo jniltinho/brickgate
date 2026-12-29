@@ -1,0 +1,280 @@
+add table inet brickgate
+delete table inet brickgate
+table inet brickgate {
+	limit log_rate {
+		rate 200/second burst 500 packets
+	}
+	counter allowed {
+	}
+	counter blocked {
+	}
+	counter logged {
+	}
+	counter written {
+	}
+	chain reject_it {
+		counter name "blocked"
+		meta l4proto tcp reject with tcp reset
+		reject with icmpx admin-prohibited
+	}
+	chain drop_spoofed {
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop spoofed" group 44 snaplen 128
+		counter name "blocked" drop
+	}
+	ct helper ftp {
+		type "ftp" protocol tcp
+	}
+	set limit4 {
+		type mark . ipv4_addr
+		size 65535
+		flags dynamic,timeout
+		timeout 2m
+	}
+	set limit6 {
+		type mark . ipv6_addr
+		size 65535
+		flags dynamic,timeout
+		timeout 2m
+	}
+	chain drop_nat_n2 {
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop nat n2" group 44 snaplen 128
+		counter name "blocked" drop
+	}
+	chain limit_n2 {
+		meta l4proto tcp ct state new update @limit4 { 3530937 . ip saddr limit rate over 10/minute burst 10 packets } goto drop_nat_n2
+		meta l4proto tcp ct state new update @limit6 { 3530937 . ip6 saddr and ffff:ffff:ffff:ffff:: limit rate over 10/minute burst 10 packets } goto drop_nat_n2
+		accept
+	}
+	chain drop_nat_l2 {
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop nat l2" group 44 snaplen 128
+		counter name "blocked" drop
+	}
+	chain limit_l2 {
+		meta l4proto tcp ct state new update @limit4 { 3243195 . ip saddr limit rate over 40/minute burst 40 packets } goto drop_nat_l2
+		meta l4proto tcp ct state new update @limit6 { 3243195 . ip6 saddr and ffff:ffff:ffff:ffff:: limit rate over 40/minute burst 40 packets } goto drop_nat_l2
+		accept
+	}
+	chain drop_nat_l3 {
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop nat l3" group 44 snaplen 128
+		counter name "blocked" drop
+	}
+	chain limit_l3 {
+		meta l4proto tcp ct state new update @limit4 { 3242792 . ip saddr limit rate over 50/minute burst 50 packets } goto drop_nat_l3
+		meta l4proto tcp ct state new update @limit6 { 3242792 . ip6 saddr and ffff:ffff:ffff:ffff:: limit rate over 50/minute burst 50 packets } goto drop_nat_l3
+		accept
+	}
+	chain allow_rule_r1 {
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "allow rule r1" group 44 snaplen 128
+		accept
+	}
+	chain drop_rule_r1 {
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop rule r1" group 44 snaplen 128
+		counter name "blocked" drop
+	}
+	chain limit_r1 {
+		meta l4proto tcp ct state new update @limit4 { 5504428 . ip saddr limit rate over 20/minute burst 20 packets } goto drop_rule_r1
+		meta l4proto tcp ct state new update @limit6 { 5504428 . ip6 saddr and ffff:ffff:ffff:ffff:: limit rate over 20/minute burst 20 packets } goto drop_rule_r1
+		goto allow_rule_r1
+	}
+	chain reject_rule_r2 {
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "reject rule r2" group 44 snaplen 128
+		goto reject_it
+	}
+	chain drop_rule_r3 {
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop rule r3" group 44 snaplen 128
+		counter name "blocked" drop
+	}
+	chain drop_rule_r5 {
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop rule r5" group 44 snaplen 128
+		counter name "blocked" drop
+	}
+	chain drop_rule_l1 {
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop rule l1" group 44 snaplen 128
+		counter name "blocked" drop
+	}
+	chain limit_l1 {
+		meta l4proto tcp ct state new update @limit4 { 3243598 . ip saddr limit rate over 30/minute burst 30 packets } goto drop_rule_l1
+		meta l4proto tcp ct state new update @limit6 { 3243598 . ip6 saddr and ffff:ffff:ffff:ffff:: limit rate over 30/minute burst 30 packets } goto drop_rule_l1
+		accept
+	}
+	chain drop_default {
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop default" group 44 snaplen 128
+		counter name "blocked" drop
+	}
+	chain drop_invalid {
+		counter name "logged" limit name "log_rate" counter name "written" log prefix "drop invalid" group 44 snaplen 128
+		counter name "blocked" drop
+	}
+	chain translated {
+		ip saddr 10.0.0.10 ip daddr { 192.0.2.1, 192.0.2.3 } return
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 return
+	}
+	chain c_raw {
+		type filter hook prerouting priority raw; policy accept;
+		iifname "ga-o3" ip saddr != { 10.30.0.0/16 } goto drop_spoofed
+		iifname "ga-o3" meta nfproto ipv6 goto drop_spoofed
+		iifname "ga-s2" ip saddr != { 10.40.0.0/16 } goto drop_spoofed
+		iifname "ga-s2" ip6 saddr != { fd00:40::/48 } goto drop_spoofed
+		iifname "ga-w4" ip saddr != { 10.50.0.0/16 } goto drop_spoofed
+		iifname "ga-w4" ip6 saddr != { fd00:50::/48 } goto drop_spoofed
+		iifname "lo" accept
+		ip saddr 0.0.0.0 accept
+		ip6 saddr { ::, fe80::/10 } accept
+		fib saddr . iif oif 0 goto drop_spoofed
+	}
+	chain c_mark {
+		type filter hook prerouting priority mangle; policy accept;
+		ct state new ct mark 0 ct mark set 0x01000000
+	}
+	chain c_segments {
+		type filter hook forward priority mangle; policy accept;
+		iifname "ga-s2" meta nfproto ipv4 tcp flags syn tcp option maxseg size > 1360 tcp option maxseg size set 1360
+		iifname "ga-s2" meta nfproto ipv6 tcp flags syn tcp option maxseg size > 1340 tcp option maxseg size set 1340
+		oifname "ga-s2" meta nfproto ipv4 tcp flags syn tcp option maxseg size > 1360 tcp option maxseg size set 1360
+		oifname "ga-s2" meta nfproto ipv6 tcp flags syn tcp option maxseg size > 1340 tcp option maxseg size set 1340
+		iifname "ga-w4" meta nfproto ipv4 tcp flags syn tcp option maxseg size > 1360 tcp option maxseg size set 1360
+		iifname "ga-w4" meta nfproto ipv6 tcp flags syn tcp option maxseg size > 1340 tcp option maxseg size set 1340
+		oifname "ga-w4" meta nfproto ipv4 tcp flags syn tcp option maxseg size > 1360 tcp option maxseg size set 1360
+		oifname "ga-w4" meta nfproto ipv6 tcp flags syn tcp option maxseg size > 1340 tcp option maxseg size set 1340
+		iifname "wg-ga0" meta nfproto ipv4 tcp flags syn tcp option maxseg size > 1380 tcp option maxseg size set 1380
+		iifname "wg-ga0" meta nfproto ipv6 tcp flags syn tcp option maxseg size > 1360 tcp option maxseg size set 1360
+		oifname "wg-ga0" meta nfproto ipv4 tcp flags syn tcp option maxseg size > 1380 tcp option maxseg size set 1380
+		oifname "wg-ga0" meta nfproto ipv6 tcp flags syn tcp option maxseg size > 1360 tcp option maxseg size set 1360
+	}
+	chain c_dstnat {
+		type nat hook prerouting priority dstnat; policy accept;
+		ip saddr 10.0.0.0-10.0.0.255 tcp dport 4444 fib daddr type local accept
+		ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff tcp dport 4444 fib daddr type local accept
+		ip saddr 10.0.0.10 ip daddr { 192.0.2.1, 192.0.2.3 } ct mark set 0x0135dc00 accept
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 ct mark set 0x0135dc00 accept
+		iifname "eth1" ip daddr 198.51.100.7 tcp dport 8443 counter name "logged" limit name "log_rate" counter name "written" log prefix "nat n2" group 44 snaplen 128
+		iifname "eth1" ip daddr 198.51.100.7 tcp dport 8443 ct mark set 0x0135e0b9 dnat ip to 10.0.0.10:443
+		iifname "eth1" ip6 daddr 2001:db8:5::7 tcp dport 8443 counter name "logged" limit name "log_rate" counter name "written" log prefix "nat n2" group 44 snaplen 128
+		iifname "eth1" ip6 daddr 2001:db8:5::7 tcp dport 8443 ct mark set 0x0135e0b9 dnat ip6 to [fd00:1::10]:443
+		ip daddr 198.51.100.7 tcp dport 25 ct mark set 0x01317cbb dnat ip to 10.0.0.10
+		ip6 daddr 2001:db8:5::7 tcp dport 25 ct mark set 0x01317cbb dnat ip6 to fd00:1::10
+		ip daddr 198.51.100.32-198.51.100.47 ct mark set 0x01317b28 dnat ip prefix to ip daddr map { 198.51.100.32/28 : 10.0.0.0/28 }
+	}
+	chain c_input {
+		type filter hook input priority filter; policy drop;
+		iifname "lo" accept
+		ct state established,related accept
+		ct state invalid goto drop_invalid
+		ip saddr 10.0.0.0-10.0.0.255 tcp dport 4444 accept
+		ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff tcp dport 4444 accept
+		ct mark and 0x00ffffff == 0x0035e0b9 goto limit_n2
+		ct mark and 0x00ffffff == 0x00317cbb goto limit_l2
+		ct mark and 0x00ffffff == 0x00317b28 goto limit_l3
+		icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit } ip6 hoplimit 255 accept
+		icmpv6 type { mld-listener-query, mld-listener-report, mld-listener-done, mld2-listener-report } accept
+		iifname { "eth1", "eth3" } icmpv6 type nd-router-advert ip6 hoplimit 255 accept
+		icmpv6 type nd-router-advert drop
+		iifname { "eth1" } udp sport 67 udp dport 68 accept
+		iifname { "eth1", "eth3" } ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
+		icmp type echo-request accept
+		icmpv6 type echo-request accept
+		ip saddr { 10.0.0.10, 10.0.0.100-10.0.0.160 } ip daddr { 192.0.2.1, 192.0.2.3 } meta l4proto 50 goto reject_rule_r2
+		ip saddr { 10.0.0.10, 10.0.0.100-10.0.0.160 } ip daddr { 192.0.2.1, 192.0.2.3 } tcp sport 5060-5061 tcp dport 5060 goto reject_rule_r2
+		ip saddr { 10.0.0.10, 10.0.0.100-10.0.0.160 } ip daddr { 192.0.2.1, 192.0.2.3 } udp sport 5060-5061 udp dport 5060 goto reject_rule_r2
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 meta l4proto 50 goto reject_rule_r2
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 tcp sport 5060-5061 tcp dport 5060 goto reject_rule_r2
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 udp sport 5060-5061 udp dport 5060 goto reject_rule_r2
+		ip daddr 192.0.2.1 goto drop_rule_r3
+		ip daddr 198.51.100.255 goto drop_rule_r3
+		ip6 daddr 2001:db8:7::1 goto drop_rule_r3
+		ip saddr 10.0.0.10 tcp dport 22 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto drop_rule_r5
+		ip6 saddr fd00:1::10 tcp dport 22 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto drop_rule_r5
+		ip daddr 198.51.100.7 tcp dport 53 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto limit_l1
+		ip daddr 198.51.100.7 udp dport 53 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto limit_l1
+		ip6 daddr 2001:db8:5::7 tcp dport 53 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto limit_l1
+		ip6 daddr 2001:db8:5::7 udp dport 53 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto limit_l1
+		ip daddr 198.51.100.7 udp dport 1195 accept
+		ip6 daddr 2001:db8:5::7 udp dport 1195 accept
+		ip saddr 198.51.100.254 udp dport { 500, 4500 } accept
+		ip saddr 198.51.100.254 meta l4proto esp accept
+		ip saddr 198.51.100.254 ip daddr 198.51.100.7 udp dport 51822 accept
+		ip daddr 198.51.100.7 udp dport 51820 accept
+		ip6 daddr 2001:db8:5::7 udp dport 51820 accept
+		fib daddr type { broadcast, multicast } drop
+		goto drop_default
+	}
+	chain c_forward {
+		type filter hook forward priority filter; policy drop;
+		oifname != "ga-o3" ip daddr { 10.30.0.0/16 } counter name "blocked" drop
+		oifname != "ga-s2" ip daddr { 10.40.0.0/16 } counter name "blocked" drop
+		oifname != "ga-s2" ip6 daddr { fd00:40::/48 } counter name "blocked" drop
+		oifname != "ga-w4" ip daddr { 10.50.0.0/16 } counter name "blocked" drop
+		oifname != "ga-w4" ip6 daddr { fd00:50::/48 } counter name "blocked" drop
+		oifname != "wg-ga0" ip daddr 10.242.3.0/24 counter name "blocked" drop
+		oifname != "wg-ga0" ip6 daddr fd00:51::/64 counter name "blocked" drop
+		ct state established,related accept
+		ct state invalid goto drop_invalid
+		tcp dport 21 ct helper set "ftp"
+		ct mark and 0x00ffffff == 0x0035e0b9 goto limit_n2
+		ct mark and 0x00ffffff == 0x00317cbb goto limit_l2
+		ct mark and 0x00ffffff == 0x00317b28 goto limit_l3
+		jump translated
+		oifname "eth1" ip saddr 10.0.0.0-10.0.0.255 icmp type 8 icmp code 0 goto limit_r1
+		oifname "eth1" ip saddr 10.0.0.0-10.0.0.255 tcp dport { 53, 80, 443 } goto limit_r1
+		oifname "eth1" ip saddr 10.0.0.0-10.0.0.255 udp dport { 53, 443 } goto limit_r1
+		oifname "eth1" ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff icmpv6 type 128 icmpv6 code 0 goto limit_r1
+		oifname "eth1" ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff tcp dport { 53, 80, 443 } goto limit_r1
+		oifname "eth1" ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff udp dport { 53, 443 } goto limit_r1
+		ip saddr { 10.0.0.10, 10.0.0.100-10.0.0.160 } ip daddr { 192.0.2.1, 192.0.2.3 } meta l4proto 50 goto reject_rule_r2
+		ip saddr { 10.0.0.10, 10.0.0.100-10.0.0.160 } ip daddr { 192.0.2.1, 192.0.2.3 } tcp sport 5060-5061 tcp dport 5060 goto reject_rule_r2
+		ip saddr { 10.0.0.10, 10.0.0.100-10.0.0.160 } ip daddr { 192.0.2.1, 192.0.2.3 } udp sport 5060-5061 udp dport 5060 goto reject_rule_r2
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 meta l4proto 50 goto reject_rule_r2
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 tcp sport 5060-5061 tcp dport 5060 goto reject_rule_r2
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 udp sport 5060-5061 udp dport 5060 goto reject_rule_r2
+		ip daddr 192.0.2.1 goto drop_rule_r3
+		ip6 daddr 2001:db8:7::1 goto drop_rule_r3
+		ip saddr 10.0.0.10 tcp dport 22 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto drop_rule_r5
+		ip6 saddr fd00:1::10 tcp dport 22 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto drop_rule_r5
+		ip daddr 10.0.0.10 tcp dport 53 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto limit_l1
+		ip daddr 10.0.0.10 udp dport 53 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto limit_l1
+		ip6 daddr fd00:1::10 tcp dport 53 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto limit_l1
+		ip6 daddr fd00:1::10 udp dport 53 meta time { 1798455600-1798491600, 1798628400-1798664400, 1799060400-1799096400 } goto limit_l1
+		oifname "ga-o3" ip saddr 10.0.0.0-10.0.0.255 ip daddr 10.30.0.0-10.30.255.255 accept
+		iifname "ga-o3" ip saddr 10.30.0.0-10.30.255.255 ip daddr 10.0.0.0-10.0.0.255 accept
+		oifname "ga-s2" ip saddr 10.0.0.0-10.0.0.255 ip daddr 10.40.0.0-10.40.255.255 accept
+		oifname "ga-s2" ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff ip6 daddr fd00:40::-fd00:40:0:ffff:ffff:ffff:ffff:ffff accept
+		iifname "ga-s2" ip saddr 10.40.0.0-10.40.255.255 ip daddr 10.0.0.0-10.0.0.255 accept
+		iifname "ga-s2" ip6 saddr fd00:40::-fd00:40:0:ffff:ffff:ffff:ffff:ffff ip6 daddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff accept
+		oifname "ga-w4" ip saddr 10.0.0.0-10.0.0.255 ip daddr 10.50.0.0-10.50.255.255 accept
+		oifname "ga-w4" ip6 saddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff ip6 daddr fd00:50::-fd00:50:0:ffff:ffff:ffff:ffff:ffff accept
+		iifname "ga-w4" ip saddr 10.50.0.0-10.50.255.255 ip daddr 10.0.0.0-10.0.0.255 accept
+		iifname "ga-w4" ip6 saddr fd00:50::-fd00:50:0:ffff:ffff:ffff:ffff:ffff ip6 daddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff accept
+		iifname "wg-ga0" ip saddr 10.242.3.2 ip daddr 10.0.0.0-10.0.0.255 accept
+		iifname "wg-ga0" ip6 saddr fd00:51::2 ip6 daddr fd00:1::-fd00:1::ffff:ffff:ffff:ffff accept
+		goto drop_default
+	}
+	chain c_output {
+		type filter hook output priority filter; policy accept;
+		oifname "lo" accept
+		oifname != "ga-o3" ip daddr { 10.30.0.0/16 } counter name "blocked" drop
+		oifname != "ga-s2" ip daddr { 10.40.0.0/16 } counter name "blocked" drop
+		oifname != "ga-s2" ip6 daddr { fd00:40::/48 } counter name "blocked" drop
+		oifname != "ga-w4" ip daddr { 10.50.0.0/16 } counter name "blocked" drop
+		oifname != "ga-w4" ip6 daddr { fd00:50::/48 } counter name "blocked" drop
+		oifname != "wg-ga0" ip daddr 10.242.3.0/24 counter name "blocked" drop
+		oifname != "wg-ga0" ip6 daddr fd00:51::/64 counter name "blocked" drop
+	}
+	chain c_allowed_in {
+		type filter hook input priority 10; policy accept;
+		iifname != "lo" counter name "allowed"
+	}
+	chain c_allowed {
+		type filter hook forward priority 10; policy accept;
+		counter name "allowed"
+	}
+	chain c_srcnat {
+		type nat hook postrouting priority srcnat; policy accept;
+		fib saddr type local accept
+		ct mark and 0x00ffffff == 0x0035dc00 accept
+		ip saddr 10.0.0.10 ip daddr { 192.0.2.1, 192.0.2.3 } accept
+		ip6 saddr fd00:1::10 ip6 daddr 2001:db8:7::1 accept
+		ct mark and 0x00ffffff == 0x00317cbb snat ip to 10.0.0.1
+		ct mark and 0x00ffffff == 0x00317cbb snat ip6 to fd00:1::1
+		oifname "eth1" ip saddr 10.0.0.0-10.0.0.255 masquerade
+	}
+}

@@ -115,6 +115,7 @@ export const pages = [
   '/remote-access/wireguard-settings',
   '/logs/firewall/live',
   '/logs/firewall/search',
+  '/logs/remote',
   '/reporting/usage',
   '/reporting/usage-flows',
   '/reporting/usage-host',

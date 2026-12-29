@@ -68,7 +68,8 @@ type renderer struct {
 	head    strings.Builder   // sets and chains that the others use
 	sets    map[string]string
 	sinks   map[string]bool
-	numbers map[int]bool         // of the translations, in use
+	numbers map[int]bool         // of the translations and of the rules with a limit, in use
+	limits  bool                 // the sets of the limits are written
 	servers []model.RemoteAccess // on or not, for deviceOf
 }
 
@@ -109,6 +110,28 @@ func (r *renderer) sink(action, label string, log bool) string {
 	return "goto " + name
 }
 
+// limited is a verdict that holds until a source opens more connections per minute than the limit; what is over it is
+// dropped and logged. It is a chain, so that all the lines of a rule share one allowance. A source that finds no place in
+// the set is let through: who fills it must not close the service to the others.
+func (r *renderer) limited(label string, id model.ID, number int, limit uint16, verdict string) string {
+	if limit == 0 {
+		return verdict
+	}
+	if !r.limits {
+		r.limits = true
+		for _, v := range []string{"4", "6"} { // shared by all rules: the kernel reserves the memory of the whole size at once
+			fmt.Fprintf(&r.head, "\tset limit%s {\n\t\ttype mark . ipv%s_addr\n\t\tsize 65535\n\t\tflags dynamic,timeout\n\t\ttimeout 2m\n\t}\n", v, v)
+		}
+	}
+	over := r.sink("drop", label+" "+string(id), true)
+	fmt.Fprintf(&r.head, "\tchain limit_%s {\n", id)
+	for _, x := range [][2]string{{"4", "ip saddr"}, {"6", "ip6 saddr and ffff:ffff:ffff:ffff::"}} { // one computer has a whole /64
+		fmt.Fprintf(&r.head, "\t\tmeta l4proto tcp ct state new update @limit%s { %d . %s limit rate over %d/minute burst %d packets } %s\n", x[0], number, x[1], limit, limit, over)
+	}
+	fmt.Fprintf(&r.head, "\t\t%s\n\t}\n", verdict)
+	return "goto limit_" + string(id)
+}
+
 // gateways are the devices with a default gateway, by family.
 func gateways(d *model.Document) map[bool][]string {
 	out := map[bool][]string{}
@@ -135,8 +158,8 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 		advanced = r.index["advanced"].Data.(*model.Advanced)
 		system   = r.index["system"].Data.(*model.System)
 
-		raw, input, forward, dstnat, srcnat, auto chain
-		external, advertised, dhcp4, dhcp6        []string
+		raw, access, limited, input, forward, dstnat, srcnat, auto chain
+		external, advertised, dhcp4, dhcp6                         []string
 	)
 	for _, o := range d.Objects {
 		if n, ok := o.Data.(*model.Interface); ok && n.Enabled {
@@ -190,7 +213,7 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 		{sshFrom, shell.Port},
 	} {
 		ms := r.combine(r.places(a.networks...), anywhere, []traffic{{"tcp", fmt.Sprintf("tcp dport %d", a.port)}})
-		input.all(ms, "accept")
+		access.all(ms, "accept")
 		dstnat.all(ms, "fib daddr type local accept")
 	}
 
@@ -250,7 +273,11 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 
 		for _, o := range d.Objects {
 			if x, ok := o.Data.(*model.NAT); ok && x.Enabled {
-				r.nat(o.ID, x, r.number(o.ID), &dstnat, &srcnat, &input, &forward, &auto)
+				in := &input
+				if x.Limit > 0 {
+					in = &limited // before what the services of the firewall accept, which would not count it
+				}
+				r.nat(o.ID, x, r.number(o.ID), &dstnat, &srcnat, in, &forward, &auto)
 			}
 		}
 		for _, o := range d.Objects {
@@ -281,7 +308,11 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 				continue
 			}
 			from, to, services := r.places(x.Sources...), r.places(x.Destinations...), r.services(x.Services...)
-			verdict := when + r.sink(x.Action, "rule "+string(o.ID), x.Log)
+			verdict := r.sink(x.Action, "rule "+string(o.ID), x.Log)
+			if x.Limit > 0 {
+				verdict = r.limited("rule", o.ID, r.number(o.ID), x.Limit, verdict)
+			}
+			verdict = when + verdict
 			forward.all(r.combine(from, only(to, func(p place) bool { return !p.own }), services), verdict)
 			// to open a port of the firewall its address must be named; to close it is enough to include it
 			input.all(r.combine(from, only(to, func(p place) bool { return p.own || x.Action != "allow" && p.dev == "" }), services), verdict)
@@ -325,7 +356,7 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 		hook("segments", "filter", "forward", "mangle", "accept", s)
 	}
 	hook("dstnat", "nat", "prerouting", "dstnat", "accept", dstnat.String())
-	hook("input", "filter", "input", "filter", "drop", "\t\tiifname \"lo\" accept\n", first.String(), input.String(), "\t\t"+last+"\n")
+	hook("input", "filter", "input", "filter", "drop", "\t\tiifname \"lo\" accept\n", first.String(), access.String(), limited.String(), input.String(), "\t\t"+last+"\n")
 	if closed {
 		hook("forward", "filter", "forward", "filter", "drop") // not even what is established: its way may be another one
 	} else {
@@ -428,8 +459,9 @@ func (r *renderer) nat(id model.ID, x *model.NAT, number int, dstnat, srcnat, in
 			}
 		}
 		if x.AutoRule {
-			forward.add("%s accept", marked)
-			input.add("%s accept", marked)
+			verdict := r.limited("nat", id, number, x.Limit, "accept")
+			forward.add("%s %s", marked, verdict)
+			input.add("%s %s", marked, verdict)
 		}
 	case "snat", "map_source":
 		verdict := "return"

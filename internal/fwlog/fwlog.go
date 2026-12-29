@@ -336,6 +336,12 @@ func backwards(h *os.File, offset int64, do func(line []byte, start int64) bool)
 	return !first && do(rest, 0), nil
 }
 
+// PageSize is the most entries of one answer of Follow; fewer are the end of the log.
+const PageSize = 1000
+
+// Beginning is a place before every entry: also before the first file, when there is none yet.
+const Beginning = "firewall-.log:0"
+
 // Follow gives what was written after a place, and the place that follows it. Without a place it gives only the end.
 func Follow(dir, after string) (Page, error) {
 	page, list := Page{Entries: []Entry{}}, files(dir)
@@ -368,7 +374,7 @@ func Follow(dir, after string) (Page, error) {
 		}
 		_, err = h.Seek(offset, io.SeekStart)
 		r := bufio.NewReader(h)
-		for err == nil && len(page.Entries) < 1000 {
+		for err == nil && len(page.Entries) < PageSize {
 			var line []byte
 			if line, err = r.ReadBytes('\n'); err == nil {
 				offset += int64(len(line))
@@ -380,7 +386,7 @@ func Follow(dir, after string) (Page, error) {
 		}
 		h.Close()
 		page.Next = place(file, offset)
-		if len(page.Entries) >= 1000 || i == len(list)-1 {
+		if len(page.Entries) >= PageSize || i == len(list)-1 {
 			break
 		}
 	}

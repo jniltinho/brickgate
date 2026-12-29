@@ -70,3 +70,11 @@ func (a *api) chart(c *echo.Context) error {
 	}
 	return c.JSON(200, x)
 }
+
+func (a *api) testRemoteLog(c *echo.Context) error {
+	if err := a.s.TestRemoteLog(c.Request().Context()); err != nil {
+		return err
+	}
+	a.record(c, "test message to the log server", "sent")
+	return c.NoContent(204)
+}

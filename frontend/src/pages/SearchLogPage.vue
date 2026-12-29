@@ -87,7 +87,7 @@ onMounted(() => search(false))
     <LoadingState v-if="busy && !list.length" />
     <div class="scroller"><LogTable :entries="pages.shown.value.map((r) => r.e)" /></div>
     <p v-if="done && !list.length && !next && !busy" class="p-3 text-fg-muted">
-      {{ t('Nothing found.') }} {{ t('Only what a rule with its log on decided is here.') }}
+      {{ t('Nothing found.') }} {{ t('Only what a rule with its log on decided is here, and what a limit dropped.') }}
     </p>
     <p v-if="next" class="p-2">
       <button type="button" class="linkbtn" :disabled="busy" @click="search(true)">{{ t('Search further back') }}</button>

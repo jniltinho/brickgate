@@ -260,6 +260,7 @@ const actions = (o) => [
                 <div v-if="r.o.data.period" class="flex flex-wrap items-center gap-1.5">
                   <ObjectIcon :id="r.o.data.period" />{{ nameOf(r.o.data.period) }}<PeriodState :id="r.o.data.period" />
                 </div>
+                <div v-if="r.o.data.limit">{{ t('At most {n} new connections per minute from each source', { n: r.o.data.limit }) }}</div>
                 {{ r.o.comment }}
                 <div v-for="w in r.warnings" :key="w" class="flex gap-1 text-warn">
                   <TriangleAlert class="mt-0.5 size-4 flex-none" />{{ w }}

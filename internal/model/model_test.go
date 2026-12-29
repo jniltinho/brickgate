@@ -260,6 +260,17 @@ func TestRefusals(t *testing.T) {
 		{"WireGuard on the port of IKE", func(d *Document) { get[WireGuardSite](d, "w1").Port = 500 }, "w1", "port", "Partner"},
 		{"WireGuard on the port of another", func(d *Document) { second(t, d, "") }, "w2", "port", "Works"},
 		{"WireGuard with the key of another", func(d *Document) { second(t, d, testKey).Port = 51822 }, "w2", "key", "same key"},
+		{"limit out of range", func(d *Document) { rule(d).Limit = 10_001 }, "r1", "limit", "1 to 10000"},
+		{"limit of a drop rule", func(d *Document) { rule(d).Action, rule(d).Limit = "drop", 1 }, "r1", "limit", "allows"},
+		{"limit of a reject rule", func(d *Document) { rule(d).Action, rule(d).Limit = "reject", 1 }, "r1", "limit", "allows"},
+		{"limit without TCP", func(d *Document) { rule(d).Services, rule(d).Limit = []ID{"svc:ipsec-ike"}, 1 }, "r1", "limit", "TCP"},
+		{"limit of a source translation", func(d *Document) {
+			*nat(d) = NAT{Type: "snat", Source: "lan:network", Service: AnyService, Destination: Internet, NewSource: "wan:address", AutoRule: true, Limit: 1}
+		}, "n1", "limit", "destination"},
+		{"limit of an exception", func(d *Document) {
+			*nat(d) = NAT{Type: "none", Source: "lan:network", Service: AnyService, Destination: Internet, Limit: 1}
+		}, "n1", "limit", "destination"},
+		{"limit without the automatic rule", func(d *Document) { nat(d).AutoRule, nat(d).Limit = false, 1 }, "n1", "limit", "firewall rule"},
 		{"settings missing", func(d *Document) { d.Objects = d.Objects[1:] }, "console", "", "missing"},
 	} {
 		d := office(t)
@@ -292,6 +303,13 @@ func TestAccepted(t *testing.T) {
 		"gateway on a DHCP network": func(d *Document) {
 			get[Interface](d, "dmz").IPv4 = Addressing{Mode: ModeDHCP}
 			get[Host](d, "router").IPv4 = addr("192.0.2.1")
+		},
+		"both ends of a limit": func(d *Document) {
+			get[Rule](d, "r1").Services, get[Rule](d, "r1").Limit = []ID{AnyService}, 10_000
+			get[NAT](d, "n1").AutoRule, get[NAT](d, "n1").Limit = true, 1
+		},
+		"limit where only a part is TCP": func(d *Document) {
+			get[Rule](d, "r1").Services, get[Rule](d, "r1").Limit = []ID{"svc:ipsec-ike", "svc:dns"}, 5
 		},
 		"point-to-point /31": func(d *Document) { get[Interface](d, "dmz").IPv4.Address = prefix("10.0.20.0/31") },
 	} {
@@ -342,13 +360,13 @@ func TestAccepted(t *testing.T) {
 // A document from before a settings object existed gets it, turned off, and one that lacks another is still refused.
 func TestOlderDocument(t *testing.T) {
 	d := office(t)
-	d.Objects = slices.DeleteFunc(d.Objects, func(o Object) bool { return o.Kind == "usage" || o.Kind == "ips" })
+	d.Objects = slices.DeleteFunc(d.Objects, func(o Object) bool { return o.Kind == "usage" || o.Kind == "ips" || o.Kind == "remotelog" })
 	b, err := json.Marshal(d)
 	if err != nil {
 		t.Fatal(err)
 	}
 	back := &Document{}
-	if err := json.Unmarshal(b, back); err != nil || back.Validate() != nil || get[Usage](back, "usage").Enabled {
+	if err := json.Unmarshal(b, back); err != nil || back.Validate() != nil || get[Usage](back, "usage").Enabled || get[RemoteLog](back, "remotelog").Enabled {
 		t.Errorf("%v %v", err, back.Validate())
 	}
 	if x := get[IPS](back, "ips"); x.Enabled || x.Failure != IPSPass || x.Groups["servers"] != IPSWarn {
@@ -519,6 +537,47 @@ func TestPeerCertificate(t *testing.T) {
 		err := d.Validate()
 		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
 			t.Errorf("%.60q: %v", text, err)
+		}
+	}
+}
+
+func TestRemoteLog(t *testing.T) {
+	k, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	make := func(authority bool) string {
+		c := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "log"}, IsCA: authority, BasicConstraintsValid: true}
+		der, err := x509.CreateCertificate(rand.Reader, c, c, &k.PublicKey, k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+	}
+	ca := make(true)
+	for _, x := range []struct {
+		in   RemoteLog
+		want string
+	}{
+		{RemoteLog{Port: 6514, Protocol: LogTLS}, ""},
+		{RemoteLog{Enabled: true, Server: "log.example", Port: 6514, Protocol: LogTLS, CA: ca}, ""},
+		{RemoteLog{Enabled: true, Server: "192.0.2.7", Port: 514, Protocol: LogTCP}, ""},
+		{RemoteLog{Enabled: true, Server: "2001:db8::7", Port: 514, Protocol: LogUDP}, ""},
+		{RemoteLog{Enabled: true, Port: 514, Protocol: LogTCP}, "not the name or the address"},
+		{RemoteLog{Enabled: true, Server: "a b", Port: 514, Protocol: LogTCP}, "not the name or the address"},
+		{RemoteLog{Server: "log.example", Protocol: LogTCP}, "a port from 1"},
+		{RemoteLog{Port: 514, Protocol: "http"}, "the protocol is"},
+		{RemoteLog{Port: 6514, Protocol: LogTLS, CA: "x"}, "in PEM"},
+		{RemoteLog{Port: 6514, Protocol: LogTLS, CA: ca + ca}, "one certificate"},
+		{RemoteLog{Port: 6514, Protocol: LogTLS, CA: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: []byte("x")}))}, "cannot be read"},
+		{RemoteLog{Port: 6514, Protocol: LogTLS, CA: make(false)}, "not the certificate of an authority"},
+		{RemoteLog{Port: 514, Protocol: LogTCP, CA: ca}, "only TLS"},
+	} {
+		d := office(t)
+		*get[RemoteLog](d, "remotelog") = x.in
+		err := d.Validate()
+		if x.want == "" && err != nil || x.want != "" && (err == nil || !strings.Contains(err.Error(), x.want)) {
+			t.Errorf("%+v: %v", x.in, err)
 		}
 	}
 }

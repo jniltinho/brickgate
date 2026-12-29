@@ -364,6 +364,10 @@ paths:
     get:
       summary: "Measure of the last seconds: machine and its operating system, network devices, features, packets of today and warnings"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/metrics:
+    get:
+      summary: "The last measure in the text format of Prometheus, listed in docs/prometheus.md; 503 before the first one"
+      responses: { "200": { description: Done, content: { text/plain: { schema: { type: string } } } }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/charts/{period}:
     parameters:
       - { name: period, in: path, required: true, schema: { type: string, enum: [hour, day, week] } }
@@ -464,6 +468,14 @@ paths:
     delete:
       summary: "Delete the history of a host"
       responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/remote-log:
+    get:
+      summary: "Whether the firewall log gets to the log server: the problem and since when, when an entry was last sent, and the time of the oldest one that waits, in milliseconds. The settings are the object `remotelog`"
+      responses: { "200": { description: Done, content: { application/json: { schema: { type: object, properties: { problem: { type: string }, since: { type: integer }, sent: { type: integer }, waiting: { type: integer } } } } } }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/remote-log/test:
+    post:
+      summary: "Send a test message to the log server with the settings in use; 502 has the reason of a failure. With UDP only the server knows whether it arrived"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/log:
     get:
       summary: "Search the firewall log, the newest first; `next` of an answer is `before` of the following page"
@@ -519,7 +531,7 @@ components:
         name: { type: string }
         comment: { type: string }
         version: { type: integer, description: Revision that last changed the object }
-        data: { type: object, description: "Fields of the kind: see internal/model/kinds.go" }
+        data: { type: object, description: "Fields of the kind: see internal/model/kinds.go. `limit` of a `rule` that allows, or of a `nat` that translates the destination and has `auto_rule`: new TCP connections per minute of each source (an IPv4 address or an IPv6 /64), 1 to 10000; absent, no limit" }
     Position:
       type: object
       required: [position]
