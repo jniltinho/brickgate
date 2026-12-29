@@ -70,6 +70,7 @@ var kinds = map[Kind]struct {
 	"usage":            {classSettings, "Network usage", func() any { return &Usage{} }},
 	"uplinks":          {classSettings, "Uplinks", func() any { return &Uplinks{} }},
 	"notifications":    {classSettings, "Notifications", func() any { return &Notifications{} }},
+	"remotelog":        {classSettings, "Remote log", func() any { return &RemoteLog{} }},
 }
 
 // Definitions. Interface binds one to an interface: it matches only packets that enter or leave through it.
@@ -215,6 +216,7 @@ type (
 		Destinations []ID   `json:"destinations" ref:"network"`
 		Action       string `json:"action"`                      // allow, drop, reject
 		Period       ID     `json:"period,omitempty" ref:"time"` // always when empty
+		Limit        uint16 `json:"limit,omitempty"`             // new TCP connections per minute of each source; 0: as many as come
 		Log          bool   `json:"log,omitempty"`
 		Enabled      bool   `json:"enabled"`
 	}
@@ -231,6 +233,7 @@ type (
 		NewService     ID     `json:"new_service,omitempty" ref:"service"`
 		MapTo          ID     `json:"map_to,omitempty" ref:"network"`
 		AutoRule       bool   `json:"auto_rule,omitempty"`
+		Limit          uint16 `json:"limit,omitempty"` // of the automatic rule, as in Rule
 		Log            bool   `json:"log,omitempty"`
 		Enabled        bool   `json:"enabled"`
 	}
@@ -312,6 +315,24 @@ func (x *IPsec) Peer() (*x509.Certificate, error) {
 		return nil, errors.New("one certificate in PEM is needed")
 	}
 	return x509.ParseCertificate(b.Bytes)
+}
+
+// Authorities are those that may sign the certificate of the log server.
+func (x *RemoteLog) Authorities() (*x509.CertPool, error) {
+	b, rest := pem.Decode([]byte(x.CA))
+	if b == nil || b.Type != "CERTIFICATE" || strings.TrimSpace(string(rest)) != "" {
+		return nil, errors.New("one certificate in PEM is needed")
+	}
+	c, err := x509.ParseCertificate(b.Bytes)
+	if err != nil {
+		return nil, errors.New("this certificate cannot be read")
+	}
+	if !c.IsCA {
+		return nil, errors.New("this is not the certificate of an authority")
+	}
+	pool := x509.NewCertPool()
+	pool.AddCert(c)
+	return pool, nil
 }
 
 // Proposal is what both ends must accept.
@@ -492,6 +513,13 @@ type (
 	}
 	// Notifications says who is told by mail, and of what. The password of the account is not in the document, which
 	// every role and every token reads.
+	RemoteLog struct {
+		Enabled  bool   `json:"enabled,omitempty"`
+		Server   string `json:"server,omitempty"`
+		Port     uint16 `json:"port"`
+		Protocol string `json:"protocol"`     // tls, tcp, udp
+		CA       string `json:"ca,omitempty"` // of tls: the only authority that counts, in PEM; those of Debian when empty
+	}
 	Notifications struct {
 		Enabled  bool     `json:"enabled,omitempty"`
 		Server   string   `json:"server,omitempty"`

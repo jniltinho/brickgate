@@ -83,6 +83,8 @@ test('every message of the server is translated', () => {
     'service/alerts.go',
     'service/uplinks.go',
     'service/mail.go',
+    'service/remotelog.go',
+    'model/kinds.go',
     'service/backup.go',
     'backup/backup.go',
     'server/log.go',

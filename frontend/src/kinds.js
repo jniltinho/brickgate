@@ -22,7 +22,21 @@ const group = (kind) => ({
   suggest: () => [...new Set(config.objects.filter((o) => o.kind === kind).map((o) => o.data.group))].filter(Boolean),
   hint: 'Optional: a name to filter the list by',
 })
-const log = { key: 'log', label: 'Log the connections', type: 'checkbox', section: 'Advanced' }
+const log = {
+  key: 'log',
+  label: 'Log the connections',
+  type: 'checkbox',
+  section: 'Advanced',
+  hint: 'What a limit drops is logged also when this is off',
+}
+const limit = (hint, when) => ({
+  key: 'limit',
+  label: 'New connections per minute from each source',
+  type: 'number',
+  section: 'Advanced',
+  hint,
+  when,
+})
 const ciphers = [
   ['aes256gcm16', 'AES-256-GCM'],
   ['aes128gcm16', 'AES-128-GCM'],
@@ -337,6 +351,10 @@ export const kinds = {
         hint: 'Empty: always. Connections that are open when it ends go on; only new ones are refused.',
         section: 'Advanced',
       },
+      limit(
+        'Empty: no limit. Counts an IPv4 address or an IPv6 /64 network, and only TCP. What the automatic rule of a NAT or a service of the firewall allows before is not counted.',
+        (d) => d.action === 'allow',
+      ),
     ],
     columns: [
       {
@@ -482,6 +500,10 @@ export const kinds = {
         when: (d) => d.type !== 'none',
       },
       log,
+      limit(
+        'Empty: no limit. Counts an IPv4 address or an IPv6 /64 network, and only TCP. To exempt an office, put a NAT rule for it above, without a limit.',
+        (d) => d.auto_rule && (toDestination(d) || d.type === 'map_destination'),
+      ),
     ],
     columns: [
       { label: 'Type', show: (d) => [option('nat', 'type', d.type)] },
@@ -1140,6 +1162,32 @@ export const kinds = {
       },
     ],
   },
+  remotelog: {
+    label: 'Remote log',
+    fields: [
+      { key: 'enabled', label: 'Send the firewall log', type: 'checkbox', hint: 'Only what is logged from then on' },
+      { key: 'server', label: 'Log server', type: 'text', example: 'log.example.com' },
+      {
+        key: 'protocol',
+        label: 'Protocol',
+        type: 'select',
+        options: [
+          ['tls', 'TLS'],
+          ['tcp', 'TCP'],
+          ['udp', 'UDP'],
+        ],
+        hint: 'With TCP and UDP the messages go in clear: anybody on the way can read and change them',
+      },
+      { key: 'port', label: 'Port', type: 'number', hint: 'Usually 6514 with TLS, and 514 with TCP or UDP' },
+      {
+        key: 'ca',
+        label: 'Authority',
+        type: 'pem',
+        when: (d) => d.protocol === 'tls',
+        hint: 'The certificate of the authority that signed the one of the log server. Empty: the public authorities count',
+      },
+    ],
+  },
   notifications: {
     label: 'Notifications',
     fields: [
@@ -1303,6 +1351,14 @@ export const settings = {
       label: 'Uplinks',
       about:
         'The first uplink that works carries the traffic, for IPv4 and IPv6 apart. When it fails the next one takes over: what was translated to the address of the first one ends, and the clients open it again. Networks that are masqueraded on one of them are masqueraded on each.',
+    },
+  ],
+  remotelog: [
+    {
+      kind: 'remotelog',
+      label: 'Remote log',
+      about:
+        'Each entry of the firewall log also goes to this server, as a syslog message. While the server does not answer they wait in the log. With it on, who talks to whom leaves the firewall.',
     },
   ],
   notifications: [

@@ -100,7 +100,26 @@ func TestGolden(t *testing.T) {
 		}
 		return out
 	}
+	limits, _ := office(t)
+	limits.Index()["n2"].Data.(*model.NAT).Limit = 10
+	limits.Index()["r1"].Data.(*model.Rule).Log = true
+	limits.Objects = append(limits.Objects,
+		model.Object{ID: "inside", Kind: "network", Name: "inside", Data: &model.Network{IPv4: netip.MustParsePrefix("10.0.0.0/28")}},
+		model.Object{ID: "outside", Kind: "network", Name: "outside", Data: &model.Network{IPv4: netip.MustParsePrefix("198.51.100.32/28")}},
+		model.Object{ID: "l2", Kind: "nat", Data: &model.NAT{Type: "full", Source: model.Any, Service: "svc:smtp", Destination: "wan:address", NewSource: "lan:address", NewDestination: "web", AutoRule: true, Limit: 40, Enabled: true}},
+		model.Object{ID: "l3", Kind: "nat", Data: &model.NAT{Type: "map_destination", Source: model.Any, Service: model.AnyService, Destination: "outside", MapTo: "inside", AutoRule: true, Limit: 50, Enabled: true}})
+	for id, limit := range map[model.ID]uint16{"r1": 20, "l1": 30} {
+		if id == "l1" { // with a period, both protocols and no log
+			limits.Objects = append(limits.Objects, model.Object{ID: id, Kind: "rule", Data: &model.Rule{Sources: []model.ID{model.Any}, Services: []model.ID{"svc:dns"},
+				Destinations: []model.ID{"web", "wan:address"}, Action: "allow", Period: "work", Enabled: true}})
+		}
+		limits.Index()[id].Data.(*model.Rule).Limit = limit
+	}
+	if err := limits.Validate(); err != nil {
+		t.Fatal(err)
+	}
 	for file, render := range map[string]func() string{
+		"testdata/limits.nft":  func() string { return Ruleset(limits, facts, false) },
 		"testdata/open.nft":    func() string { return Ruleset(d, facts, false) },
 		"testdata/closed.nft":  func() string { return Ruleset(d, facts, true) },
 		"testdata/network.txt": networks,

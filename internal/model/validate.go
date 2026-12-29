@@ -119,6 +119,8 @@ func (d *Document) Validate() error {
 			v.uplinks(o, x)
 		case *Notifications:
 			v.notifications(o, x)
+		case *RemoteLog:
+			v.remoteLog(o, x)
 		case *Site:
 			v.site(o, x)
 		case *IPsec:
@@ -179,6 +181,27 @@ func (v *validator) notifications(o Object, x *Notifications) {
 	v.check(len(x.To) <= 20, o, "to", "at most 20 recipients")
 	for _, a := range x.To {
 		v.check(mailAddress(a), o, "to", "not a mail address such as firewall@example.com")
+	}
+}
+
+// How the firewall log goes to a log server.
+const (
+	LogTLS = "tls"
+	LogTCP = "tcp"
+	LogUDP = "udp"
+)
+
+func (v *validator) remoteLog(o Object, x *RemoteLog) {
+	v.check(x.Port > 0, o, "port", "a port from 1 to 65535 is needed")
+	v.check(slices.Contains([]string{LogTLS, LogTCP, LogUDP}, x.Protocol), o, "protocol", "the protocol is tls, tcp or udp")
+	v.check(x.Server == "" && !x.Enabled || PublicHost(x.Server), o, "server", "not the name or the address of a server")
+	if x.CA == "" {
+		return
+	}
+	v.check(x.Protocol == LogTLS, o, "ca", "only TLS has a certificate")
+	v.check(len(x.CA) <= 16<<10, o, "ca", "one certificate in PEM is needed")
+	if _, err := x.Authorities(); err != nil {
+		v.fail(o, "ca", "%s", err)
 	}
 }
 
@@ -647,6 +670,18 @@ func (v *validator) rule(o Object, x *Rule) {
 	v.check(x.Action == "allow" || x.Action == "drop" || x.Action == "reject", o, "action", "unknown action")
 	v.check(len(x.Group) <= 100 && !strings.ContainsFunc(x.Group, unicode.IsControl), o, "group", "not a valid name of a group")
 	v.selection(o, x.Enabled, x.Sources, x.Services, x.Destinations)
+	v.check(x.Limit == 0 || x.Action == "allow", o, "limit", "only a rule that allows has a limit")
+	v.limit(o, x.Limit, x.Services...)
+}
+
+const mostLimit = 10_000
+
+// limit checks how many connections a source may open: only TCP is counted.
+func (v *validator) limit(o Object, limit uint16, services ...ID) {
+	v.check(limit <= mostLimit, o, "limit", "1 to 10000 connections per minute")
+	v.check(limit == 0 || slices.ContainsFunc(v.services(services...), func(s *Service) bool {
+		return s.Protocol == "any" || strings.Contains(s.Protocol, "tcp") || s.Protocol == "ip" && s.Number == 6
+	}), o, "limit", "only TCP is limited, and no service here is TCP")
 }
 
 // selection checks what says to which traffic an object applies.
@@ -697,6 +732,11 @@ func (v *validator) nat(o Object, x *NAT) {
 	}
 	if !ok || x.Source == "" || x.Service == "" || x.Destination == "" {
 		return
+	}
+	if x.Limit != 0 {
+		v.check(u.newDestination || x.Type == "map_destination", o, "limit", "only a translation of the destination has a limit")
+		v.check(x.AutoRule, o, "limit", "without the automatic firewall rule the limit belongs in the firewall rule that allows this")
+		v.limit(o, x.Limit, x.Service)
 	}
 	for _, l := range v.leaves(x.Source) {
 		if l.own {

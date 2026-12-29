@@ -99,7 +99,7 @@ func TestLabReplace(t *testing.T) {
 	l.see("closed", netlab.LAN, fwLAN4, "4444", "fw "+netlab.LAN4)
 }
 
-// The size target of the design: 1000 rules, all with a time period, over 5000 definitions, in use within 5 seconds.
+// The size target of the design: 1000 rules, all with a time period and a limit, over 5000 definitions, in use within 5 seconds.
 func TestLabSize(t *testing.T) {
 	l := newLab(t)
 	all := &model.NetworkGroup{}
@@ -117,7 +117,7 @@ func TestLabSize(t *testing.T) {
 			from = "all"
 		}
 		x := l.rule("allow", from, "p80", "wanhost")
-		x.Log, x.Period = i%3 == 0, "work"
+		x.Log, x.Period, x.Limit = i%3 == 0, "work", 10
 	}
 	l.rule("allow", "lanhost", "p81", "wanhost")
 	start := time.Now()
@@ -172,7 +172,7 @@ var golden embed.FS
 
 func TestLabGolden(t *testing.T) {
 	netlab.New(t)
-	for _, f := range []string{"open", "closed"} {
+	for _, f := range []string{"open", "closed", "limits"} {
 		text, err := golden.ReadFile("testdata/" + f + ".nft")
 		if err != nil {
 			t.Fatal(err)

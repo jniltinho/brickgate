@@ -239,7 +239,7 @@ for (const [language, texts, messages] of [
     }
     // names of groups and rules of the tested configuration, of cards, and examples
     const data =
-      /: LAN$|: ana$|: ESP$|English|Português|Español|BrickGate (Red|Black|Blue)|LAN \(Network\)|Working hours|Move of the office|search: Reg[rl]a \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443|Europe\/Berlin|ntp\.org|shell: (root|ana)$|usage-flows: TLS$/
+      /: LAN$|: ana$|: ESP$|English|Português|Español|BrickGate (Red|Black|Blue)|LAN \(Network\)|Working hours|Move of the office|search: Reg[rl]a \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443|Europe\/Berlin|ntp\.org|shell: (root|ana)$|usage-flows: TLS$|BEGIN CERTIFICATE/
     expect([...missing].filter((m) => !data.test(m))).toEqual([])
     await choose(page, texts.Language, 'English')
     await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeVisible()

@@ -36,6 +36,7 @@ func init() {
 			go s.FollowLists(ctx)
 			go s.FollowIPS(ctx)
 			go s.Notify(ctx)
+			go s.FollowRemoteLog(ctx)
 			slog.Info("console started", "url", "https://"+cfg.Addr, "version", server.Version)
 			return echo.StartConfig{Address: cfg.Addr, HideBanner: true, HidePort: true, TLSConfig: tlsConfig, GracefulTimeout: 15 * time.Second, BeforeServeFunc: server.NoteAccepted}.Start(ctx, server.New(s))
 		},

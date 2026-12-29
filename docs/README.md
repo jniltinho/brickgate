@@ -22,6 +22,9 @@ New here? Install with [the guide with pictures](install-guide.md), follow [Firs
 | [Intrusion prevention](intrusion-prevention.md) | recognise and block known attacks, with Snort |
 | [Address lists](address-lists.md) | block by a published list, or by country |
 | [Messages by mail](notifications.md) | be told when a service, a cable or a tunnel fails |
+| [A limit of connections for each source](connection-limits.md) | slow down who tries passwords at a published server; also [in Portuguese](pt-BR/connection-limits.md) |
+| [The firewall log on another server](remote-log.md) | send the log to rsyslog, Graylog or another collector; also [in Portuguese](pt-BR/remote-log.md) |
+| [Metrics for Prometheus](prometheus.md) | watch the firewall with Prometheus and Grafana; also [in Portuguese](pt-BR/prometheus.md) |
 | [Recovery](recovery.md) | get back in, restore, start again |
 
 ## Come from UTM 9

@@ -97,7 +97,7 @@ Vagrant.configure("2") do |config|
     lab.vm.provider "virtualbox" do |vb|
       vb.name = "brickgate-lab"
       vb.cpus = 4
-      vb.memory = 4096
+      vb.memory = 8192
     end
     lab.vm.provision "shell", inline: tools + "docker.io rsync && echo tun >/etc/modules-load.d/brickgate-lab.conf && modprobe tun"
   end

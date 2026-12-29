@@ -31,7 +31,9 @@ func TestLabLog(t *testing.T) {
 	a.Log = &fwlog.Writer{Dir: dir, Group: 0, Days: 30, Size: 10 << 20}
 	d := networks(t)
 	d.Objects = append(d.Objects, model.Object{ID: "r1", Kind: "rule", Data: &model.Rule{Sources: []model.ID{"lan:network"},
-		Services: []model.ID{"svc:http"}, Destinations: []model.ID{model.Any}, Action: "allow", Log: true, Enabled: true}})
+		Services: []model.ID{"svc:http"}, Destinations: []model.ID{model.Any}, Action: "allow", Log: true, Enabled: true}},
+		model.Object{ID: "r2", Kind: "rule", Data: &model.Rule{Sources: []model.ID{"lan:network"}, Services: []model.ID{"p81"},
+			Destinations: []model.ID{model.Any}, Action: "allow", Limit: 1, Enabled: true}})
 	if _, err := a.Apply(1, d); err != nil {
 		t.Fatal(err)
 	}
@@ -67,6 +69,16 @@ func TestLabLog(t *testing.T) {
 	}
 	if blocked := find(fwlog.Filter{Action: "drop", Port: 81}); len(blocked) == 0 || blocked[0].Rule != "default" || blocked[0].Source != netlab.WAN4 {
 		t.Errorf("%+v", blocked)
+	}
+
+	// what a limit drops is logged under its rule, which does not log what it allows
+	netlab.Listen(t, netlab.WAN, "81")
+	if !netlab.Reaches(t, netlab.LAN, netlab.WAN4, "81") || netlab.Reaches(t, netlab.LAN, netlab.WAN4, "81") {
+		t.Error("the limit does not work")
+	}
+	time.Sleep(time.Second)
+	if over := find(fwlog.Filter{Rule: "r2"}); len(over) != 1 || over[0].Action != "drop" || over[0].Source != netlab.LAN4 {
+		t.Errorf("%+v", over)
 	}
 
 	// the counters go on over a new ruleset

@@ -11,6 +11,7 @@ import { useWireGuard, wireguard } from '../wireguard'
 import SettingsBox from '../components/SettingsBox.vue'
 import MailState from '../components/MailState.vue'
 import OpenAccess from '../components/OpenAccess.vue'
+import RemoteLogState from '../components/RemoteLogState.vue'
 import ResolverCache from '../components/ResolverCache.vue'
 import ShellPasswords from '../components/ShellPasswords.vue'
 import ShellState from '../components/ShellState.vue'
@@ -45,6 +46,7 @@ const browsing = ref('') // one list of objects for all the boxes
     </SettingsBox>
     <ResolverCache v-if="kind === 'dns' && canChange()" />
     <UplinkState v-if="kind === 'uplinks'" />
+    <RemoteLogState v-if="kind === 'remotelog'" />
     <MailState v-if="kind === 'notifications'" />
     <ShellPasswords v-if="kind === 'shell' && canChange()" />
   </div>

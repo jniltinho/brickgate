@@ -45,7 +45,22 @@ type Load struct {
 	Clients  int            `json:"clients"` // of the VPN
 	Warnings []Warning      `json:"warnings"`
 
+	Agent *FromAgent `json:"-"` // nil when it did not answer
+
 	partial bool // something could not be asked: a warning that is not here may still be true
+}
+
+// FromAgent is what only the metrics need of the agent.
+type FromAgent struct {
+	Allowed, Blocked uint64 // packets since the agent started: they go on at midnight and with a new ruleset
+	Tunnels          []TunnelState
+}
+
+// TunnelState is a tunnel to another office that is on.
+type TunnelState struct {
+	ID   model.ID
+	Name string
+	Up   bool // all its networks
 }
 
 // Rate is a network device with its traffic now, in bits per second.
@@ -214,6 +229,7 @@ func (s *Service) measure(now time.Time) error {
 		s.warnUpdates(&l, now, warn)
 	}
 	if d != nil {
+		s.measureRemoteLog(&l, d, now, warn)
 		s.warnCertificates(now, warn)
 	}
 	if !first {
@@ -285,6 +301,7 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 	if err != nil {
 		return err
 	}
+	all := FromAgent{Allowed: traffic.Allowed, Blocked: traffic.Blocked}
 	site := Feature{Name: "Site-to-site VPN", State: "off"}
 	for _, x := range tunnels {
 		if x.State == "off" || d == nil || d.Index()[x.ID] == nil {
@@ -294,6 +311,9 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 			site.State = "active"
 		}
 		o := d.Index()[x.ID]
+		if o.Data.(model.Tunnel).On() {
+			all.Tunnels = append(all.Tunnels, TunnelState{x.ID, o.Name, x.State == "up"})
+		}
 		page := "/site-to-site/openvpn"
 		switch o.Kind {
 		case "ipsec_connection":
@@ -362,6 +382,7 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 		warn("/remote-access/settings", "the VPN server is not running: %s", vpn.Problem).Event = "services vpn"
 	}
 	l.Features = append(l.Features, server, s.wireGuardFeature(d, warn), site)
+	l.Agent = &all
 	return nil
 }
 

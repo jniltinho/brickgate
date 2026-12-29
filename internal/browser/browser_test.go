@@ -506,6 +506,7 @@ func console(t *testing.T, d *model.Document) string {
 	go s.FollowUsage(ctx)
 	go s.FollowLists(ctx)
 	go s.FollowIPS(ctx)
+	go s.FollowRemoteLog(ctx)
 	go func() {
 		for i := 0; ctx.Err() == nil; i++ {
 			e := fwlog.Entry{At: time.Now().UnixMilli(), Action: "allow", Rule: "web", In: "lan0", Out: "wan0", Protocol: "TCP", Source: "10.0.0.5", SourcePort: 40000, Target: "198.51.100.80", TargetPort: 443, Length: 60}
@@ -601,6 +602,21 @@ func TestBrowser(t *testing.T) {
 			Data: &model.Host{IPv4: netip.AddrFrom4([4]byte{10, 1, byte(i >> 8), byte(i)})}})
 	}
 	big.Index()["console"].Data.(*model.Console).Networks = []model.ID{"h1"}
+	logs, err := net.Listen("tcp", "127.0.0.1:0") // a log server; what it gets is tested in internal/service
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer logs.Close()
+	go func() {
+		for {
+			c, err := logs.Accept()
+			if err != nil {
+				return
+			}
+			go func() { _, _ = io.Copy(io.Discard, c) }()
+		}
+	}()
+	_, logPort, _ := net.SplitHostPort(logs.Addr().String())
 	parts, err := filepath.Glob("../../frontend/browser/*.spec.js")
 	if err != nil || len(parts) == 0 {
 		t.Fatal(parts, err)
@@ -608,7 +624,7 @@ func TestBrowser(t *testing.T) {
 	run := func(t *testing.T, part, one, other string) {
 		c := exec.Command("npx", append([]string{"playwright", "test"}, strings.Fields(os.Getenv("ARGS"))...)...)
 		c.Dir = "../../frontend"
-		c.Env = append(os.Environ(), "PART="+part, "RESULTS=browser-results/"+part, "CONSOLE="+one, "BIG_CONSOLE="+other, "MACHINE="+other, "PASSWORD="+password, "LISTS="+published.URL)
+		c.Env = append(os.Environ(), "PART="+part, "RESULTS=browser-results/"+part, "CONSOLE="+one, "BIG_CONSOLE="+other, "MACHINE="+other, "PASSWORD="+password, "LISTS="+published.URL, "LOG_PORT="+logPort)
 		out, err := c.CombinedOutput()
 		t.Logf("%s", out)
 		if err != nil {

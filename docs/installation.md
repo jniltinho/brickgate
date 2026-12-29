@@ -92,6 +92,10 @@ The versions come from <https://jniltinho.github.io/brickgate/apt>, in a reposit
 brings its public key, and a list with another signature is refused. The firewall asks there once a day, so the site sees
 its address. To stop that, write `Enabled: no` in `/etc/apt/sources.list.d/brickgate.sources`, and upgrade by hand.
 
+An older version does not read a configuration with something that it does not know, and a newer one writes its new settings
+with the first change, also those that are off, such as *Remote log*. To go back, install the older version and
+[restore a backup](recovery.md) that it made itself.
+
 The ruleset stays in the kernel while the processes restart: connections go on, except those of the VPN, whose clients
 connect again within a minute. A copy of the configuration is made before (*Management › Backup and restore*).
 

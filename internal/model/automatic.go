@@ -153,6 +153,7 @@ func later(clients Pool) []Object {
 		{ID: "ips", Kind: "ips", Name: "Intrusion prevention", Data: &IPS{Failure: IPSPass, KeepDays: 30, Groups: watched}},
 		{ID: "notifications", Kind: "notifications", Name: "Notifications", Data: &Notifications{Port: 587, Security: MailSTARTTLS, Language: "en",
 			Services: true, Links: true, Disk: true, Certificates: true, Restart: true, Undone: true, SignIns: true}},
+		{ID: "remotelog", Kind: "remotelog", Name: "Remote log", Data: &RemoteLog{Port: 6514, Protocol: LogTLS}},
 		{ID: "uplinks", Kind: "uplinks", Name: "Uplinks", Data: &Uplinks{Failed: 5, Return: 60}},
 		{ID: "dns", Kind: "dns", Name: "DNS", Data: &DNS{}},
 		{ID: "ntp", Kind: "ntp", Name: "NTP", Data: &NTP{}},

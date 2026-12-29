@@ -143,6 +143,7 @@ func (a *api) routes() []route {
 		{"PUT", "/api/notifications/password", changer, browser, a.setMailPassword},
 		{"POST", "/api/notifications/test", changer, program, a.testMail},
 		{"GET", "/api/status", reader, program, a.status},
+		{"GET", "/api/metrics", reader, program, a.metrics},
 		{"GET", "/api/charts/:period", reader, program, a.chart},
 		{"GET", "/api/uplinks", reader, program, a.uplinks},
 		{"GET", "/api/lists", reader, program, a.lists},
@@ -160,6 +161,8 @@ func (a *api) routes() []route {
 		{"GET", "/api/usage/:interface/hosts/:address", reader, program, a.usageOne},
 		{"GET", "/api/usage/:interface/history", reader, program, a.usageHistory},
 		{"DELETE", "/api/usage/hosts/:address", changer, program, a.forgetUsage},
+		{"GET", "/api/remote-log", reader, program, func(c *echo.Context) error { return c.JSON(200, a.s.RemoteLog()) }},
+		{"POST", "/api/remote-log/test", changer, program, a.testRemoteLog},
 		{"GET", "/api/log", reader, program, a.searchLog},
 		{"GET", "/api/log/live", reader, program, a.followLog},
 	}
@@ -381,11 +384,14 @@ func errorHandler(c *echo.Context, err error) {
 	var network *net.OpError
 	var sqlite interface{ Code() int }
 	var mail service.MailFailure
+	var remote service.LogFailure
 	var list service.ListFailure
 	var rules service.IPSFailure
 	switch {
 	case errors.As(err, &mail): // before the network of the database
 		p.Status, p.Detail = 502, mail.Error()
+	case errors.As(err, &remote):
+		p.Status, p.Detail = 502, remote.Error()
 	case errors.As(err, &list):
 		p.Status, p.Detail = 502, "the list was not fetched: "+list.Error()
 	case errors.As(err, &rules):
@@ -410,7 +416,7 @@ func errorHandler(c *echo.Context, err error) {
 		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin), errors.Is(err, agent.ErrWaiting), errors.Is(err, agent.ErrNotWaiting),
 		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, agent.ErrNoShellUser), errors.Is(err, agent.ErrShellPassword), errors.Is(err, agent.ErrCapturing), errors.Is(err, agent.ErrNoCapture), errors.Is(err, agent.ErrUpdating), errors.Is(err, agent.ErrNoUpdate), errors.Is(err, agent.ErrNoList), errors.Is(err, agent.ErrListed), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent), errors.Is(err, service.ErrIPSOff), errors.Is(err, service.ErrIPSCode), errors.Is(err, agent.ErrNoHeld),
 		errors.Is(err, service.ErrCertificateFile), errors.Is(err, service.ErrFactorOn), errors.Is(err, service.ErrFactorOff), errors.Is(err, service.ErrFactorStart),
-		errors.Is(err, service.ErrMailTLS), errors.Is(err, service.ErrMailPlain), errors.Is(err, service.ErrMailPassword), errors.Is(err, service.ErrMailSettings), errors.Is(err, service.ErrMailUser):
+		errors.Is(err, service.ErrLogServer), errors.Is(err, service.ErrMailTLS), errors.Is(err, service.ErrMailPlain), errors.Is(err, service.ErrMailPassword), errors.Is(err, service.ErrMailSettings), errors.Is(err, service.ErrMailUser):
 		p.Status, p.Detail = 409, err.Error()
 	case errors.Is(err, backup.ErrNewer), errors.Is(err, backup.ErrFormat), errors.Is(err, backup.ErrPassphrase):
 		p.Status, p.Detail = 422, err.Error()

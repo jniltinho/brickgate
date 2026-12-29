@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -94,6 +95,8 @@ func TestBackup(t *testing.T) {
 	c.signIn("ana", password, 200)
 	c.want(200, "POST", "/api/objects", `{"kind":"host","name":"kept","data":{"ipv4":"198.51.100.1"}}`)
 	c.want(200, "POST", "/api/objects", `{"kind":"interface","name":"LAN","data":{"device":"eth7","enabled":true,"ipv4":{"mode":"static","address":"10.0.0.1/24"}}}`)
+	c.want(200, "POST", "/api/objects", `{"kind":"rule","data":{"sources":["net:any"],"services":["svc:https"],"destinations":["net:any"],"action":"allow","enabled":true}}`)
+	c.want(200, "POST", "/api/objects", `{"kind":"rule","data":{"sources":["net:any"],"services":["svc:ssh"],"destinations":["net:any"],"action":"allow","limit":10,"enabled":true}}`)
 	c.want(200, "POST", "/api/accounts", `{"username":"bia","role":"none","enabled":true,"vpn":true,"password":"her password"}`)
 	c.want(200, "POST", "/api/accounts/3/vpn-file", "")
 	first := pemPair(t, "first.example")
@@ -176,10 +179,17 @@ func TestBackup(t *testing.T) {
 	}
 	c.want(200, "POST", "/api/accounts", `{"username":"new","role":"admin","enabled":true,"password":"some password"}`)
 	doc, _, _ := c.s.Store.Current()
+	limits := map[model.ID]uint16{}
 	for _, o := range doc.Objects {
 		if x, ok := o.Data.(*model.Interface); ok && x.Device != "eth0" {
 			t.Errorf("the card was not replaced: %+v", x)
 		}
+		if x, ok := o.Data.(*model.Rule); ok {
+			limits[x.Services[0]] = x.Limit
+		}
+	}
+	if !maps.Equal(limits, map[model.ID]uint16{"svc:https": 0, "svc:ssh": 10}) {
+		t.Errorf("the limits of the rules: %v", limits)
 	}
 	if len(d.list.List) != 1 || d.list.List[0].Serial != "" {
 		t.Errorf("the agent has the accounts of the backup: %+v", d.list)

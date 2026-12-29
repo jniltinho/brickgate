@@ -84,6 +84,10 @@ curl -sS -K ~/.brickgate -X DELETE \
   | jq '.objects[] | select(.name == "Printer") | .version')"
 ```
 
+## Prometheus
+
+`/api/metrics` has the state of the firewall for Prometheus: [Metrics for Prometheus](prometheus.md).
+
 ## Answers
 
 | Code | What it means |

@@ -61,6 +61,9 @@ type Service struct {
 
 	changing sync.Mutex // one change at a time, from its writing to the answer of the agent
 
+	remoteLog remoteLog
+	logTLS    *tls.Config // of a test, whose public authority is its own
+
 	alerts  alerts
 	mailTLS *tls.Config // of a test, whose mail server has a certificate of its own
 

@@ -302,3 +302,88 @@ for (const [lang, texts, is] of [
     await shot('rule')
     language.texts = null
   })
+
+// the steps of docs/{connection-limits,prometheus,remote-log}.md
+for (const [lang, texts, is] of [
+  ['en', null, { folder: '', comment: 'Remote desktop of the office' }],
+  ['pt-BR', ptBR, { folder: '/pt-BR', comment: 'Área de trabalho remota do escritório' }],
+])
+  test(`limits, metrics and remote log ${lang}`, async ({ page }) => {
+    language.texts = texts
+    await page.addInitScript((l) => localStorage.setItem('brickgate.lang', l), lang)
+    await page.setViewportSize({ width: 1400, height: 1150 })
+    const shot = async (name, what = dialog(page)) => {
+      await page.mouse.move(0, 0)
+      await what.screenshot({ path: `${process.env.SCREENS}${is.folder}/${name}.png`, animations: 'disabled' })
+    }
+    const field = (label) => dialog(page).getByLabel(t(label), { exact: true })
+
+    await page.goto('/protection/nat/rules')
+    await page.getByRole('button', { name: t('New NAT rule') + '…' }).click()
+    await put(page, 'For traffic from', 'Any')
+    await put(page, 'Using service', 'RDP')
+    await put(page, 'Going to', 'Internet (Address)')
+    await put(page, 'Change the destination to', 'Servers host 000')
+    await field('Automatic firewall rule').check()
+    await field('Comment').fill(is.comment)
+    await unfold(page)
+    await field('New connections per minute from each source').fill('10')
+    await dialog(page)
+      .getByRole('button', { name: t('Save'), exact: true })
+      .scrollIntoViewIfNeeded()
+    await shot('limit-nat')
+    await save(page)
+    const line = row(page, is.comment)
+    await expect(line).toContainText('10')
+    await page.setViewportSize({ width: 1800, height: 1150 })
+    await shot('limit-list', line)
+    await action(page, line, 'Delete')
+    await dialog(page)
+      .getByRole('button', { name: t('Delete'), exact: true })
+      .click()
+    await expect(line).toHaveCount(0)
+
+    await page.goto('/management/api')
+    await page.getByRole('button', { name: t('New API token') }).click()
+    await field('Name').fill('Prometheus')
+    await field('Only from').fill('192.0.2.9')
+    await shot('metrics-token')
+    await page.route('**/api/tokens', (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: 1,
+            name: 'Prometheus',
+            account_id: 1,
+            enabled: true,
+            change: false,
+            networks: '192.0.2.9/32',
+            until: '2027-12-28',
+            used_at: Date.now() - 9000,
+            used_from: '192.0.2.9',
+          },
+        ],
+      }),
+    )
+    await page.setViewportSize({ width: 1400, height: 350 })
+    await page.goto('/management/api')
+    await expect(row(page, 'Prometheus')).toBeVisible()
+    await shot('metrics-list', page.getByRole('main'))
+    await page.unroute('**/api/tokens')
+
+    // the form is not saved, and the state is an invented one
+    let state = { sent: Date.now() - 2000 }
+    await page.route('**/api/remote-log', (route) => route.fulfill({ json: state }))
+    await page.setViewportSize({ width: 1400, height: 830 })
+    await page.goto('/logs/remote')
+    const box = page.getByRole('region', { name: t('Remote log') })
+    await box.getByRole('switch').click()
+    await box.getByLabel(t('Log server')).fill('log.example.com')
+    await shot('remote-log', page.getByRole('main'))
+    state = { sent: Date.now() - 6e5, waiting: Date.now() - 599e3, since: Date.now() - 6e5, problem: 'the log server does not answer' }
+    await page.reload()
+    const delivery = page.getByRole('region', { name: t('Delivery') })
+    await expect(delivery.getByRole('alert')).toBeVisible()
+    await shot('remote-log-waits', delivery)
+    language.texts = null
+  })
