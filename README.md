@@ -47,14 +47,16 @@ part that is root. The rules are in the kernel, in place before the network at t
 
 | | |
 |---|---|
-| **Firewall** | Ordered rules for IPv4 and IPv6, groups, rules for certain hours, ICMP, protection against forged addresses; [blocking by a published list or by country](docs/address-lists.md); [a limit of connections for each source](docs/connection-limits.md) |
+| **Firewall** | Ordered rules for IPv4 and IPv6, groups, rules for certain hours, ICMP, protection against forged addresses; [blocking by a published list or by country](docs/address-lists.md) |
+| **Password guessing** | [A limit of new connections per minute for each source](docs/connection-limits.md), in a firewall rule or at a published server: who tries again and again is dropped and logged |
 | **NAT** | Masquerading, SNAT, DNAT, full NAT and 1:1 NAT of whole networks, with the firewall rule made for you if you want |
 | **VPN for people** | OpenVPN and WireGuard, with profiles that say who reaches what, a file or a QR code for the device, and who is connected now |
 | **VPN between offices** | OpenVPN and IPsec, with a shared key or certificates, tested against Sophos UTM 9; WireGuard between two BrickGate |
 | **Intrusion prevention** | [Snort 3](docs/intrusion-prevention.md) compares the traffic with known attacks, and warns or blocks (optional) |
 | **Network** | Interfaces, additional addresses, VLANs, static routes, DNS, DHCP and NTP; [a second link](docs/uplinks.md) that takes over when the first one fails |
 | **Definitions** | Hosts, networks, ranges, DNS names, groups, services, time periods and users: name it once, use it everywhere |
-| **See what happens** | Dashboard with charts, live log, search in the log, [the log on another server](docs/remote-log.md), [metrics for Prometheus](docs/prometheus.md), packet capture, and who uses the network by host, country and application with [ntopng](docs/network-usage.md) (optional) |
+| **See what happens** | Dashboard with charts, live log, search in the log, packet capture, and who uses the network by host, country and application with [ntopng](docs/network-usage.md) (optional) |
+| **Your monitoring** | [Metrics for Prometheus](docs/prometheus.md), with alarms to begin with, and [the firewall log on another server](docs/remote-log.md) by syslog over TLS, TCP or UDP: what it misses while it is away is sent when it is back |
 | **Updates** | Debian and BrickGate in the browser: one package, some or all, with the output on the screen and security in red |
 | **Care** | Daily backup and restore, [messages by mail](docs/notifications.md), list of changes, administrators and auditors, second factor, SSH access |
 | **Rescue** | Setup wizard and numbered menu at the terminal: addresses, a new password, opening the console for a while |
@@ -70,6 +72,10 @@ part that is root. The rules are in the kernel, in place before the network at t
 | Live log | Definitions |
 |---|---|
 | ![Live log](docs/screenshots/live-log.png) | ![Definitions](docs/screenshots/definitions.png) |
+
+| The log on another server | A token for Prometheus |
+|---|---|
+| ![Remote log](docs/screenshots/remote-log.png) | ![Token that only reads](docs/screenshots/metrics-token.png) |
 
 The data is invented.
 
@@ -128,6 +134,9 @@ In which order a packet is judged, and how a mistake is undone: [How it decides]
 | [Moving from UTM 9](docs/import-from-utm.md) · [The console for who knows it](docs/console.md) | import its backup, and see what is different |
 | [The firewall of an office](docs/office-firewall.md) | an internal network behind NAT, guests, and the usual rules, step by step |
 | [Joining two offices](docs/site-to-site-openvpn.md) | OpenVPN between two BrickGate, step by step; also with [IPsec](docs/site-to-site-ipsec.md) and [WireGuard](docs/site-to-site-wireguard.md) |
+| [A limit of connections](docs/connection-limits.md) | slow down who tries passwords at a published server; also [in Portuguese](docs/pt-BR/connection-limits.md) |
+| [The log on another server](docs/remote-log.md) | send the firewall log to rsyslog, Graylog or another collector; also [in Portuguese](docs/pt-BR/remote-log.md) |
+| [Metrics for Prometheus](docs/prometheus.md) | watch the firewall, and be told when a part fails; also [in Portuguese](docs/pt-BR/prometheus.md) |
 | [Connecting to the VPN](docs/vpn-client.md) | OpenVPN and WireGuard, on a computer or telephone |
 | [API](docs/api.md) | read and change the firewall with a program |
 | [Recovery](docs/recovery.md) | get back in, restore, start again |
