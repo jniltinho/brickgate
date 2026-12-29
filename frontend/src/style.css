@@ -1201,6 +1201,25 @@ a.menu-head.here {
   justify-content: flex-end;
   text-align: right;
 }
+/* the arrows of the rules, the same in every theme */
+.text-allow {
+  color: #12a812;
+}
+.text-deny {
+  color: #d81414;
+}
+/* the arrow of what is in use breathes slowly in its direction */
+@media (prefers-reduced-motion: no-preference) {
+  tr:not(.row-off) .flow-run {
+    mask: linear-gradient(90deg, #000 35%, rgb(0 0 0 / 0.5) 50%, #000 65%) 100% 0 / 300% 100%;
+    animation: flow-run 5s linear infinite;
+  }
+  @keyframes flow-run {
+    to {
+      mask-position: 0 0;
+    }
+  }
+}
 
 /* what a row has to press or to type in is as high as the first line of its text needs, on one line with it */
 .list td .field {

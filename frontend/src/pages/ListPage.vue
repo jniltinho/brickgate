@@ -250,7 +250,7 @@ const actions = (o) => [
                   ><LinkState v-if="links.known" :link="linkOf(r.o.data)" :enabled="r.o.data.enabled"
                 /></template>
                 <SiteState v-else-if="c.tunnel" :id="r.o.id" />
-                <TunnelCell v-else-if="c.ends" :data="r.o.data" :how="c.ends(r.o.data)" />
+                <TunnelCell v-else-if="c.ends" :id="r.o.id" :data="r.o.data" :how="c.ends(r.o.data)" />
                 <template v-else>
                   <div v-for="(line, j) in r.cells[i]" :key="j">{{ line }}</div>
                 </template>

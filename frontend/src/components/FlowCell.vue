@@ -14,9 +14,9 @@ defineProps({ from: Array, via: Array, to: Array, action: { type: String, defaul
     </ul>
     <div>
       <svg
-        :class="action === 'allow' ? 'text-ok' : 'text-err'"
+        :class="action === 'allow' ? 'text-allow' : 'text-deny'"
         viewBox="0 0 100 14"
-        class="w-full"
+        class="flow-run w-full"
         role="img"
         :aria-label="action === 'allow' ? t('Allow') : action === 'drop' ? t('Drop') : t('Reject')"
       >
