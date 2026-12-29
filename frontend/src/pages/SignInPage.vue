@@ -130,8 +130,9 @@ async function signIn() {
   border: 1px solid var(--color-line);
   border-radius: var(--radius);
   box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.12),
-    0 1.25rem 3rem rgba(0, 0, 0, 0.2);
+    4px 4px 0 rgba(0, 0, 0, 0.32),
+    0 0.6rem 1.4rem rgba(0, 0, 0, 0.35),
+    0 1.8rem 4rem rgba(0, 0, 0, 0.45);
 }
 .foot {
   display: flex;
@@ -154,6 +155,7 @@ async function signIn() {
   background: var(--color-field);
   border: 1px solid var(--color-field-line);
   border-radius: var(--radius);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 .entry:focus-within {
   border-color: var(--color-focus);
