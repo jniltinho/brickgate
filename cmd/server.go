@@ -29,9 +29,7 @@ func init() {
 			server.ServeCertificate(tlsConfig, s, cfg.TLSCertFile != "")
 			ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
-			if err := s.Start(); err != nil {
-				slog.Error("the agent and the database could not be brought together", "err", err) // the console shows it at the first change
-			}
+			go s.Join(ctx)
 			go s.Watch(ctx)
 			go s.Monitor(ctx)
 			go s.FollowUsage(ctx)

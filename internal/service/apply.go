@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -75,6 +76,26 @@ func (b busy) Error() string {
 	return fmt.Sprintf("a change of %s is waiting for confirmation: %d seconds left", b.w.Author, int(math.Ceil(b.w.Remaining)))
 }
 func (busy) Is(target error) bool { return target == store.ErrPending }
+
+// Join does Start until the agent answers. At a boot both begin at once, and an agent that lost its files keeps the whole
+// firewall closed until the configuration comes from here.
+func (s *Service) Join(ctx context.Context) {
+	for first := true; ; first = false {
+		err := s.Start()
+		absent := errors.Is(err, agent.ErrAbsent) || errors.Is(err, agent.ErrLost)
+		if err != nil && (first || !absent) {
+			slog.Error("the agent and the database could not be brought together", "err", err) // the console shows it at the first change
+		}
+		if !absent {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Second):
+		}
+	}
+}
 
 // Start brings database and agent together after a start of either.
 func (s *Service) Start() error {

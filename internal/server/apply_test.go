@@ -10,7 +10,9 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"brickgate/internal/agent"
@@ -231,6 +233,42 @@ func TestApply(t *testing.T) {
 	if err := c.s.Start(); !errors.Is(err, agent.ErrAbsent) {
 		t.Error(err)
 	}
+}
+
+// late is an agent that is not there from the beginning.
+type late struct {
+	*double
+	there atomic.Bool
+}
+
+func (l *late) Status() (agent.Status, error) {
+	if !l.there.Load() {
+		return agent.Status{}, agent.ErrAbsent
+	}
+	return l.double.Status()
+}
+
+// At a boot the console may be ready before the agent, and that one may have lost its files.
+func TestLateAgent(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := console(t)
+		d := &double{st: agent.Status{Revision: 1}}
+		c.s.Agent = d
+		c.signIn("ana", password, 200)
+		c.want(200, "POST", "/api/objects", `{"kind":"host","name":"a","data":{"ipv4":"10.0.0.9"}}`)
+		revision := d.st.Revision
+		d.st = agent.Status{}
+		l := &late{double: d}
+		c.s.Agent = l
+		joined := make(chan struct{})
+		go func() { c.s.Join(t.Context()); close(joined) }()
+		time.Sleep(1500 * time.Millisecond)
+		l.there.Store(true)
+		<-joined
+		if d.st.Revision != revision {
+			t.Errorf("the agent has %d, want %d", d.st.Revision, revision)
+		}
+	})
 }
 
 // A confirmation counts only over a connection made after the change.

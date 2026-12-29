@@ -14,6 +14,7 @@ import (
 
 	"brickgate/internal/agent"
 	"brickgate/internal/model"
+	"brickgate/internal/service"
 	"brickgate/internal/store"
 )
 
@@ -441,6 +442,19 @@ EOF`)
 		l := l.of(t)
 		l.run("gate", "for half in 0.0.0.0/1 128.0.0.0/1; do ip route replace $half via 10.0.2.2 dev eth0; done")
 		defer l.run("gate", "ip route del 0.0.0.0/1; ip route del 128.0.0.0/1")
+		id := l.add("address_list", "A country", &model.AddressList{Country: "pt", Hours: 24})
+		l.until("the networks of the country are there", 60*time.Second, func() bool {
+			var lists []service.ListState
+			if err := json.Unmarshal(l.want("GET", "/api/lists", nil), &lists); err != nil {
+				t.Fatal(err)
+			}
+			if len(lists) != 1 || lists[0].Count < 100 {
+				return false
+			}
+			t.Logf("%d networks", lists[0].Count)
+			return true
+		})
+		l.remove(id)
 		l.want("POST", "/api/ips/rules/fetch", struct{}{})
 		l.until("the community rules are in use", 60*time.Second, func() bool {
 			st := l.ipsStatus()
