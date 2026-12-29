@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { action, dialog, expect, keep, put, row, save, test, unfold } from './console.js'
+import ptBR from '../src/pt-BR'
+import { action, dialog, expect, keep, language, put, row, save, t, test, unfold } from './console.js'
 
 // The pictures of the README, from the invented configuration of internal/sample: make screenshots
 test.skip(!process.env.SCREENS, 'only for make screenshots')
@@ -64,114 +65,172 @@ for (const [name, path] of [
 }
 
 // the steps of docs/site-to-site-openvpn.md and docs/site-to-site-ipsec.md: both ends are made in this one firewall
-test('site-to-site', async ({ page }) => {
-  await page.setViewportSize({ width: 1600, height: 1400 }) // the whole form of IPsec
-  const on = async (name) => {
-    await row(page, name).getByRole('switch').click()
-    await keep(page)
-    await expect(row(page, name).getByRole('switch')).toBeChecked()
-  }
-  const shot = async (name, what = dialog(page)) => {
-    await page.mouse.move(0, 0)
-    await what.screenshot({ path: `${process.env.SCREENS}/site-to-site-${name}.png`, animations: 'disabled' })
-  }
-  const define = async (type, name, address) => {
-    await page.goto('/definitions/networks')
-    await page.getByRole('button', { name: 'New network definition…' }).click()
-    await dialog(page).getByLabel('Type').selectOption(type)
-    await dialog(page).getByLabel('Name', { exact: true }).fill(name)
-    await dialog(page)
-      .getByLabel(type === 'host' ? 'IPv4 address' : 'IPv4 network')
-      .fill(address)
-    if (name === 'Branch office') await shot('network')
-    await save(page)
-  }
-  await define('network', 'Branch office', '10.9.0.0/24')
-  await define('network', 'Head office', '10.200.0.0/24')
-  await define('host', 'Branch firewall', '198.51.100.7')
-  await define('host', 'Head office firewall', '203.0.113.200')
-
-  const connection = async (kind, name) => {
-    await page.goto('/site-to-site/' + kind)
-    await page.getByRole('button', { name: 'New connection' }).click()
-    await dialog(page).getByLabel('Name', { exact: true }).fill(name)
-    await put(page, 'Local networks', 'LAN (Network)')
-  }
-  const up = async (kind) => {
-    await page.route('**/api/sites', async (route) => {
-      const list = await (await route.fetch()).json()
-      const now = { state: 'up', peer: '198.51.100.7', since: new Date(Date.now() - 5.2e6).toISOString(), received: 48e6, sent: 310e6 }
-      await route.fulfill({ json: list.map((s) => ({ id: s.id, ...now })) })
-    })
-    await page.goto('/site-to-site/' + kind)
-    await expect(row(page, 'Branch').first()).toContainText('Up')
-    await shot(kind + '-up', row(page, 'Branch').first())
-    await page.unroute('**/api/sites')
-  }
-
-  await connection('openvpn', 'Branch')
-  await dialog(page).getByLabel('This end is').selectOption('Server')
-  await dialog(page).getByLabel('Public address').fill('vpn.example.com')
-  await put(page, 'Listen on', 'Internet (Address)')
-  await put(page, 'Remote networks', 'Branch office')
-  await shot('openvpn-server')
-  await save(page)
-  await on('Branch')
-  await expect(row(page, 'Branch')).toContainText('Waits for the file or key')
-  await action(page, row(page, 'Branch'), 'File for the other end')
-  await shot('openvpn-file')
-  const [file] = await Promise.all([page.waitForEvent('download'), dialog(page).getByRole('button', { name: 'Make and download' }).click()])
-  await expect(dialog(page)).toHaveCount(0)
-  await connection('openvpn', 'Headquarters')
-  await dialog(page).getByLabel('This end is').selectOption('Client')
-  await put(page, 'Remote networks', 'Head office')
-  await shot('openvpn-client')
-  await save(page)
-  await action(page, row(page, 'Headquarters'), 'Import the file')
-  await dialog(page)
-    .locator('input[type=file]')
-    .setInputFiles({ name: 'Branch.ovpn', mimeType: 'text/plain', buffer: readFileSync(await file.path()) })
-  await shot('openvpn-import')
-  await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click()
-  await up('openvpn')
-  await page.goto('/site-to-site/openvpn')
-  for (const name of ['Branch', 'Headquarters']) {
-    // the same networks go into IPsec next
-    await action(page, row(page, name), 'Delete')
-    await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click()
-    if (name === 'Branch') await keep(page) // it was on
-    await expect(row(page, name)).toHaveCount(0)
-  }
-
-  for (const [name, type, gateway, remote, mine, theirs] of [
-    ['Branch', 'Respond only', 'Branch firewall', 'Branch office', 'office.example.com', 'branch.example.com'],
-    ['Headquarters', 'Initiate connection', 'Head office firewall', 'Head office', 'branch.example.com', 'office.example.com'],
-  ]) {
-    await connection('ipsec', name)
-    await put(page, 'Remote gateway', gateway)
-    await dialog(page).getByLabel('Gateway type').selectOption(type)
-    await put(page, 'Remote networks', remote)
-    await put(page, 'Local interface', 'Internet')
-    await unfold(page, 'Advanced')
-    await dialog(page).getByLabel('Local identity').fill(mine)
-    await dialog(page).getByLabel('Remote identity').fill(theirs)
-    await shot(name === 'Branch' ? 'ipsec-waits' : 'ipsec-connects')
-    await dialog(page).getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(dialog(page).getByRole('heading', { name: 'Preshared key of ' + name })).toBeVisible()
-    if (name === 'Branch') {
-      await dialog(page).getByLabel('Key', { exact: true }).fill('an-invented-key-for-the-picture')
-      await shot('ipsec-key')
+const english = {
+  folder: '',
+  branch: 'Branch',
+  branchNet: 'Branch office',
+  branchHost: 'Branch firewall',
+  branchId: 'branch.example.com',
+  main: 'Headquarters',
+  mainNet: 'Head office',
+  mainHost: 'Head office firewall',
+  mainId: 'office.example.com',
+}
+const portuguese = {
+  folder: '/pt-BR',
+  branch: 'Filial',
+  branchNet: 'Rede da filial',
+  branchHost: 'Firewall da filial',
+  branchId: 'filial.example.com',
+  main: 'Matriz',
+  mainNet: 'Rede da matriz',
+  mainHost: 'Firewall da matriz',
+  mainId: 'matriz.example.com',
+}
+for (const [lang, texts, is] of [
+  ['en', null, english],
+  ['pt-BR', ptBR, portuguese],
+])
+  test(`site-to-site ${lang}`, async ({ page }) => {
+    language.texts = texts
+    await page.addInitScript((l) => localStorage.setItem('brickgate.lang', l), lang)
+    await page.setViewportSize({ width: 1600, height: 1400 }) // the whole form of IPsec
+    const on = async (name) => {
+      await row(page, name).getByRole('switch').click()
+      await keep(page)
+      await expect(row(page, name).getByRole('switch')).toBeChecked()
     }
-    await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click()
-    if (name === 'Branch') await on(name)
-  }
-  await up('ipsec')
+    const shot = async (name, what = dialog(page)) => {
+      await page.mouse.move(0, 0)
+      await what.screenshot({ path: `${process.env.SCREENS}${is.folder}/site-to-site-${name}.png`, animations: 'disabled' })
+    }
+    const define = async (type, name, address) => {
+      await page.goto('/definitions/networks')
+      await page.getByRole('button', { name: t('New network definition…') }).click()
+      await dialog(page).getByLabel(t('Type')).selectOption(type)
+      await dialog(page).getByLabel(t('Name'), { exact: true }).fill(name)
+      await dialog(page)
+        .getByLabel(t(type === 'host' ? 'IPv4 address' : 'IPv4 network'))
+        .fill(address)
+      if (name === is.branchNet) await shot('network')
+      await save(page)
+    }
+    await define('network', is.branchNet, '10.9.0.0/24')
+    await define('network', is.mainNet, '10.200.0.0/24')
+    await define('host', is.branchHost, '198.51.100.7')
+    await define('host', is.mainHost, '203.0.113.200')
 
-  await page.setViewportSize({ width: 1600, height: 900 })
-  await page.goto('/protection/firewall/rules')
-  await page.getByRole('button', { name: 'New rule…' }).click()
-  await put(page, 'Sources', 'Branch office')
-  await put(page, 'Services', 'HTTPS')
-  await put(page, 'Destinations', 'LAN (Network)')
-  await shot('rule')
-})
+    const connection = async (kind, name) => {
+      await page.goto('/site-to-site/' + kind)
+      await page.getByRole('button', { name: t('New connection') }).click()
+      await dialog(page).getByLabel(t('Name'), { exact: true }).fill(name)
+      await put(page, 'Local networks', 'LAN (Network)')
+    }
+    const up = async (kind) => {
+      await page.route('**/api/sites', async (route) => {
+        const list = await (await route.fetch()).json()
+        const now = { state: 'up', peer: '198.51.100.7', since: new Date(Date.now() - 5.2e6).toISOString(), received: 48e6, sent: 310e6 }
+        await route.fulfill({ json: list.map((s) => ({ id: s.id, ...now })) })
+      })
+      await page.goto('/site-to-site/' + kind)
+      await expect(row(page, is.branch).first()).toContainText(t('Up'))
+      await shot(kind + '-up', row(page, is.branch).first())
+      await page.unroute('**/api/sites')
+    }
+
+    await connection('openvpn', is.branch)
+    await dialog(page).getByLabel(t('This end is')).selectOption('server')
+    await dialog(page).getByLabel(t('Public address')).fill('vpn.example.com')
+    await put(page, 'Listen on', 'Internet (Address)')
+    await put(page, 'Remote networks', is.branchNet)
+    await shot('openvpn-server')
+    await save(page)
+    await on(is.branch)
+    await expect(row(page, is.branch)).toContainText(t('Waits for the file or key'))
+    await action(page, row(page, is.branch), 'File for the other end')
+    await shot('openvpn-file')
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      dialog(page)
+        .getByRole('button', { name: t('Make and download') })
+        .click(),
+    ])
+    await expect(dialog(page)).toHaveCount(0)
+    await connection('openvpn', is.main)
+    await dialog(page).getByLabel(t('This end is')).selectOption('client')
+    await put(page, 'Remote networks', is.mainNet)
+    await shot('openvpn-client')
+    await save(page)
+    await action(page, row(page, is.main), 'Import the file')
+    await dialog(page)
+      .locator('input[type=file]')
+      .setInputFiles({ name: is.branch + '.ovpn', mimeType: 'text/plain', buffer: readFileSync(await file.path()) })
+    await shot('openvpn-import')
+    await dialog(page)
+      .getByRole('button', { name: t('Cancel'), exact: true })
+      .click()
+    await up('openvpn')
+    await page.goto('/site-to-site/openvpn')
+    for (const name of [is.branch, is.main]) {
+      // the same networks go into IPsec next
+      await action(page, row(page, name), 'Delete')
+      await dialog(page)
+        .getByRole('button', { name: t('Delete'), exact: true })
+        .click()
+      if (name === is.branch) await keep(page) // it was on
+      await expect(row(page, name)).toHaveCount(0)
+    }
+
+    for (const [name, type, gateway, remote, mine, theirs] of [
+      [is.branch, 'Respond only', is.branchHost, is.branchNet, is.mainId, is.branchId],
+      [is.main, 'Initiate connection', is.mainHost, is.mainNet, is.branchId, is.mainId],
+    ]) {
+      await connection('ipsec', name)
+      await put(page, 'Remote gateway', gateway)
+      await dialog(page).getByLabel(t('Gateway type')).selectOption(t(type))
+      await put(page, 'Remote networks', remote)
+      await put(page, 'Local interface', 'Internet')
+      await unfold(page, 'Advanced')
+      await dialog(page).getByLabel(t('Local identity')).fill(mine)
+      await dialog(page).getByLabel(t('Remote identity')).fill(theirs)
+      await shot(name === is.branch ? 'ipsec-waits' : 'ipsec-connects')
+      await dialog(page)
+        .getByRole('button', { name: t('Save'), exact: true })
+        .click()
+      await expect(dialog(page).getByRole('heading', { name: t('Preshared key of {name}', name) })).toBeVisible()
+      if (name === is.branch) {
+        await dialog(page).getByLabel(t('Key'), { exact: true }).fill('an-invented-key-for-the-picture')
+        await shot('ipsec-key')
+      }
+      await dialog(page)
+        .getByRole('button', { name: t('Cancel'), exact: true })
+        .click()
+      if (name === is.branch) await on(name)
+    }
+    await up('ipsec')
+
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await page.goto('/protection/firewall/rules')
+    await page.getByRole('button', { name: t('New rule') + '…' }).click()
+    await put(page, 'Sources', is.branchNet)
+    await put(page, 'Services', 'HTTPS')
+    await put(page, 'Destinations', 'LAN (Network)')
+    await shot('rule')
+    await dialog(page)
+      .getByRole('button', { name: t('Cancel'), exact: true })
+      .click()
+
+    // the other language makes its own
+    const remove = async (path, name, confirm) => {
+      await page.goto(path)
+      await action(page, row(page, name).first(), 'Delete')
+      await dialog(page)
+        .getByRole('button', { name: t('Delete'), exact: true })
+        .click()
+      if (confirm) await keep(page)
+      await expect(dialog(page)).toHaveCount(0)
+    }
+    await remove('/site-to-site/ipsec', is.branch, true)
+    await remove('/site-to-site/ipsec', is.main)
+    language.texts = null
+  })

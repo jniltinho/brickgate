@@ -1,8 +1,9 @@
 """The diagrams of the documentation: python3 docs/diagrams/make.py [name...] writes a PNG for each function below.
 
+Those of the guides that are in Portuguese too are drawn again with the texts of pt-BR.json, into pt-BR/.
 Needs Pillow, to measure the texts, rsvg-convert, and the font Noto Sans. The addresses are those reserved for examples.
 """
-import functools, os, subprocess, sys
+import functools, json, os, subprocess, sys
 from html import escape
 
 from PIL import ImageFont
@@ -18,6 +19,11 @@ KINDS = {
     "warn": ("#fdf4e0", "#c98a12"),
     "vpn": ("#f1ecfb", "#7a55c0"),
 }
+WORDS, FOLDER = {}, "" # of the language that is drawn
+
+
+def say(text):
+    return WORDS.get(text, text)
 
 
 @functools.cache
@@ -38,6 +44,7 @@ class Picture:
         self.over.append(f'<rect x="0" y="0" width="{w}" height="8" fill="#c8202a"/>')
 
     def text(self, x, y, text, size=18, bold=False, color=INK, middle=False):
+        text = say(text)
         long = width(text, size, bold)
         left = x - long / 2 if middle else x
         assert left >= 0 and left + long <= self.w, f"outside the picture: {text}"
@@ -45,6 +52,7 @@ class Picture:
 
     def box(self, x, y, w, h, title, *lines, kind="plain", number=None, size=21, small=17):
         fill, border = KINDS[kind]
+        title, lines = say(title), [say(t) for t in lines]
         self.over.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="{fill}" stroke="{border}" stroke-width="2"/>')
         step = small + 7
         top = y + (h - size - step * len(lines)) / 2 + size * 0.86
@@ -78,7 +86,7 @@ class Picture:
         marks = "".join(f'<marker id="{c[1:]}" viewBox="0 0 10 10" refX="8.500" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="{c}"/></marker>' for c in sorted(colors))
         svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" font-family="Noto Sans, sans-serif"><defs>{marks}</defs>'
                f'<rect width="100%" height="100%" fill="{PAPER}"/>{"".join(self.under)}{"".join(self.over)}</svg>')
-        subprocess.run(["rsvg-convert", "-z", "1.500", "-o", os.path.join(HERE, name + ".png")], input=svg.encode(), check=True)
+        subprocess.run(["rsvg-convert", "-z", "1.500", "-o", os.path.join(HERE, FOLDER, name + ".png")], input=svg.encode(), check=True)
 
 
 def architecture():
@@ -364,5 +372,11 @@ def site_to_site_ipsec_nat():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["architecture", "network", "packet", "change", "vpn", "setup", "site-to-site", "site-to-site-steps", "site-to-site-packet", "site-to-site-nat", "site-to-site-ipsec", "site-to-site-ipsec-steps", "site-to-site-ipsec-nat"]:
+    names = sys.argv[1:] or ["architecture", "network", "packet", "change", "vpn", "setup", "site-to-site", "site-to-site-steps", "site-to-site-packet", "site-to-site-nat", "site-to-site-ipsec", "site-to-site-ipsec-steps", "site-to-site-ipsec-nat"]
+    for name in names:
         globals()[name.replace("-", "_")]()
+    WORDS, FOLDER = json.load(open(os.path.join(HERE, "pt-BR.json"))), "pt-BR"
+    os.makedirs(os.path.join(HERE, FOLDER), exist_ok=True)
+    for name in names:
+        if name.startswith("site-to-site"):
+            globals()[name.replace("-", "_")]()

@@ -1,5 +1,7 @@
 # Joining two offices with IPsec
 
+**English** | [Português](pt-BR/site-to-site-ipsec.md)
+
 Two BrickGate firewalls, one in each office, as in [Joining two offices with OpenVPN](site-to-site-openvpn.md), with IPsec between them. The
 computers of both offices reach each other by their own addresses, and each office goes on using its own Internet.
 

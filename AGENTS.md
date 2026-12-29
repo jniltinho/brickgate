@@ -13,7 +13,7 @@ The specification is in `openspec/`; read the change's `design.md` before a stru
 
 ## Always
 
-- English for code, comments, messages, commits, specs and docs; other languages only in the catalogs (`frontend/src/pt-BR.js`, `frontend/src/es.js`, `site/*.json`).
+- English for code, comments, messages, commits, specs and docs; other languages only in the catalogs (`frontend/src/pt-BR.js`, `frontend/src/es.js`, `site/*.json`, `docs/diagrams/pt-BR.json`) and in `docs/pt-BR/`, whose guides follow the English ones.
 - Behaviour change → OpenSpec change with testable scenarios.
 - A new API route updates the OpenAPI document in the same commit.
 - Protection rules live in the server and the agent, never only in the UI.

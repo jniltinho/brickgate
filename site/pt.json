@@ -270,5 +270,7 @@
   "Joining two offices with OpenVPN, step by step": "Unir dois escritórios com OpenVPN, passo a passo",
   "Joining two offices with IPsec, step by step": "Unir dois escritórios com IPsec, passo a passo",
   "Recovery": "Recuperação",
-  "Documentation index": "Índice da documentação"
+  "Documentation index": "Índice da documentação",
+  "site-to-site-openvpn.md": "pt-BR/site-to-site-openvpn.md",
+  "site-to-site-ipsec.md": "pt-BR/site-to-site-ipsec.md"
 }

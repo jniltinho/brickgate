@@ -15,6 +15,13 @@ export const test = base.extend({
 })
 export { expect }
 
+// the helpers below find the texts of the console in this language: null is English
+export const language = { texts: null }
+export function t(text, name = '') {
+  if (language.texts && !language.texts[text]) throw new Error(`not translated: ${text}`)
+  return (language.texts?.[text] ?? text).replace('{name}', name)
+}
+
 export const dialog = (page) => page.getByRole('dialog').last()
 export const row = (page, text) => page.getByRole('row').filter({ hasText: text })
 export const toast = (page, text) => expect(page.getByText(text).last()).toBeVisible()
@@ -26,32 +33,35 @@ export async function signIn(page, username = 'ana', password = process.env.PASS
 }
 
 export async function action(page, line, name) {
-  await line.getByRole('button', { name: /^Actions of/ }).click()
-  await page.getByRole('menuitem', { name, exact: true }).click()
+  await line.getByRole('button', { name: t('Actions of {name}') }).click()
+  await page.getByRole('menuitem', { name: t(name), exact: true }).click()
 }
 
 // what is seldom needed is folded
-export const unfold = (page) => dialog(page).getByRole('button', { name: 'Advanced', exact: true }).click()
+export const unfold = (page) =>
+  dialog(page)
+    .getByRole('button', { name: t('Advanced'), exact: true })
+    .click()
 
 export async function save(page) {
   const d = dialog(page)
-  await d.getByRole('button', { name: 'Save', exact: true }).click()
+  await d.getByRole('button', { name: t('Save'), exact: true }).click()
   await expect(d).toBeHidden()
 }
 
 // a change of an interface may need its confirmation
 export async function keep(page) {
-  const button = page.getByRole('button', { name: 'Keep the change' })
+  const button = page.getByRole('button', { name: t('Keep the change') })
   await button.click()
   await expect(button).toBeHidden()
 }
 
 // put adds an object to a field by its name, with the keyboard
 export async function put(page, label, name) {
-  const field = dialog(page).getByLabel(label, { exact: true })
+  const field = dialog(page).getByLabel(t(label), { exact: true })
   await field.fill(name)
   await field.press('Enter')
-  await expect(dialog(page).getByRole('button', { name: `Remove ${name}`, exact: true })).toBeVisible()
+  await expect(dialog(page).getByRole('button', { name: t('Remove {name}', name), exact: true })).toBeVisible()
 }
 
 export const pages = [

@@ -1,5 +1,7 @@
 # Joining two offices with OpenVPN
 
+**English** | [Português](pt-BR/site-to-site-openvpn.md)
+
 Two BrickGate firewalls, one in each office. When you finish, the computers of both offices reach each other by their own addresses, and each
 office goes on using its own Internet. It takes about ten minutes with both consoles open.
 
