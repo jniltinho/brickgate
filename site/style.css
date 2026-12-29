@@ -918,9 +918,9 @@ html {
   height: 1.6rem;
 }
 .grip img {
-  filter: brightness(0) invert(1);
-  width: 2.75rem;
-  height: 2.75rem;
+  filter: brightness(0) invert(1) drop-shadow(0 .19rem 0 rgb(63 8 4 / .55));
+  width: 5.9rem;
+  height: 5.9rem;
 }
 .cables .s {
   stroke: #0c0302;
@@ -1193,6 +1193,10 @@ pre code {
     grid-row: auto;
     height: 9.8rem;
   }
+  .grip img {
+    width: 4.7rem;
+    height: 4.7rem;
+  }
   .lcd {
     margin: 0;
   }
@@ -1310,10 +1314,6 @@ pre code {
   .hero {
     padding: 2.2rem 0 3.4rem;
     padding-bottom: 2.4rem;
-  }
-  .grip img {
-    width: 1.7rem;
-    height: 1.7rem;
   }
 }
 @media(max-width:520px) {
