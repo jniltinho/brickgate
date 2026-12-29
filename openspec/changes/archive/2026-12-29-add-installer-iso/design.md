@@ -3,7 +3,7 @@
 ## Context
 
 Motivation: [proposal.md](proposal.md). What exists: the package `dist/brickgate_amd64.deb`, which changes nothing when it
-is installed; `brickgate setup` ([cmd/setup.go](../../../cmd/setup.go)), which finds the cards as they are configured now,
+is installed; `brickgate setup` ([cmd/setup.go](../../../../cmd/setup.go)), which finds the cards as they are configured now,
 asks for the internal one and who reaches the console and SSH, applies, and undoes everything after 60 seconds without a
 confirmation; `brickgate-boot.service`, which loads the last ruleset before the network; and `loginuser`, made by the
 package without a password.

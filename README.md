@@ -151,7 +151,7 @@ export BRICKGATE_DATA_DIR=data
 | `make deb` · `make iso` | the package · the installer image |
 | `make screenshots` · `make diagrams` | the pictures and the diagrams |
 
-Each feature is specified in [openspec/changes](openspec/changes) before it is written. Proposed and not begun:
+What the firewall does is specified in [openspec/specs](openspec/specs); a new feature begins in [openspec/changes](openspec/changes). Proposed and not begun:
 [second factor for the VPN](openspec/changes/add-second-factor/proposal.md) (the console has it).
 
 ---

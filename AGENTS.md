@@ -1,7 +1,7 @@
 # AGENTS.md — rules for whoever changes this code
 
 Firewall appliance for Debian 13: Go (Cobra, Echo v5) with an embedded Vue 3 SPA (Vite+, Tailwind 4) over nftables.
-The specification is in `openspec/`; read the change's `design.md` before a structural change.
+The specification is in `openspec/`; read the change's `design.md`, also of those in `openspec/changes/archive/`, before a structural change.
 
 ## Never
 

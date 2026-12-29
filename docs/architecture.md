@@ -1,7 +1,7 @@
 # Architecture
 
 The decisions, with their reasons and the alternatives, are in
-[design.md](../openspec/changes/add-firewall-platform/design.md). This is the map.
+[design.md](../openspec/changes/archive/2026-12-29-add-firewall-platform/design.md). This is the map.
 
 ![The server without rights, the agent with them, and what each one touches](diagrams/architecture.png)
 

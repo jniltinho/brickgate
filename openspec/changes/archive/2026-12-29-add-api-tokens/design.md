@@ -2,7 +2,7 @@
 
 ## Context
 
-Motivation: [proposal.md](proposal.md). `guard` ([internal/server/api.go](../../../internal/server/api.go)) is the one place where a request
+Motivation: [proposal.md](proposal.md). `guard` ([internal/server/api.go](../../../../internal/server/api.go)) is the one place where a request
 is judged: origin, session, role. Sessions are random values in a cookie, stored as a hash. Every change goes through `internal/service`, with versions,
 the changelog, and the trial that is undone when nobody confirms.
 
