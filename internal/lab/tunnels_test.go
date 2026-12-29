@@ -297,17 +297,23 @@ systemd-run -q --unit lab-wire tcpdump -Z root -Uni eth1 -w /tmp/w; sleep 1`)
 		wire(g, "udp port 51821")
 		small(g)
 
-		// another connection is made and taken away: what goes through this one goes on
-		g.run("lan", "systemctl reset-failed lab-ping 2>/dev/null; rm -f /tmp/ping; systemd-run -q --unit lab-ping sh -c 'ping -n -i .2 -w 60 "+branch4+" >/tmp/ping'")
+		// another connection is made and taken away: what is open through this one goes on, after a pause of a second or two
+		g.run("wan", `systemctl stop lab-open 2>/dev/null; systemctl reset-failed lab-open 2>/dev/null; rm -f /tmp/open
+systemd-run -q --unit lab-open ip netns exec pc python3 -c "import socket; s = socket.create_server(('10.9.0.2', 7070)); c = s.accept()[0]; f = open('/tmp/open', 'wb', 0)
+while d := c.recv(65536): f.write(d)"; sleep 1`)
+		g.run("lan", `systemctl stop lab-open 2>/dev/null; systemctl reset-failed lab-open 2>/dev/null
+systemd-run -q --unit lab-open python3 -c "import socket, time; c = socket.create_connection(('10.9.0.2', 7070))
+while True: c.send(b'x' * 100); time.sleep(.1)"; sleep 1`)
 		third := g.add("network", "A third office", &model.Network{IPv4: netip.MustParsePrefix("10.66.0.0/24")})
 		z := g.add("wireguard_site", "Third", &model.WireGuardSite{Local: lan, Remote: []model.ID{model.ID(third)}, Address: "wan:address", Port: 51822, AutoRule: true, Enabled: true})
 		time.Sleep(3 * time.Second)
 		g.remove(z)
 		g.remove(third)
-		time.Sleep(2 * time.Second)
-		if out := g.run("lan", "systemctl kill -s INT lab-ping; sleep 1; tail -n 2 /tmp/ping | head -n 1"); !strings.Contains(out, " 0% packet loss") {
-			g.Error("while another connection changes: ", out)
+		time.Sleep(3 * time.Second)
+		if out := g.run("wan", "a=$(stat -c %s /tmp/open); sleep 2; b=$(stat -c %s /tmp/open); [ $a -gt 0 ] && [ $b -gt $a ] && echo goes on || echo $a $b"); out != "goes on" {
+			g.Error("the open connection, after another one changed: ", out)
 		}
+		g.run("lan", "systemctl stop lab-open")
 
 		// the branch gets another address; the office knows it by its key
 		move := func(to string) {

@@ -33,7 +33,7 @@ async function set(value) {
 <template>
   <section class="section" :aria-label="t('Account at snort.org')">
     <h2 class="section-title">{{ t('Account at snort.org') }}</h2>
-    <form class="setbox" novalidate @submit.prevent="set(code)">
+    <form class="setbox wide" novalidate @submit.prevent="set(code)">
       <div class="setform">
         <label :for="id" class="lbl">{{ t('Code (oinkcode)') }}</label>
         <div>
@@ -52,16 +52,16 @@ async function set(value) {
           <p v-else-if="ips.known" class="mt-1 text-fg-muted">
             {{ ips.code ? t('A code is saved. Type another to replace it') : t('No code is saved') }}
           </p>
+          <p class="mt-1 text-fg-muted">
+            {{
+              t(
+                'Only for the rules of an account, which are more than those of the community. Save the code here, and then choose My account above. It goes only to snort.org, it is in the encrypted backup, and nothing shows it.',
+              )
+            }}
+            <a :href="guide" target="_blank" rel="noopener noreferrer" class="linkbtn">{{ t('How to get one, step by step') }}</a>
+          </p>
         </div>
       </div>
-      <p class="setabout">
-        {{
-          t(
-            'Only for the rules of an account, which are more than those of the community. Save the code here, and then choose My account above. It goes only to snort.org, it is in the encrypted backup, and nothing shows it.',
-          )
-        }}
-        <a :href="guide" target="_blank" rel="noopener noreferrer" class="linkbtn">{{ t('How to get one, step by step') }}</a>
-      </p>
       <footer v-if="canChange()" class="setfoot">
         <button type="submit" class="btn btn-main btn-icon" :disabled="!!busy || !code.trim()">
           <BusyIcon :busy="busy === 'save'" />{{ t('Save the code') }}

@@ -57,7 +57,7 @@ The numbers are of December 2026. One source is in use at a time: the rules of t
    characters, 0 to 9 and a to f. It is like a password: whoever has it fetches rules in your name.
 3. **Save it on the firewall.** *Network Protection › Intrusion prevention › Global*, in the box **Account at snort.org**: paste the code
    and press **Save the code**. The page says *A code is saved*, and never shows it again.
-4. **Choose the account.** In the box above, set **Rules from** to *My account*, mark **Licence** and press **Apply**.
+4. **Choose the account.** In the box **Source of the rules**, set **Rules from** to *My account*, mark **Licence** and press **Apply**.
 5. **See that the rules came.** Within a minute, *Rules* says **Rules of your account at snort.org**, when they were fetched and of when the newest
    are. Until they were seen to work the rules of before stay in use. **Fetch now** asks at once, and says what is wrong if something is.
 

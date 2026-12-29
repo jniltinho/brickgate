@@ -1380,6 +1380,7 @@ export default {
     'Deixe um grupo em Só avisar por algumas semanas e olhe os eventos antes de deixá-lo bloquear: um alarme falso que bloqueia para o trabalho.',
   'Rules in use': 'Regras em uso',
   'What it does not see': 'O que ela não vê',
+  'Source of the rules': 'Origem das regras',
   'The content of TLS, such as HTTPS: only the start of the connection is not encrypted.':
     'O conteúdo do TLS, como o do HTTPS: só o começo da conexão não é cifrado.',
   'Traffic that a firewall rule blocks, and the connections to this firewall itself.':

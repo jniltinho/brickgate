@@ -1317,11 +1317,8 @@ export const settings = {
     },
   ],
   ips: [
-    {
-      kind: 'ips',
-      about:
-        'Compares the traffic that the firewall rules allow with the patterns of known attacks, warns, and blocks where you say so. The machine should have 4 processors and 4 GB of memory.',
-    },
+    { kind: 'ips', label: 'Protection', fields: ['enabled', 'networks', 'failure', 'keep_days'] },
+    { kind: 'ips', label: 'Source of the rules', fields: ['source', 'licence'] },
   ],
   usage: [
     {
