@@ -713,7 +713,7 @@ h1 {
 .ports {
   display: grid;
   gap: .8rem;
-  grid-template-columns: repeat(6,1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .ports button {
   position: relative;
@@ -1122,13 +1122,15 @@ pre code {
     grid-template-columns: 6.5rem 25rem 1fr;
   }
 }
-@media(max-width:1100px) {
-  .rack article {
-    grid-template-columns: 1fr;
+@media (min-width: 1280px) and (max-width: 1500px) {
+  .box {
+    grid-template-columns: 6.5rem 18rem 1fr;
   }
-  .rack samp {
-    justify-self: start;
+  .load {
+    display: none;
   }
+}
+@media (max-width: 1279px) {
   .box {
     grid-template-columns: 4.5rem minmax(0,1fr);
     padding: 1.4rem 3rem;
@@ -1142,6 +1144,14 @@ pre code {
   }
   .ports {
     grid-column: 1/-1;
+  }
+}
+@media(max-width:1100px) {
+  .rack article {
+    grid-template-columns: 1fr;
+  }
+  .rack samp {
+    justify-self: start;
   }
   .places {
     margin-top: 9rem;
