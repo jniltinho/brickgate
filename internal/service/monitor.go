@@ -210,6 +210,7 @@ func (s *Service) measure(now time.Time) error {
 	}
 	if s.Agent != nil {
 		s.measureUsage(&l, warn)
+		s.measureIPS(&l, now, warn)
 		s.warnUpdates(&l, now, warn)
 	}
 	if d != nil {

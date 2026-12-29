@@ -147,6 +147,12 @@ func (a *api) routes() []route {
 		{"GET", "/api/uplinks", reader, program, a.uplinks},
 		{"GET", "/api/lists", reader, program, a.lists},
 		{"POST", "/api/lists/:id/fetch", changer, program, a.fetchList},
+		{"GET", "/api/ips", reader, program, a.ips},
+		{"GET", "/api/ips/events", reader, program, a.ipsEvents},
+		{"GET", "/api/ips/rules", reader, program, a.ipsRules},
+		{"POST", "/api/ips/rules/fetch", changer, program, a.fetchIPSRules},
+		{"POST", "/api/ips/rules/accept", changer, program, a.acceptIPSRules},
+		{"POST", "/api/ips/retry", changer, program, a.retryIPS},
 		{"GET", "/api/usage", reader, program, a.usage},
 		{"GET", "/api/usage/:interface/now", reader, program, a.usageNow},
 		{"GET", "/api/usage/:interface/flows", reader, program, a.usageFlows},
@@ -366,11 +372,14 @@ func errorHandler(c *echo.Context, err error) {
 	var sqlite interface{ Code() int }
 	var mail service.MailFailure
 	var list service.ListFailure
+	var rules service.IPSFailure
 	switch {
 	case errors.As(err, &mail): // before the network of the database
 		p.Status, p.Detail = 502, mail.Error()
 	case errors.As(err, &list):
 		p.Status, p.Detail = 502, "the list was not fetched: "+list.Error()
+	case errors.As(err, &rules):
+		p.Status, p.Detail = 502, "the rules were not fetched: "+rules.Error()
 	case errors.As(err, &p.Issues):
 		p.Status, p.Detail = 422, "the configuration is not valid"
 	case errors.As(err, &rf):
@@ -389,7 +398,7 @@ func errorHandler(c *echo.Context, err error) {
 		p.Status, p.Detail = 404, err.Error()
 	case errors.Is(err, model.ErrStale), errors.Is(err, model.ErrFixed), errors.Is(err, store.ErrConflict),
 		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin), errors.Is(err, agent.ErrWaiting), errors.Is(err, agent.ErrNotWaiting),
-		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, agent.ErrNoShellUser), errors.Is(err, agent.ErrShellPassword), errors.Is(err, agent.ErrCapturing), errors.Is(err, agent.ErrNoCapture), errors.Is(err, agent.ErrUpdating), errors.Is(err, agent.ErrNoUpdate), errors.Is(err, agent.ErrNoList), errors.Is(err, agent.ErrListed), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent),
+		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, agent.ErrNoShellUser), errors.Is(err, agent.ErrShellPassword), errors.Is(err, agent.ErrCapturing), errors.Is(err, agent.ErrNoCapture), errors.Is(err, agent.ErrUpdating), errors.Is(err, agent.ErrNoUpdate), errors.Is(err, agent.ErrNoList), errors.Is(err, agent.ErrListed), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent), errors.Is(err, service.ErrIPSOff), errors.Is(err, agent.ErrNoHeld),
 		errors.Is(err, service.ErrCertificateFile), errors.Is(err, service.ErrFactorOn), errors.Is(err, service.ErrFactorOff), errors.Is(err, service.ErrFactorStart),
 		errors.Is(err, service.ErrMailTLS), errors.Is(err, service.ErrMailPassword), errors.Is(err, service.ErrMailSettings), errors.Is(err, service.ErrMailUser):
 		p.Status, p.Detail = 409, err.Error()

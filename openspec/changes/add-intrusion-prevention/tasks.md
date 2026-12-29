@@ -30,15 +30,15 @@ Each result goes to `design.md`. A task that misses its limit stops the change, 
 
 - [x] 4.1 Build `brickgate-snort` in CI by version and checksum, with licences and all to build it again; the job installs it in a clean Debian 13 and runs `snort -V` and `snort -T`
 - [x] 4.2 Publish it in the signed repository of apt; the lab installs it from there, updates it, removes it with the feature on, and updates to one that does not start, with a restart of the machine and the way back
-- [ ] 4.3 Add the weekly job that opens an issue for a new release; run it once by hand against an older version
+- [x] 4.3 Add the weekly job that opens an issue for a new release; run it once by hand against an older version
 
 ## 5. Console process
 
-- [ ] 5.1 Fetch the rules; tests with a double cover another host, a private address, a wrong certificate, an archive that unpacks too large, names with `..`, an error page, and half of the rules
+- [x] 5.1 Fetch the rules; tests with a double cover another host, a private address, a wrong certificate, an archive that unpacks too large, names with `..`, an error page, and half of the rules
 - [ ] 5.2 Add the source *My account* and its code; tests look for the code in log, changelog, revision, `last-good.json`, errors (also of a redirect and a time that ran out), referrer and answers of the API, and cover a refused code, removing it and a full backup
-- [ ] 5.3 Store the events, joined by minute, with retention; tests in both databases, and two outcomes that stay apart
-- [ ] 5.4 Add the routes with `openapi.yaml`; tests cover the roles and each refused field
-- [ ] 5.5 Add the state and the warnings to the monitor and the dashboard; tests cover off, active, missing, failed, taken away, and old rules
+- [x] 5.3 Store the events, joined by minute, with retention; tests in both databases, and two outcomes that stay apart
+- [x] 5.4 Add the routes with `openapi.yaml`; tests cover the roles and each refused field
+- [x] 5.5 Add the state and the warnings to the monitor and the dashboard; tests cover off, active, missing, failed, taken away, and old rules
 
 ## 6. Pages
 

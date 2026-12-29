@@ -56,6 +56,8 @@ type Service struct {
 	usage        usage
 	Fetcher      fetch.Client // the zero value, except in a test
 	lists        listFetch
+	IPSAddress   string // of the community rules, when it is another one than the usual
+	ips          intrusion
 
 	changing sync.Mutex // one change at a time, from its writing to the answer of the agent
 

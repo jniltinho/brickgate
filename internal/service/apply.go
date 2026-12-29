@@ -44,6 +44,10 @@ type Agent interface {
 	Uplinks() (agent.UplinksStatus, error)
 	Lists() (map[string]agent.List, error)
 	SetList(url string, networks []netip.Prefix) (agent.List, error)
+	IPS(seen uint64) (agent.IPSStatus, error)
+	SetIPSRules(agent.IPSFile) error
+	AcceptIPSRules() error
+	RetryIPS() error
 	IssueSite(id model.ID) (string, error)
 	InstallSite(id model.ID, text string) error
 	SetSiteKey(id model.ID, key string) error

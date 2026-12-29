@@ -312,6 +312,12 @@ func (x *inspection) poke() {
 func (x *inspection) status(seen uint64) IPSStatus {
 	x.mu.Lock()
 	defer x.mu.Unlock()
+	if seen > x.last { // of an agent before this one, and the clock went back: none of these was seen
+		for i := range x.st.Events {
+			x.st.Events[i].ID = seen + 1 + uint64(i)
+		}
+		x.last = seen + uint64(len(x.st.Events))
+	}
 	x.st.Events = slices.DeleteFunc(x.st.Events, func(e IPSEvent) bool { return e.ID <= seen })
 	st := x.st
 	st.Events = slices.Clone(st.Events)
@@ -892,7 +898,7 @@ func (x *inspection) collect(r *running) {
 		if e.At.After(time.Now().Add(time.Minute)) || e.At.Before(time.Now().Add(-24*time.Hour)) {
 			e.At = time.Now()
 		}
-		x.last++
+		x.last = max(x.last+1, uint64(time.Now().UnixMicro())) // larger than those of an agent before this one
 		e.ID = x.last
 		x.st.Events = append(x.st.Events, e)
 	}

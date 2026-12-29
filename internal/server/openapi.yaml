@@ -384,6 +384,37 @@ paths:
     post:
       summary: "Fetches a published address list now, and answers with all of them"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/ips:
+    get:
+      summary: "State of the intrusion prevention: off, missing (brickgate-snort is not installed), no_rules, starting, active, failed or abandoned; whether traffic is stopped, the rules in use, those that wait, and the last fetch"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/ips/events:
+    get:
+      summary: "The newest 500 events; equal ones of a minute are one, with their count. The outcome is blocked, warned, or missed: it should have been blocked and was not"
+      parameters:
+        - { name: search, in: query, schema: { type: string }, description: "Number of a rule, a part of its message, or the beginning of an address" }
+        - { name: group, in: query, schema: { type: string, enum: [os, servers, clients, protocols, malware] } }
+        - { name: outcome, in: query, schema: { type: string, enum: [blocked, warned, missed] } }
+        - { name: before, in: query, schema: { type: integer }, description: "ID of the last event of the page before" }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/ips/rules:
+    get:
+      summary: "At most 1000 rules of the set. `usual` is false for one that is in use only when it is changed"
+      parameters:
+        - { name: search, in: query, required: true, schema: { type: string }, description: "Numbers with commas between them, or a part of the message" }
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/ips/rules/fetch:
+    post:
+      summary: "Fetch the rules now, and answer with the state; 502 has what went wrong at the server of the rules"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/ips/rules/accept:
+    post:
+      summary: "Use the set that waits because it is much smaller than the one of before"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/ips/retry:
+    post:
+      summary: "Start the engine again after it failed too often"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/usage:
     get:
       summary: "State of the network usage: off, missing (ntopng is not installed), starting, active or failed, and the interfaces that are measured"

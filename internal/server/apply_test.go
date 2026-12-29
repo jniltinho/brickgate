@@ -39,6 +39,32 @@ type double struct {
 	capture   *agent.Capture
 	updates   agent.UpdateStatus
 	update    *agent.Update
+	ips       agent.IPSStatus
+	ipsFile   *agent.IPSFile
+	ipsErr    error // of new rules
+	seen      uint64
+}
+
+func (d *double) IPS(seen uint64) (agent.IPSStatus, error) {
+	d.seen = seen
+	return d.ips, d.err
+}
+func (d *double) SetIPSRules(f agent.IPSFile) error {
+	if d.ipsErr == nil {
+		d.ipsFile = &f
+	}
+	return d.ipsErr
+}
+func (d *double) AcceptIPSRules() error {
+	if d.ips.Held == nil {
+		return agent.ErrNoHeld
+	}
+	d.ips.Held = nil
+	return d.err
+}
+func (d *double) RetryIPS() error {
+	d.ips.State = agent.IPSStarting
+	return d.err
 }
 
 func (d *double) Updates() (agent.UpdateStatus, error) { return d.updates, d.err }

@@ -88,6 +88,7 @@ func behaviour(t *testing.T, cfg config.Config) {
 		return r
 	}
 	usage(t, s)
+	intrusions(t, s)
 	put := func(o model.Object) func(*model.Document) error {
 		return func(d *model.Document) error { return d.Put(o) }
 	}

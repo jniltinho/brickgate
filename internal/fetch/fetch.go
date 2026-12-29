@@ -2,6 +2,7 @@
 package fetch
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -19,6 +20,8 @@ import (
 type Client struct {
 	Transport *http.Transport // whose certificates count
 	Inside    bool            // private addresses may be asked
+	Hosts     []string        // the only ones that are asked, also when another sends there; none: any
+	Timeout   time.Duration   // 0: 30 seconds
 }
 
 // Address tells whether a text is an address that may be fetched.
@@ -56,12 +59,17 @@ func inside(a netip.Addr) bool {
 	})
 }
 
+func (c Client) asks(address string) bool {
+	u, err := url.Parse(address)
+	return len(c.Hosts) == 0 || err == nil && slices.Contains(c.Hosts, u.Host)
+}
+
 // Get returns the file, which is at most limit bytes.
 func (c Client) Get(ctx context.Context, address string, limit int64) ([]byte, error) {
-	if !Address(address) {
+	if !Address(address) || !c.asks(address) {
 		return nil, errors.New("only an address with https:// is fetched")
 	}
-	ctx, stop := context.WithTimeout(ctx, 30*time.Second)
+	ctx, stop := context.WithTimeout(ctx, cmp.Or(c.Timeout, 30*time.Second))
 	defer stop()
 	t := &http.Transport{}
 	if c.Transport != nil {
@@ -76,7 +84,7 @@ func (c Client) Get(ctx context.Context, address string, limit int64) ([]byte, e
 		return nil
 	}}).DialContext
 	client := http.Client{Transport: t, CheckRedirect: func(r *http.Request, via []*http.Request) error {
-		if len(via) > 5 || !Address(r.URL.String()) {
+		if len(via) > 5 || !Address(r.URL.String()) || !c.asks(r.URL.String()) {
 			return errors.New("it sends to an address that is not fetched")
 		}
 		return nil
