@@ -118,6 +118,17 @@ export const menu = [
           ['NAT', '/protection/nat/rules'],
         ],
       ],
+      [
+        'Intrusion prevention',
+        '/protection/ips',
+        [
+          ['Global', '/protection/ips'],
+          ['Attack patterns', '/protection/ips/patterns'],
+          ['Changed rules', '/protection/ips/changed'],
+          ['Exceptions', '/protection/ips/exceptions'],
+          ['Events', '/protection/ips/events'],
+        ],
+      ],
     ],
   },
   {
@@ -198,6 +209,8 @@ const pages = {
   rule: '/protection/firewall/rules',
   masquerading: '/protection/nat/masquerading',
   nat: '/protection/nat/rules',
+  ips: '/protection/ips',
+  ips_exception: '/protection/ips/exceptions',
   ipsec_connection: '/site-to-site/ipsec',
   vpn_site: '/site-to-site/openvpn',
   vpn_profile: '/remote-access/profiles',
@@ -228,6 +241,6 @@ export function linkTo(o) {
     pages[o.kind] || (o.id.startsWith('account:') || !o.id.startsWith('svc:') ? '/definitions/networks' : '/definitions/services')
   const p = placeOf(path)
   const place = [p.group.label, p.entry[0], p.tab?.[0]].filter((x, i, all) => x && x !== all[i - 1])
-  const settings = path.startsWith('/management') || ['icmp', 'advanced', 'vpn', 'wireguard', 'usage', 'dns', 'ntp'].includes(o.kind)
+  const settings = path.startsWith('/management') || ['icmp', 'advanced', 'vpn', 'wireguard', 'usage', 'ips', 'dns', 'ntp'].includes(o.kind)
   return { to: { path, query: settings ? {} : { find: o.name || o.id } }, place }
 }

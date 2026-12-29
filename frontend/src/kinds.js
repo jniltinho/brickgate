@@ -345,6 +345,24 @@ export const kinds = {
       },
     ],
   },
+  ips_exception: {
+    label: 'Exception',
+    create: 'New exception',
+    about: 'Connections that are opened from a source to a service of a destination are not inspected, in both directions.',
+    nameless: true,
+    fields: [
+      { key: 'sources', label: 'Sources', type: 'refs', of: 'network' },
+      { key: 'services', label: 'Services', type: 'refs', of: 'service' },
+      {
+        key: 'destinations',
+        label: 'Destinations',
+        type: 'refs',
+        of: 'network',
+        hint: 'Behind a port forwarding: the server itself, not the address outside',
+      },
+    ],
+    columns: [{ label: 'Traffic', flow: (d) => ({ from: d.sources, via: d.services, to: d.destinations }) }],
+  },
   time_period: {
     label: 'Time period',
     create: 'New time period',
@@ -976,6 +994,30 @@ export const kinds = {
       { key: 'dns', label: 'Name servers of the clients', type: 'list' },
     ],
   },
+  ips: {
+    label: 'Intrusion prevention',
+    fields: [
+      { key: 'enabled', label: 'Inspect the traffic', type: 'checkbox' },
+      {
+        key: 'networks',
+        label: 'Protected networks',
+        type: 'refs',
+        of: 'network',
+        hint: 'Those inside. What the firewall forwards to them and from them is inspected',
+      },
+      {
+        key: 'failure',
+        label: 'While it does not work',
+        type: 'select',
+        options: [
+          ['pass', 'Let pass'],
+          ['stop', 'Block'],
+        ],
+        hint: 'Block: the traffic of the protected networks stops until it works again',
+      },
+      { key: 'keep_days', label: 'Keep the events for (days)', type: 'number', hint: 'From 1 to 365' },
+    ],
+  },
   usage: {
     label: 'Network usage',
     fields: [
@@ -1206,6 +1248,13 @@ export const settings = {
       about:
         'A problem is told after it lasted for a minute. One that comes and goes is told at most four times in an hour, with how often it happened.',
       fields: ['services', 'links', 'disk', 'certificates', 'restart', 'undone', 'sign_ins'],
+    },
+  ],
+  ips: [
+    {
+      kind: 'ips',
+      about:
+        'Compares the traffic that the firewall rules allow with the patterns of known attacks, warns, and blocks where you say so. The machine should have 4 processors and 4 GB of memory.',
     },
   ],
   usage: [

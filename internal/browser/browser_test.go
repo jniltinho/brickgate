@@ -5,8 +5,10 @@
 package browser
 
 import (
+	"archive/tar"
 	"bufio"
 	"cmp"
+	"compress/gzip"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -355,6 +357,60 @@ func (m measured) Usage() (agent.UsageStatus, error) {
 	return st, nil
 }
 
+// snort is the intrusion prevention of a machine that has it, which recognised something just before it is asked.
+type snort struct {
+	measured
+	mu     sync.Mutex
+	rules  *agent.IPSFile
+	events []agent.IPSEvent
+}
+
+func (m *snort) IPS(seen uint64) (agent.IPSStatus, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	st := agent.IPSStatus{State: agent.IPSOff, Version: "3.13.3.0", Events: []agent.IPSEvent{}}
+	for _, e := range m.events {
+		if e.ID > seen {
+			st.Events = append(st.Events, e)
+		}
+	}
+	d, _, err := m.store.Current()
+	if err != nil || !d.Index()["ips"].Data.(*model.IPS).Enabled {
+		return st, err
+	}
+	if st.State = agent.IPSNoRules; m.rules != nil {
+		st.State = agent.IPSActive
+		st.Rules = agent.IPSRules{Source: m.rules.Source, Fetched: m.rules.Fetched, Total: 3, Left: map[string]int{ips.ErrCompiled.Error(): 1}}
+		st.Used = map[string]int{"malware": 1, "servers": 1}
+	}
+	return st, nil
+}
+
+func (m *snort) SetIPSRules(f agent.IPSFile) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.rules = &f
+	return nil
+}
+
+func attacks() (out []agent.IPSEvent) {
+	e := agent.IPSEvent{At: time.Now(), Protocol: "tcp", Destination: netip.MustParseAddr("10.10.0.80"), DestinationPort: 8088, SourcePort: 40000}
+	for i, x := range []struct {
+		sid                     uint32
+		group, message, outcome string
+		source                  string
+	}{
+		{1000001, "malware", "MALWARE-CNC <img src=x onerror=alert(1)> outbound", "blocked", "198.51.100.7"},
+		{1000002, "servers", "SERVER-WEBAPP example traversal attempt", "warned", "2001:db8:66::7"},
+		{1000002, "servers", "SERVER-WEBAPP example traversal attempt", "warned", "2001:db8:66::7"},
+		{1000003, "protocols", "PROTOCOL-DNS example query", "missed", "198.51.100.9"},
+	} {
+		e.ID, e.SID, e.Rev, e.Group, e.Message, e.Outcome, e.Source = uint64(i+1), x.sid, 1, x.group, x.message, x.outcome, netip.MustParseAddr(x.source)
+		out = append(out, e)
+	}
+	return out
+}
+
 func ntopng(t *testing.T) string {
 	start := time.Now()
 	files := map[string]string{"ntopng/interfaces": "interfaces", "interface/data": "interface", "interface/l7/stats": "l7", "host/active": "hosts", "host/data": "host",
@@ -408,9 +464,10 @@ func console(t *testing.T, d *model.Document) string {
 		t.Fatal(err)
 	}
 	s := service.New(st, 30*time.Minute)
-	s.Fetcher = fetch.Client{Transport: published.Client().Transport.(*http.Transport), Inside: true}
+	s.Fetcher = fetch.Client{Transport: published.Client().Transport.(*http.Transport), Inside: true, Hosts: []string{published.Listener.Addr().String()}}
+	s.IPSAddress = published.URL + "/rules.tar.gz"
 	s.UsageAddress = ntopng(t)
-	s.Agent, s.Machine.DataDir, s.Machine.LogDir, s.Machine.Version = measured{client, st}, dir, logs, "test"
+	s.Agent, s.Machine.DataDir, s.Machine.LogDir, s.Machine.Version = &snort{measured: measured{client, st}, events: attacks()}, dir, logs, "test"
 	if d == nil {
 		return newMachine(t, s, m)
 	}
@@ -448,6 +505,7 @@ func console(t *testing.T, d *model.Document) string {
 	go s.Monitor(ctx)
 	go s.FollowUsage(ctx)
 	go s.FollowLists(ctx)
+	go s.FollowIPS(ctx)
 	go func() {
 		for i := 0; ctx.Err() == nil; i++ {
 			e := fwlog.Entry{At: time.Now().UnixMilli(), Action: "allow", Rule: "web", In: "lan0", Out: "wan0", Protocol: "TCP", Source: "10.0.0.5", SourcePort: 40000, Target: "198.51.100.80", TargetPort: 443, Length: 60}
@@ -507,8 +565,21 @@ func newMachine(t *testing.T, s *service.Service, m *machine) string {
 	return serve(t, s) + " " + at.URL
 }
 
-// published is where the address lists come from.
+// published is where the address lists and the rules of the intrusion prevention come from.
 var published = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/rules.tar.gz" {
+		text := `alert tcp any any -> any 80 ( msg:"MALWARE-CNC example outbound"; content:"one",fast_pattern,nocase; metadata:policy balanced-ips drop; sid:1000001; rev:1; )
+alert tcp any any -> any 80 ( msg:"SERVER-WEBAPP example traversal attempt"; content:"two",fast_pattern,nocase; metadata:policy balanced-ips drop; sid:1000002; rev:1; )
+alert udp any any -> any 53 ( msg:"PROTOCOL-DNS example query"; content:"three",fast_pattern,nocase; sid:1000003; rev:1; )
+`
+		z := gzip.NewWriter(w)
+		f := tar.NewWriter(z)
+		_ = f.WriteHeader(&tar.Header{Name: "snort3-community-rules/snort3-community.rules", Mode: 0o600, Size: int64(len(text))})
+		_, _ = f.Write([]byte(text))
+		_ = f.Close()
+		_ = z.Close()
+		return
+	}
 	if r.URL.Path != "/bad.txt" {
 		http.NotFound(w, r)
 		return

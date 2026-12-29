@@ -45,9 +45,9 @@ Each result goes to `design.md`. A task that misses its limit stops the change, 
 Each in English and Portuguese, and in the list of pages of `frontend/browser/console.js`.
 
 - [ ] 6.1 Global, with the state, how to install, what it cannot see, and the source of the rules with the code; browser tests cover missing, active, failed, *Try again*, and a code that is typed, not shown again and removed
-- [ ] 6.2 Attack patterns, with the rules in use of each group; browser tests cover each action
-- [ ] 6.3 Exceptions and changed rules, in dialogs; browser tests cover adding, disabling and a number that does not exist
-- [ ] 6.4 Events, with search, and a new exception or a changed rule from one; browser tests cover both and an auditor
+- [x] 6.2 Attack patterns, with the rules in use of each group; browser tests cover each action
+- [x] 6.3 Exceptions and changed rules, in dialogs; browser tests cover adding, disabling and a number that does not exist
+- [x] 6.4 Events, with search, and a new exception or a changed rule from one; browser tests cover both and an auditor
 
 ## 7. Lab and guide
 

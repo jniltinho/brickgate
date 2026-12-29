@@ -406,11 +406,11 @@ func (s *Service) measureIPS(l *Load, now time.Time, warn warner) {
 		return
 	}
 	st := *last
-	const page = "/network-protection/intrusion-prevention"
+	const page = "/protection/ips"
 	f := Feature{Name: "Intrusion prevention", State: "failed", Problem: st.Problem}
-	stopped := ""
 	if st.Stopped {
-		stopped = " (the traffic of the protected networks is stopped)"
+		w := warn(page, "the traffic of the protected networks is stopped: intrusion prevention does not work")
+		w.Urgent, w.Event = true, "services ips stopped"
 	}
 	switch st.State {
 	case agent.IPSOff, agent.IPSStarting:
@@ -421,12 +421,12 @@ func (s *Service) measureIPS(l *Load, now time.Time, warn warner) {
 	case agent.IPSNoRules:
 		f.Problem = cmp.Or(try.problem, "the rules are not here yet")
 		if try.problem != "" {
-			warn(page, "intrusion prevention does not run, it has no rules%s: %s", stopped, try.problem).Event = "services ips"
+			warn(page, "intrusion prevention does not run, it has no rules: %s", try.problem).Event = "services ips"
 		}
 	case agent.IPSFailed:
-		warn(page, "intrusion prevention does not run%s: %s", stopped, st.Problem).Event = "services ips"
+		warn(page, "intrusion prevention does not run: %s", st.Problem).Event = "services ips"
 	case agent.IPSGivenUp:
-		warn(page, "intrusion prevention failed too often, and waits for you to try again%s: %s", stopped, st.Problem).Event = "services ips"
+		warn(page, "intrusion prevention failed too often, and waits for you to try again: %s", st.Problem).Event = "services ips"
 	case agent.IPSActive:
 		f.State = "active"
 		if st.Problem != "" {

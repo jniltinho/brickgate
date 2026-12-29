@@ -217,7 +217,7 @@ func TestIPSFollow(t *testing.T) {
 				t.Errorf("not %s: %+v", state, l.Features)
 			}
 			told := slices.ContainsFunc(l.Warnings, func(w service.Warning) bool {
-				return w.Page == "/network-protection/intrusion-prevention" && (warning == "" || strings.Contains(w.Message, warning))
+				return w.Page == "/protection/ips" && (warning == "" || strings.Contains(w.Message, warning))
 			})
 			if told != (warning != "") {
 				t.Errorf("%q: %+v", warning, l.Warnings)
@@ -229,7 +229,8 @@ func TestIPSFollow(t *testing.T) {
 		d.ips.State = agent.IPSMissing
 		check("failed", "not installed")
 		d.ips = agent.IPSStatus{State: agent.IPSFailed, Problem: "it ended", Stopped: true}
-		check("failed", "is stopped): it ended")
+		check("failed", "does not run: it ended")
+		check("failed", "networks is stopped")
 		d.ips = agent.IPSStatus{State: agent.IPSGivenUp, Problem: "it ended"}
 		check("failed", "try again: it ended")
 		d.ips = agent.IPSStatus{State: agent.IPSActive, Rules: agent.IPSRules{Fetched: first.Add(-8 * 24 * time.Hour)}}

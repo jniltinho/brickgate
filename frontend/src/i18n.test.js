@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from 'vite-plus/test'
+import { actions, groups, outcomes } from './ips'
 import { kinds, settings } from './kinds'
 import es, { server as esServer } from './es'
 import ptBR, { server } from './pt-BR'
@@ -14,9 +15,10 @@ test('every text of the console is translated', () => {
     ...(k.columns || []).map((c) => c.label),
     ...k.fields.flatMap((f) => [f.label, f.hint, f.section, f.part, ...(f.options || []).map((o) => o[1])]),
   ])
+  texts.push(...Object.values(groups).flat(), ...Object.values(actions), ...Object.values(outcomes))
   texts.push(...Object.values(settings).flatMap((boxes) => boxes.flatMap((b) => [b.label, b.about])))
   for (const f of readdirSync(new URL('.', import.meta.url), { recursive: true }).filter((f) =>
-    /\.vue$|^(kinds|menu|objects)\.js$/.test(f),
+    /\.vue$|^(kinds|menu|objects|ips)\.js$/.test(f),
   )) {
     const source = read(f)
     texts.push(...[...source.matchAll(/\bt\('([^']+)'/g)].map((m) => m[1]))
@@ -38,6 +40,13 @@ test('every message of the server is translated', () => {
     'model/validate.go',
     'model/document.go',
     'model/list.go',
+    'model/ips.go',
+    'ips/ips.go',
+    'ips/engine.go',
+    'agent/ips.go',
+    'agent/ips_linux.go',
+    'service/ips.go',
+    'server/ips.go',
     'agent/lists.go',
     'service/lists.go',
     'fetch/fetch.go',
@@ -88,7 +97,7 @@ test('every message of the server is translated', () => {
   ]) {
     for (const line of read(`../../internal/${f}`).split('\n')) {
       if (
-        !/v\.(fail|check|address|clients)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |warn\(|needs it"|append\(\*?notes|bad\("|append\(remarks|t\.add\(ref|\[\]string\{"[a-z]|say\("|(undone|guess|restart)Text\s+= "|text: "|text :?= "|^\t"\w+":\s+"/.test(
+        !/v\.(fail|check|address|clients)\(|errors\.New|x\.reject\(|s\.Problem = "|x\.problem = |f\.Problem|refusal\{\d|check\(|Issue\{|p\.Detail = |warn\(|needs it"|append\(\*?notes|bad\("|append\(remarks|t\.add\(ref|\[\]string\{"[a-z]|say\("|(undone|guess|restart)Text\s+= "|text: "|text :?= "|^\t"\w+":\s+"/.test(
           line,
         )
       )

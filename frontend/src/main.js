@@ -15,6 +15,9 @@ import DefinitionsPage from './pages/DefinitionsPage.vue'
 import EventsPage from './pages/EventsPage.vue'
 import ImportPage from './pages/ImportPage.vue'
 import HardwarePage from './pages/HardwarePage.vue'
+import IPSChangedPage from './pages/IPSChangedPage.vue'
+import IPSEventsPage from './pages/IPSEventsPage.vue'
+import IPSPatternsPage from './pages/IPSPatternsPage.vue'
 import LeasesPage from './pages/LeasesPage.vue'
 import ListPage from './pages/ListPage.vue'
 import LiveLogPage from './pages/LiveLogPage.vue'
@@ -72,6 +75,11 @@ const router = createRouter({
     { path: '/services/leases', component: LeasesPage },
     { path: '/services/ntp', component: SettingsPage, props: { kind: 'ntp' } },
     { path: '/protection/firewall/rules', component: ListPage, props: { kind: 'rule' } },
+    { path: '/protection/ips', component: SettingsPage, props: { kind: 'ips' } },
+    { path: '/protection/ips/patterns', component: IPSPatternsPage },
+    { path: '/protection/ips/changed', component: IPSChangedPage },
+    { path: '/protection/ips/exceptions', component: ListPage, props: { kind: 'ips_exception' } },
+    { path: '/protection/ips/events', component: IPSEventsPage },
     { path: '/protection/nat/masquerading', component: ListPage, props: { kind: 'masquerading' } },
     { path: '/protection/nat/rules', component: ListPage, props: { kind: 'nat' } },
     { path: '/logs/firewall/live', component: LiveLogPage },
