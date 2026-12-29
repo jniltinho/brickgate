@@ -234,32 +234,41 @@ test('every text is translated', async ({ page }) => {
   }
   // names of groups and rules of the tested configuration, of cards, and examples
   const data =
-    /: LAN$|: ana$|: ESP$|English|Português|LAN \(Network\)|Working hours|Move of the office|search: Regra \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443|Europe\/Berlin|ntp\.org|shell: (root|ana)$|usage-flows: TLS$/
+    /: LAN$|: ana$|: ESP$|English|Português|BrickGate (Red|Black|Blue)|LAN \(Network\)|Working hours|Move of the office|search: Regra \d+$|Internet|Published|Servers|Offices|Guests|Voice|Cameras|Printers|Laboratory|Management|wan0|lan0|spare0|example|192\.0|tcp -443|Europe\/Berlin|ntp\.org|shell: (root|ana)$|usage-flows: TLS$/
   expect([...missing].filter((m) => !data.test(m))).toEqual([])
   await choose(page, 'Idioma', 'English')
   await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeVisible()
 })
 
-test('everybody has the look of BrickGate, unless the console settings let each user choose', async ({ page }) => {
+test('three themes at first, and those that the settings turn on or off', async ({ page }) => {
   const look = (id) => expect(page.locator('html')).toHaveAttribute('data-theme', id)
-  const allow = async (on) => {
-    await page.goto('/management/console')
-    const box = page.getByRole('region', { name: 'Console access' })
-    await box.getByLabel('Other themes').setChecked(on)
+  const turn = async (...names) => {
+    await page.goto('/management/themes')
+    const box = page.getByRole('region', { name: 'Themes' })
+    for (const name of names) await box.getByRole('switch', { name, exact: true }).click()
     await box.getByRole('button', { name: 'Apply' }).click()
-    await toast(page, 'Console access was saved')
+    await toast(page, 'Themes was saved')
+  }
+  const offered = async (names) => {
+    await page.getByRole('button', { name: 'Theme' }).click()
+    await expect(page.getByRole('menuitemradio')).toHaveText(names)
+    await page.keyboard.press('Escape')
   }
   await page.goto('/')
   await look('brickgate')
-  await expect(page.getByRole('button', { name: 'Language' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Theme' })).toHaveCount(0)
-  await allow(true)
+  await offered(['BrickGate Red', 'BrickGate Black', 'BrickGate Blue'])
+  await turn('Graphite', 'BrickGate Blue')
+  await expect(page.getByRole('switch', { name: 'BrickGate Red' })).toBeDisabled()
+  await offered(['BrickGate Red', 'BrickGate Black', 'Graphite'])
   await choose(page, 'Theme', 'Graphite')
   await page.reload()
   await look('graphite')
-  await allow(false)
+  await turn('Graphite', 'BrickGate Black')
   await look('brickgate')
   await expect(page.getByRole('button', { name: 'Theme' })).toHaveCount(0)
+  await turn('BrickGate Black', 'BrickGate Blue')
+  await offered(['BrickGate Red', 'BrickGate Black', 'BrickGate Blue'])
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/themes.png`, fullPage: true })
 })
 
 test('the charts rise for another period, stand still at a refresh, and for who asked for less motion', async ({ page }) => {

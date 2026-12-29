@@ -1116,9 +1116,12 @@ export default {
     'Ele foi aberto na própria máquina. Antes disso só estas redes chegavam a ele: {names}',
   'Return to the restriction': 'Voltar à restrição',
   'The console is restricted again': 'O console está restrito de novo',
-  'Other themes': 'Outros temas',
-  'Each user may choose one at the top. Off: everybody has the look of BrickGate':
-    'Cada usuário pode escolher um no topo. Desligado: todos têm o visual do BrickGate',
+  Themes: 'Temas',
+  Default: 'Padrão',
+  Dark: 'Escuro',
+  Light: 'Claro',
+  'Each user chooses one of them at the top. Who has one that is turned off gets the default':
+    'Cada usuário escolhe um deles no topo. Quem usa um que foi desligado passa para o padrão',
   'Demand a second factor': 'Exigir segundo fator',
   'Who has none sets it up at the next page. Yours comes first: click your name at the top':
     'Quem não tem configura na próxima página. O seu vem primeiro: clique no seu nome no topo',
@@ -1250,6 +1253,7 @@ export default {
 
 // Messages of the server, with a {placeholder} where it puts a value.
 export const server = {
+  'not a valid name of a theme': 'não é um nome válido de tema',
   'a port from 1 to 65535 is needed': 'é preciso uma porta de 1 a 65535',
   'the security is starttls, tls or none': 'a proteção é starttls, tls ou none',
   'the language is en or pt-BR': 'o idioma é en ou pt-BR',

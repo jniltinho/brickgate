@@ -28,7 +28,7 @@ const browsing = ref('') // one list of objects for all the boxes
 
 <template>
   <!-- the four boxes of the shell, one under the other, are higher than a Full HD window -->
-  <div :class="kind === 'shell' ? 'setpair' : 'max-w-5xl space-y-3'">
+  <div :class="{ shell: 'setpair', themes: '' }[kind] ?? 'max-w-5xl space-y-3'">
     <ShellState v-if="kind === 'shell'" class="col-span-full" />
     <SettingsBox
       v-for="b in boxes"

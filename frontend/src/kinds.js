@@ -781,9 +781,9 @@ export const kinds = {
       },
       {
         key: 'themes',
-        label: 'Other themes',
-        type: 'checkbox',
-        hint: 'Each user may choose one at the top. Off: everybody has the look of BrickGate',
+        label: 'Themes',
+        type: 'themes',
+        hint: 'Each user chooses one of them at the top. Who has one that is turned off gets the default',
       },
     ],
   },
@@ -1063,6 +1063,8 @@ export const classes = {
 // The boxes of a page of settings: each has an explanation and is applied alone. A kind that is not here has one box
 // with all its fields.
 export const settings = {
+  console: [{ kind: 'console', fields: ['networks', 'allow_any', 'second_factor'] }],
+  themes: [{ kind: 'console', label: 'Themes', fields: ['themes'] }],
   organization: [
     {
       kind: 'system',

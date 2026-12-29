@@ -1,12 +1,13 @@
 // The themes of the console. Each one is a file in themes/ that gives a value to every role of the contract
 // (themes/contract.css); adding a theme is adding its file, its @import in style.css and its line here.
 // surface is the style of the theme: flat (solid fills, one-pixel lines), volume (bevels, gradients, shadows) or block
-// (the square keys and boxes of the public site). The console has the first one; the others are for a firewall whose
-// console settings let each user choose.
-import { ref } from 'vue'
+// (the square keys and boxes of the public site). Those with block are offered until the console settings say otherwise.
+import { computed, ref } from 'vue'
 
 export const themes = [
-  { id: 'brickgate', name: 'BrickGate', scheme: 'light', surface: 'block' },
+  { id: 'brickgate', name: 'BrickGate Red', scheme: 'light', surface: 'block' },
+  { id: 'brickgate-black', name: 'BrickGate Black', scheme: 'dark', surface: 'block' },
+  { id: 'brickgate-blue', name: 'BrickGate Blue', scheme: 'light', surface: 'block' },
   { id: 'classic', name: 'Classic', scheme: 'light', surface: 'volume' },
   { id: 'admanager', name: 'ADManager', scheme: 'light', surface: 'volume' },
   { id: 'steel', name: 'Steel', scheme: 'light', surface: 'flat' },
@@ -73,9 +74,14 @@ export function setTheme(id) {
   store(KEY, id)
 }
 
-// whether this firewall lets a user choose, which is known after the sign-in; when it does not, an old choice is forgotten
-export const choice = ref(false)
-export function allowChoice(on) {
-  choice.value = on
-  if (!on && theme.value !== firstTheme) setTheme(firstTheme)
+// The themes that this firewall offers are in its settings, which are known after the sign-in: until then those of the last
+// time count. An old choice that is not offered any more is forgotten.
+export const usual = themes.filter((x) => x.surface === 'block').map((x) => x.id)
+export const isOffered = (id, list) => id === firstTheme || (list ?? usual).includes(id)
+const list = ref(stored(KEY + 's')?.split(' '))
+export const offered = computed(() => themes.filter((x) => isOffered(x.id, list.value)))
+export function offerThemes(ids) {
+  list.value = ids ?? usual
+  store(KEY + 's', list.value.join(' '))
+  if (!isOffered(theme.value, list.value)) setTheme(firstTheme)
 }

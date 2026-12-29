@@ -1,0 +1,54 @@
+/* BrickGate Black (dark): the same boxes on black, with the brick red for what is chosen or pressed. */
+:root[data-theme='brickgate-black'],
+.swatch[data-theme='brickgate-black'] {
+  --color-page: #0b0b0c;
+  --color-surface: #17171a;
+  --color-surface-2: #212125;
+  --color-row-alt: #1c1c20;
+  --color-row-hover: #2b2524;
+  --color-line: #36363c;
+  --color-line-strong: #7d7d86;
+  --color-fg: #e9e9ec;
+  --color-fg-strong: #ffffff;
+  --color-fg-muted: #bcbcc4;
+  --color-link: #ffab9c;
+  --color-field: #101012;
+  --color-field-line: #7d7d86;
+  --color-focus: #f4c552;
+  --color-action: #f0705a;
+  --color-action-hover: #ff8d79;
+  --color-on-action: #000000;
+  --color-action-2: #2a2a2f;
+  --color-action-2-hover: #38383f;
+  --color-on-action-2: #f2f2f4;
+  --color-danger: #7d0f22;
+  --color-danger-hover: #620a19;
+  --color-on-danger: #ffffff;
+  --color-header: #000000;
+  --color-on-header: #ffffff;
+  --color-on-header-muted: #c0c0c8;
+  --color-header-bar: #e0472f;
+  --color-nav: #101012;
+  --color-on-nav: #dcdce1;
+  --color-nav-active: #2a1512;
+  --color-on-nav-active: #ffffff;
+  --color-ok: #7ddcb8;
+  --color-err: #ffa8a0;
+  --color-warn: #f4c552;
+  --color-info: #9ccbf0;
+  --color-ok-soft: #0e2b22;
+  --color-err-soft: #3a1210;
+  --color-warn-soft: #33270a;
+  --color-info-soft: #122836;
+  --color-backdrop: rgba(0, 0, 0, 0.7);
+  --color-edge-light: rgba(255, 255, 255, 0.14);
+  --color-edge-dark: rgba(0, 0, 0, 0.4);
+  --color-shade: rgba(255, 255, 255, 0.04);
+  --radius: 0;
+  --paint-nav: var(--color-nav);
+  --paint-desk: var(--color-page);
+  --paint-lift: 3px 3px 0 #000000;
+  --paint-page: #060607;
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+}

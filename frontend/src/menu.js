@@ -36,6 +36,7 @@ export const menu = [
           ['Console access', '/management/console'],
           ['HTTPS certificate', '/management/certificate'],
           ['API', '/management/api'],
+          ['Themes', '/management/themes'],
         ],
       ],
       ['System updates', '/management/updates'],

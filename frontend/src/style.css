@@ -2,6 +2,8 @@
 @import '@fontsource/ibm-plex-sans/latin-600.css';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 @import './themes/brickgate.css';
+@import './themes/brickgate-black.css';
+@import './themes/brickgate-blue.css';
 @import './themes/classic.css';
 @import './themes/admanager.css';
 @import './themes/steel.css';
@@ -1115,6 +1117,72 @@ a.menu-head.here {
 }
 .swatch i:nth-child(3) {
   background: var(--color-header-bar);
+}
+
+/* the settings of the themes: a small console in the colours of each */
+.looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  gap: 0.75rem;
+}
+.looks li {
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface);
+}
+.looks .off .look {
+  opacity: 0.45;
+}
+.swatch.look {
+  display: grid;
+  grid-template: 0.8rem 1fr / 27% 1fr;
+  width: 100%;
+  height: 5.5rem;
+  border: 0;
+  border-bottom: 1px solid var(--color-line-strong);
+  border-radius: 0;
+  background: var(--color-page);
+}
+.look b {
+  grid-column: 1 / -1;
+  background: var(--color-header);
+  border-bottom: 2px solid var(--color-header-bar);
+}
+.look s {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+  padding: 0.4rem 0.3rem;
+  background: var(--color-nav);
+}
+.look u {
+  height: 3px;
+  background: var(--color-on-nav);
+  opacity: 0.6;
+}
+.look s .on {
+  height: 7px;
+  margin: -2px -0.3rem;
+  background: var(--color-nav-active);
+  border-left: 3px solid var(--color-header-bar);
+  opacity: 1;
+}
+.look em {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  margin: 0.45rem;
+  padding: 0.4rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+}
+.look em u {
+  background: var(--color-fg);
+}
+.look strong {
+  width: 2.2rem;
+  height: 0.6rem;
+  justify-self: end;
+  background: var(--color-action);
 }
 
 /* a rule: sources on the left of the arrow, destinations on its right, services under it */

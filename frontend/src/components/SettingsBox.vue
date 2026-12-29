@@ -84,9 +84,10 @@ async function save() {
     <form class="setbox" :class="{ wide: !box.about }" novalidate @submit.prevent="save">
       <div class="setform">
         <template v-for="f in fields" :key="f.key">
-          <label :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
+          <label v-if="f.type !== 'themes'" :for="uid + f.key" class="lbl">{{ t(f.label) }}</label>
           <FormField
             v-model="data[f.key]"
+            :class="{ 'col-span-2': f.type === 'themes' }"
             :field="f"
             :form="data"
             :self="kind"

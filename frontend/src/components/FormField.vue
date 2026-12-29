@@ -6,6 +6,7 @@ import AddressesField from './AddressesField.vue'
 import KeysField from './KeysField.vue'
 import PasswordField from './PasswordField.vue'
 import RefField from './RefField.vue'
+import ThemesField from './ThemesField.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
 import WeekdaysField from './WeekdaysField.vue'
 
@@ -33,6 +34,7 @@ const model = defineModel()
       <option v-for="[v, label] in field.options" :key="v" :value="v">{{ t(label) }}</option>
     </select>
     <AddressesField v-else-if="field.type === 'addresses'" v-model="model" :input-id="inputId" :invalid="!!issue" />
+    <ThemesField v-else-if="field.type === 'themes'" v-model="model" />
     <WeekdaysField v-else-if="field.type === 'weekdays'" v-model="model" :input-id="inputId" :invalid="!!issue" />
     <KeysField v-else-if="field.type === 'keys'" v-model="model" :input-id="inputId" :invalid="!!issue" />
     <textarea

@@ -89,6 +89,7 @@ func (d *Document) Validate() error {
 		case *Console:
 			v.check(len(x.Networks) > 0, o, "networks", "at least one network is needed, or nobody reaches the console")
 			v.access(o, x.Networks, x.Port, x.AllowAny)
+			v.check(len(x.Themes) <= 100 && !slices.ContainsFunc(x.Themes, func(s string) bool { return !themePattern.MatchString(s) }), o, "themes", "not a valid name of a theme")
 		case *Shell:
 			v.access(o, x.Networks, x.Port, x.AllowAny)
 			v.shell(o, x)
@@ -785,9 +786,10 @@ func (v *validator) access(o Object, ids []ID, port uint16, allowAny bool) {
 }
 
 var (
-	zonePattern = regexp.MustCompile(`^[A-Za-z0-9_+-]{1,32}(/[A-Za-z0-9_+-]{1,32}){0,2}$`)
-	userPattern = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
-	keyTypes    = []string{"ssh-ed25519", "ssh-rsa", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
+	zonePattern  = regexp.MustCompile(`^[A-Za-z0-9_+-]{1,32}(/[A-Za-z0-9_+-]{1,32}){0,2}$`)
+	themePattern = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
+	userPattern  = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
+	keyTypes     = []string{"ssh-ed25519", "ssh-rsa", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
 		"sk-ssh-ed25519@openssh.com", "sk-ecdsa-sha2-nistp256@openssh.com"}
 )
 

@@ -17,7 +17,12 @@ let chart, drawn
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 
 // checked for colour blindness and contrast on the fields of the light and of the dark themes
-const palettes = { brickgate: ['#00856a', '#e0452c'], light: ['#257de0', '#f47230'], dark: ['#338ced', '#e76624'] }
+const palettes = {
+  brickgate: ['#00856a', '#e0452c'],
+  'brickgate-black': ['#12a384', '#ee5a42'],
+  light: ['#257de0', '#f47230'],
+  dark: ['#338ced', '#e76624'],
+}
 const colors = computed(() => palettes[theme.value] || palettes[themes.find((x) => x.id === theme.value).scheme])
 const clock = (ms) => {
   const long = props.times.length && props.times.at(-1) - props.times[0] > 2 * 24 * 3600e3

@@ -7,7 +7,7 @@ import { t } from './i18n'
 import { placeOf } from './menu'
 import { mayLeave, panel } from './panel'
 import { spinner } from './spinner'
-import { allowChoice } from './themes'
+import { offerThemes } from './themes'
 import LoadingState from './components/LoadingState.vue'
 import MainMenu from './components/MainMenu.vue'
 import PreferenceMenus from './components/PreferenceMenus.vue'
@@ -46,7 +46,7 @@ watch(
 )
 watch(
   () => config.loaded && config.objects.find((o) => o.kind === 'console'),
-  (o) => o && allowChoice(!!o.data.themes),
+  (o) => o && offerThemes(o.data.themes),
 )
 checkSession()
 

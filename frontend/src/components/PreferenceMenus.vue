@@ -1,7 +1,7 @@
 <script setup>
 import { Languages, Palette } from 'lucide-vue-next'
 import { lang, languages, setLang, t } from '../i18n'
-import { choice, setTheme, theme, themes } from '../themes'
+import { offered, setTheme, theme } from '../themes'
 import IconMenu from './IconMenu.vue'
 </script>
 
@@ -14,10 +14,10 @@ import IconMenu from './IconMenu.vue'
     @choose="setLang"
   />
   <IconMenu
-    v-if="choice"
+    v-if="offered.length > 1"
     :label="t('Theme')"
     :icon="Palette"
-    :options="themes.map((x) => ({ ...x, swatch: true }))"
+    :options="offered.map((x) => ({ ...x, swatch: true }))"
     :value="theme"
     @choose="setTheme"
   />

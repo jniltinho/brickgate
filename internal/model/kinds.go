@@ -434,8 +434,8 @@ type (
 		AllowAny bool `json:"allow_any,omitempty"`
 		// SecondFactor demands one from every account that signs in.
 		SecondFactor bool `json:"second_factor,omitempty"`
-		// Themes lets each user choose another look; without it all have that of BrickGate.
-		Themes bool `json:"themes,omitempty"`
+		// Themes are those that a user may choose, by their names in the console, besides the first one; null: the usual ones.
+		Themes []string `json:"themes"`
 		// Before are the networks that reached it until it was opened to every address at the machine.
 		Before []ID `json:"before,omitempty" ref:"network"`
 	}
