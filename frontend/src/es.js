@@ -1500,7 +1500,7 @@ export const server = {
   'Services and tunnels': 'Servicios y túneles',
   'Interfaces and cables': 'Interfaces y cables',
   'Space on the disk': 'Espacio en disco',
-  'Certificates that end': 'Certificados que caducan',
+  'Certificates that end': 'Certificados que vencen',
   'Restart of the machine': 'Reinicio de la máquina',
   'Changes that were undone': 'Cambios revertidos',
   'Refused sign-ins': 'Accesos rechazados',
