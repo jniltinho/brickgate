@@ -120,7 +120,7 @@ if (net) {
   const draw = () => {
     const z = rem() / 16
     const o = net.getBoundingClientRect()
-    const floor = net.querySelector('.unit').getBoundingClientRect().bottom - o.top + 34 * z
+    const floor = net.querySelector('.unit').getBoundingClientRect().bottom - o.top + 28 * z
     const ends = ports.map((port, i) => {
       const p = port.querySelector('span').getBoundingClientRect()
       const q = places[i].getBoundingClientRect()
@@ -129,7 +129,7 @@ if (net) {
     const before = ends.filter((e) => e.X < e.x).length
     cables.innerHTML = ends
       .map((e, i) => {
-        const turn = floor + (i < before ? i : ends.length - 1 - i) * 17 * z
+        const turn = floor + (i < before ? i : ends.length - 1 - i) * 14 * z
         const d = Math.abs(e.X - e.x) < 16 * z ? `M${e.x} ${e.y}V${e.Y}` : `M${e.x} ${e.y}V${turn}H${e.X}V${e.Y}`
         const kind = { internet: 'in', away: 'vpn in', branch: 'vpn in' }[e.at] || ''
         return `<g data-at="${e.at}" class="${kind}">${['s', 'c', 'h', 'f'].map((c) => `<path class="${c}" d="${d}"/>`).join('')}</g>`
