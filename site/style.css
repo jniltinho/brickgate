@@ -70,16 +70,17 @@ section {
   align-items: center;
   justify-content: space-between;
   gap: .2rem 2rem;
-  min-height: 4.25rem;
+  min-height: 3.25rem;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: .6rem;
-  font: 700 1.45rem var(--head);
+  font: 700 1.3rem var(--head);
   text-decoration: none;
 }
 .top nav {
+  font-size: 1rem;
   display: flex;
   flex-wrap: wrap;
   gap: .2rem 1.7rem;
@@ -909,12 +910,12 @@ h1 {
 }
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 5rem;
+  scroll-padding-top: 3.4rem;
   font-size: clamp(16px,.9375vw,44px);
 }
 .brand img {
-  width: 1.9rem;
-  height: 1.9rem;
+  width: 1.6rem;
+  height: 1.6rem;
 }
 .grip img {
   filter: brightness(0) invert(1);
@@ -962,11 +963,21 @@ html {
 .gallery {
   display: flex;
   gap: 1.5rem;
-  width: min(80rem, 100% - 3rem);
-  margin: 2.5rem auto 0;
+  /* the title, the picture and its caption fit in the window together */
+  width: min(88rem, 100% - 3rem, max(36rem, (100svh - 18.5rem) * 16 / 9));
+  margin: 1.4rem auto 0;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
+}
+.shot {
+  padding: 2.5rem 0 3rem;
+  text-align: center;
+}
+.shot h2,
+.shot .lead {
+  max-width: none;
+  margin-inline: auto;
 }
 .gallery figure {
   flex: 0 0 100%;
@@ -977,7 +988,7 @@ html {
   border: 0.1875rem solid var(--edge);
 }
 figcaption {
-  margin-top: 0.8rem;
+  margin-top: 0.6rem;
   font-weight: 600;
   text-align: center;
 }
@@ -1099,11 +1110,6 @@ code {
 }
 pre code {
   overflow-wrap: normal;
-}
-@media (min-width: 1800px) {
-  .gallery {
-    width: min(88rem, 100% - 3rem);
-  }
 }
 @media (max-width: 860px) {
   .guide {
