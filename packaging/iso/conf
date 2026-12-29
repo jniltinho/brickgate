@@ -2,7 +2,7 @@
 dist=trixie
 profiles="brickgate"
 auto_profiles="brickgate"
-local_packages="/w/brickgate_amd64.deb"
+local_packages="/w/brickgate_amd64.deb /w/brickgate-snort_amd64.deb"
 mirror_components="main non-free-firmware"
 # of debian-cd: all packages on one image, which is for a USB stick
 export DISKTYPE=DVD

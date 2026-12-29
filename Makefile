@@ -72,7 +72,7 @@ DEB_VERSION = $(shell echo "$(VERSION)" | sed -E 's/^v//; s/-([0-9]+)-g/+\1.g/; 
 deb: build ## dist/brickgate_amd64.deb (needs nfpm)
 	mkdir -p dist && DEB_VERSION="$(DEB_VERSION)" nfpm package -f packaging/nfpm.yaml -p deb -t dist/brickgate_amd64.deb
 
-iso: deb ## dist/brickgate-VERSION-amd64.iso: Debian 13 with brickgate, to install on an empty machine (needs docker)
+iso: deb $(SNORT_DEB) ## dist/brickgate-VERSION-amd64.iso: Debian 13 with brickgate, to install on an empty machine (needs docker)
 	sh packaging/iso/make.sh "$(DEB_VERSION)"
 
 test-iso: ## installs the newest image of dist/ in new VirtualBox machines (BIOS, UEFI, Secure Boot) and tries it

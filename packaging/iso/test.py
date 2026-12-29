@@ -237,6 +237,8 @@ def installed(mode, image, work, root):
     want(shadow.split()[:1] == ["root"] and len(shadow.split()) == 1, "accounts with a password: " + shadow)
     sources = m.shell("cat /etc/apt/sources.list /etc/apt/sources.list.d/*; systemctl is-enabled unattended-upgrades apt-daily-upgrade.timer")
     want("security.debian.org" in sources and "cdrom" not in sources and "disabled" not in sources, sources)
+    engine = m.shell("/usr/lib/brickgate-snort/bin/snort -V 2>&1; modinfo -n nfnetlink_queue; pgrep -c snort")
+    want("Version 3." in engine and "nfnetlink_queue.ko" in engine and re.search(r"(?m)^0$", engine), "the engine of the intrusion prevention: " + engine)
     if mode == "efi":
         packets()
     m.say("reboot")

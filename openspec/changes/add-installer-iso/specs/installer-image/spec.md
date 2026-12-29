@@ -128,6 +128,16 @@ A machine installed from the image SHALL get the security corrections of Debian 
 - **WHEN** a machine that was installed without a network reaches the Internet
 - **THEN** its package sources are those of Debian 13 with the security archive, and the daily corrections find them
 
+### Requirement: Engine of the intrusion prevention
+
+The image SHALL install the engine of the intrusion prevention without a network, and SHALL leave it off. It SHALL contain no
+rules of snort.org, and the source of the engine SHALL be offered in the same release.
+
+#### Scenario: Installed and off
+
+- **WHEN** a machine was installed from the image without a network and its setup was confirmed
+- **THEN** the engine is installed and can start, no process of it runs, and the console does not say that it is missing
+
 ### Requirement: Known content
 
 Each image SHALL come with its checksum and with the name and version of every package in it. Two builds of one commit

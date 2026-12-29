@@ -46,11 +46,7 @@ jobs:
       # The engine of the intrusion prevention: the file that the repository of apt has, or a new build when it has another
       # version. Its source goes beside it, as its licence asks.
       - run: |
-          if [ "$(python3 packaging/apt/published.py snort)" = true ]; then
-            make dist/brickgate-snort_amd64.deb
-          else
-            cp "$(ls -v snort/brickgate-snort_*_amd64.deb | tail -n 1)" dist/brickgate-snort_amd64.deb
-          fi
+          sh packaging/snort/get.sh
           sh packaging/snort/source.sh source
           tar cf dist/brickgate-snort-source.tar -C source .
       - run: for f in brickgate_amd64.deb brickgate-snort_amd64.deb; do sha256sum $f >$f.sha256; done

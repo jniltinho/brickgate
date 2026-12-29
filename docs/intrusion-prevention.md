@@ -7,7 +7,7 @@ it always did.
 
 ## Turn it on
 
-1. On the firewall, as root:
+1. A machine from the installer image of v0.6.1 or later has the engine already. On any other, as root:
 
    ```bash
    apt install brickgate-snort

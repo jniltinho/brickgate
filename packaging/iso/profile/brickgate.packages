@@ -1,5 +1,7 @@
 # what is installed besides the smallest Debian; their dependencies come by themselves
 brickgate
+# the engine of the intrusion prevention, which is off until somebody turns it on
+brickgate-snort
 openssh-server
 unattended-upgrades
 openssl

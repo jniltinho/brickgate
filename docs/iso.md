@@ -3,7 +3,8 @@
 ![Six steps from an empty machine to a firewall](diagrams/setup.png)
 
 One file for a USB stick or a DVD, for amd64 with BIOS or UEFI. It installs Debian 13 and BrickGate without a network, and
-the machine asks for its first setup on its own screen. The installer is the one of Debian; the image is not a product of
+the machine asks for its first setup on its own screen. The engine of the [intrusion prevention](intrusion-prevention.md) is installed too,
+and off until you turn it on: its rules come from the Internet. The installer is the one of Debian; the image is not a product of
 the Debian project.
 
 ## Make it
@@ -98,4 +99,5 @@ answers: its disk must not change. The machines are removed at the end, unless s
 - Decide who signs the checksums, and with which key.
 - The packages of Debian on it are free software whose licences ask that their sources stay available. The
   snapshot of the day has them; say so where the image is offered.
+- Snort is GPL 2: its source is the file `brickgate-snort-source.tar` of the same release. Offer both together.
 - The firmware of network cards is not free software, but may be given on, as Debian does.

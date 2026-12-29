@@ -27,3 +27,7 @@
 - [x] 4.2 Test a disk with data that nobody confirmed, a disk that is too small, and a machine without a known card
 - [x] 4.3 Test with Secure Boot on; write the result in the documentation
 - [x] 4.4 Write `docs/iso.md`: building, writing to a stick, installing, restoring a backup on the new machine, and what has to be decided before publishing
+
+## 5. Engine of the intrusion prevention
+
+- [ ] 5.1 Install `brickgate-snort` from the image, the same file as in the repository of apt, and leave it off; the test of the image looks at it with BIOS, UEFI and Secure Boot
