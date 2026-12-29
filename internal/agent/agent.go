@@ -40,6 +40,10 @@ type System interface {
 	InUse(counter uint8) (bool, error)    // by a connection
 	Forget(counter uint8) error           // ends the connections that an apply let in
 	ForgetNetwork(netip.Prefix) error     // ends the connections of a network that is no longer behind a tunnel
+	ForgetTranslated(to netip.Addr) error // ends the connections whose source was hidden behind an address
+
+	DefaultRoute(v6 bool, device string, gateway netip.Addr) error                              // of the uplink in use, better than the others; no device: takes it away
+	Echoes(device string, v6 bool, answer func(from netip.Addr, number uint16)) (Echoes, error) // pings that leave only through a device
 
 	Files() (map[string]string, error)                          // of networkd, only those of BrickGate
 	Network(files map[string]string, links []render.Link) error // replaces them, and waits for the fixed addresses
@@ -104,6 +108,7 @@ type Agent struct {
 	usage     *usage
 	captures  *captures
 	updates   *updates
+	uplinks   *uplinks
 	counts    counts
 	now       func() time.Time
 	adrift    atomic.Bool
@@ -128,7 +133,7 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Agent{sys: sys, dir: dir, window: window, accounts: list, openvpn: newOpenVPN(sys, dir, list), wireguard: newWireGuard(sys, dir, list), names: newNames(dir), sites: newSites(sys, dir), ipsec: newIPsec(sys, dir), usage: newUsage(sys), captures: newCaptures(sys, dir), updates: newUpdates(sys, dir), now: time.Now}
+	a := &Agent{sys: sys, dir: dir, window: window, accounts: list, openvpn: newOpenVPN(sys, dir, list), wireguard: newWireGuard(sys, dir, list), names: newNames(dir), sites: newSites(sys, dir), ipsec: newIPsec(sys, dir), usage: newUsage(sys), captures: newCaptures(sys, dir), updates: newUpdates(sys, dir), uplinks: newUplinks(sys, dir), now: time.Now}
 	a.vpns = []vpn{a.openvpn, a.wireguard, a.sites, a.ipsec}
 	b, err := os.ReadFile(a.file())
 	if errors.Is(err, os.ErrNotExist) {
@@ -350,6 +355,7 @@ func (a *Agent) Close() {
 		v.use(nil, render.Facts{})
 	}
 	a.usage.close()
+	a.uplinks.close()
 }
 
 // load puts a ruleset in the kernel and reads it back.
@@ -371,6 +377,7 @@ func (a *Agent) load(s *saved) error {
 		v.use(s.Document, facts)
 	}
 	a.usage.use(s.Document, facts)
+	a.uplinks.use(s.Document)
 	return nil
 }
 
@@ -542,6 +549,7 @@ func (a *Agent) empty() error {
 	if err != nil || len(files) > 0 {
 		err = errors.Join(err, a.sys.Network(map[string]string{}, nil))
 	}
+	a.uplinks.use(nil)
 	a.Close()
 	return errors.Join(err, a.sys.Settings(render.Machine{}), a.sys.Services(render.Services{}), a.swap(render.None))
 }

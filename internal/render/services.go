@@ -24,7 +24,7 @@ const LeasesFile = "/var/lib/kea/kea-leases4.csv"
 // ServicesOf renders the services. As in the ruleset, no text of the user is written without having been checked by
 // the validation: names of hosts are letters, digits, dots, hyphens and underscores.
 func ServicesOf(d *model.Document, f Facts) Services {
-	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}}
+	r := &renderer{facts: f, index: d.Index(), gateway: map[bool][]string{}}
 	return Services{DNS: r.dns(d), DHCP: r.dhcp(d), Time: r.time()}
 }
 

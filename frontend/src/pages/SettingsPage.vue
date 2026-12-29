@@ -13,6 +13,7 @@ import OpenAccess from '../components/OpenAccess.vue'
 import ResolverCache from '../components/ResolverCache.vue'
 import ShellPasswords from '../components/ShellPasswords.vue'
 import ShellState from '../components/ShellState.vue'
+import UplinkState from '../components/UplinkState.vue'
 import UsageState from '../components/UsageState.vue'
 import VPNState from '../components/VPNState.vue'
 
@@ -42,6 +43,7 @@ const browsing = ref('') // one list of objects for all the boxes
       <UsageState v-if="kind === 'usage'" guide />
     </SettingsBox>
     <ResolverCache v-if="kind === 'dns' && canChange()" />
+    <UplinkState v-if="kind === 'uplinks'" />
     <MailState v-if="kind === 'notifications'" />
     <ShellPasswords v-if="kind === 'shell' && canChange()" />
   </div>

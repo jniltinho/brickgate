@@ -34,6 +34,7 @@ func Network(d *model.Document, f Facts) map[string]string {
 	v6on := r.index["system"].Data.(*model.System).IPv6
 	files := map[string]string{}
 	routes := r.routes(d, v6on)
+	metric := func(n *model.Interface) int { return metrics(d)[n.Link()] }
 
 	vlans := map[string][]string{} // by card
 	cards := map[string]*model.Interface{}
@@ -54,13 +55,13 @@ func Network(d *model.Document, f Facts) map[string]string {
 		u.section("NetDev", "Name="+n.Link(), "Kind=vlan")
 		u.section("VLAN", fmt.Sprintf("Id=%d", n.VLAN))
 		files[NetworkPrefix+n.Link()+".netdev"] = u.String()
-		files[NetworkPrefix+n.Link()+".network"] = network(n, nil, routes[n.Link()], v6on)
+		files[NetworkPrefix+n.Link()+".network"] = network(n, nil, routes[n.Link()], v6on, metric(n))
 	}
 	for card, n := range cards {
 		if n == nil {
 			n = &model.Interface{Device: card}
 		}
-		files[NetworkPrefix+card+".network"] = network(n, vlans[card], routes[card], v6on)
+		files[NetworkPrefix+card+".network"] = network(n, vlans[card], routes[card], v6on, metric(n))
 	}
 	for _, x := range tunnels(d) {
 		r.tunnelNetwork(x, Links(d), v6on, files)
@@ -73,7 +74,26 @@ func Network(d *model.Document, f Facts) map[string]string {
 	return files
 }
 
-func network(n *model.Interface, vlans []string, routes string, v6on bool) string {
+// metrics are those of the default routes of the uplinks, by device: the first one is the best. One uplink alone has none.
+func metrics(d *model.Document) map[string]int {
+	out := map[string]int{}
+	if list := d.Uplinks(); len(list) > 1 {
+		i := d.Index()
+		for n, id := range list {
+			out[i[id].Data.(*model.Interface).Link()] = (n + 1) * 100
+		}
+	}
+	return out
+}
+
+func network(n *model.Interface, vlans []string, routes string, v6on bool, metric int) string {
+	ranked := func(key string, lines ...string) []string {
+		if metric != 0 {
+			lines = append(lines, fmt.Sprintf("%s=%d", key, metric))
+		}
+		return lines
+	}
+
 	v4, v6 := n.IPv4, n.IPv6
 	if !v6on {
 		v6 = model.Addressing{}
@@ -109,13 +129,13 @@ func network(n *model.Interface, vlans []string, routes string, v6on bool) strin
 
 	// names, domains and time are settings of the firewall, never of the network it is connected to
 	if v4.Mode == model.ModeDHCP {
-		u.section("DHCPv4", "UseDNS=no", "UseNTP=no", "UseHostname=no", "UseDomains=no", "UseGateway="+yes(v4.DefaultRoute), "UseRoutes="+yes(v4.DefaultRoute))
+		u.section("DHCPv4", ranked("RouteMetric", "UseDNS=no", "UseNTP=no", "UseHostname=no", "UseDomains=no", "UseGateway="+yes(v4.DefaultRoute), "UseRoutes="+yes(v4.DefaultRoute))...)
 	}
 	if v6.Mode == model.ModeDHCP {
 		u.section("DHCPv6", "UseDNS=no", "UseNTP=no", "UseHostname=no", "UseDomains=no", "UseDelegatedPrefix=no")
 	}
 	if advertised {
-		ra := []string{"UseDNS=no", "UseDomains=no", "UseGateway=" + yes(v6.DefaultRoute), "UseRoutePrefix=no"}
+		ra := ranked("RouteMetric", "UseDNS=no", "UseDomains=no", "UseGateway="+yes(v6.DefaultRoute), "UseRoutePrefix=no")
 		if v6.Mode == model.ModeDHCP {
 			ra = append(ra, "DHCPv6Client=always", "UseAutonomousPrefix=no")
 		} else {
@@ -133,7 +153,7 @@ func network(n *model.Interface, vlans []string, routes string, v6on bool) strin
 	}
 	for _, a := range []model.Addressing{v4, v6} {
 		if a.Mode == model.ModeStatic && a.Gateway.IsValid() {
-			u.section("Route", "Gateway="+a.Gateway.String())
+			u.section("Route", ranked("Metric", "Gateway="+a.Gateway.String())...)
 		}
 	}
 	return u.String() + routes

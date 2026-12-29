@@ -370,6 +370,10 @@ paths:
     get:
       summary: "The last hour, day or week in equal parts; a part that was not measured is absent"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/uplinks:
+    get:
+      summary: "The uplinks in their order, with the state, delay and loss of each family, and the last 100 switches with their reason: silent, cable, gateway or return"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/usage:
     get:
       summary: "State of the network usage: off, missing (ntopng is not installed), starting, active or failed, and the interfaces that are measured"

@@ -19,8 +19,9 @@ import (
 
 // Linux is the real System, over nft, ip and conntrack of Debian.
 type Linux struct {
-	Prefix []string // put before each command: the tests enter a network namespace with it
-	Dir    string   // of the files of networkd; empty: the one of the system
+	Prefix []string                 // put before each command: the tests enter a network namespace with it
+	Dir    string                   // of the files of networkd; empty: the one of the system
+	Inside func(func() error) error // runs what opens a socket: the tests enter a network namespace with it
 }
 
 func (l Linux) run(stdin, name string, args ...string) (string, error) {
@@ -122,6 +123,19 @@ func (l Linux) ForgetNetwork(n netip.Prefix) error {
 		}
 	}
 	return nil
+}
+
+// ForgetTranslated implements System.
+func (l Linux) ForgetTranslated(to netip.Addr) error {
+	family := "ipv4"
+	if to.Is6() {
+		family = "ipv6"
+	}
+	_, err := l.run("", "conntrack", "-D", "-f", family, "--src-nat", to.String())
+	if err != nil && strings.Contains(err.Error(), "0 flow entries") {
+		return nil
+	}
+	return err
 }
 
 // OpenVPN implements System.

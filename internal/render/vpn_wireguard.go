@@ -36,7 +36,7 @@ func ServerAddresses(p model.Pool) []netip.Prefix {
 // WireGuardFile is the file of a device, which any client of WireGuard reads; false when no enabled profile lets the
 // account in. It names the networks of the profiles of now. What the device reaches is up to the rules, at any time.
 func WireGuardFile(d *model.Document, f Facts, account model.ID, slot uint32, private, server string) (string, bool) {
-	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}}
+	r := &renderer{facts: f, index: d.Index(), gateway: map[bool][]string{}}
 	x := r.index["wireguard"].Data.(*model.WireGuard)
 	networks, all, ok := r.reach(d, account)
 	if !ok {

@@ -36,6 +36,9 @@ type machine struct {
 	addresses map[string][]netip.Prefix
 	inUse     []uint8
 	forgot    []uint8
+	moved     []string     // devices that got the default route
+	echoes    []func()     // answers on their way
+	hidden    []netip.Addr // whose translated connections were ended
 	fail      string
 	settings  render.Machine
 	password  string
@@ -159,7 +162,15 @@ func (m *machine) WireGuard(config string, _ []netip.Prefix) error {
 	return nil
 }
 func (m *machine) Peers() (map[string]Peer, error) { return map[string]Peer{}, nil }
-func (m *machine) Forget(n uint8) error            { m.forgot = append(m.forgot, n); return nil }
+func (m *machine) DefaultRoute(v6 bool, device string, gateway netip.Addr) error {
+	m.moved = append(m.moved, device)
+	return m.step("route")
+}
+func (m *machine) ForgetTranslated(a netip.Addr) error { m.hidden = append(m.hidden, a); return nil }
+func (m *machine) Echoes(string, bool, func(netip.Addr, uint16)) (Echoes, error) {
+	return nil, errors.New("no sockets here")
+}
+func (m *machine) Forget(n uint8) error { m.forgot = append(m.forgot, n); return nil }
 
 // document is a firewall whose console is open to one network.
 func document(t *testing.T, console string) *model.Document {

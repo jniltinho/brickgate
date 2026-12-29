@@ -180,6 +180,23 @@ func TestRefusals(t *testing.T) {
 		{"exception without a service", func(d *Document) { get[IPSException](d, "e1").Services = nil }, "e1", "services", "at least one"},
 		{"exception without a destination", func(d *Document) { get[IPSException](d, "e1").Destinations = nil }, "e1", "destinations", "at least one"},
 		{"exception of the firewall itself", func(d *Document) { get[IPSException](d, "e1").Sources = []ID{"wan:address"} }, "e1", "sources", "itself"},
+		{"uplink twice", func(d *Document) { get[Uplinks](d, "uplinks").Interfaces = []ID{"wan", "wan"} }, "uplinks", "interfaces", "twice"},
+		{"uplink that is no interface", func(d *Document) { get[Uplinks](d, "uplinks").Interfaces = []ID{"srv"} }, "uplinks", "interfaces", "not a interface"},
+		{"one uplink", func(d *Document) { *get[Uplinks](d, "uplinks") = Uplinks{true, []ID{"wan"}, nil, 5, 60, false} }, "uplinks", "interfaces", "at least two"},
+		{"impatient uplinks", func(d *Document) { get[Uplinks](d, "uplinks").Failed = 1 }, "uplinks", "failed", "2 to 60"},
+		{"uplinks that return at once", func(d *Document) { get[Uplinks](d, "uplinks").Return = 5 }, "uplinks", "return", "10 to"},
+		{"local address of the uplinks", func(d *Document) { get[Uplinks](d, "uplinks").Addresses = []netip.Addr{addr("fe80::1")} }, "uplinks", "addresses", "in the Internet"},
+		{"own address of the uplinks", func(d *Document) { get[Uplinks](d, "uplinks").Addresses = []netip.Addr{addr("10.0.0.9")} }, "uplinks", "addresses", "Internal"},
+		{"address of the uplinks twice", func(d *Document) {
+			get[Uplinks](d, "uplinks").Addresses = []netip.Addr{addr("192.0.2.1"), addr("192.0.2.1")}
+		}, "uplinks", "addresses", "twice"},
+		{"four addresses of the uplinks", func(d *Document) {
+			get[Uplinks](d, "uplinks").Addresses = []netip.Addr{addr("192.0.2.1"), addr("192.0.2.2"), addr("192.0.2.3"), addr("192.0.2.4")}
+		}, "uplinks", "addresses", "up to three"},
+		{"second gateway of which only one is an uplink", func(d *Document) {
+			get[Uplinks](d, "uplinks").Interfaces = []ID{"wan", "lan"}
+			get[Interface](d, "dmz").IPv4 = Addressing{Mode: ModeDHCP, DefaultRoute: true}
+		}, "dmz", "ipv4", "uplinks"},
 		{"usage not kept", func(d *Document) { get[Usage](d, "usage").KeepDays = 0 }, "usage", "keep_days", "1 to"},
 		{"shell open to any", func(d *Document) { get[Shell](d, "shell").Networks = []ID{Internet} }, "shell", "networks", "acknowledgement"},
 		{"pool over an interface", func(d *Document) { get[VPN](d, "vpn").PoolIPv4 = prefix("10.0.0.0/24") }, "vpn", "pool_ipv4", "Internal"},

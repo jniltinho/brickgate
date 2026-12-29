@@ -41,6 +41,7 @@ type Agent interface {
 	EndConnection(id uint64) error
 	Sites() ([]agent.SiteStatus, error)
 	Usage() (agent.UsageStatus, error)
+	Uplinks() (agent.UplinksStatus, error)
 	IssueSite(id model.ID) (string, error)
 	InstallSite(id model.ID, text string) error
 	SetSiteKey(id model.ID, key string) error

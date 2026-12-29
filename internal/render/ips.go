@@ -43,7 +43,7 @@ func (r *renderer) protected(x *model.IPS) (v4, v6 []span) {
 // Inspection is the nftables file of the intrusion prevention. It sees only what the packet filter let pass, and an
 // accepted packet goes on as if the table was not there.
 func Inspection(d *model.Document, f Facts, q Queues) string {
-	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}, sets: map[string]string{}}
+	r := &renderer{facts: f, index: d.Index(), gateway: gateways(d), sets: map[string]string{}}
 	x := r.index["ips"].Data.(*model.IPS)
 	verdict := "drop"
 	switch {
@@ -53,15 +53,6 @@ func Inspection(d *model.Document, f Facts, q Queues) string {
 		verdict = "queue flags bypass to " + q.String()
 	case q.Count > 0:
 		verdict = "queue to " + q.String()
-	}
-	for _, o := range d.Objects { // for the definitions that stand for the Internet
-		if n, ok := o.Data.(*model.Interface); ok {
-			for _, v6 := range []bool{false, true} {
-				if n.Leads(v6) {
-					r.gateway[v6] = n.Link()
-				}
-			}
-		}
 	}
 	var inspect chain
 	for _, o := range d.Objects {
@@ -160,7 +151,7 @@ func (r *renderer) opened(ids ...model.ID) (out []traffic) {
 // Snort gives the configuration of the engine and the file of rules at a path, for the rules in use. Both are empty when
 // it is off, or no protected network has an address now. No text of a rule is in the configuration, which is a program.
 func Snort(d *model.Document, f Facts, used []ips.Used, path string) (config, rules string) {
-	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}}
+	r := &renderer{facts: f, index: d.Index(), gateway: map[bool][]string{}}
 	x := r.index["ips"].Data.(*model.IPS)
 	v4, v6 := r.protected(x)
 	var home []string

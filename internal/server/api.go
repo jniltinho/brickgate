@@ -144,6 +144,7 @@ func (a *api) routes() []route {
 		{"POST", "/api/notifications/test", changer, program, a.testMail},
 		{"GET", "/api/status", reader, program, a.status},
 		{"GET", "/api/charts/:period", reader, program, a.chart},
+		{"GET", "/api/uplinks", reader, program, a.uplinks},
 		{"GET", "/api/usage", reader, program, a.usage},
 		{"GET", "/api/usage/:interface/now", reader, program, a.usageNow},
 		{"GET", "/api/usage/:interface/flows", reader, program, a.usageFlows},

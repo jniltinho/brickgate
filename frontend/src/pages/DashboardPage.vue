@@ -7,6 +7,7 @@ import { serverText, t, when } from '../i18n'
 import { bits, bytes, number } from '../links'
 import LinkState from '../components/LinkState.vue'
 import TimeChart from '../components/TimeChart.vue'
+import UplinkTable from '../components/UplinkTable.vue'
 
 const now = ref(null)
 const chart = ref(null)
@@ -179,32 +180,38 @@ const states = {
             </ul>
           </section>
         </div>
-        <section class="section fill col-span-2 [contain:size]">
-          <h2 class="section-title">{{ t('Interfaces') }}</h2>
-          <div v-if="links.length" class="scroller">
-            <table class="list">
-              <thead>
-                <tr>
-                  <th>{{ t('Interface') }}</th>
-                  <th>{{ t('Network card') }}</th>
-                  <th>{{ t('State') }}</th>
-                  <th class="!text-right">{{ t('Receiving') }}</th>
-                  <th class="!text-right">{{ t('Sending') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="l in links" :key="l.name">
-                  <td class="font-semibold">{{ nameOf(l) || servers[l.name] || '—' }}</td>
-                  <td>{{ l.tag ? `${l.card} (VLAN ${l.tag})` : l.name }}</td>
-                  <td><LinkState :link="l" /></td>
-                  <td class="!text-right tabular-nums">{{ bits(l.in) }}</td>
-                  <td class="!text-right tabular-nums">{{ bits(l.out) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p v-else class="p-3 text-fg-muted">{{ t('The cards are shown when the agent of the firewall is running.') }}</p>
-        </section>
+        <div class="col-span-2 flex flex-col gap-3 [contain:size]">
+          <section class="section fill min-h-24 flex-1">
+            <h2 class="section-title">{{ t('Interfaces') }}</h2>
+            <div v-if="links.length" class="scroller">
+              <table class="list">
+                <thead>
+                  <tr>
+                    <th>{{ t('Interface') }}</th>
+                    <th>{{ t('Network card') }}</th>
+                    <th>{{ t('State') }}</th>
+                    <th class="!text-right">{{ t('Receiving') }}</th>
+                    <th class="!text-right">{{ t('Sending') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="l in links" :key="l.name">
+                    <td class="font-semibold">{{ nameOf(l) || servers[l.name] || '—' }}</td>
+                    <td>{{ l.tag ? `${l.card} (VLAN ${l.tag})` : l.name }}</td>
+                    <td><LinkState :link="l" /></td>
+                    <td class="!text-right tabular-nums">{{ bits(l.in) }}</td>
+                    <td class="!text-right tabular-nums">{{ bits(l.out) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-else class="p-3 text-fg-muted">{{ t('The cards are shown when the agent of the firewall is running.') }}</p>
+          </section>
+          <section v-if="now.uplinks?.length" class="section fill !flex-initial" :aria-label="t('Uplinks')">
+            <h2 class="section-title">{{ t('Uplinks') }}</h2>
+            <div class="scroller"><UplinkTable :uplinks="now.uplinks" /></div>
+          </section>
+        </div>
       </div>
       <div class="flex min-h-0 flex-1 flex-col">
         <div class="tabs" role="group" :aria-label="t('Period')">

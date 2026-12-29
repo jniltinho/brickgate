@@ -30,19 +30,20 @@ const (
 
 // Load is the state of the machine and of what it filters.
 type Load struct {
-	At       int64     `json:"at"`
-	Hostname string    `json:"hostname"`
-	System   string    `json:"system"` // Debian GNU/Linux 13.8 (trixie)
-	Uptime   float64   `json:"uptime"` // seconds
-	CPU      float64   `json:"cpu"`    // percent
-	Memory   [2]uint64 `json:"memory"` // bytes used, and in all
-	Disk     [2]uint64 `json:"disk"`
-	Links    []Rate    `json:"links"`
-	Features []Feature `json:"features"`
-	Allowed  uint64    `json:"allowed"` // packets today
-	Blocked  uint64    `json:"blocked"`
-	Clients  int       `json:"clients"` // of the VPN
-	Warnings []Warning `json:"warnings"`
+	At       int64          `json:"at"`
+	Hostname string         `json:"hostname"`
+	System   string         `json:"system"` // Debian GNU/Linux 13.8 (trixie)
+	Uptime   float64        `json:"uptime"` // seconds
+	CPU      float64        `json:"cpu"`    // percent
+	Memory   [2]uint64      `json:"memory"` // bytes used, and in all
+	Disk     [2]uint64      `json:"disk"`
+	Links    []Rate         `json:"links"`
+	Uplinks  []agent.Uplink `json:"uplinks,omitempty"` // to the Internet, when they are watched
+	Features []Feature      `json:"features"`
+	Allowed  uint64         `json:"allowed"` // packets today
+	Blocked  uint64         `json:"blocked"`
+	Clients  int            `json:"clients"` // of the VPN
+	Warnings []Warning      `json:"warnings"`
 
 	partial bool // something could not be asked: a warning that is not here may still be true
 }
@@ -266,6 +267,14 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 		for _, w := range append(linkWarnings(d, links), overlapWarnings(d, links)...) {
 			l.Warnings = append(l.Warnings, Warning{Message: w, Page: "/interfaces/interfaces", Event: "links " + w})
 		}
+	}
+	uplinks, err := s.Agent.Uplinks()
+	if err != nil {
+		return err
+	}
+	if d != nil {
+		l.Uplinks = uplinks.Uplinks
+		uplinkWarnings(d, l.Uplinks, warn)
 	}
 	l.Clients = len(vpn.Connections)
 	tunnels, err := s.Agent.Sites()

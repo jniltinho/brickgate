@@ -34,6 +34,7 @@ type double struct {
 	ended     uint64
 	wireguard agent.WireGuardStatus
 	usage     agent.UsageStatus
+	uplinks   agent.UplinksStatus
 	capture   *agent.Capture
 	updates   agent.UpdateStatus
 	update    *agent.Update
@@ -63,8 +64,9 @@ func (d *double) CaptureFile(from, to int64) (io.ReadCloser, int64, error) {
 	}
 	return io.NopCloser(strings.NewReader(d.file[from:to])), to - from, d.err
 }
-func (d *double) Leases() ([]agent.Lease, error) { return nil, d.err }
-func (d *double) ForgetNames() error             { return d.err }
+func (d *double) Uplinks() (agent.UplinksStatus, error) { return d.uplinks, d.err }
+func (d *double) Leases() ([]agent.Lease, error)        { return nil, d.err }
+func (d *double) ForgetNames() error                    { return d.err }
 func (d *double) SetMembers(m agent.Members) error {
 	if d.err == nil {
 		d.list, d.vpn.Version = m, m.Version

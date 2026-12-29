@@ -185,9 +185,28 @@ func Pings(ns, addr string) bool {
 	return !failed
 }
 
+// Second gives the firewall another card, "wan1", to another provider: 192.0.2.2 and 2001:db8:2::2 on "eth1" of WAN.
+func Second(t *testing.T) {
+	t.Helper()
+	run(t, "", "sh", "-ec", `
+		ip link add wan1 netns fw type veth peer name eth1 netns wan
+		ip -n wan addr add 192.0.2.2/24 dev eth1; ip -n wan addr add 2001:db8:2::2/64 dev eth1 nodad; ip -n wan link set eth1 up`)
+}
+
+// Inside runs what opens a socket in a host.
+func Inside(ns string) func(func() error) error {
+	return func(f func() error) error { return enter(ns, f) }
+}
+
 // in runs f on a thread moved to the namespace. A socket stays in the namespace it was made in.
 func in(t *testing.T, ns string, f func() error) {
 	t.Helper()
+	if err := enter(ns, f); err != nil {
+		t.Fatalf("in %s: %v", ns, err)
+	}
+}
+
+func enter(ns string, f func() error) error {
 	done := make(chan error)
 	go func() {
 		runtime.LockOSThread() // never unlocked: the runtime discards the thread with the goroutine
@@ -200,9 +219,7 @@ func in(t *testing.T, ns string, f func() error) {
 		}
 		done <- err
 	}()
-	if err := <-done; err != nil {
-		t.Fatalf("in %s: %v", ns, err)
-	}
+	return <-done
 }
 
 func run(t *testing.T, stdin string, name string, args ...string) {

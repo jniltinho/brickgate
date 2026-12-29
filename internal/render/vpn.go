@@ -287,19 +287,10 @@ func (r *renderer) reach(d *model.Document, account model.ID) (networks []netip.
 // VPNEntrance is what the rules and translations of the user do with the ports of the VPN servers, for comparing two
 // configurations: they come before the own rules of the servers, and can close it to an administrator who is connected.
 func VPNEntrance(d *model.Document, f Facts) string {
-	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}, sets: map[string]string{}, sinks: map[string]bool{}, numbers: map[int]bool{}}
+	r := &renderer{facts: f, index: d.Index(), gateway: gateways(d), sets: map[string]string{}, sinks: map[string]bool{}, numbers: map[int]bool{}}
 	servers := remotes(d)
 	if servers == nil {
 		return ""
-	}
-	for _, o := range d.Objects {
-		if n, ok := o.Data.(*model.Interface); ok && n.Enabled {
-			for _, v6 := range []bool{false, true} {
-				if n.Leads(v6) {
-					r.gateway[v6] = n.Link()
-				}
-			}
-		}
 	}
 	meets := func(ids ...model.ID) bool {
 		return slices.ContainsFunc(r.index.Flatten(ids...), func(id model.ID) bool {

@@ -29,9 +29,37 @@ type Link struct {
 	Gateways  []netip.Addr   `json:"gateways,omitempty"` // of its default routes
 	Received  uint64         `json:"received"`           // bytes since the start
 	Sent      uint64         `json:"sent"`
+	Defaults  []Default      `json:"-"` // default routes, the best first
 	Kind      string         `json:"-"` // bridge, bond, vlan...; empty for a card
 	Dynamic   []netip.Prefix `json:"-"` // the addresses that another machine gave
 	usable    []netip.Prefix
+}
+
+// Default is a default route. Ours is the one of the uplink in use, beside that of networkd.
+type Default struct {
+	Device  string
+	Gateway netip.Addr
+	Ours    bool
+}
+
+// What tells the route of the uplink in use from the others; its metric is better than those of render.Network.
+const (
+	uplinkProtocol = "201"
+	uplinkMetric   = "50"
+)
+
+// DefaultRoute implements System.
+func (l Linux) DefaultRoute(v6 bool, device string, gateway netip.Addr) error {
+	family := map[bool]string{false: "-4", true: "-6"}[v6]
+	if device == "" {
+		_, err := l.run("", "ip", family, "route", "del", "default", "proto", uplinkProtocol, "metric", uplinkMetric)
+		if err != nil && strings.Contains(err.Error(), "No such process") {
+			return nil
+		}
+		return err
+	}
+	_, err := l.run("", "ip", family, "route", "replace", "default", "via", gateway.String(), "dev", device, "proto", uplinkProtocol, "metric", uplinkMetric)
+	return err
 }
 
 func (l Linux) dir() string {
@@ -105,8 +133,9 @@ func (l Linux) Links() ([]Link, error) {
 			return nil, err
 		}
 		var routes []struct {
-			Gateway netip.Addr `json:"gateway"`
-			Device  string     `json:"dev"`
+			Gateway  netip.Addr `json:"gateway"`
+			Device   string     `json:"dev"`
+			Protocol string     `json:"protocol"`
 		}
 		if out = strings.TrimSpace(out); out != "" {
 			if err := json.Unmarshal([]byte(out), &routes); err != nil {
@@ -115,7 +144,10 @@ func (l Linux) Links() ([]Link, error) {
 		}
 		for _, r := range routes {
 			if i := slices.IndexFunc(links, func(x Link) bool { return x.Name == r.Device }); i >= 0 && r.Gateway.IsValid() {
-				links[i].Gateways = append(links[i].Gateways, r.Gateway)
+				links[i].Defaults = append(links[i].Defaults, Default{r.Device, r.Gateway, r.Protocol == uplinkProtocol})
+				if !slices.Contains(links[i].Gateways, r.Gateway) {
+					links[i].Gateways = append(links[i].Gateways, r.Gateway)
+				}
 			}
 		}
 	}

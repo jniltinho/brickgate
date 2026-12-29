@@ -66,6 +66,7 @@ test('every message of the server is translated', () => {
     'store/devices.go',
     'service/monitor.go',
     'service/alerts.go',
+    'service/uplinks.go',
     'service/mail.go',
     'service/backup.go',
     'backup/backup.go',
@@ -82,7 +83,7 @@ test('every message of the server is translated', () => {
   ]) {
     for (const line of read(`../../internal/${f}`).split('\n')) {
       if (
-        !/v\.(fail|check|address|clients)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |warn\(|needs it"|append\(\*?notes|bad\("|append\(remarks|t\.add\(ref|\[\]string\{"[a-z]|say\("|(undone|guess|restart)Text\s+= "|text: "|^\t"\w+":\s+"/.test(
+        !/v\.(fail|check|address|clients)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |warn\(|needs it"|append\(\*?notes|bad\("|append\(remarks|t\.add\(ref|\[\]string\{"[a-z]|say\("|(undone|guess|restart)Text\s+= "|text: "|text :?= "|^\t"\w+":\s+"/.test(
           line,
         )
       )

@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -147,5 +148,53 @@ func TestConsoleAddresses(t *testing.T) {
 		if x.want == nil && len(got) <= 2 || x.want != nil && !slices.Equal(got, x.want) {
 			t.Errorf("%v: %v", x.from, got)
 		}
+	}
+}
+
+// Without uplinks nothing differs (TestGolden); with them each default route has its place, and all lead to the Internet.
+func TestUplinks(t *testing.T) {
+	d, facts := office(t)
+	i := d.Index()
+	off := i["off"].Data.(*model.Interface)
+	off.Enabled, off.IPv4.Gateway = true, netip.MustParseAddr("10.9.0.254")
+	back := i["backup"].Data.(*model.Interface)
+	back.IPv6.DefaultRoute = true
+	up := i["uplinks"].Data.(*model.Uplinks)
+	file := func(name string) string { return Network(d, facts)[NetworkPrefix+name+".network"] }
+
+	up.Interfaces = []model.ID{"wan"}
+	if strings.Contains(file("eth1"), "Metric") {
+		t.Error("one uplink alone needs no metric")
+	}
+	up.Interfaces = []model.ID{"wan", "off", "backup"}
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"eth1": "RouteMetric=100", "eth2": "Gateway=10.9.0.254\nMetric=200", "eth3": "RouteMetric=300"} {
+		if got := file(name); !strings.Contains(got, want) {
+			t.Errorf("%s has no %q:\n%s", name, want, got)
+		}
+	}
+	if strings.Count(file("eth1"), "RouteMetric=100") != 2 || strings.Contains(file("eth0.10"), "Metric=1") {
+		t.Error("both families of an uplink have its metric, and no other interface")
+	}
+	up.Interfaces[0], up.Interfaces[1] = "off", "wan"
+	if !strings.Contains(file("eth1"), "RouteMetric=200") || !strings.Contains(file("eth2"), "Metric=100") {
+		t.Error("the order of the list decides")
+	}
+
+	rules := Ruleset(d, facts, false)
+	for _, device := range []string{"eth1", "eth2"} { // r1 opens the way to the Internet through each
+		if !strings.Contains(rules, `oifname "`+device+`" ip saddr 10.0.0.0-10.0.0.255 tcp dport`) {
+			t.Errorf("no rule opens the Internet through %s:\n%s", device, rules)
+		}
+	}
+	if !strings.Contains(rules, `iifname { "eth1", "eth2", "eth3" } fib saddr oifname != { "eth1", "eth2", "eth3" } goto`) {
+		t.Error("an answer through an uplink that is not in use is no false address")
+	}
+	srcnat := rules[strings.Index(rules, "chain c_srcnat"):]
+	first, second := strings.Index(srcnat, `oifname "eth1"`), strings.Index(srcnat, `oifname "eth2"`)
+	if first < 0 || second < first {
+		t.Errorf("m1 hides its network behind each uplink, its own first:\n%s", srcnat)
 	}
 }

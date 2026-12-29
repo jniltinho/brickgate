@@ -50,6 +50,7 @@ type answer struct {
 	File      *ClientFile      `json:"file,omitempty"`
 	Shell     *ShellStatus     `json:"shell,omitempty"`
 	Usage     *UsageStatus     `json:"usage,omitempty"`
+	Uplinks   *UplinksStatus   `json:"uplinks,omitempty"`
 	Leases    []Lease          `json:"leases,omitempty"`
 	Capture   *CaptureStatus   `json:"capture,omitempty"`
 	Updates   *UpdateStatus    `json:"updates,omitempty"`
@@ -122,6 +123,11 @@ func (a *Agent) Handler() http.Handler {
 	reply("GET /usage", func(_ request, out *answer) error {
 		st := a.usage.status()
 		out.Usage = &st
+		return nil
+	})
+	reply("GET /uplinks", func(_ request, out *answer) error {
+		st := a.uplinks.status()
+		out.Uplinks = &st
 		return nil
 	})
 	reply("GET /leases", func(_ request, out *answer) (err error) {
@@ -505,6 +511,15 @@ func (c *Client) RestartSite(id model.ID) error {
 func (c *Client) InstallSite(id model.ID, text string) error {
 	_, err := c.send("POST", "sites/install", request{Account: id, Text: text})
 	return err
+}
+
+// Uplinks tells how the ways to the Internet are, and the last switches between them.
+func (c *Client) Uplinks() (UplinksStatus, error) {
+	out, err := c.send("GET", "uplinks", request{})
+	if err != nil || out.Uplinks == nil {
+		return UplinksStatus{}, err
+	}
+	return *out.Uplinks, nil
 }
 
 // Usage tells how ntopng is, with the token that it accepts.

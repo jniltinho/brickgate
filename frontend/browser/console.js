@@ -82,6 +82,7 @@ export const pages = [
   '/interfaces/interfaces',
   '/interfaces/hardware',
   '/interfaces/routes',
+  '/interfaces/uplinks',
   '/protection/firewall/rules',
   '/protection/firewall/icmp',
   '/protection/firewall/advanced',

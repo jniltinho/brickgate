@@ -47,6 +47,7 @@ type machine struct {
 
 	settings render.Machine
 	outside  string // address of wan0; "-" for none
+	uplink   string // with the default route of the agent
 
 	installed map[string]bool // of the updates
 	updating  bool
@@ -180,14 +181,47 @@ func (m *machine) Links() ([]agent.Link, error) {
 		return agent.Link{Name: name, MAC: mac, Up: true, Carrier: true, Addresses: []netip.Prefix{netip.MustParsePrefix(address)}, Received: n * 900, Sent: n * 200}
 	}
 	m.mu.Lock()
-	outside := m.outside
+	outside, uplink := m.outside, m.uplink
+	_, second := m.files[render.NetworkPrefix+"spare0.network"]
 	m.mu.Unlock()
 	wan := link("wan0", "02:00:00:00:00:02", cmp.Or(strings.TrimPrefix(outside, "-"), "203.0.113.1/24"))
 	if outside == "-" {
 		wan.Addresses = nil
 	}
 	wan.Gateways = []netip.Addr{netip.MustParseAddr("203.0.113.2")}
-	return []agent.Link{link("lan0", "02:00:00:00:00:01", "10.0.0.1/24"), wan, {Name: "spare0", MAC: "02:00:00:00:00:03", Addresses: []netip.Prefix{}}}, nil
+	wan.Defaults = []agent.Default{{Device: "wan0", Gateway: wan.Gateways[0], Ours: uplink == "wan0"}, {Device: "wan0", Gateway: wan.Gateways[0]}}
+	spare := agent.Link{Name: "spare0", MAC: "02:00:00:00:00:03", Addresses: []netip.Prefix{}}
+	if second {
+		spare = link("spare0", spare.MAC, "192.0.2.1/24")
+		spare.Gateways = []netip.Addr{netip.MustParseAddr("192.0.2.2")}
+		spare.Defaults = []agent.Default{{Device: "spare0", Gateway: spare.Gateways[0], Ours: uplink == "spare0"}, {Device: "spare0", Gateway: spare.Gateways[0]}}
+	}
+	return []agent.Link{link("lan0", "02:00:00:00:00:01", "10.0.0.1/24"), wan, spare}, nil
+}
+
+// Echoes reaches everything through each card, but 198.51.100.66 through the first one.
+func (m *machine) Echoes(device string, _ bool, answer func(netip.Addr, uint16)) (agent.Echoes, error) {
+	return echoes{device, answer}, nil
+}
+func (m *machine) DefaultRoute(_ bool, device string, _ netip.Addr) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.uplink = device
+	return nil
+}
+func (m *machine) ForgetTranslated(netip.Addr) error { return nil }
+
+type echoes struct {
+	device string
+	answer func(netip.Addr, uint16)
+}
+
+func (e echoes) Close() error { return nil }
+func (e echoes) Send(to netip.Addr, number uint16) error {
+	if e.device != "wan0" || to != netip.MustParseAddr("198.51.100.66") {
+		time.AfterFunc(12*time.Millisecond, func() { e.answer(to, number) })
+	}
+	return nil
 }
 func (m *machine) Synchronised() (bool, error)               { return true, nil }
 func (m *machine) IPsec(ctx context.Context, _ string) error { <-ctx.Done(); return nil }

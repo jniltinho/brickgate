@@ -112,6 +112,8 @@ func (d *Document) Validate() error {
 			v.ips(o, x)
 		case *IPSException:
 			v.selection(o, x.Enabled, x.Sources, x.Services, x.Destinations)
+		case *Uplinks:
+			v.uplinks(o, x)
 		case *Notifications:
 			v.notifications(o, x)
 		case *Site:
@@ -442,7 +444,8 @@ func (v *validator) connected() []connected {
 
 func (v *validator) interfaces() {
 	tags := map[string]string{}
-	gateways := map[string]string{}
+	gateways := map[string]Object{}
+	several := v.d.Uplinks()
 	for _, o := range v.d.Objects {
 		x, ok := o.Data.(*Interface)
 		if !ok {
@@ -481,10 +484,10 @@ func (v *validator) interfaces() {
 					o, f.field, "the gateway is not another address of the interface's network")
 			}
 			if x.Enabled && (f.a.Gateway.IsValid() || f.a.DefaultRoute) {
-				if other, was := gateways[f.field]; was {
-					v.fail(o, f.field, "%s already has the %s default gateway", other, f.family)
+				if other, was := gateways[f.field]; was && !(slices.Contains(several, o.ID) && slices.Contains(several, other.ID)) {
+					v.fail(o, f.field, "%s already has the %s default gateway: with two links to the Internet, first put both interfaces in the uplinks", other.Name, f.family)
 				}
-				gateways[f.field] = o.Name
+				gateways[f.field] = o
 			}
 		}
 		ids := map[ID]bool{}
@@ -515,6 +518,39 @@ func (v *validator) interfaces() {
 			}
 		}
 	}
+}
+
+// uplinks does not ask for a gateway on each interface: the list comes first, because without it a second gateway is refused.
+func (v *validator) uplinks(o Object, x *Uplinks) {
+	seen := map[ID]bool{}
+	for _, id := range x.Interfaces {
+		if seen[id] {
+			v.fail(o, "interfaces", "%s is there twice", v.byID[id].Name)
+		}
+		seen[id] = true
+	}
+	v.check(!x.Enabled || len(x.Interfaces) > 1, o, "interfaces", "at least two interfaces are needed")
+	v.check(x.Failed >= 2 && x.Failed <= 60, o, "failed", "it goes from 2 to 60 seconds")
+	v.check(x.Return >= 10 && x.Return <= 3600, o, "return", "it goes from 10 to 3600 seconds")
+	count := map[bool]int{}
+	asked := map[netip.Addr]bool{}
+	for _, a := range x.Addresses {
+		if !is4(a) && !is6(a) || a.IsUnspecified() || a.IsLoopback() || a.IsMulticast() || a.IsLinkLocalUnicast() {
+			v.fail(o, "addresses", "%s is not the address of a host in the Internet", a)
+			continue
+		}
+		if asked[a] {
+			v.fail(o, "addresses", "%s is there twice", a)
+		}
+		asked[a] = true
+		count[a.Is6()]++
+		for _, c := range v.connected() {
+			if c.prefix.Contains(a) {
+				v.fail(o, "addresses", "%s is in the network of %s: only one uplink reaches it", a, c.object.Name)
+			}
+		}
+	}
+	v.check(count[false] <= 3 && count[true] <= 3, o, "addresses", "up to three addresses of each family are asked")
 }
 
 func family(p netip.Prefix) string {
@@ -1095,6 +1131,17 @@ func (d *Document) Warnings() Issues {
 			p := x.Parameters()
 			if weak := []string{"sha1", "modp1024", "modp1536"}; slices.ContainsFunc([]string{p.IKEIntegrity, p.IKEGroup, p.ESPIntegrity, p.ESPGroup}, func(s string) bool { return slices.Contains(weak, s) }) {
 				v.fail(o, "policy", "the policy is weak: SHA-1 or a group under 2048 bits")
+			}
+		}
+		if x, ok := o.Data.(*Uplinks); ok && x.Enabled {
+			for _, id := range x.Interfaces {
+				to := v.byID[id]
+				if to == nil {
+					continue
+				}
+				if n, ok := to.Data.(*Interface); ok && n.Enabled && !n.Leads(false) && !n.Leads(true) {
+					v.fail(o, "interfaces", "%s has no default gateway: it cannot take over", to.Name)
+				}
 			}
 		}
 		if x, ok := o.Data.(*Usage); ok && x.Enabled {

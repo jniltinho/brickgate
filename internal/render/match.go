@@ -119,7 +119,7 @@ func (r *renderer) places(ids ...model.ID) []place {
 		}
 		if id == model.Internet {
 			for v6, all := range everything {
-				if dev := r.gateway[v6]; dev != "" {
+				for _, dev := range r.gateway[v6] {
 					add(dev, false, all)
 				}
 			}
@@ -374,7 +374,7 @@ func (r *renderer) combine(from, to []place, services []traffic) []matched {
 // Within says whether an address belongs to the definitions. It does not see the interface that a definition is bound
 // to: that is up to the packet filter.
 func Within(d *model.Document, f Facts, a netip.Addr, ids ...model.ID) bool {
-	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}}
+	r := &renderer{facts: f, index: d.Index(), gateway: map[bool][]string{}}
 	return slices.ContainsFunc(r.places(ids...), func(p place) bool {
 		return slices.ContainsFunc(p.spans, func(s span) bool {
 			return s.from.Is6() == a.Is6() && s.from.Compare(a) <= 0 && a.Compare(s.to) <= 0
@@ -385,7 +385,7 @@ func Within(d *model.Document, f Facts, a netip.Addr, ids ...model.ID) bool {
 // ConsoleAddresses are those of the firewall in the networks that reach the console. When none of its own networks is
 // one of them (the administrators are behind a router) all are given.
 func ConsoleAddresses(d *model.Document, f Facts) []string {
-	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}}
+	r := &renderer{facts: f, index: d.Index(), gateway: map[bool][]string{}}
 	from := r.places(r.index["console"].Data.(*model.Console).Networks...)
 	var some, all []string
 	for _, o := range d.Objects {

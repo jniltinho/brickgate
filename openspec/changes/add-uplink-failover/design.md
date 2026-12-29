@@ -23,15 +23,25 @@ after 60 with less than 20 % of loss; both can be changed. Default addresses are
 about the provider, and an address of a third party is the choice of the administrator. The page says so and offers the
 gateway as the weaker choice.
 
+Without a monitored address the gateway of each uplink is asked: no separate option.
+
+A second default gateway is refused unless both interfaces are in the list, so the list comes first and may name an
+interface that has no gateway yet; the console warns about it. The list alone, not watched, gives the metrics.
+
+Answers through an uplink that is not in use come by another card than the best route says. Strict anti-spoofing would
+drop them, so for the cards of the list it accepts a source that any of them leads to, and still drops the others.
+
 ### 3. Connections
 
 After a switch the agent deletes from conntrack the entries whose translated source is the address of the uplink that
 was left. Others stay: published servers that answer through the uplink where the question came in need the mark of
-their connection, and that is part of sharing, not of this change.
+their connection, and that is part of sharing, not of this change. A masquerading rule for one uplink, unless it names an
+address, holds for each.
 
 ### 4. No flapping
 
-A switch waits at least 30 seconds after the one before. The return has its own, longer time.
+A switch waits at least 30 seconds after the one before. The return has its own, longer time. While nothing works, an
+uplink that answers again is used without that time.
 
 ## Risks / Trade-offs
 

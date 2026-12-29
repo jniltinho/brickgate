@@ -62,6 +62,7 @@ const router = createRouter({
     { path: '/definitions/time-periods', component: DefinitionsPage, props: { of: 'time' } },
     { path: '/interfaces/interfaces', component: ListPage, props: { kind: 'interface' } },
     { path: '/interfaces/hardware', component: HardwarePage },
+    { path: '/interfaces/uplinks', component: SettingsPage, props: { kind: 'uplinks' } },
     { path: '/interfaces/routes', component: ListPage, props: { kind: 'route' } },
     { path: '/support/capture', component: CapturePage },
     { path: '/services/dns', component: SettingsPage, props: { kind: 'dns' } },

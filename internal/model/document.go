@@ -423,3 +423,13 @@ func (x Index) Flatten(ids ...ID) []ID {
 	add(ids)
 	return out
 }
+
+// Uplinks are the interfaces that lead to the Internet by the administrator's order; none when there is only one.
+func (d *Document) Uplinks() []ID {
+	for _, o := range d.Objects {
+		if x, ok := o.Data.(*Uplinks); ok {
+			return x.Interfaces
+		}
+	}
+	return nil
+}

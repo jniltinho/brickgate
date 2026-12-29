@@ -5,7 +5,9 @@ package render
 import (
 	"fmt"
 	"hash/fnv"
+	"maps"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,8 +41,8 @@ type Facts struct {
 type renderer struct {
 	facts   Facts
 	index   model.Index
-	gateway map[bool]string // device with the default gateway, by family (true: IPv6)
-	head    strings.Builder // sets and chains that the others use
+	gateway map[bool][]string // devices with a default gateway, by family (true: IPv6)
+	head    strings.Builder   // sets and chains that the others use
 	sets    map[string]string
 	sinks   map[string]bool
 	numbers map[int]bool         // of the translations, in use
@@ -84,12 +86,27 @@ func (r *renderer) sink(action, label string, log bool) string {
 	return "goto " + name
 }
 
+// gateways are the devices with a default gateway, by family.
+func gateways(d *model.Document) map[bool][]string {
+	out := map[bool][]string{}
+	for _, o := range d.Objects {
+		if n, ok := o.Data.(*model.Interface); ok {
+			for _, v6 := range []bool{false, true} {
+				if n.Leads(v6) {
+					out[v6] = append(out[v6], n.Link())
+				}
+			}
+		}
+	}
+	return out
+}
+
 // Ruleset is the nftables file of a valid configuration: it replaces the table in one transaction. A closed one accepts
 // only console and shell and forwards nothing: it is in use while the network changes, and when nothing else loads.
 //
 // Only parsed addresses, numbers, checked device names and object IDs are written in it, never a text of the user.
 func Ruleset(d *model.Document, f Facts, closed bool) string {
-	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}, sets: map[string]string{}, sinks: map[string]bool{}, numbers: map[int]bool{}}
+	r := &renderer{facts: f, index: d.Index(), gateway: gateways(d), sets: map[string]string{}, sinks: map[string]bool{}, numbers: map[int]bool{}}
 	var (
 		icmp     = r.index["icmp"].Data.(*model.ICMP)
 		advanced = r.index["advanced"].Data.(*model.Advanced)
@@ -100,11 +117,6 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 	)
 	for _, o := range d.Objects {
 		if n, ok := o.Data.(*model.Interface); ok && n.Enabled {
-			for _, v6 := range []bool{false, true} {
-				if n.Leads(v6) {
-					r.gateway[v6] = n.Link()
-				}
-			}
 			dev := fmt.Sprintf("%q", n.Link())
 			if n.Leads(false) || n.Leads(true) {
 				external = append(external, dev)
@@ -127,7 +139,18 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 		raw.add(`iifname "lo" accept`)
 		raw.add("ip saddr 0.0.0.0 accept")
 		raw.add("ip6 saddr { ::, fe80::/10 } accept")
-		raw.add("fib saddr . iif oif 0 %s", r.sink("drop", "spoofed", true))
+		other := ""
+		if up := metrics(d); len(up) > 1 {
+			// what comes through one uplink may be from any host that the best route reaches through another
+			var names []string
+			for _, name := range slices.Sorted(maps.Keys(up)) {
+				names = append(names, fmt.Sprintf("%q", name))
+			}
+			set := "{ " + strings.Join(names, ", ") + " } "
+			raw.add("iifname %sfib saddr oifname != %s%s", set, set, r.sink("drop", "spoofed", true))
+			other = "iifname != " + set
+		}
+		raw.add("%sfib saddr . iif oif 0 %s", other, r.sink("drop", "spoofed", true))
 	}
 
 	shell := r.index["shell"].Data.(*model.Shell)
@@ -210,6 +233,18 @@ func Ruleset(d *model.Document, f Facts, closed bool) string {
 		for _, o := range d.Objects {
 			if x, ok := o.Data.(*model.Masquerading); ok && x.Enabled {
 				r.masquerading(x, &srcnat)
+			}
+		}
+		// what is hidden behind one uplink is hidden behind the one that takes over; the rules for that one come before
+		for _, o := range d.Objects {
+			if x, ok := o.Data.(*model.Masquerading); ok && x.Enabled && x.Address == "" && slices.Contains(d.Uplinks(), x.Interface) {
+				for _, id := range d.Uplinks() {
+					if id != x.Interface {
+						other := *x
+						other.Interface = id
+						r.masquerading(&other, &srcnat)
+					}
+				}
 			}
 		}
 		forward.add("jump translated")

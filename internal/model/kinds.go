@@ -65,6 +65,7 @@ var kinds = map[Kind]struct {
 	"ips":              {classSettings, "Intrusion prevention", func() any { return &IPS{} }},
 	"ips_exception":    {classOther, "Intrusion prevention exception", func() any { return &IPSException{} }},
 	"usage":            {classSettings, "Network usage", func() any { return &Usage{} }},
+	"uplinks":          {classSettings, "Uplinks", func() any { return &Uplinks{} }},
 	"notifications":    {classSettings, "Notifications", func() any { return &Notifications{} }},
 }
 
@@ -435,6 +436,19 @@ type (
 		SecondFactor bool `json:"second_factor,omitempty"`
 		// Before are the networks that reached it until it was opened to every address at the machine.
 		Before []ID `json:"before,omitempty" ref:"network"`
+	}
+	// Uplinks are the interfaces that lead to the Internet, in the order they are wanted. Each may have a default gateway.
+	Uplinks struct {
+		// Enabled asks whether they work, and uses the first one that does; without it the order alone decides.
+		Enabled    bool `json:"enabled"`
+		Interfaces []ID `json:"interfaces" ref:"interface"`
+		// Addresses are asked through each uplink, up to three of a family; without one its gateway is.
+		Addresses []netip.Addr `json:"addresses,omitempty"`
+		// Failed and Return are seconds: without any answer, and of answers before an uplink is used again.
+		Failed int `json:"failed"`
+		Return int `json:"return"`
+		// Stay does not go back to a better uplink while the one in use works.
+		Stay bool `json:"stay,omitempty"`
 	}
 	// Usage says which interfaces are watched for who uses the network and for what.
 	Usage struct {

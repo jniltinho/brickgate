@@ -956,6 +956,48 @@ export const kinds = {
       { key: 'keep_days', label: 'Keep the history for (days)', type: 'number', hint: 'From 1 to 365' },
     ],
   },
+  uplinks: {
+    label: 'Uplinks',
+    fields: [
+      {
+        key: 'interfaces',
+        label: 'Interfaces',
+        type: 'refs',
+        of: 'interface',
+        ordered: true,
+        hint: 'Those that lead to the Internet, the one to prefer first. Here they are before the second one gets its default gateway',
+      },
+      {
+        key: 'enabled',
+        label: 'Watch and switch',
+        type: 'checkbox',
+        hint: 'Off: only the order counts, and nobody asks whether they work',
+      },
+      {
+        key: 'addresses',
+        label: 'Monitored addresses',
+        type: 'list',
+        example: '192.0.2.53, 2001:db8::53',
+        hint: 'Up to three of each family, far behind the provider. Without one its gateway is asked, which often answers although the provider has no Internet',
+        when: (d) => d.enabled,
+      },
+      { key: 'failed', label: 'Failed after', type: 'number', hint: 'Seconds without any answer, 2 to 60', when: (d) => d.enabled },
+      {
+        key: 'return',
+        label: 'Used again after',
+        type: 'number',
+        hint: 'Seconds of answers without a break, 10 to 3600',
+        when: (d) => d.enabled,
+      },
+      {
+        key: 'stay',
+        label: 'Do not go back',
+        type: 'checkbox',
+        hint: 'The one that took over stays in use for as long as it works',
+        when: (d) => d.enabled,
+      },
+    ],
+  },
   notifications: {
     label: 'Notifications',
     fields: [
@@ -1107,6 +1149,14 @@ export const settings = {
       label: 'Authorized keys',
       about: 'The public key of each person, one a line. They count besides the keys that a user has in the own home.',
       fields: ['authorized'],
+    },
+  ],
+  uplinks: [
+    {
+      kind: 'uplinks',
+      label: 'Uplinks',
+      about:
+        'The first uplink that works carries the traffic, for IPv4 and IPv6 apart. When it fails the next one takes over: what was translated to the address of the first one ends, and the clients open it again. Networks that are masqueraded on one of them are masqueraded on each.',
     },
   ],
   notifications: [

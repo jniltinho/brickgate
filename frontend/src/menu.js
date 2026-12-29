@@ -70,6 +70,7 @@ export const menu = [
         ],
       ],
       ['Static routing', '/interfaces/routes'],
+      ['Uplinks', '/interfaces/uplinks'],
     ],
   },
   {
@@ -192,6 +193,7 @@ const pages = {
   account: '/definitions/users',
   interface: '/interfaces/interfaces',
   route: '/interfaces/routes',
+  uplinks: '/interfaces/uplinks',
   rule: '/protection/firewall/rules',
   masquerading: '/protection/nat/masquerading',
   nat: '/protection/nat/rules',

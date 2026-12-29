@@ -41,7 +41,7 @@ const ciphers = "AES-256-GCM:AES-128-GCM:CHACHA20-POLY1305"
 
 // VPNClient is what OpenVPN pushes to an account; false when no enabled profile lets it in.
 func VPNClient(d *model.Document, f Facts, account model.ID) (push []string, ok bool) {
-	r := &renderer{facts: f, index: d.Index(), gateway: map[bool]string{}}
+	r := &renderer{facts: f, index: d.Index(), gateway: map[bool][]string{}}
 	x := r.index["vpn"].Data.(*model.VPN)
 	at := f.Accounts[account]
 	if !x.Enabled || len(at) != 2 {
