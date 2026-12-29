@@ -38,7 +38,7 @@ strip -o "$deb$root/lib/daq/daq_nfq.so" $root/lib/daq/daq_nfq.so
 cp $root/etc/snort/*.lua $root/etc/snort/*.map "$deb$root/etc/" 2>/dev/null || cp $root/etc/snort/*.lua "$deb$root/etc/"
 {
 	echo "Snort $SNORT and LibDAQ $DAQ, (C) Cisco and others, GPL version 2 only. Changed by BrickGate: GnuTLS in the place of OpenSSL, and no raw socket."
-	echo "Source, our changes and the scripts: https://github.com/jniltinho/brickgate, packaging/snort and the release of this package."
+	echo "Source, our changes and the scripts: https://jniltinho.github.io/brickgate/apt/source/ and https://github.com/jniltinho/brickgate, packaging/snort."
 	cat LICENSE
 } >"$doc/copyright"
 cd "$work" && printf 'Source: brickgate-snort\n\nPackage: brickgate-snort\nArchitecture: amd64\n' >debian/control

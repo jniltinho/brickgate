@@ -1,5 +1,6 @@
 # https://jniltinho.github.io/brickgate/ : the pages, and the last package in a signed repository of apt. After a release
-# has its files, after a change of the pages, or by hand.
+# has its files, after a change of the pages, or by hand. The engine of the intrusion prevention is there too, with its
+# source, as its licence asks.
 name: site
 
 on:
@@ -8,7 +9,7 @@ on:
     types: [completed]
   push:
     branches: [main]
-    paths: [site/**, docs/screenshots/**, docs/diagrams/**, packaging/apt/make.sh, .github/workflows/site.yml]
+    paths: [site/**, docs/screenshots/**, docs/diagrams/**, packaging/apt/**, packaging/snort/**, .github/workflows/site.yml]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +20,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # apart, so that nothing that the build downloads ever sees the key of the repository
+  snort:
+    if: ${{ !github.event.repository.private && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - id: published
+        run: echo "build=$(python3 packaging/apt/published.py snort)" >>"$GITHUB_OUTPUT"
+      # the one that the tests of ci.yml passed with, when it is still there
+      - if: steps.published.outputs.build == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/brickgate-snort_amd64.deb
+          key: brickgate-snort-${{ hashFiles('packaging/snort/**') }}
+      - if: steps.published.outputs.build == 'true'
+        run: |
+          [ -f dist/brickgate-snort_amd64.deb ] || make dist/brickgate-snort_amd64.deb
+          cp dist/brickgate-snort_amd64.deb snort/
+      - run: sh packaging/snort/source.sh snort/source
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: snort
+          path: snort
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
   site:
+    needs: snort
     if: ${{ !github.event.repository.private && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -36,6 +69,10 @@ jobs:
           ref: main
           persist-credentials: false
       - run: sudo apt-get install -qy apt-utils
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: snort
+          path: snort
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -49,7 +86,8 @@ jobs:
         run: |
           GNUPGHOME=$(mktemp -d) && export GNUPGHOME
           printf '%s\n' "$APT_KEY" | gpg --batch --quiet --import
-          sh packaging/apt/make.sh last/brickgate_amd64.deb public/apt
+          sh packaging/apt/make.sh public/apt last/brickgate_amd64.deb snort/*.deb
+          cp -r snort/source public/apt/
           # what the firewalls will do with it
           gpg --dearmor <packaging/apt/brickgate.asc >"$GNUPGHOME/public.gpg"
           gpgv --keyring "$GNUPGHOME/public.gpg" public/apt/InRelease

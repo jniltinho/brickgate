@@ -456,6 +456,7 @@ func (x *inspection) step() {
 	}
 	if x.version == "" || now.Sub(x.asked) >= 10*time.Second {
 		if v, err := x.sys.EngineVersion(); err == nil { // else it is being updated: the one of before still works
+			again = again || v != x.version // another one may do what the last could not
 			x.version = v
 		}
 		x.asked = now

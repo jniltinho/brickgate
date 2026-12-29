@@ -1,9 +1,12 @@
 #!/bin/sh
-# make.sh PACKAGE.deb DIRECTORY: a repository of apt with that package, signed with the only secret key of GNUPGHOME.
+# make.sh DIRECTORY PACKAGE.deb...: a repository of apt with those packages, signed with the only secret key of GNUPGHOME.
 set -eu
-deb=$(realpath "$1") out=$2
-mkdir "$out" && cd "$out"
-cp "$deb" "brickgate_$(dpkg-deb -f "$deb" Version)_amd64.deb"
+out=$1 && shift
+mkdir "$out"
+for deb; do
+	cp "$deb" "$out/$(dpkg-deb -f "$deb" Package)_$(dpkg-deb -f "$deb" Version)_amd64.deb"
+done
+cd "$out"
 apt-ftparchive packages . >Packages
 gzip -9nk Packages
 o=APT::FTPArchive::Release

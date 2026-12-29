@@ -1,0 +1,42 @@
+# Once a week: is there a newer Snort or LibDAQ than the one of our package? Then an issue says so. Nobody else tells us.
+name: snort
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      ours:
+        description: Compare with this version of Snort instead of ours, to try the job
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  newer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          OURS: ${{ inputs.ours }}
+        run: |
+          . packaging/snort/versions
+          newer() { # NAME REPOSITORY OURS
+            last=$(gh api "repos/$2/releases/latest" --jq .tag_name | sed 's/^v//')
+            case "$last" in *[!0-9.]* | "") echo "::error::the last release of $1 is not understood: $last"; exit 1 ;; esac
+            echo "$1: ours $3, last $last"
+            [ "$(printf '%s\n' "$3" "$last" | sort -V | tail -n 1)" != "$3" ] || return 0
+            title="$1 $last is out; brickgate-snort has $3"
+            [ -z "$(gh issue list --state all --limit 200 --json title --jq '.[].title' | grep -Fx "$title")" ] || return 0
+            gh issue create --title "$title" --body "https://github.com/$2/releases/tag/$(gh api "repos/$2/releases/latest" --jq .tag_name)
+
+          Change the version and its checksum in \`packaging/snort/versions\`; ci.yml builds it and tries it, and site.yml publishes it."
+          }
+          newer Snort snort3/snort3 "${OURS:-$SNORT}"
+          newer LibDAQ snort3/libdaq "$DAQ"

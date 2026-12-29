@@ -251,6 +251,14 @@ func TestIPSStates(t *testing.T) {
 			if m.starts != starts || len(m.engines) != 0 {
 				t.Error("started a fourth time")
 			}
+			m.version = "3.1.1"
+			pass(17)
+			is("another version", IPSActive, want.ready)
+			for range 3 {
+				m.engines[0].queues = 0
+				pass(8)
+			}
+			is("three times more", IPSGivenUp, want.given)
 			x.retry()
 			pass(7)
 			is("again", IPSActive, want.ready)

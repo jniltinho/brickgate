@@ -28,8 +28,8 @@ Each result goes to `design.md`. A task that misses its limit stops the change, 
 
 ## 4. Package
 
-- [ ] 4.1 Build `brickgate-snort` in CI by version and checksum, with licences and all to build it again; the job installs it in a clean Debian 13 and runs `snort -V` and `snort -T`
-- [ ] 4.2 Publish it in the signed repository of apt; the lab installs it from there, updates it, removes it with the feature on, and updates to one that does not start, with a restart of the machine and the way back
+- [x] 4.1 Build `brickgate-snort` in CI by version and checksum, with licences and all to build it again; the job installs it in a clean Debian 13 and runs `snort -V` and `snort -T`
+- [x] 4.2 Publish it in the signed repository of apt; the lab installs it from there, updates it, removes it with the feature on, and updates to one that does not start, with a restart of the machine and the way back
 - [ ] 4.3 Add the weekly job that opens an issue for a new release; run it once by hand against an older version
 
 ## 5. Console process

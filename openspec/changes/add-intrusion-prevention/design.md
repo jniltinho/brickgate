@@ -138,7 +138,7 @@ engine that fails at night must not take a network down.
 | Ready | `queue flags bypass` | `queue` |
 | It ended | passes by `bypass`; started again | stops; started again |
 | It hangs | ended within 10 seconds while the agent runs, then as above | the same |
-| Three failures in ten minutes | table taken away until somebody presses *Try again* | table stays |
+| Three failures in ten minutes | table taken away until somebody presses *Try again*, or another version is installed | table stays |
 | The agent ends or is updated | the engine goes on; a hang is not noticed until the agent is back | the same |
 | `brickgate-snort` is removed | table taken away | the same: removing it is a decision of root |
 
@@ -183,8 +183,8 @@ there are two engines in memory, 250 MB with the community rules; a machine with
 ### 5. Our package
 
 `brickgate-snort` is built in CI from the published source of libdaq and Snort, by version and checksum in one file of the repository, in a clean Debian 13,
-with only the module NFQ. It has the program and the licences, no rules. Beside it goes all that is needed to build it again: source, our changes and the
-scripts.
+with only the module NFQ. It has the program and the licences, no rules. Beside it, in `apt/source/` of the site, goes all that is needed to build it again: source, our changes and the
+scripts. A version is built once: the next publication takes it, checked by our signature, from the repository itself, and keeps the one before it.
 
 `packaging/snort/patch.py` makes our three changes and stops the build when one no longer fits: digests and the like go to GnuTLS through a header, certificates of TLS are read by GnuTLS, and there is no raw socket. GnuTLS may refuse a
 damaged certificate that OpenSSL reads; then its name is not in what the rules see. The rest that the package needs is under BSD, MIT or LGPL terms. We are not lawyers.

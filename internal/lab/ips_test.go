@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -120,6 +121,48 @@ python3 /tmp/gap.py`, seconds, published))
 		l.Fatal(err)
 	}
 	return d
+}
+
+// repository makes one of apt with versions of brickgate-snort: as it is built, the same with another number, and one
+// that does not start. A key of the test signs it.
+func (l *lab) repository() (versions [3]string) {
+	l.Helper()
+	dir := l.TempDir()
+	out, err := exec.Command("sh", "-ec", `
+cd "$1"; deb=$2; make=$3
+export GNUPGHOME=$1/gpg; mkdir -m 700 gpg
+gpg --batch --quiet --passphrase "" --quick-gen-key lab@example.org ed25519 sign never
+first=$(dpkg-deb -f "$deb" Version)
+for n in 1 2; do
+	dpkg-deb -R "$deb" $n
+	sed -i "s/^Version: .*/Version: $first+lab$n/" $n/DEBIAN/control
+	[ $n = 1 ] || printf '#!/bin/sh\nexit 0\n' >$n/usr/lib/brickgate-snort/bin/snort
+	dpkg-deb --root-owner-group -Zgzip -b $n $n.deb >/dev/null
+	rm -r $n
+done
+sh "$make" "$1/repo" "$deb" 1.deb 2.deb >&2
+gpg --armor --export >repo/key.asc
+gpgconf --kill all
+tar cf repo.tar -C repo .
+echo "$first"`, "sh", dir, abs(l, "../../dist/brickgate-snort_amd64.deb"), abs(l, "../../packaging/apt/make.sh")).Output()
+	if err != nil {
+		l.Fatal(err)
+	}
+	l.copy("gate", dir+"/repo.tar", "/var/tmp/repo.tar")
+	l.run("gate", `rm -rf /var/tmp/repo; mkdir /var/tmp/repo; tar xf /var/tmp/repo.tar -C /var/tmp/repo; mv /var/tmp/repo/key.asc /usr/share/keyrings/lab.asc; chmod -R a+rX /var/tmp/repo /usr/share/keyrings/lab.asc
+echo 'deb [signed-by=/usr/share/keyrings/lab.asc] file:/var/tmp/repo ./' >/etc/apt/sources.list.d/lab.list
+# the firewall may be looking for updates
+for i in $(seq 45); do apt-get update -q -o Dir::Etc::sourcelist=sources.list.d/lab.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 2>&1 && exit; sleep 2; done; exit 1`)
+	first := strings.TrimSpace(string(out))
+	return [3]string{first, first + "+lab1", first + "+lab2"}
+}
+
+func abs(l *lab, path string) string {
+	path, err := filepath.Abs(path)
+	if err != nil {
+		l.Fatal(err)
+	}
+	return path
 }
 
 func (l *lab) attacked() bool { // whether the attack arrives
@@ -270,6 +313,44 @@ EOF`)
 		l.signIn()
 		l.ipsState(agent.IPSActive, 60*time.Second)
 		l.reach("after the boot")
+	})
+
+	// from a repository of apt: another version, one that does not start, a restart of the machine, and the way back
+	t.Run("versions", func(t *testing.T) {
+		l := l.of(t)
+		l.setIPS(func(x *model.IPS) { x.Failure = model.IPSPass })
+		v := l.repository()
+		defer l.run("gate", "rm -rf /etc/apt/sources.list.d/lab.list /usr/share/keyrings/lab.asc /var/tmp/repo /var/tmp/repo.tar; apt-get clean || true")
+		install := func(version string) string {
+			return "DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=60 install -qy --allow-downgrades brickgate-snort=" + version + " 2>&1"
+		}
+		l.run("gate", "dpkg --purge brickgate-snort 2>&1")
+		l.ipsState(agent.IPSMissing, 20*time.Second)
+		l.run("gate", install(v[0]))
+		l.ipsState(agent.IPSActive, 60*time.Second)
+		uses := func(version, problem string) {
+			t.Helper()
+			l.until("the version "+version+" with the problem "+problem, 60*time.Second, func() bool {
+				st := l.ipsStatus()
+				return st.State == agent.IPSActive && st.Version == version && strings.Contains(st.Problem, problem) && (problem != "") == (st.Problem != "")
+			})
+		}
+		first := l.first()
+		if gap := l.outage(30, func() { l.run("gate", install(v[1])); uses(v[1], "") }); gap > 2*time.Second || l.first() == first {
+			t.Errorf("an update: %v without the network", gap)
+		}
+		if gap := l.outage(30, func() { l.run("gate", install(v[2])); uses(v[2], "the last change is not used") }); gap > 2*time.Second {
+			t.Errorf("an update that does not work: %v without the network", gap)
+		}
+		l.reach("with the engine of before")
+		l.reboot()
+		l.signIn()
+		st := l.ipsState(agent.IPSGivenUp, 60*time.Second)
+		t.Logf("after the restart: %s", st.Problem)
+		l.reach("after the restart, without an engine")
+		l.run("gate", install(v[1]))
+		uses(v[1], "")
+		l.reach("after the way back")
 	})
 
 	t.Run("removed", func(t *testing.T) {
