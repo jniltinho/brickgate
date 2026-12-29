@@ -77,6 +77,7 @@ test('the rules of an account need its code, which nothing shows again', async (
   await toast(page, 'The code was saved')
   await expect(code).toHaveValue('')
   await expect(page.getByText('A code is saved')).toBeVisible()
+  await expect(code).toHaveAttribute('placeholder', /^•+$/) // only a sign that there is one
   await apply(page)
   await toast(page, 'Intrusion prevention was saved')
   await page.getByRole('button', { name: 'Fetch now' }).click()

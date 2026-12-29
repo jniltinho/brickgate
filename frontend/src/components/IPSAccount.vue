@@ -40,6 +40,7 @@ async function set(value) {
           <input
             :id="id"
             v-model="code"
+            :placeholder="ips.code ? '•'.repeat(40) : ''"
             type="password"
             class="field w-full"
             autocomplete="new-password"
