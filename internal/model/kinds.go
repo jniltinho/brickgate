@@ -62,6 +62,8 @@ var kinds = map[Kind]struct {
 	"dhcp_server":      {classDHCP, "DHCP server", func() any { return &DHCPServer{} }},
 	"dns":              {classSettings, "DNS", func() any { return &DNS{} }},
 	"ntp":              {classSettings, "NTP", func() any { return &NTP{} }},
+	"ips":              {classSettings, "Intrusion prevention", func() any { return &IPS{} }},
+	"ips_exception":    {classOther, "Intrusion prevention exception", func() any { return &IPSException{} }},
 	"usage":            {classSettings, "Network usage", func() any { return &Usage{} }},
 }
 

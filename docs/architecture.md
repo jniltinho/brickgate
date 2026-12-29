@@ -72,6 +72,7 @@ A new kind of tunnel is the same with `Tunnel` in place of `RemoteAccess`, and o
 |---|---|---|
 | `make check test` | Go, Node | Format, lint, units |
 | `make test-integration` | Docker | Real packets through network namespaces; MariaDB |
+| `make test-snort` | Docker | Snort reads the configuration of the intrusion prevention; the first time it builds the package |
 | `make test-browser` | Google Chrome | The console against the real server and agent, over a machine in memory |
 | `make vm-test` | VirtualBox, Vagrant | The packets of `test-integration`, in a machine of its own |
 | `make lab` | VirtualBox, Vagrant | The package between two hosts, and what goes wrong: see [lab.md](lab.md) |

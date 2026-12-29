@@ -43,3 +43,19 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: make deps
       - run: make test-browser
+
+  # Snort reads the configuration that we write. The package is built once for each change of packaging/snort.
+  snort:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/brickgate-snort_amd64.deb
+          key: brickgate-snort-${{ hashFiles('packaging/snort/**') }}
+      - run: if [ -f dist/brickgate-snort_amd64.deb ]; then sudo touch dist/brickgate-snort_amd64.deb; fi # newer than the checkout
+      - run: make test-snort

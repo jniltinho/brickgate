@@ -143,9 +143,14 @@ func later(clients Pool) []Object {
 		}
 		devices.PoolIPv6 = netip.PrefixFrom(netip.AddrFrom16(b), 64)
 	}
+	watched := map[string]string{}
+	for _, g := range IPSGroups {
+		watched[g] = IPSWarn
+	}
 	return []Object{
 		{ID: "wireguard", Kind: "wireguard", Name: "WireGuard", Data: &WireGuard{Port: 51820, Pool: devices}},
 		{ID: "usage", Kind: "usage", Name: "Network usage", Data: &Usage{KeepDays: 30}},
+		{ID: "ips", Kind: "ips", Name: "Intrusion prevention", Data: &IPS{Failure: IPSPass, KeepDays: 30, Groups: watched}},
 		{ID: "dns", Kind: "dns", Name: "DNS", Data: &DNS{}},
 		{ID: "ntp", Kind: "ntp", Name: "NTP", Data: &NTP{}},
 	}

@@ -107,6 +107,10 @@ func (d *Document) Validate() error {
 			v.wireguard(o, x)
 		case *Usage:
 			v.usage(o, x)
+		case *IPS:
+			v.ips(o, x)
+		case *IPSException:
+			v.selection(o, x.Enabled, x.Sources, x.Services, x.Destinations)
 		case *Site:
 			v.site(o, x)
 		case *IPsec:
@@ -567,14 +571,19 @@ func (v *validator) notEmpty(o Object, field string, ids []ID) {
 func (v *validator) rule(o Object, x *Rule) {
 	v.check(x.Action == "allow" || x.Action == "drop" || x.Action == "reject", o, "action", "unknown action")
 	v.check(len(x.Group) <= 100 && !strings.ContainsFunc(x.Group, unicode.IsControl), o, "group", "not a valid name of a group")
-	for field, ids := range map[string][]ID{"sources": x.Sources, "services": x.Services, "destinations": x.Destinations} {
-		if x.Enabled {
+	v.selection(o, x.Enabled, x.Sources, x.Services, x.Destinations)
+}
+
+// selection checks what says to which traffic an object applies.
+func (v *validator) selection(o Object, enabled bool, sources, services, destinations []ID) {
+	for field, ids := range map[string][]ID{"sources": sources, "services": services, "destinations": destinations} {
+		if enabled {
 			v.notEmpty(o, field, ids)
 		} else {
 			v.check(len(ids) > 0, o, field, "at least one is needed")
 		}
 	}
-	for _, l := range v.leaves(x.Sources...) {
+	for _, l := range v.leaves(sources...) {
 		if l.own {
 			v.fail(o, "sources", "%s is the firewall itself, whose own traffic is not filtered", l.name)
 		}

@@ -228,15 +228,16 @@ of the rules in use waits for an administrator.
 ### 7. From settings to Snort
 
 - One configuration of ours, with `ips.mode = inline`, `default_rule_state = no`, built-in rules off, and no active answers. Of the normalizer only `tcp.ips` is on: without it Snort may judge a segment after the server confirmed it, which is too late to block.
-- Which rules are on, and what they do, is only in `ips.states`, by `gid:sid`, written in the configuration itself: it takes no file. *Only warn* is `alert`, *Block* is `block`. The action in the text of a rule never counts.
-- `HOME_NET` is the protected networks of both families. `EXTERNAL_NET` is `any`, or attacks between two protected networks would not be seen. The variables of servers are `HOME_NET`.
+- The file of rules has only those that are on: one that is off cannot make the engine refuse the set. What they do is only in `ips.states`, by `gid:sid`, written in the configuration itself: it takes no file. *Only warn* is `alert`, *Block* is `block`. The action in the text of a rule never counts.
+- `HOME_NET` is the protected networks of both families. They cannot be every address, nor a name: its address changes by itself, and each change would need a new engine. `EXTERNAL_NET` is `any`, or attacks between two protected networks would not be seen. The variables of servers are `HOME_NET`.
 - Groups by the beginning of the message (`SERVER-`, `MALWARE-`, `OS-`, `BROWSER-`, `PROTOCOL-`…), in the five of UTM, and of each group the rules that name the policy *balanced* in their
   metadata. The table is in the results of 1.1.
+- A rule that only sets a `flowbits` for others never blocks.
 - A rule that waits for a `flowbits` of a rule that is off cannot work: it is off too, and counted.
 - Every group begins as *Only warn*, unlike in UTM.
 - A changed rule does nothing when its group is off, as in UTM.
 - An exception matches who opened the connection: `ct original` for the source, and the source of `ct reply` for destination and service, which is the real server also
-  behind a port forwarding. Both directions match with one rule, and a connection opened the other way does not. No bit of the mark is needed. It counts at once for connections that are open.
+  behind a port forwarding. For a ping the connection has type and code in the place of a port. A definition bound to an interface gives one rule for each direction. Both directions match with one rule, and a connection opened the other way does not. No bit of the mark is needed. It counts at once for connections that are open.
 
 The files in use are of the agent, so a boot needs neither the network nor the database.
 

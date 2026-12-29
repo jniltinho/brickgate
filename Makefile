@@ -4,7 +4,7 @@ LDFLAGS := -X brickgate/internal/server.Version=$(VERSION)
 export VITE_VERSION := $(VERSION)
 NETLAB  := brickgate-netlab
 
-.PHONY: deps frontend build deb test check test-integration test-mariadb test-browser screenshots diagrams iso test-iso vm vm-ntopng vm-password vm-test lab
+.PHONY: deps frontend build deb test check test-integration test-snort test-mariadb test-browser screenshots diagrams iso test-iso vm vm-ntopng vm-password vm-test lab
 
 deps: ## Go modules and the frontend's packages
 	go mod download
@@ -35,6 +35,18 @@ test-integration: test-mariadb
 	rm -rf bin/lab && mkdir -p bin/lab && CGO_ENABLED=0 go test -c -tags=integration -o bin/lab/ $(LAB)
 	docker build -q -t $(NETLAB) docker/netlab
 	docker/netlab/run.sh
+
+# Snort reads the configuration that we write. RULES=file has it read another file of rules too.
+SNORT_DEB = dist/brickgate-snort_amd64.deb
+$(SNORT_DEB): $(wildcard packaging/snort/* packaging/snort/openssl/*)
+	mkdir -p dist && docker run --rm -v $(CURDIR)/packaging/snort:/pkg:ro -v $(CURDIR)/dist:/out debian:13 sh /pkg/build.sh /out
+
+test-snort: $(SNORT_DEB)
+	mkdir -p bin/snort && CGO_ENABLED=0 go test -c -tags=integration -o bin/snort/render.test ./internal/render
+	cp $(SNORT_DEB) bin/snort/snort.deb
+	printf 'FROM debian:13-slim\nCOPY snort.deb /\nRUN apt-get update -q && apt-get install -qy --no-install-recommends /snort.deb\n' | docker build -q -t brickgate-snortlab -f - bin/snort
+	docker run --rm --network=none -v $(CURDIR)/bin/snort:/lab:ro $(if $(RULES),-v $(abspath $(RULES)):/rules:ro -e BRICKGATE_RULES=/rules) \
+		-e BRICKGATE_SNORT=1 brickgate-snortlab /lab/render.test -test.v -test.run '^TestLabSnort$$'
 
 # The console in Google Chrome, with the real server and agent over a machine that exists only in memory.
 test-browser: frontend

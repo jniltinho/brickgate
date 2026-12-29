@@ -1,0 +1,21 @@
+add table inet brickgate_ips
+delete table inet brickgate_ips
+table inet brickgate_ips {
+	chain inspect {
+		type filter hook forward priority 5; policy accept;
+		meta nfproto ipv4 ct original ip saddr 10.20.0.0-10.20.255.255 ct reply ip saddr 10.0.0.10 meta l4proto { tcp, udp } ct original proto-src 5060-5061 ct reply proto-src 5060 accept
+		meta nfproto ipv4 ct original ip saddr 10.20.0.0-10.20.255.255 ct reply ip saddr 10.0.0.10 meta l4proto icmp ct original proto-dst 2048 accept
+		meta nfproto ipv4 ct original ip saddr 10.20.0.0-10.20.255.255 ct reply ip saddr 10.0.0.10 meta l4proto 50 accept
+		meta nfproto ipv6 ct original ip6 saddr fd00:20::-fd00:20:0:ffff:ffff:ffff:ffff:ffff ct reply ip6 saddr fd00:1::10 meta l4proto { tcp, udp } ct original proto-src 5060-5061 ct reply proto-src 5060 accept
+		meta nfproto ipv6 ct original ip6 saddr fd00:20::-fd00:20:0:ffff:ffff:ffff:ffff:ffff ct reply ip6 saddr fd00:1::10 meta l4proto ipv6-icmp ct original proto-dst 32768 accept
+		meta nfproto ipv6 ct original ip6 saddr fd00:20::-fd00:20:0:ffff:ffff:ffff:ffff:ffff ct reply ip6 saddr fd00:1::10 meta l4proto 50 accept
+		ct direction original iifname "eth1" meta nfproto ipv4 ct reply ip saddr 10.0.0.10 meta l4proto tcp ct reply proto-src 443 accept
+		ct direction reply oifname "eth1" meta nfproto ipv4 ct reply ip saddr 10.0.0.10 meta l4proto tcp ct reply proto-src 443 accept
+		ct direction original iifname "eth1" meta nfproto ipv6 ct reply ip6 saddr fd00:1::10 meta l4proto tcp ct reply proto-src 443 accept
+		ct direction reply oifname "eth1" meta nfproto ipv6 ct reply ip6 saddr fd00:1::10 meta l4proto tcp ct reply proto-src 443 accept
+		ip saddr { 10.0.0.0-10.0.0.255, 10.0.20.0-10.0.20.255 } queue flags bypass to 4-7
+		ip daddr { 10.0.0.0-10.0.0.255, 10.0.20.0-10.0.20.255 } queue flags bypass to 4-7
+		ip6 saddr { fd00:1::-fd00:1::ffff:ffff:ffff:ffff, fd00:20:1::-fd00:20:1:0:ffff:ffff:ffff:ffff } queue flags bypass to 4-7
+		ip6 daddr { fd00:1::-fd00:1::ffff:ffff:ffff:ffff, fd00:20:1::-fd00:20:1:0:ffff:ffff:ffff:ffff } queue flags bypass to 4-7
+	}
+}

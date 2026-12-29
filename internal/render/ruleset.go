@@ -12,7 +12,7 @@ import (
 	"brickgate/internal/model"
 )
 
-// Table is the only nftables table that belongs to BrickGate; no other one is touched.
+// Table is the nftables table of the packet filter. Beside it there is only IPSTable; no other one is touched.
 const Table = "brickgate"
 
 // None removes the table: the packet filter of a machine that has no configuration.

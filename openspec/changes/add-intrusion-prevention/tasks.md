@@ -12,10 +12,10 @@ Each result goes to `design.md`. A task that misses its limit stops the change, 
 
 ## 2. Rules and files
 
-- [ ] 2.1 Add the package that checks a rule; tests with the real archive, and a fuzz test that nothing it accepts ends its line, opens a file or adds a rule
-- [ ] 2.2 Add the kinds `ips` and `ips_exception` with validation; tests cover each refused field, a definition deleted in use, and a revision, a backup and a `last-good.json` of before
-- [ ] 2.3 Render the table for each state of decision 2; tests compare both choices, both families, exceptions and queues
-- [ ] 2.4 Render the configuration and `ips.states`; golden tests, and the real `snort -T` reads them in CI
+- [x] 2.1 Add the package that checks a rule; tests with the real archive (`BRICKGATE_RULES`, by hand: it is not in the repository), and a fuzz test that nothing it accepts ends its line, opens a file or adds a rule
+- [x] 2.2 Add the kinds `ips` and `ips_exception` with validation; tests cover each refused field, a definition deleted in use, and a revision, a backup and a `last-good.json` of before
+- [x] 2.3 Render the table for each state of decision 2; tests compare both choices, both families, exceptions and queues
+- [x] 2.4 Render the configuration and `ips.states`; golden tests, and the real `snort -T` reads them in CI
 
 ## 3. Agent
 

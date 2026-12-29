@@ -65,6 +65,7 @@ func office(t *testing.T) *Document {
 		obj("partner", "network", "Partner", &Network{IPv4: prefix("10.6.0.0/24")}),
 		obj("i1", "ipsec_connection", "Partner", &IPsec{Local: []ID{"lan:network"}, Remote: []ID{"partner"}, Gateway: "bound", Interface: "wan", IKE: "ikev2", Policy: PolicyCustom, Enabled: true,
 			Proposal: Proposal{"aes256", "sha256", "modp2048", 28800, "aes256gcm16", "", "", 3600}}),
+		obj("e1", "ips_exception", "", &IPSException{Sources: []ID{"small"}, Services: []ID{"alt"}, Destinations: []ID{"partner"}, Enabled: true}),
 		obj("p1", "vpn_profile", "", &VPNProfile{Accounts: []ID{"account:1"}, Networks: []ID{"srv"}, Enabled: true}),
 	} {
 		if err := d.Put(o); err != nil {
@@ -164,6 +165,21 @@ func TestRefusals(t *testing.T) {
 		{"usage of an interface twice", func(d *Document) { get[Usage](d, "usage").Interfaces = []ID{"lan", "lan"} }, "usage", "interfaces", "twice"},
 		{"usage of too many", func(d *Document) { get[Usage](d, "usage").Interfaces = slices.Repeat([]ID{"lan"}, 9) }, "usage", "interfaces", "at most 8"},
 		{"usage kept for ever", func(d *Document) { get[Usage](d, "usage").KeepDays = 366 }, "usage", "keep_days", "365"},
+		{"protection without a network", func(d *Document) { get[IPS](d, "ips").Enabled = true }, "ips", "networks", "at least one"},
+		{"protection of every address", func(d *Document) { get[IPS](d, "ips").Networks = []ID{Internet} }, "ips", "networks", "every address"},
+		{"protection of a name", func(d *Document) { get[IPS](d, "ips").Networks = []ID{"cdn"} }, "ips", "networks", "changes by itself"},
+		{"unknown failure", func(d *Document) { get[IPS](d, "ips").Failure = "" }, "ips", "failure", "unknown"},
+		{"group without an action", func(d *Document) { delete(get[IPS](d, "ips").Groups, "os") }, "ips", "groups", "needs an action"},
+		{"unknown group of rules", func(d *Document) { get[IPS](d, "ips").Groups["x"] = IPSOff }, "ips", "groups", "unknown group"},
+		{"changed rule without a number", func(d *Document) { get[IPS](d, "ips").Changed = []IPSChange{{0, IPSOff}} }, "ips", "changed", "number"},
+		{"changed rule without an action", func(d *Document) { get[IPS](d, "ips").Changed = []IPSChange{{1, "drop"}} }, "ips", "changed", "unknown action"},
+		{"changed rule twice", func(d *Document) { get[IPS](d, "ips").Changed = []IPSChange{{1, IPSOff}, {1, IPSWarn}} }, "ips", "changed", "twice"},
+		{"too many changed rules", func(d *Document) { get[IPS](d, "ips").Changed = make([]IPSChange, 1001) }, "ips", "changed", "at most 1000"},
+		{"events not kept", func(d *Document) { get[IPS](d, "ips").KeepDays = 0 }, "ips", "keep_days", "1 to"},
+		{"exception without a source", func(d *Document) { get[IPSException](d, "e1").Sources = nil }, "e1", "sources", "at least one"},
+		{"exception without a service", func(d *Document) { get[IPSException](d, "e1").Services = nil }, "e1", "services", "at least one"},
+		{"exception without a destination", func(d *Document) { get[IPSException](d, "e1").Destinations = nil }, "e1", "destinations", "at least one"},
+		{"exception of the firewall itself", func(d *Document) { get[IPSException](d, "e1").Sources = []ID{"wan:address"} }, "e1", "sources", "itself"},
 		{"usage not kept", func(d *Document) { get[Usage](d, "usage").KeepDays = 0 }, "usage", "keep_days", "1 to"},
 		{"shell open to any", func(d *Document) { get[Shell](d, "shell").Networks = []ID{Internet} }, "shell", "networks", "acknowledgement"},
 		{"pool over an interface", func(d *Document) { get[VPN](d, "vpn").PoolIPv4 = prefix("10.0.0.0/24") }, "vpn", "pool_ipv4", "Internal"},
@@ -257,6 +273,15 @@ func TestAccepted(t *testing.T) {
 	if w := d.Warnings(); len(w) != 1 || !strings.Contains(w[0].Message, "leads to the Internet") || d.Validate() != nil {
 		t.Errorf("the interface outside is a warning: %v", w)
 	}
+	get[IPS](d, "ips").Networks = []ID{"branch"}
+	for _, id := range []ID{"branch", "small", "alt"} { // of the protection, and of its exception
+		d.Objects = slices.DeleteFunc(d.Objects, func(o Object) bool {
+			return o.Kind == "vpn_site" || o.Kind == "route" || o.Kind == "nat" || o.ID == "apps" || o.Kind == "rule"
+		})
+		if err := d.Delete(id, d.Objects[d.index(id)].Version); err == nil || !strings.Contains(err.Error(), "uses") {
+			t.Errorf("%s was deleted while in use: %v", id, err)
+		}
+	}
 	if err := d.Delete("lan", d.Objects[d.index("lan")].Version); err == nil {
 		t.Error("a watched interface was deleted")
 	}
@@ -268,7 +293,7 @@ func TestAccepted(t *testing.T) {
 // A document from before a settings object existed gets it, turned off, and one that lacks another is still refused.
 func TestOlderDocument(t *testing.T) {
 	d := office(t)
-	d.Objects = slices.DeleteFunc(d.Objects, func(o Object) bool { return o.Kind == "usage" })
+	d.Objects = slices.DeleteFunc(d.Objects, func(o Object) bool { return o.Kind == "usage" || o.Kind == "ips" })
 	b, err := json.Marshal(d)
 	if err != nil {
 		t.Fatal(err)
@@ -276,6 +301,9 @@ func TestOlderDocument(t *testing.T) {
 	back := &Document{}
 	if err := json.Unmarshal(b, back); err != nil || back.Validate() != nil || get[Usage](back, "usage").Enabled {
 		t.Errorf("%v %v", err, back.Validate())
+	}
+	if x := get[IPS](back, "ips"); x.Enabled || x.Failure != IPSPass || x.Groups["servers"] != IPSWarn {
+		t.Errorf("%+v", x)
 	}
 	if err := json.Unmarshal([]byte(`{"objects":[],"other":1}`), back); err == nil {
 		t.Error("an unknown field was accepted")
