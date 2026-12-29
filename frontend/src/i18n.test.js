@@ -65,6 +65,8 @@ test('every message of the server is translated', () => {
     'service/vpn_wireguard.go',
     'store/devices.go',
     'service/monitor.go',
+    'service/alerts.go',
+    'service/mail.go',
     'service/backup.go',
     'backup/backup.go',
     'server/log.go',
@@ -80,12 +82,15 @@ test('every message of the server is translated', () => {
   ]) {
     for (const line of read(`../../internal/${f}`).split('\n')) {
       if (
-        !/v\.(fail|check|address|clients)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |warn\(|needs it"|append\(\*?notes|bad\("|append\(remarks|t\.add\(ref|\[\]string\{"[a-z]/.test(
+        !/v\.(fail|check|address|clients)\(|errors\.New|refusal\{\d|check\(|Issue\{|p\.Detail = |warn\(|needs it"|append\(\*?notes|bad\("|append\(remarks|t\.add\(ref|\[\]string\{"[a-z]|say\("|(undone|guess|restart)Text\s+= "|text: "|^\t"\w+":\s+"/.test(
           line,
         )
       )
         continue
-      const joined = line.replace(/"\s*\+\s*\w+\s*\+\s*"/g, '%s').replace(/"\s*\+\s*[\w.[\]]+/g, '%s"')
+      const joined = line
+        .replace(/\.Event = .*/, '')
+        .replace(/"\s*\+\s*\w+\s*\+\s*"/g, '%s')
+        .replace(/"\s*\+\s*[\w.[\]]+/g, '%s"')
       messages.push(...[...joined.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).filter((m) => m.includes(' ') && /[a-z]/.test(m)))
     }
   }

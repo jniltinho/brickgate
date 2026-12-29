@@ -213,6 +213,7 @@ func (s *Service) follow(seen uint64) (uint64, error) {
 		return seen, err
 	}
 	for _, e := range st.Events {
+		s.guessing(e.Result)
 		if err := s.Store.AddEvent(event(e.At, e.Username, e.Source, e.Action, e.Result)); err != nil {
 			return seen, err
 		}

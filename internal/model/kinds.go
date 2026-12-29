@@ -65,6 +65,7 @@ var kinds = map[Kind]struct {
 	"ips":              {classSettings, "Intrusion prevention", func() any { return &IPS{} }},
 	"ips_exception":    {classOther, "Intrusion prevention exception", func() any { return &IPSException{} }},
 	"usage":            {classSettings, "Network usage", func() any { return &Usage{} }},
+	"notifications":    {classSettings, "Notifications", func() any { return &Notifications{} }},
 }
 
 // Definitions. Interface binds one to an interface: it matches only packets that enter or leave through it.
@@ -440,6 +441,26 @@ type (
 		Enabled    bool `json:"enabled,omitempty"`
 		Interfaces []ID `json:"interfaces" ref:"interface"`
 		KeepDays   int  `json:"keep_days"`
+	}
+	// Notifications says who is told by mail, and of what. The password of the account is not in the document, which
+	// every role and every token reads.
+	Notifications struct {
+		Enabled  bool     `json:"enabled,omitempty"`
+		Server   string   `json:"server,omitempty"`
+		Port     uint16   `json:"port"`
+		Security string   `json:"security"` // starttls, tls, none
+		Username string   `json:"username,omitempty"`
+		From     string   `json:"from,omitempty"`
+		To       []string `json:"to,omitempty"`
+		Language string   `json:"language"` // en, pt-BR
+
+		Services     bool `json:"services"`
+		Links        bool `json:"links"`
+		Disk         bool `json:"disk"`
+		Certificates bool `json:"certificates"`
+		Restart      bool `json:"restart"`
+		Undone       bool `json:"undone"`
+		SignIns      bool `json:"sign_ins"`
 	}
 	// Shell says who reaches SSH; nobody when Networks is empty.
 	Shell struct {

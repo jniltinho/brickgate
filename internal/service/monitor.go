@@ -25,6 +25,7 @@ const (
 	every    = 5 * time.Second
 	keepDays = 8
 	soon     = 30 * 24 * time.Hour // a certificate that ends is announced
+	soonMail = 14 * 24 * time.Hour // and told by mail
 )
 
 // Load is the state of the machine and of what it filters.
@@ -42,6 +43,8 @@ type Load struct {
 	Blocked  uint64    `json:"blocked"`
 	Clients  int       `json:"clients"` // of the VPN
 	Warnings []Warning `json:"warnings"`
+
+	partial bool // something could not be asked: a warning that is not here may still be true
 }
 
 // Rate is a network device with its traffic now, in bits per second.
@@ -63,7 +66,12 @@ type Warning struct {
 	Message string `json:"message"`
 	Page    string `json:"page,omitempty"` // of the console, where it is solved
 	Urgent  bool   `json:"urgent,omitempty"`
+	// Event is its name for the messages by mail: a topic, and what of it. Without one it is told only here.
+	Event string `json:"-"`
 }
+
+// warner adds a warning to the list.
+type warner func(page, format string, args ...any) *Warning
 
 // Machine is what the monitor needs to know of the process.
 type Machine struct {
@@ -126,14 +134,20 @@ func since(now, before uint64) uint64 {
 func (s *Service) measure(now time.Time) error {
 	m := &s.monitor
 	l := Load{At: now.UnixMilli(), System: system(read("/etc/os-release")), Links: []Rate{}, Features: []Feature{}, Warnings: []Warning{}}
-	warn := func(page, format string, args ...any) {
+	warn := func(page, format string, args ...any) *Warning {
 		l.Warnings = append(l.Warnings, Warning{Message: fmt.Sprintf(format, args...), Page: page})
+		return &l.Warnings[len(l.Warnings)-1]
 	}
 	seconds := now.Sub(m.at).Seconds()
 	first := m.at.IsZero() || seconds > 60 || seconds <= 0 // or the machine slept: nothing to compare with
 	m.at = now
 
-	d, _, problem := s.Store.Current()
+	d, r, problem := s.Store.Current()
+	// nobody may be looking when a change is undone. The time spares one that another process is only now putting in use
+	if problem == nil && r.State == store.Pending && now.Sub(time.UnixMilli(r.At)) > 5*time.Minute && s.changing.TryLock() {
+		_, _ = s.reconcile() // the agent tells it later
+		s.changing.Unlock()
+	}
 	if problem == nil {
 		l.Hostname = d.Index()["system"].Data.(*model.System).Hostname
 		if d.Index()["console"].Data.(*model.Console).Opened() {
@@ -152,7 +166,7 @@ func (s *Service) measure(now time.Time) error {
 			l.Disk = [2]uint64{used, size}
 		}
 		if size > 0 && size-used < size/10 {
-			warn("", "less than 10%% of the disk of %s is free", dir)
+			warn("", "less than 10%% of the disk of %s is free", dir).Event = "disk " + dir
 		}
 	}
 
@@ -186,7 +200,8 @@ func (s *Service) measure(now time.Time) error {
 		if err := s.measureAgent(&l, d, first, seconds, warn); err != nil {
 			m.traffic, m.links = nil, nil
 			l.Features = append(l.Features, Feature{"Packet filter", "failed", err.Error()})
-			warn("", "%s", err)
+			warn("", "%s", err).Event = "services agent"
+			l.partial = true
 		}
 	}
 	if err := s.daily(now); err != nil {
@@ -208,13 +223,14 @@ func (s *Service) measure(now time.Time) error {
 		x.Seconds, x.Clients = all, max(x.Clients, l.Clients)
 	}
 	l.Allowed, l.Blocked = m.allowed+m.minute.Allowed, m.blk+m.minute.Blocked
+	l.partial = l.partial || problem != nil
 	m.mu.Lock()
 	m.load = l
 	m.mu.Unlock()
 	return problem
 }
 
-func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds float64, warn func(page, format string, args ...any)) error {
+func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds float64, warn warner) error {
 	m := &s.monitor
 	traffic, err := s.Agent.Traffic()
 	if err != nil {
@@ -248,7 +264,7 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 	}
 	if d != nil {
 		for _, w := range append(linkWarnings(d, links), overlapWarnings(d, links)...) {
-			l.Warnings = append(l.Warnings, Warning{Message: w, Page: "/interfaces/interfaces"})
+			l.Warnings = append(l.Warnings, Warning{Message: w, Page: "/interfaces/interfaces", Event: "links " + w})
 		}
 	}
 	l.Clients = len(vpn.Connections)
@@ -273,16 +289,16 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 		case !o.Data.(model.Tunnel).On():
 		case x.State == "missing" && o.Kind == "ipsec_connection":
 			site.State = "failed"
-			warn(page, "the tunnel %s waits for its key", o.Name)
+			warn(page, "the tunnel %s waits for its key", o.Name).Event = "services " + string(x.ID)
 		case x.State == "missing":
 			site.State = "failed"
-			warn(page, "the tunnel %s waits for its file", o.Name)
+			warn(page, "the tunnel %s waits for its file", o.Name).Event = "services " + string(x.ID)
 		case x.State == "down":
 			site.State = "failed"
-			warn(page, "the tunnel %s is down", o.Name)
+			warn(page, "the tunnel %s is down", o.Name).Event = "services " + string(x.ID)
 		case x.State == "partial":
 			site.State = "failed"
-			warn(page, "only some networks of the tunnel %s are up", o.Name)
+			warn(page, "only some networks of the tunnel %s are up", o.Name).Event = "services " + string(x.ID)
 		}
 	}
 	names, err := s.Agent.Names()
@@ -302,11 +318,11 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 	for _, unit := range traffic.Idle {
 		switch unit {
 		case "unbound":
-			warn("/services/dns", "the DNS resolver is not running")
+			warn("/services/dns", "the DNS resolver is not running").Event = "services dns"
 		case "kea-dhcp4-server":
-			warn("/services/dhcp", "the DHCP server is not running")
+			warn("/services/dhcp", "the DHCP server is not running").Event = "services dhcp"
 		case "chrony":
-			warn("/management/time", "chrony, which keeps the clock, is not running")
+			warn("/management/time", "chrony, which keeps the clock, is not running").Event = "services clock"
 		}
 	}
 	if traffic.Adrift {
@@ -318,7 +334,7 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 	}
 	if log.Problem != "" {
 		log.State = "failed"
-		warn("", "the firewall log cannot be written: %s", log.Problem)
+		warn("", "the firewall log cannot be written: %s", log.Problem).Event = "services log"
 	}
 	l.Features = append(l.Features, log)
 	server := Feature{Name: "OpenVPN", State: "off"}
@@ -327,14 +343,14 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 		server.State = "active"
 	case on:
 		server.State, server.Problem = "failed", vpn.Problem
-		warn("/remote-access/settings", "the VPN server is not running: %s", vpn.Problem)
+		warn("/remote-access/settings", "the VPN server is not running: %s", vpn.Problem).Event = "services vpn"
 	}
 	l.Features = append(l.Features, server, s.wireGuardFeature(d, warn), site)
 	return nil
 }
 
 // measureUsage tells what FollowUsage found, so that ntopng never holds the monitor back.
-func (s *Service) measureUsage(l *Load, warn func(page, format string, args ...any)) {
+func (s *Service) measureUsage(l *Load, warn warner) {
 	st, err := s.Usage()
 	if err != nil {
 		return
@@ -345,9 +361,9 @@ func (s *Service) measureUsage(l *Load, warn func(page, format string, args ...a
 		f.State = "off"
 	case agent.UsageMissing:
 		f.State, f.Problem = "failed", "ntopng is not installed"
-		warn("/reporting/usage-settings", "network usage does not run: ntopng is not installed")
+		warn("/reporting/usage-settings", "network usage does not run: ntopng is not installed").Event = "services usage"
 	case agent.UsageFailed:
-		warn("/reporting/usage-settings", "network usage does not run: %s", st.Problem)
+		warn("/reporting/usage-settings", "network usage does not run: %s", st.Problem).Event = "services usage"
 	}
 	if st.DiskFull && st.State != agent.UsageOff {
 		warn("/reporting/usage-settings", "the disk is nearly full: the history of the network usage is not written")
@@ -456,11 +472,16 @@ func nameWarnings(d *model.Document, names map[string]agent.Name, now time.Time)
 	return out
 }
 
-func (s *Service) warnCertificates(now time.Time, warn func(page, format string, args ...any)) {
+func (s *Service) warnCertificates(now time.Time, warn warner) {
 	days := func(end time.Time) int { return int(math.Ceil(end.Sub(now).Hours() / 24)) }
+	tell := func(w *Warning, end time.Time, what string) {
+		if end.Sub(now) < soonMail {
+			w.Event = "certificates " + what
+		}
+	}
 	if c, _ := s.Certificate(); c != nil && c.Leaf.NotAfter.Sub(now) < soon {
 		end := c.Leaf.NotAfter
-		warn("/management/certificate", "the certificate of the console ends in %d days", days(end))
+		tell(warn("/management/certificate", "the certificate of the console ends in %d days", days(end)), end, "console")
 	}
 	list, err := s.Store.Accounts()
 	if err != nil {
@@ -468,7 +489,7 @@ func (s *Service) warnCertificates(now time.Time, warn func(page, format string,
 	}
 	for _, a := range list {
 		if end := time.UnixMilli(a.VPNExpires); a.VPN && a.Enabled && a.VPNExpires > 0 && end.Sub(now) < soon {
-			warn("/definitions/users", "the VPN client file of %s ends in %d days", a.Username, days(end))
+			tell(warn("/definitions/users", "the VPN client file of %s ends in %d days", a.Username, days(end)), end, a.Username)
 		}
 	}
 }

@@ -112,7 +112,11 @@ func (s *Service) reconcile() (*Waiting, error) {
 	case err != nil:
 		return nil, err
 	case st.Revision != r.Number:
-		return nil, s.Store.Finish(r.Number, store.Undone)
+		if err := s.Store.Finish(r.Number, store.Undone); err != nil {
+			return nil, err
+		}
+		s.happened("undone", "/management/changelog", undoneText)
+		return nil, nil
 	case !st.Waiting:
 		return nil, s.Store.Finish(r.Number, store.Active)
 	}

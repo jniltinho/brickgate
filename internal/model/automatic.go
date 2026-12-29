@@ -151,6 +151,8 @@ func later(clients Pool) []Object {
 		{ID: "wireguard", Kind: "wireguard", Name: "WireGuard", Data: &WireGuard{Port: 51820, Pool: devices}},
 		{ID: "usage", Kind: "usage", Name: "Network usage", Data: &Usage{KeepDays: 30}},
 		{ID: "ips", Kind: "ips", Name: "Intrusion prevention", Data: &IPS{Failure: IPSPass, KeepDays: 30, Groups: watched}},
+		{ID: "notifications", Kind: "notifications", Name: "Notifications", Data: &Notifications{Port: 587, Security: MailSTARTTLS, Language: "en",
+			Services: true, Links: true, Disk: true, Certificates: true, Restart: true, Undone: true, SignIns: true}},
 		{ID: "dns", Kind: "dns", Name: "DNS", Data: &DNS{}},
 		{ID: "ntp", Kind: "ntp", Name: "NTP", Data: &NTP{}},
 	}

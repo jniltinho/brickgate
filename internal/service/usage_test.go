@@ -322,8 +322,9 @@ func TestUsageNow(t *testing.T) {
 		t.Error(err)
 	}
 	l := Load{}
-	b.s.measureUsage(&l, func(page, f string, a ...any) {
+	b.s.measureUsage(&l, func(page, f string, a ...any) *Warning {
 		l.Warnings = append(l.Warnings, Warning{Message: fmt.Sprintf(f, a...), Page: page})
+		return &l.Warnings[len(l.Warnings)-1]
 	})
 	if l.Features[0].State != "failed" || !strings.Contains(l.Warnings[0].Message, "not installed") {
 		t.Errorf("%+v", l)

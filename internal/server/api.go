@@ -139,6 +139,9 @@ func (a *api) routes() []route {
 		{"GET", "/api/certificate", reader, browser, a.certificate},
 		{"PUT", "/api/certificate", changer, browser, a.putCertificate},
 		{"DELETE", "/api/certificate", changer, browser, a.deleteCertificate},
+		{"GET", "/api/notifications", reader, program, a.notifications},
+		{"PUT", "/api/notifications/password", changer, browser, a.setMailPassword},
+		{"POST", "/api/notifications/test", changer, program, a.testMail},
 		{"GET", "/api/status", reader, program, a.status},
 		{"GET", "/api/charts/:period", reader, program, a.chart},
 		{"GET", "/api/usage", reader, program, a.usage},
@@ -358,7 +361,10 @@ func errorHandler(c *echo.Context, err error) {
 	var failure agent.Failure
 	var network *net.OpError
 	var sqlite interface{ Code() int }
+	var mail service.MailFailure
 	switch {
+	case errors.As(err, &mail): // before the network of the database
+		p.Status, p.Detail = 502, mail.Error()
 	case errors.As(err, &p.Issues):
 		p.Status, p.Detail = 422, "the configuration is not valid"
 	case errors.As(err, &rf):
@@ -378,7 +384,8 @@ func errorHandler(c *echo.Context, err error) {
 	case errors.Is(err, model.ErrStale), errors.Is(err, model.ErrFixed), errors.Is(err, store.ErrConflict),
 		errors.Is(err, store.ErrPending), errors.Is(err, store.ErrLastAdmin), errors.Is(err, agent.ErrWaiting), errors.Is(err, agent.ErrNotWaiting),
 		errors.Is(err, agent.ErrVPNOff), errors.Is(err, agent.ErrNoConnection), errors.Is(err, agent.ErrNoSite), errors.Is(err, agent.ErrNoShellUser), errors.Is(err, agent.ErrShellPassword), errors.Is(err, agent.ErrCapturing), errors.Is(err, agent.ErrNoCapture), errors.Is(err, agent.ErrUpdating), errors.Is(err, agent.ErrNoUpdate), errors.Is(err, service.ErrOwnAccess), errors.Is(err, service.ErrNoAgent),
-		errors.Is(err, service.ErrCertificateFile), errors.Is(err, service.ErrFactorOn), errors.Is(err, service.ErrFactorOff), errors.Is(err, service.ErrFactorStart):
+		errors.Is(err, service.ErrCertificateFile), errors.Is(err, service.ErrFactorOn), errors.Is(err, service.ErrFactorOff), errors.Is(err, service.ErrFactorStart),
+		errors.Is(err, service.ErrMailTLS), errors.Is(err, service.ErrMailPassword), errors.Is(err, service.ErrMailSettings), errors.Is(err, service.ErrMailUser):
 		p.Status, p.Detail = 409, err.Error()
 	case errors.Is(err, backup.ErrNewer), errors.Is(err, backup.ErrFormat), errors.Is(err, backup.ErrPassphrase):
 		p.Status, p.Detail = 422, err.Error()

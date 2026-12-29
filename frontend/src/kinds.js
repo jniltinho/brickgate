@@ -956,6 +956,51 @@ export const kinds = {
       { key: 'keep_days', label: 'Keep the history for (days)', type: 'number', hint: 'From 1 to 365' },
     ],
   },
+  notifications: {
+    label: 'Notifications',
+    fields: [
+      { key: 'enabled', label: 'Send messages', type: 'checkbox' },
+      { key: 'server', label: 'Mail server', type: 'text', example: 'smtp.example.com', hint: 'The server that takes the messages' },
+      { key: 'port', label: 'Port', type: 'number', hint: 'Usually 587 with STARTTLS, and 465 with TLS' },
+      {
+        key: 'security',
+        label: 'Protection',
+        type: 'select',
+        options: [
+          ['starttls', 'STARTTLS'],
+          ['tls', 'TLS from the start'],
+          ['none', 'None'],
+        ],
+        hint: 'The certificate of the server has to be valid. None is only for a server that asks for no password',
+      },
+      {
+        key: 'username',
+        label: 'User',
+        type: 'text',
+        example: 'firewall@example.com',
+        hint: 'Empty: the server asks for none',
+        when: (d) => d.security !== 'none',
+      },
+      { key: 'from', label: 'Sender', type: 'text', example: 'firewall@example.com' },
+      { key: 'to', label: 'Recipients', type: 'list', example: 'admin@example.com' },
+      {
+        key: 'language',
+        label: 'Language of the messages',
+        type: 'select',
+        options: [
+          ['en', 'English'],
+          ['pt-BR', 'Português (Brasil)'],
+        ],
+      },
+      { key: 'services', label: 'Services and tunnels', type: 'checkbox', hint: 'One that is on and does not run, or is down' },
+      { key: 'links', label: 'Interfaces and cables', type: 'checkbox', hint: 'A card without a cable, or an address that overlaps' },
+      { key: 'disk', label: 'Space on the disk', type: 'checkbox', hint: 'Less than 10% is free' },
+      { key: 'certificates', label: 'Certificates that end', type: 'checkbox', hint: 'Within 14 days' },
+      { key: 'restart', label: 'Restart of the machine', type: 'checkbox' },
+      { key: 'undone', label: 'Changes that were undone', type: 'checkbox', hint: 'Nobody confirmed them in time' },
+      { key: 'sign_ins', label: 'Refused sign-ins', type: 'checkbox', hint: 'So many that the firewall refuses more for a while' },
+    ],
+  },
 }
 
 export const classes = {
@@ -1062,6 +1107,22 @@ export const settings = {
       label: 'Authorized keys',
       about: 'The public key of each person, one a line. They count besides the keys that a user has in the own home.',
       fields: ['authorized'],
+    },
+  ],
+  notifications: [
+    {
+      kind: 'notifications',
+      label: 'Messages by mail',
+      about:
+        'The firewall tells by mail what its dashboard warns about, once when it begins and once when it is over. While the mail server does not answer the messages wait here for a day.',
+      fields: ['enabled', 'server', 'port', 'security', 'username', 'from', 'to', 'language'],
+    },
+    {
+      kind: 'notifications',
+      label: 'What is told',
+      about:
+        'A problem is told after it lasted for a minute. One that comes and goes is told at most four times in an hour, with how often it happened.',
+      fields: ['services', 'links', 'disk', 'certificates', 'restart', 'undone', 'sign_ins'],
     },
   ],
   usage: [

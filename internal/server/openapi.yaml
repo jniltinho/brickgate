@@ -163,6 +163,19 @@ paths:
     post:
       summary: "What the backup of a UTM 9 without encryption (`file`, in base64) would become here: `plan`, and the revision it was compared with, `base`. With `apply` and that `base`, do it in one revision. `options`: `interfaces` with their `cards`, or `links` to interfaces of here; `choices` for the conflicts; `off` to import every rule disabled. Nothing of the file is kept"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/notifications:
+    get:
+      summary: "Whether the messages by mail get through: `password` tells only if there is one for this server and user. The settings are the object `notifications`"
+      responses: { "200": { description: Done, content: { application/json: { schema: { type: object, properties: { password: { type: boolean }, waiting: { type: integer }, problem: { type: string }, at: { type: integer }, sent: { type: integer } } } } } }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/notifications/password:
+    put:
+      summary: "The password for the mail server and the user of the settings, an empty one for none. Nothing gives it back, and another server or user needs it again"
+      requestBody: { content: { application/json: { schema: { type: object, required: [password], properties: { password: { type: string, maxLength: 400 } } } } } }
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/notifications/test:
+    post:
+      summary: "Send a test message with the settings in use; 502 has the answer of the mail server"
+      responses: { "204": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/certificate:
     get:
       summary: "The certificate of the console; never its key"

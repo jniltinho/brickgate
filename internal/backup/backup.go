@@ -49,6 +49,7 @@ type Content struct {
 	Document    *model.Document   `json:"document"`
 	Accounts    []store.Full      `json:"accounts"`
 	Certificate store.Certificate `json:"certificate"`
+	Mail        store.MailAccount `json:"mail,omitzero"`
 	Devices     []store.Device    `json:"devices,omitempty"`   // of WireGuard
 	WireGuard   string            `json:"wireguard,omitempty"` // public key of the server that their files name
 	Authority   string            `json:"authority,omitempty"` // fingerprint of the one that signed the client files

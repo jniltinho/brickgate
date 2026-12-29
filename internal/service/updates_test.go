@@ -20,8 +20,9 @@ func TestUpdateWarnings(t *testing.T) {
 	now := time.Now()
 	look := func(st agent.UpdateStatus) (out []string, l Load) {
 		l.Warnings = []Warning{{Message: "first"}}
-		(&Service{Agent: updated{st: st}}).warnUpdates(&l, now, func(page, format string, args ...any) {
+		(&Service{Agent: updated{st: st}}).warnUpdates(&l, now, func(page, format string, args ...any) *Warning {
 			l.Warnings = append(l.Warnings, Warning{Message: fmt.Sprintf(format, args...), Page: page})
+			return &l.Warnings[len(l.Warnings)-1]
 		})
 		for _, w := range l.Warnings {
 			out = append(out, w.Message)

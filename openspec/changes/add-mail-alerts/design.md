@@ -10,7 +10,8 @@ It lives in the process without privileges, which may open connections.
 
 ### 1. The warnings are the events
 
-A message follows from a warning that appeared or went away, held for a minute first. So the console and the mail never
+A message follows from a warning that appeared or went away, held for a minute first. Three short failures within an hour
+are told too, although none lasted for a minute. So the console and the mail never
 disagree, and a new warning only needs a name to be chosen by. Restart, undone change and refused sign-ins are moments and
 not states; they are added as such. Alternative: a hundred separate events as in UTM, which nobody reads.
 
@@ -22,8 +23,10 @@ missing.
 
 ### 3. Password
 
-A secret like the shared key of a tunnel (`model.Secret`): kept in the configuration, never given back, in the backup
-only when it is encrypted.
+Apart from the document, like the key of the console certificate: every role and every token reads the document, and each
+revision keeps a copy of it. It is kept with the server and the user that it was typed for, and is sent to no other: who
+may only change the settings cannot have it delivered to a server of their own. It leaves the machine only in the encrypted
+backup, and a restore brings it back.
 
 ### 4. Text
 
@@ -33,4 +36,6 @@ page that says more. Nothing that a stranger can write goes into the subject; li
 ## Risks / Trade-offs
 
 - [The mail needs the link that failed] → the queue; a second uplink solves it.
+- [The agent does not answer] → what only it can tell is not taken as over.
+- [Nobody has the console open when a change is undone] → the monitor asks the agent itself, five minutes after the change.
 - [Mail is not private] → only what happened to the firewall, never who did what on the network.

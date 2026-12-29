@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
+	"net/mail"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -111,6 +112,8 @@ func (d *Document) Validate() error {
 			v.ips(o, x)
 		case *IPSException:
 			v.selection(o, x.Enabled, x.Sources, x.Services, x.Destinations)
+		case *Notifications:
+			v.notifications(o, x)
 		case *Site:
 			v.site(o, x)
 		case *IPsec:
@@ -141,6 +144,34 @@ func (v *validator) usage(o Object, x *Usage) {
 				v.fail(o, "interfaces", "the interface %s is off", to.Name)
 			}
 		}
+	}
+}
+
+// How the connection to a mail server is protected.
+const (
+	MailSTARTTLS = "starttls"
+	MailTLS      = "tls"
+	MailPlain    = "none"
+)
+
+// mailAddress: only the address, in ASCII, so that nothing else gets into a header.
+func mailAddress(s string) bool {
+	a, err := mail.ParseAddress(s)
+	return err == nil && a.Address == s && len(s) <= 254 && !strings.ContainsFunc(s, func(r rune) bool { return r <= ' ' || r > '~' })
+}
+
+func (v *validator) notifications(o Object, x *Notifications) {
+	v.check(x.Port > 0, o, "port", "a port from 1 to 65535 is needed")
+	v.check(slices.Contains([]string{MailSTARTTLS, MailTLS, MailPlain}, x.Security), o, "security", "the security is starttls, tls or none")
+	v.check(x.Language == "en" || x.Language == "pt-BR", o, "language", "the language is en or pt-BR")
+	v.check(len(x.Username) <= 200 && !strings.ContainsFunc(x.Username, unicode.IsControl), o, "username", "one line of at most 200 characters")
+	v.check(x.Username == "" || x.Security != MailPlain, o, "username", "a password is never sent without TLS: choose TLS, or leave the user empty")
+	v.check(x.Server == "" && !x.Enabled || PublicHost(x.Server), o, "server", "not the name or the address of a server")
+	v.check(x.From == "" && !x.Enabled || mailAddress(x.From), o, "from", "not a mail address such as firewall@example.com")
+	v.check(!x.Enabled || len(x.To) > 0, o, "to", "at least one recipient is needed")
+	v.check(len(x.To) <= 20, o, "to", "at most 20 recipients")
+	for _, a := range x.To {
+		v.check(mailAddress(a), o, "to", "not a mail address such as firewall@example.com")
 	}
 }
 

@@ -11,7 +11,7 @@ import (
 const unchecked = 3 * 24 * time.Hour // without a check that worked, somebody is told
 
 // warnUpdates tells what waits to be installed; what is about security comes before everything else.
-func (s *Service) warnUpdates(l *Load, now time.Time, warn func(page, format string, args ...any)) {
+func (s *Service) warnUpdates(l *Load, now time.Time, warn warner) {
 	st, err := s.Agent.Updates()
 	if err != nil {
 		return // measureAgent told

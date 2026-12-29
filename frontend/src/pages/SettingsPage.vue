@@ -8,6 +8,7 @@ import { every, loadUsage } from '../usage'
 import { useVPN, vpn } from '../openvpn'
 import { useWireGuard, wireguard } from '../wireguard'
 import SettingsBox from '../components/SettingsBox.vue'
+import MailState from '../components/MailState.vue'
 import OpenAccess from '../components/OpenAccess.vue'
 import ResolverCache from '../components/ResolverCache.vue'
 import ShellPasswords from '../components/ShellPasswords.vue'
@@ -41,6 +42,7 @@ const browsing = ref('') // one list of objects for all the boxes
       <UsageState v-if="kind === 'usage'" guide />
     </SettingsBox>
     <ResolverCache v-if="kind === 'dns' && canChange()" />
+    <MailState v-if="kind === 'notifications'" />
     <ShellPasswords v-if="kind === 'shell' && canChange()" />
   </div>
 </template>

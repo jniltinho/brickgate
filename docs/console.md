@@ -20,6 +20,7 @@ administrators, and groups of users.
 | Management › WebAdmin Settings › HTTPS Certificate | Management › Console settings › HTTPS certificate |
 | Management › WebAdmin Settings › RESTful API | Management › Console settings › API: tokens; the API itself is another one, see [api.md](api.md) |
 | Management › Backup/Restore | Management › Backup/Restore |
+| Management › Notifications | Management › Notifications: by mail, for seven kinds of events; see [notifications.md](notifications.md) |
 | WebAdmin changelog | Management › Changelog, and Access log |
 | Definitions & Users › Network Definitions, Service Definitions, Time Period Definitions, Users & Groups | Definitions & Users, the same pages; no user groups |
 | Interfaces & Routing › Interfaces, Static Routing | Interfaces & Routing, the same pages |

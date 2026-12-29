@@ -4,6 +4,7 @@ package service
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"log/slog"
@@ -55,6 +56,9 @@ type Service struct {
 
 	changing sync.Mutex // one change at a time, from its writing to the answer of the agent
 
+	alerts  alerts
+	mailTLS *tls.Config // of a test, whose mail server has a certificate of its own
+
 	failures throttle.Throttle
 	factors  factors
 	setUp    atomic.Bool // see SettingUp
@@ -67,6 +71,7 @@ func New(st *store.Store, idle time.Duration) *Service {
 
 // Record writes the access log; losing a line does not stop the request.
 func (s *Service) Record(username, source, action, result string) {
+	s.guessing(result)
 	if err := s.Store.AddEvent(event(s.Now(), username, source, action, result)); err != nil {
 		slog.Error("access log", "err", err)
 	}

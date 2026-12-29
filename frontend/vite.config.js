@@ -3,6 +3,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite-plus'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
+import { server } from './src/pt-BR.js'
 
 // The BrickGate console.
 // - vp build → ../web/dist (embedded in the Go binary through go:embed)
@@ -11,6 +12,13 @@ export default defineConfig({
   plugins: [
     vue(),
     tailwindcss(),
+    // the server writes mails with the same translations
+    {
+      name: 'messages',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'messages.pt-BR.json', source: JSON.stringify(server) })
+      },
+    },
     // go:embed needs at least one file in web/dist even without a build: recreate the versioned placeholder
     { name: 'gitkeep', closeBundle: () => writeFileSync(fileURLToPath(new URL('../web/dist/.gitkeep', import.meta.url)), '') },
   ],

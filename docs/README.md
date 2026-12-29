@@ -13,6 +13,7 @@ New here? Install, follow [First steps](first-steps.md), and keep [Recovery](rec
 | [How it decides](how-it-decides.md) | know in which order rules, NAT and VPN are looked at |
 | [Connecting to the VPN](vpn-client.md) | set up OpenVPN and WireGuard on a computer or telephone |
 | [Network usage](network-usage.md) | see who uses the network, with ntopng |
+| [Messages by mail](notifications.md) | be told when a service, a cable or a tunnel fails |
 | [Recovery](recovery.md) | get back in, restore, start again |
 
 ## Come from UTM 9

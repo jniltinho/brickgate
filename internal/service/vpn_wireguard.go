@@ -279,7 +279,7 @@ func fileName(name string) string {
 }
 
 // wireGuardFeature is its line on the dashboard.
-func (s *Service) wireGuardFeature(d *model.Document, warn func(page, format string, args ...any)) Feature {
+func (s *Service) wireGuardFeature(d *model.Document, warn warner) Feature {
 	f := Feature{Name: "WireGuard", State: "off"}
 	if d == nil || !d.Index()["wireguard"].Data.(*model.WireGuard).Enabled {
 		return f
@@ -289,7 +289,7 @@ func (s *Service) wireGuardFeature(d *model.Document, warn func(page, format str
 		if f.State, f.Problem = "failed", st.Problem; err != nil {
 			f.Problem = err.Error()
 		}
-		warn("/remote-access/wireguard", "WireGuard is not running: %s", f.Problem)
+		warn("/remote-access/wireguard", "WireGuard is not running: %s", f.Problem).Event = "services wireguard"
 	}
 	return f
 }
