@@ -20,6 +20,7 @@ type place struct {
 	dev   string // bound to this interface; any when empty
 	own   bool   // addresses of the firewall itself
 	spans []span
+	list  string // the set of a published list, in place of spans
 }
 
 func prefixSpan(p netip.Prefix) span {
@@ -101,12 +102,13 @@ func (r *renderer) places(ids ...model.ID) []place {
 		v6  bool
 		dev string
 		own bool
+		set string
 	}
 	found := map[key][]span{}
 	add := func(dev string, own bool, spans ...span) {
 		for _, s := range spans {
 			if s.from.IsValid() && s.to.IsValid() {
-				k := key{s.from.Is6(), dev, own}
+				k := key{s.from.Is6(), dev, own, ""}
 				found[k] = append(found[k], s)
 			}
 		}
@@ -180,6 +182,15 @@ func (r *renderer) places(ids ...model.ID) []place {
 					add(dev(x.Interface), false, host(r.facts.Names[x.Hostname][i]))
 				}
 			}
+		case *model.AddressList:
+			if x.Source() == "" {
+				kept, _ := split(x.Networks, r.guard())
+				add("", false, kept...)
+				continue
+			}
+			for _, v6 := range []bool{false, true} {
+				found[key{v6, "", false, SetName(x.Source(), v6)}] = nil
+			}
 		case *model.DNSGroup:
 			for _, a := range r.facts.Names[x.Hostname] {
 				add(dev(x.Interface), false, host(a))
@@ -188,10 +199,10 @@ func (r *renderer) places(ids ...model.ID) []place {
 	}
 	var out []place
 	for k, spans := range found {
-		out = append(out, place{k.v6, k.dev, k.own, merge(spans)})
+		out = append(out, place{k.v6, k.dev, k.own, merge(spans), k.set})
 	}
 	slices.SortFunc(out, func(a, b place) int {
-		return cmp.Compare(fmt.Sprint(a.v6, a.own, a.dev), fmt.Sprint(b.v6, b.own, b.dev))
+		return cmp.Compare(fmt.Sprint(a.v6, a.own, a.dev, a.list), fmt.Sprint(b.v6, b.own, b.dev, b.list))
 	})
 	return out
 }
@@ -217,6 +228,13 @@ const inlineSet = 8
 
 // address matches the source ("saddr") or destination ("daddr") of a packet; nothing to say when it is every address.
 func (r *renderer) address(which string, p place) string {
+	if p.list != "" {
+		if r.sets[p.list] == "" {
+			r.sets[p.list] = p.list
+			fmt.Fprintf(&r.head, "\tset %s {\n\t\ttype ipv%s_addr\n\t\tflags interval\n\t}\n", p.list, map[bool]string{false: "4", true: "6"}[p.v6])
+		}
+		return ipWord[p.v6] + " " + which + " @" + p.list
+	}
 	if slices.Equal(p.spans, []span{everything[p.v6]}) {
 		return ""
 	}

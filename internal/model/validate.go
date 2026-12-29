@@ -27,6 +27,7 @@ type leaf struct {
 	p4, p6 netip.Prefix // its networks, when they are fixed
 	single bool         // exactly one address of each family
 	bound  bool         // matches one interface only
+	list   bool         // of addresses that somebody publishes
 	own    bool         // an address of the firewall itself
 	dns    bool
 	all    bool // every address
@@ -49,6 +50,7 @@ func (d *Document) Validate() error {
 		return v.issues // what follows relies on references that exist and end
 	}
 	v.definitions()
+	v.lists()
 	v.interfaces()
 	v.own = map[netip.Addr]string{}
 	for _, l := range v.networks {
@@ -377,6 +379,9 @@ func (v *validator) definitions() {
 		case *DNSGroup:
 			v.check(hostname(x.Hostname), o, "hostname", "not a valid host name")
 			l.v4, l.v6, l.dns, l.bound = true, true, true, x.Interface != ""
+		case *AddressList:
+			v.addressList(o, x)
+			l.v4, l.v6, l.list = true, true, true
 		case *Service:
 			v.service(o, x)
 			continue

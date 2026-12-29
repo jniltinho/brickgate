@@ -374,6 +374,16 @@ paths:
     get:
       summary: "The uplinks in their order, with the state, delay and loss of each family, and the last 100 switches with their reason: silent, cable, gateway or return"
       responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/lists:
+    get:
+      summary: "The published address lists: networks, those left out, the last good fetch, its problem, and when it is fetched again"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
+  /api/lists/{id}/fetch:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: "Fetches a published address list now, and answers with all of them"
+      responses: { "200": { description: Done }, default: { description: Refused, content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } } }
   /api/usage:
     get:
       summary: "State of the network usage: off, missing (ntopng is not installed), starting, active or failed, and the interfaces that are measured"

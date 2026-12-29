@@ -109,7 +109,12 @@ func (o *Object) UnmarshalJSON(b []byte) error {
 		name := jsonName(f)
 		if r, ok := raw.Data[name]; ok {
 			if err := strict(r, v.FieldByIndex(f.Index).Addr().Interface()); err != nil {
-				issues = append(issues, Issue{o.ID, o.Name, name, "invalid value"})
+				message := "invalid value"
+				var own Issues // of a type that knows better
+				if errors.As(err, &own) {
+					message = own[0].Message
+				}
+				issues = append(issues, Issue{o.ID, o.Name, name, message})
 			}
 			delete(raw.Data, name)
 		}

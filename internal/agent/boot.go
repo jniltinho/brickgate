@@ -60,11 +60,17 @@ func Boot(l Linux, dir string) error {
 	if _, err := os.Stat(ips.Home); err == nil && s.Inspection != "" { // stops the protected networks until the engine works, if that was chosen
 		problem = errors.Join(problem, l.Inspect(s.Inspection))
 	}
-	if err := l.Load(s.Ruleset); err == nil {
-		return errors.Join(problem, l.forward(true))
-	} else {
-		problem = errors.Join(problem, fmt.Errorf("the ruleset cannot be loaded, only console and shell are open: %w", err))
+	lists := openLists(dir)
+	lists.use(render.GuardOf(s.Document, render.Facts{}))
+	err = l.Load(s.Ruleset + lists.fill(s.Ruleset))
+	if err != nil { // better without the lists than closed
+		problem = errors.Join(problem, err)
+		err = l.Load(s.Ruleset)
 	}
+	if err == nil {
+		return errors.Join(problem, l.forward(true))
+	}
+	problem = errors.Join(problem, fmt.Errorf("the ruleset cannot be loaded, only console and shell are open: %w", err))
 	if err := l.Load(render.Ruleset(s.Document, render.Facts{Counter: s.Counter}, true)); err != nil {
 		problem = errors.Join(problem, err, l.Load(Lockdown))
 	}

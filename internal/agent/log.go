@@ -58,7 +58,7 @@ func (a *Agent) swap(ruleset string) error {
 	a.counts.mu.Lock()
 	defer a.counts.mu.Unlock()
 	a.collect()
-	err := a.sys.Load(ruleset)
+	err := a.sys.Load(ruleset + a.lists.fill(ruleset))
 	if err == nil {
 		a.counts.now = nil
 	}

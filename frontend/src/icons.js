@@ -5,6 +5,7 @@ const shapes = {
   range: 'range',
   dns_host: 'globe',
   dns_group: 'globe',
+  address_list: 'list',
   network_group: 'folder',
   service: 'service',
   service_group: 'services',

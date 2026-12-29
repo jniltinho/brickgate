@@ -14,6 +14,7 @@ New here? Install, follow [First steps](first-steps.md), and keep [Recovery](rec
 | [Connecting to the VPN](vpn-client.md) | set up OpenVPN and WireGuard on a computer or telephone |
 | [Network usage](network-usage.md) | see who uses the network, with ntopng |
 | [Two links to the Internet](uplinks.md) | go on when a provider fails |
+| [Address lists](address-lists.md) | block by a published list, or by country |
 | [Messages by mail](notifications.md) | be told when a service, a cable or a tunnel fails |
 | [Recovery](recovery.md) | get back in, restore, start again |
 

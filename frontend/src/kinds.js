@@ -1,6 +1,7 @@
 // What the forms and lists know of each kind of object. The server validates; this only describes.
 import { byId, config, nameOf } from './api'
 import { t } from './i18n'
+import { countryName } from './countries'
 import { cards, linkOf } from './links'
 import { describe } from './periods'
 
@@ -156,6 +157,33 @@ export const kinds = {
     label: 'DNS group',
     fields: [{ key: 'hostname', label: 'Host name', type: 'text', example: 'cdn.example.com' }, binding],
     summary: (d) => [d.hostname],
+  },
+  address_list: {
+    label: 'Address list',
+    defaults: { hours: 24 },
+    fields: [
+      {
+        key: 'country',
+        label: 'Country',
+        type: 'country',
+        hint: 'The networks that were given out to this country, by the registries. Empty: a list of your own',
+      },
+      {
+        key: 'url',
+        label: 'Address of the list',
+        type: 'text',
+        example: 'https://example.com/blocklist.txt',
+        hint: 'A text with an address or network in each line. Empty: type them below',
+        when: (d) => !d.country,
+      },
+      { key: 'hours', label: 'Fetch every (hours)', type: 'number', when: (d) => d.url || d.country },
+      { key: 'networks', label: 'Networks', type: 'lines', example: '198.51.100.0/24\n2001:db8::/32', when: (d) => !d.url && !d.country },
+    ],
+    summary: (d) => [
+      d.url ||
+        countryName(d.country?.toUpperCase()) ||
+        (d.networks || []).slice(0, 5).join(', ') + (d.networks?.length > 5 ? ` … (${d.networks.length})` : ''),
+    ],
   },
   network_group: {
     label: 'Network group',
@@ -1052,7 +1080,7 @@ export const kinds = {
 }
 
 export const classes = {
-  network: ['host', 'network', 'range', 'dns_host', 'dns_group', 'network_group'],
+  network: ['host', 'network', 'range', 'dns_host', 'dns_group', 'address_list', 'network_group'],
   service: ['service', 'service_group'],
   interface: ['interface'],
   time: ['time_period'],

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"slices"
 	"strings"
@@ -34,11 +35,12 @@ type request struct {
 	Capture  *Capture        `json:"capture,omitempty"`
 	Update   *Update         `json:"update,omitempty"`
 	Rules    *IPSFile        `json:"rules,omitempty"`
-	After    int64           `json:"after,omitempty"`   // a place in the output of an update
-	Account  model.ID        `json:"account,omitempty"` // to issue a client file for
-	Text     string          `json:"text,omitempty"`    // the file of the other end of a tunnel, its key, or a password
-	User     string          `json:"user,omitempty"`    // of the machine, whose password it is
-	ID       uint64          `json:"id,omitempty"`      // of a connection to end, or of the last event seen
+	After    int64           `json:"after,omitempty"`    // a place in the output of an update
+	Account  model.ID        `json:"account,omitempty"`  // to issue a client file for
+	Text     string          `json:"text,omitempty"`     // the file of the other end of a tunnel, its key, or a password
+	User     string          `json:"user,omitempty"`     // of the machine, whose password it is
+	Networks []netip.Prefix  `json:"networks,omitempty"` // of the published list whose address is the text
+	ID       uint64          `json:"id,omitempty"`       // of a connection to end, or of the last event seen
 }
 
 type answer struct {
@@ -56,6 +58,7 @@ type answer struct {
 	Usage     *UsageStatus     `json:"usage,omitempty"`
 	Uplinks   *UplinksStatus   `json:"uplinks,omitempty"`
 	IPS       *IPSStatus       `json:"ips,omitempty"`
+	Lists     map[string]List  `json:"lists,omitempty"`
 	Leases    []Lease          `json:"leases,omitempty"`
 	Capture   *CaptureStatus   `json:"capture,omitempty"`
 	Updates   *UpdateStatus    `json:"updates,omitempty"`
@@ -63,7 +66,7 @@ type answer struct {
 }
 
 // refusals are answers, not failures: the client gives them back as they are.
-var refusals = []error{ErrWaiting, ErrNotWaiting, ErrOldAccounts, ErrVPNOff, ErrNoConnection, ErrNoSite, ErrNoShellUser, ErrShellPassword, ErrCapturing, ErrNoCapture, ErrUpdating, ErrNoUpdate, ErrNoHeld}
+var refusals = []error{ErrWaiting, ErrNotWaiting, ErrOldAccounts, ErrVPNOff, ErrNoConnection, ErrNoSite, ErrNoShellUser, ErrShellPassword, ErrCapturing, ErrNoCapture, ErrUpdating, ErrNoUpdate, ErrNoHeld, ErrNoList, ErrListed}
 
 // Handler is the fixed set of operations. None of them carries a command, a path or the content of a file.
 func (a *Agent) Handler() http.Handler {
@@ -152,6 +155,15 @@ func (a *Agent) Handler() http.Handler {
 	})
 	reply("POST /ips/accept", func(request, *answer) error { return a.inspection.accept() })
 	reply("POST /ips/retry", func(request, *answer) error { a.inspection.retry(); return nil })
+	reply("GET /lists", func(_ request, out *answer) error {
+		out.Lists = a.Lists()
+		return nil
+	})
+	reply("POST /lists", func(in request, out *answer) error {
+		x, err := a.SetList(in.Text, in.Networks)
+		out.Lists = map[string]List{in.Text: x}
+		return err
+	})
 	reply("GET /leases", func(_ request, out *answer) (err error) {
 		out.Leases, err = a.sys.Leases()
 		return err
@@ -533,6 +545,18 @@ func (c *Client) RestartSite(id model.ID) error {
 func (c *Client) InstallSite(id model.ID, text string) error {
 	_, err := c.send("POST", "sites/install", request{Account: id, Text: text})
 	return err
+}
+
+// Lists tells what the agent has of each published address list, by its address.
+func (c *Client) Lists() (map[string]List, error) {
+	out, err := c.send("GET", "lists", request{})
+	return out.Lists, err
+}
+
+// SetList replaces the networks of a published list.
+func (c *Client) SetList(url string, networks []netip.Prefix) (List, error) {
+	out, err := c.send("POST", "lists", request{Text: url, Networks: networks})
+	return out.Lists[url], err
 }
 
 // Uplinks tells how the ways to the Internet are, and the last switches between them.

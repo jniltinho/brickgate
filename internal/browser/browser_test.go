@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -26,7 +27,9 @@ import (
 
 	"brickgate/internal/agent"
 	"brickgate/internal/config"
+	"brickgate/internal/fetch"
 	"brickgate/internal/fwlog"
+	"brickgate/internal/ips"
 	"brickgate/internal/model"
 	"brickgate/internal/render"
 	"brickgate/internal/sample"
@@ -276,9 +279,20 @@ func (m *machine) Peers() (map[string]agent.Peer, error) {
 	}
 	return out, err
 }
-func (m *machine) Usage() (agent.UsageService, error)         { return agent.UsageService{}, nil }
-func (m *machine) PrepareUsage(string) error                  { return nil }
-func (m *machine) StartUsage() error                          { return nil }
+func (m *machine) Usage() (agent.UsageService, error)       { return agent.UsageService{}, nil }
+func (m *machine) PrepareUsage(string) error                { return nil }
+func (m *machine) StartUsage() error                        { return nil }
+func (m *machine) EngineVersion() (string, error)           { return "", nil }
+func (m *machine) Engine(int) agent.EngineState             { return agent.EngineState{} }
+func (m *machine) StartEngine(int, map[string]string) error { return nil }
+func (m *machine) StopEngine(int) error                     { return nil }
+func (m *machine) EngineEvents(int) (ips.Batch, error)      { return ips.Batch{}, nil }
+func (m *machine) Queues() (map[int]agent.Queue, error)     { return nil, nil }
+func (m *machine) Generation() (uint32, error)              { return 0, nil }
+func (m *machine) Inspect(string) error                     { return nil }
+func (m *machine) Probes(func(int, bool, uint16)) (agent.Probes, error) {
+	return nil, errors.New("no sockets here")
+}
 func (m *machine) Offload(string, []int, bool) ([]int, error) { return nil, nil }
 func (m *machine) ClientKey(string) (string, error)           { return "a key", nil }
 
@@ -394,6 +408,7 @@ func console(t *testing.T, d *model.Document) string {
 		t.Fatal(err)
 	}
 	s := service.New(st, 30*time.Minute)
+	s.Fetcher = fetch.Client{Transport: published.Client().Transport.(*http.Transport), Inside: true}
 	s.UsageAddress = ntopng(t)
 	s.Agent, s.Machine.DataDir, s.Machine.LogDir, s.Machine.Version = measured{client, st}, dir, logs, "test"
 	if d == nil {
@@ -432,6 +447,7 @@ func console(t *testing.T, d *model.Document) string {
 	go a.FollowUpdates(ctx)
 	go s.Monitor(ctx)
 	go s.FollowUsage(ctx)
+	go s.FollowLists(ctx)
 	go func() {
 		for i := 0; ctx.Err() == nil; i++ {
 			e := fwlog.Entry{At: time.Now().UnixMilli(), Action: "allow", Rule: "web", In: "lan0", Out: "wan0", Protocol: "TCP", Source: "10.0.0.5", SourcePort: 40000, Target: "198.51.100.80", TargetPort: 443, Length: 60}
@@ -491,6 +507,15 @@ func newMachine(t *testing.T, s *service.Service, m *machine) string {
 	return serve(t, s) + " " + at.URL
 }
 
+// published is where the address lists come from.
+var published = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/bad.txt" {
+		http.NotFound(w, r)
+		return
+	}
+	_, _ = w.Write([]byte("# bad networks\n198.51.100.0/24 ; one\n2001:db8:bad::/48\n10.0.0.0/8\n"))
+}))
+
 func TestBrowser(t *testing.T) {
 	big := model.NewDocument()
 	for i := range 5000 {
@@ -505,7 +530,7 @@ func TestBrowser(t *testing.T) {
 	run := func(t *testing.T, part, one, other string) {
 		c := exec.Command("npx", append([]string{"playwright", "test"}, strings.Fields(os.Getenv("ARGS"))...)...)
 		c.Dir = "../../frontend"
-		c.Env = append(os.Environ(), "PART="+part, "RESULTS=browser-results/"+part, "CONSOLE="+one, "BIG_CONSOLE="+other, "MACHINE="+other, "PASSWORD="+password)
+		c.Env = append(os.Environ(), "PART="+part, "RESULTS=browser-results/"+part, "CONSOLE="+one, "BIG_CONSOLE="+other, "MACHINE="+other, "PASSWORD="+password, "LISTS="+published.URL)
 		out, err := c.CombinedOutput()
 		t.Logf("%s", out)
 		if err != nil {

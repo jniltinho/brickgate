@@ -42,6 +42,8 @@ type Agent interface {
 	Sites() ([]agent.SiteStatus, error)
 	Usage() (agent.UsageStatus, error)
 	Uplinks() (agent.UplinksStatus, error)
+	Lists() (map[string]agent.List, error)
+	SetList(url string, networks []netip.Prefix) (agent.List, error)
 	IssueSite(id model.ID) (string, error)
 	InstallSite(id model.ID, text string) error
 	SetSiteKey(id model.ID, key string) error

@@ -114,6 +114,7 @@ type Agent struct {
 	openvpn    *openvpn
 	wireguard  *wireguard
 	names      *names
+	lists      *lists
 	sites      *sites
 	ipsec      *ipsec
 	usage      *usage
@@ -145,7 +146,7 @@ func New(sys System, dir string, window time.Duration) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Agent{sys: sys, dir: dir, window: window, accounts: list, openvpn: newOpenVPN(sys, dir, list), wireguard: newWireGuard(sys, dir, list), names: newNames(dir), sites: newSites(sys, dir), ipsec: newIPsec(sys, dir), usage: newUsage(sys), captures: newCaptures(sys, dir), updates: newUpdates(sys, dir), uplinks: newUplinks(sys, dir), inspection: newInspection(sys, dir), now: time.Now}
+	a := &Agent{sys: sys, dir: dir, window: window, accounts: list, openvpn: newOpenVPN(sys, dir, list), wireguard: newWireGuard(sys, dir, list), names: newNames(dir), lists: openLists(dir), sites: newSites(sys, dir), ipsec: newIPsec(sys, dir), usage: newUsage(sys), captures: newCaptures(sys, dir), updates: newUpdates(sys, dir), uplinks: newUplinks(sys, dir), inspection: newInspection(sys, dir), now: time.Now}
 	a.vpns = []vpn{a.openvpn, a.wireguard, a.sites, a.ipsec}
 	b, err := os.ReadFile(a.file())
 	if errors.Is(err, os.ErrNotExist) {
@@ -293,6 +294,7 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 	if settings != nil && s != a.good {
 		return settings
 	}
+	a.lists.use(render.GuardOf(s.Document, f))
 	files := render.Network(s.Document, f)
 	have, err := a.sys.Files()
 	if err != nil {
@@ -313,6 +315,7 @@ func (a *Agent) enter(s *saved, f render.Facts, again bool) error {
 		if now, err := a.facts(s.Document); err == nil {
 			now.Counter = f.Counter
 			f = now
+			a.lists.use(render.GuardOf(s.Document, f))
 		}
 	}
 	s.Files = files
@@ -435,11 +438,15 @@ func (a *Agent) Refresh() error {
 	}
 	facts.Counter = now.Counter
 	files, err := a.sys.Files()
-	if err != nil || render.Ruleset(now.Document, facts, false) == now.Ruleset && render.ServicesOf(now.Document, facts) == a.served && inspectionKey(now.Document, facts) == a.inspection.inUse() && maps.Equal(files, render.Network(now.Document, facts)) {
+	guarded := err == nil && a.lists.use(render.GuardOf(now.Document, facts)) && a.lists.fill(now.Ruleset) != ""
+	if err != nil || !guarded && render.Ruleset(now.Document, facts, false) == now.Ruleset && render.ServicesOf(now.Document, facts) == a.served && inspectionKey(now.Document, facts) == a.inspection.inUse() && maps.Equal(files, render.Network(now.Document, facts)) {
 		return err
 	}
 	slog.Info("the addresses or the date changed: rendering again", "revision", now.Revision)
 	if err := a.enter(now, facts, false); err != nil || now != a.good {
+		if err != nil {
+			a.lists.use(nil) // so that the next time tries again
+		}
 		return err
 	}
 	return a.save(now) // for the next boot

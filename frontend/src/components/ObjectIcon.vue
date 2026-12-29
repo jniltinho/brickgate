@@ -57,6 +57,12 @@ const icon = computed(() => iconOf(props.kind ? { kind: props.kind, id: '' } : {
         <rect x="10.800" y="10.700" width="3.4" height="4" rx=".8" class="ic-blue" />
       </g>
     </g>
+    <g v-else-if="icon.shape === 'list'">
+      <path d="M3 1.500h10l4 4v13H3z" class="ic-glass is-blue" stroke-width="1.300" stroke-linejoin="round" />
+      <path d="M13 1.500v4h4" class="is-blue" fill="none" stroke-width="1.300" />
+      <path d="M5.500 8.500h1.500M5.500 11.500h1.500M5.500 14.500h1.500" class="is-amber" stroke-width="1.700" />
+      <path d="M8.500 8.500h6M8.500 11.500h6M8.500 14.500h6" class="is-blue" stroke-width="1.300" />
+    </g>
     <g v-else-if="icon.shape === 'service'" transform="rotate(-45 10 10)">
       <path d="M-1 10h6M15 10h6" class="is-gray" stroke-width="1.6" />
       <path d="M4 6.500h3.500a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z" class="ic-blue" />

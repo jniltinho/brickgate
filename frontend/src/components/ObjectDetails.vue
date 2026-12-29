@@ -2,9 +2,11 @@
 // Everything about an object, under its line: what it has, who uses it, what it uses, and who changed it last.
 import { computed, ref, watch } from 'vue'
 import { api, byId, config, nameOf } from '../api'
+import { countryName } from '../countries'
 import { t, weekday, when } from '../i18n'
 import { kinds, labelOf, toForm } from '../kinds'
 import { linkTo } from '../menu'
+import ListState from './ListState.vue'
 import ObjectIcon from './ObjectIcon.vue'
 
 const props = defineProps({ object: Object })
@@ -21,6 +23,7 @@ function show(f, v) {
   if (f.type === 'checkbox') return v ? t('On') : t('Off')
   if (f.type === 'select') return t(f.options.find(([id]) => id === v)?.[1] || String(v))
   if (f.type === 'addresses') return v.map((a) => `${a.address} (${a.name})`).join(', ')
+  if (f.type === 'country') return countryName(v.toUpperCase())
   if (f.type === 'weekdays') return v.map((d) => weekday(d, 'long')).join(', ')
   if (f.type === 'datetime-local') return v.replace('T', ' ')
   return [v].flat().join(', ')
@@ -58,6 +61,10 @@ const last = computed(() => config.changed?.[props.object.version])
           <dd>{{ show(f, v) }}</dd>
         </template>
       </dl>
+    </section>
+    <section v-if="object.kind === 'address_list' && !object.data.networks">
+      <h3>{{ t('State') }}</h3>
+      <ListState :id="object.id" full />
     </section>
     <section>
       <h3>{{ t('Used by') }}</h3>

@@ -39,6 +39,7 @@ var kinds = map[Kind]struct {
 	"range":            {classNetwork, "Range", func() any { return &Range{} }},
 	"dns_host":         {classNetwork, "DNS host", func() any { return &DNSHost{} }},
 	"dns_group":        {classNetwork, "DNS group", func() any { return &DNSGroup{} }},
+	"address_list":     {classNetwork, "Address list", func() any { return &AddressList{} }},
 	"network_group":    {classNetwork, "Network group", func() any { return &NetworkGroup{} }},
 	"service":          {classService, "Service", func() any { return &Service{} }},
 	"service_group":    {classService, "Service group", func() any { return &ServiceGroup{} }},

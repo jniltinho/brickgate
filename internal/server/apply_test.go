@@ -35,6 +35,7 @@ type double struct {
 	wireguard agent.WireGuardStatus
 	usage     agent.UsageStatus
 	uplinks   agent.UplinksStatus
+	lists     map[string]agent.List
 	capture   *agent.Capture
 	updates   agent.UpdateStatus
 	update    *agent.Update
@@ -63,6 +64,15 @@ func (d *double) CaptureFile(from, to int64) (io.ReadCloser, int64, error) {
 		to = int64(len(d.file))
 	}
 	return io.NopCloser(strings.NewReader(d.file[from:to])), to - from, d.err
+}
+func (d *double) Lists() (map[string]agent.List, error) { return d.lists, d.err }
+func (d *double) SetList(url string, list []netip.Prefix) (agent.List, error) {
+	if d.err != nil {
+		return agent.List{}, d.err
+	}
+	x := agent.List{At: time.Now(), Count: len(list), Added: len(list)}
+	d.lists = map[string]agent.List{url: x}
+	return x, nil
 }
 func (d *double) Uplinks() (agent.UplinksStatus, error) { return d.uplinks, d.err }
 func (d *double) Leases() ([]agent.Lease, error)        { return nil, d.err }

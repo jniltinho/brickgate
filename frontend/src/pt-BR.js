@@ -1117,6 +1117,25 @@ export default {
   'Return to the restriction': 'Voltar à restrição',
   'The console is restricted again': 'O console está restrito de novo',
   Themes: 'Temas',
+  'Address list': 'Lista de endereços',
+  'The networks that were given out to this country, by the registries. Empty: a list of your own':
+    'As redes que os registros entregaram a este país. Vazio: uma lista sua',
+  'No country': 'Nenhum país',
+  'Address of the list': 'Endereço da lista',
+  'A text with an address or network in each line. Empty: type them below':
+    'Um texto com um endereço ou rede em cada linha. Vazio: digite-os abaixo',
+  'Fetch every (hours)': 'Baixar a cada (horas)',
+  'Take them from a file': 'Pegar de um arquivo',
+  Fetched: 'Baixada em',
+  '{a} added, {r} removed': '{a} incluídas, {r} retiradas',
+  'Next time': 'Próxima vez',
+  'Left out': 'Deixadas de fora',
+  'they would hit the firewall, a private network or who reaches the console':
+    'elas atingiriam o firewall, uma rede privada ou quem acessa o console',
+  'Not fetched': 'Não baixada',
+  '{n} networks': '{n} redes',
+  '{name}: {n} networks': '{name}: {n} redes',
+  'Fetch now': 'Baixar agora',
   Default: 'Padrão',
   Dark: 'Escuro',
   Light: 'Claro',
@@ -1253,6 +1272,38 @@ export default {
 
 // Messages of the server, with a {placeholder} where it puts a value.
 export const server = {
+  'the agent gave no state of the intrusion prevention': 'o agente não informou o estado da prevenção de intrusão',
+  'line {n} is not an address': 'a linha {n} não é um endereço',
+  'at most 5000 lines: publish a longer list, and give its address':
+    'no máximo 5000 linhas: publique uma lista maior e informe o endereço dela',
+  'an address that begins with https:// is needed': 'é preciso um endereço que comece com https://',
+  'not a country': 'não é um país',
+  'a list is of a country or of an address, not both': 'uma lista é de um país ou de um endereço, não dos dois',
+  'the server has no such file': 'o servidor não tem este arquivo',
+  '1 to 168 hours': 'de 1 a 168 horas',
+  'a list is fetched or typed, not both': 'uma lista é baixada ou digitada, não as duas coisas',
+  '{name} is an address list: only rules of the firewall and of NAT use it':
+    '{name} é uma lista de endereços: só regras do firewall e de NAT a usam',
+  'no address list of the configuration in use has this address': 'nenhuma lista da configuração em uso tem este endereço',
+  'all the address lists together have more than {n} networks': 'as listas de endereços juntas têm mais de {n} redes',
+  'a network that is none': 'uma rede inválida',
+  'this address list does not exist, or is not fetched': 'esta lista de endereços não existe ou não é baixada',
+  'it is not a text with an address in each line': 'não é um texto com um endereço em cada linha',
+  'it has no address': 'ela não tem endereço nenhum',
+  'it has more than {n} lines': 'ela tem mais de {n} linhas',
+  'most of its lines are no addresses': 'a maioria das linhas não é endereço',
+  'the address list {name} is empty, it was never fetched: {problem}':
+    'a lista de endereços {name} está vazia, nunca foi baixada: {problem}',
+  'the address list {name} is not fetched, the one of before counts: {problem}':
+    'a lista de endereços {name} não é baixada, vale a anterior: {problem}',
+  'the address list {name} changed by more than half: look whether it is right':
+    'a lista de endereços {name} mudou mais da metade: veja se está certa',
+  'the address leads to this firewall or to a private network': 'o endereço leva a este firewall ou a uma rede privada',
+  'only an address with https:// is fetched': 'só se baixa de um endereço com https://',
+  'it sends to an address that is not fetched': 'ele encaminha para um endereço que não se baixa',
+  'the server answers {n}': 'o servidor responde {n}',
+  'it is larger than {n} MB': 'ele tem mais de {n} MB',
+  'the list was not fetched: {problem}': 'a lista não foi baixada: {problem}',
   'not a valid name of a theme': 'não é um nome válido de tema',
   'a port from 1 to 65535 is needed': 'é preciso uma porta de 1 a 65535',
   'the security is starttls, tls or none': 'a proteção é starttls, tls ou none',

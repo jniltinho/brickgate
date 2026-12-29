@@ -36,6 +36,10 @@ test('every message of the server is translated', () => {
   for (const f of [
     'model/validate.go',
     'model/document.go',
+    'model/list.go',
+    'agent/lists.go',
+    'service/lists.go',
+    'fetch/fetch.go',
     'model/period.go',
     'model/services.go',
     'agent/services.go',

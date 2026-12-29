@@ -1,15 +1,17 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Copy, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-vue-next'
+import { Copy, Download, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-vue-next'
 import { canChange, config } from '../api'
 import { serverText, t } from '../i18n'
 import { classes, kinds } from '../kinds'
 import { useList } from '../list'
+import { fetchNow, useLists } from '../lists'
 import { useObjects } from '../objects'
 import DeleteDialog from '../dialogs/DeleteDialog.vue'
 import DeleteManyDialog from '../dialogs/DeleteManyDialog.vue'
 import ObjectDialog from '../dialogs/ObjectDialog.vue'
 import ChooseAll from '../components/ChooseAll.vue'
+import ListState from '../components/ListState.vue'
 import ListTools from '../components/ListTools.vue'
 import ObjectDetails from '../components/ObjectDetails.vue'
 import ObjectIcon from '../components/ObjectIcon.vue'
@@ -19,6 +21,7 @@ import SortHead from '../components/SortHead.vue'
 
 const props = defineProps({ of: String })
 const deleting = ref(null)
+if (props.of === 'network') useLists()
 const periodTypes = Object.fromEntries(kinds.time_period.fields[0].options)
 const fixed = computed(() => ({ network: config.automatic, service: config.predefined })[props.of] || [])
 const rows = computed(() =>
@@ -48,6 +51,7 @@ const clone = (o) => edit({ kind: o.kind, name: t('Copy of {name}', { name: o.na
 const actions = (o) => [
   ...(canChange() && !o.fixed ? [{ label: t('Edit'), icon: Pencil, run: () => edit(o) }] : []),
   ...(canChange() && o.data && o.data.protocol !== 'any' ? [{ label: t('Clone'), icon: Copy, run: () => clone(o) }] : []),
+  ...(canChange() && (o.data?.url || o.data?.country) ? [{ label: t('Fetch now'), icon: Download, run: () => fetchNow(o) }] : []),
   ...(canChange() && !o.fixed ? [{ label: t('Delete'), icon: Trash2, danger: true, run: () => (deleting.value = o) }] : []),
 ]
 </script>
@@ -94,7 +98,9 @@ const actions = (o) => [
                 <span class="flex items-center gap-1.5"><ObjectIcon :id="id" />{{ o.name }}</span>
               </td>
               <td>{{ type }}</td>
-              <td>{{ summary }} <PeriodState v-if="of === 'time'" :id="id" /></td>
+              <td>
+                {{ summary }} <PeriodState v-if="of === 'time'" :id="id" /><ListState v-else-if="o.data?.url || o.data?.country" :id="id" />
+              </td>
               <td class="text-fg-muted">
                 {{ o.comment }}
                 <div v-for="w in warnings" :key="w" class="flex gap-1 text-warn">

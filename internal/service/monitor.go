@@ -275,6 +275,9 @@ func (s *Service) measureAgent(l *Load, d *model.Document, first bool, seconds f
 	if d != nil {
 		l.Uplinks = uplinks.Uplinks
 		uplinkWarnings(d, l.Uplinks, warn)
+		if err := s.listWarnings(d, warn); err != nil {
+			return err
+		}
 	}
 	l.Clients = len(vpn.Connections)
 	tunnels, err := s.Agent.Sites()

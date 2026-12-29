@@ -4,7 +4,9 @@ import { config } from '../api'
 import { t } from '../i18n'
 import AddressesField from './AddressesField.vue'
 import KeysField from './KeysField.vue'
+import LinesField from './LinesField.vue'
 import PasswordField from './PasswordField.vue'
+import CountryField from './CountryField.vue'
 import RefField from './RefField.vue'
 import ThemesField from './ThemesField.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
@@ -34,6 +36,8 @@ const model = defineModel()
       <option v-for="[v, label] in field.options" :key="v" :value="v">{{ t(label) }}</option>
     </select>
     <AddressesField v-else-if="field.type === 'addresses'" v-model="model" :input-id="inputId" :invalid="!!issue" />
+    <CountryField v-else-if="field.type === 'country'" v-model="model" :input-id="inputId" :invalid="!!issue" />
+    <LinesField v-else-if="field.type === 'lines'" v-model="model" :input-id="inputId" :invalid="!!issue" :example="field.example" />
     <ThemesField v-else-if="field.type === 'themes'" v-model="model" />
     <WeekdaysField v-else-if="field.type === 'weekdays'" v-model="model" :input-id="inputId" :invalid="!!issue" />
     <KeysField v-else-if="field.type === 'keys'" v-model="model" :input-id="inputId" :invalid="!!issue" />

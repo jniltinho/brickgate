@@ -17,6 +17,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
+	"brickgate/internal/fetch"
 	"brickgate/internal/model"
 	"brickgate/internal/render"
 	"brickgate/internal/store"
@@ -53,6 +54,8 @@ type Service struct {
 
 	UsageAddress string // of ntopng, when it is another one than the usual
 	usage        usage
+	Fetcher      fetch.Client // the zero value, except in a test
+	lists        listFetch
 
 	changing sync.Mutex // one change at a time, from its writing to the answer of the agent
 
