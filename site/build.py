@@ -4,6 +4,7 @@
 [[text]] is English in the pages, and its translations come from pt.json and es.json: a missing one, or one too many, is an error.
 {{name}} is a value of the build. No dependency but Python.
 """
+import hashlib
 import json
 import pathlib
 import re
@@ -37,8 +38,8 @@ HEAD = """<!doctype html>
 <meta name="theme-color" content="#360d0b">
 <link rel="icon" href="{{root}}favicon.svg">
 <link rel="preload" href="{{root}}fonts/grotesk-Bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{{root}}style.css">
-<script src="{{root}}site.js" defer></script>
+<link rel="stylesheet" href="{{root}}style.css?{{mark}}">
+<script src="{{root}}site.js?{{mark}}" defer></script>
 </head>
 <body>
 <a class="skip" href="#top">[[Skip to the content]]</a>
@@ -70,6 +71,8 @@ def release(path):
 
 def main(source, out):
     values, out = release(source), pathlib.Path(out)
+    # a new style has a new address, so that no browser shows a new page with the old one
+    values["mark"] = hashlib.sha256(b"".join((HERE / f).read_bytes() for f in ("style.css", "site.js"))).hexdigest()[:8]
     words, used = {d: json.loads((HERE / f"{d[:-1]}.json").read_text()) for d, _, _ in LANGS if d}, set()
     if out.exists():
         shutil.rmtree(out)
